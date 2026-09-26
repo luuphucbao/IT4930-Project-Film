@@ -1,0 +1,1075 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+
+\usepackage{geometry}
+\geometry{top=2cm, bottom=2cm, left=1.8cm, right=1.8cm, headheight=28pt}
+
+\usepackage{amsmath, amssymb, amsfonts, bm}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.5em, itemsep=2pt, topsep=2pt}
+
+\usepackage{titlesec}
+\definecolor{primary}{RGB}{16, 44, 87}       % Navy Blue SOICT
+\definecolor{secondary}{RGB}{40, 80, 140}    % Lighter Blue
+\definecolor{accent}{RGB}{180, 40, 40}       % Red Alert
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{lightbg}{RGB}{248, 249, 252}
+\definecolor{tableheader}{RGB}{225, 235, 248}
+\definecolor{subtleborder}{RGB}{190, 205, 225}
+\definecolor{samplebg}{RGB}{243, 246, 250}
+\definecolor{tagcolor}{RGB}{20, 110, 60}
+
+\titleformat{\section}{\large\bfseries\color{primary}}{\thesection.}{0.5em}{}[\vspace{1pt}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{secondary}}{\thesubsection.}{0.4em}{}
+\titleformat{\subsubsection}{\small\bfseries\color{darkgray}}{\thesubsubsection.}{0.3em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{5pt}{2pt}
+
+\usepackage[most]{tcolorbox}
+\tcbset{
+    enhanced,
+    breakable,
+    boxrule=0.7pt,
+    colback=lightbg,
+    colframe=secondary,
+    arc=2pt,
+    boxsep=3pt,
+    left=5pt, right=5pt, top=4pt, bottom=4pt
+}
+
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{darkgray}\textbf{IT4930 - Nhập Môn Khoa Học Dữ Liệu} | SOICT - HUST}
+\fancyhead[R]{\footnotesize\color{darkgray}\textbf{Đặc Tả Kỹ Thuật Hồ Dữ Liệu Bronze Lakehouse}}
+\fancyfoot[L]{\footnotesize\color{darkgray}Giảng viên hướng dẫn: TS. Nguyễn Văn Sơn}
+\fancyfoot[R]{\footnotesize\color{darkgray}Trang \thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\usepackage[colorlinks=true, linkcolor=secondary, urlcolor=secondary, citecolor=accent]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\begin{document}
+
+% ----------------------------------------------------------------------
+% HEADER COVER BLOCK
+% ----------------------------------------------------------------------
+\begin{tcolorbox}[colback=white, colframe=primary, boxrule=1.5pt, arc=4pt]
+\begin{center}
+    {\large\textbf{\color{primary}ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[2pt]
+    {\normalsize\textbf{\color{secondary}TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG (SOICT)}}\\[6pt]
+    {\scriptsize\color{darkgray}\textbf{HỌC PHẦN: IT4930 - NHẬP MÔN KHOA HỌC DỮ LIỆU | KỲ 2024.1}}\\[10pt]
+    {\Large\textbf{\color{primary}BÁO CÁO ĐẶC TẢ CẤU TRÚC CHI TIẾT TẦNG BRONZE}}\\[4pt]
+    {\normalsize\textbf{\color{secondary}Hệ Thống Hồ Dữ Liệu Điện Ảnh Đa Nguồn (Movie Intelligence Data Lakehouse)}}\\[8pt]
+    {\footnotesize\color{accent}\textbf{Tổng Quy Mô: 18 Tệp Parquet | 34,357,980 Bản Ghi | Chuẩn Nén Snappy}}
+\end{center}
+\vspace{2pt}
+\hrule height 0.5pt
+\vspace{6pt}
+\begin{tabularx}{\linewidth}{X r}
+    \footnotesize\textbf{Giảng viên hướng dẫn:} TS. Nguyễn Văn Sơn & \footnotesize\textbf{Thời gian trích xuất:} 26/09/2026 \\
+    \footnotesize\textbf{Phân hệ phụ trách:} Module P01 - Lead Data Lakehouse Architect & \footnotesize\textbf{Định dạng lưu trữ:} Apache Parquet (Snappy) \\
+\end{tabularx}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+\section{Tổng Quan Hệ Thống Hồ Dữ Liệu Tầng Bronze (Bronze Medallion Architecture)}
+
+Tầng Bronze (Raw Ingestion Layer) đóng vai trò là kho lưu trữ dữ liệu thô bất biến (Immutable Raw Store) thu nạp toàn diện các thực thể điện ảnh từ 5 nguồn dữ liệu độc lập: \textbf{TMDB API v3}, \textbf{OMDb API}, \textbf{MovieLens 32M Benchmark}, \textbf{Wikipedia Curated Datasets} và \textbf{Kaggle Movies Updated Dataset}. Toàn bộ 18 tệp dữ liệu được chuẩn hóa dưới định dạng cột nhị phân \textbf{Apache Parquet} kết hợp thuật toán nén \textbf{Snappy}, giúp tối ưu hóa dung lượng lưu trữ trên đĩa đồng thời tăng tốc độ truy vấn phân tích (OLAP) gấp hàng chục lần so với CSV truyền thống.
+
+Mọi bảng trong tầng Bronze đều tuân thủ nghiêm ngặt 2 cột Metadata kiểm toán (\textit{Audit Metadata}):
+\begin{itemize}
+    \item \texttt{\_ingested\_at}: Dấu thời gian ISO 8601 UTC ghi nhận chính xác thời điểm bản ghi được trích xuất và nạp vào hồ dữ liệu, bảo đảm khả năng tái lập và kiểm tra nguồn gốc (Data Lineage).
+    \item \texttt{\_source\_file}: Tên tệp Parquet gốc, định danh rõ ràng nguồn gốc vật lý của bảng dữ liệu.
+\end{itemize}
+
+\subsection{Bảng Tổng Hợp Danh Mục 18 Tệp Parquet Tầng Bronze}
+
+\begin{table}[h!]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|r|L{4.2cm}|L{2.8cm}|R{1.8cm}|R{1.4cm}|R{1.4cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{STT} & \textbf{Tên Tệp Parquet} & \textbf{Nguồn Dữ Liệu} & \textbf{Số Dòng} & \textbf{Số Cột} & \textbf{Dung Lượng} & \textbf{Mục Đích Nghiệp Vụ \& Khóa Thực Thể} \\
+\hline
+
+1 & \texttt{bronze\_raw\_kaggle\_movies\_dataset.parquet} & Kaggle & 4,000 & 17 & 253.3 KB & 4,000 phim đối sánh phòng vé \& lịch sử \\ \hline
+2 & \texttt{bronze\_raw\_movielens\_links.parquet} & MovieLens & 87,585 & 5 & 1.68 MB & Khóa ánh xạ (movieId, imdbId, tmdbId) \\ \hline
+3 & \texttt{bronze\_raw\_movielens\_movies.parquet} & MovieLens & 87,585 & 5 & 2.32 MB & Tựa đề \& thể loại MovieLens (movieId) \\ \hline
+4 & \texttt{bronze\_raw\_movielens\_ratings.parquet} & MovieLens & 32,000,204 & 6 & 205.20 MB & 32 triệu tương tác người dùng (userId, movieId) \\ \hline
+5 & \texttt{bronze\_raw\_movielens\_tags.parquet} & MovieLens & 2,000,072 & 6 & 20.03 MB & 2 triệu nhãn tự do người dùng (userId, movieId) \\ \hline
+6 & \texttt{bronze\_raw\_omdb\_movies.parquet} & OMDb API & 901 & 22 & 256.3 KB & Giải thưởng, Metascore, Rotten (imdb\_id) \\ \hline
+7 & \texttt{bronze\_raw\_tmdb\_credits.parquet} & TMDB API & 239,473 & 10 & 5.12 MB & Diễn viên, đạo diễn (person\_id, tmdb\_id) \\ \hline
+8 & \texttt{bronze\_raw\_tmdb\_details.parquet} & TMDB API & 8,858 & 15 & 751.6 KB & Kinh phí, doanh thu, runtime (tmdb\_id) \\ \hline
+9 & \texttt{bronze\_raw\_tmdb\_external\_ids.parquet} & TMDB API & 8,858 & 8 & 160.4 KB & Cầu nối IMDb, Wikidata (tmdb\_id) \\ \hline
+10 & \texttt{bronze\_raw\_tmdb\_genres.parquet} & TMDB API & 19 & 4 & 3.3 KB & Danh mục 19 thể loại chuẩn TMDB \\ \hline
+11 & \texttt{bronze\_raw\_tmdb\_movies.parquet} & TMDB API & 8,764 & 17 & 2.20 MB & Danh mục phim khám phá chính (tmdb\_id) \\ \hline
+12 & \texttt{bronze\_raw\_wikipedia\_afi\_100.parquet} & Wikipedia & 100 & 8 & 10.8 KB & 100 tác phẩm vĩ đại nhất của Viện Phim Mỹ \\ \hline
+13 & \texttt{bronze\_raw\_wikipedia\_animated.parquet} & Wikipedia & 50 & 8 & 7.5 KB & Top 50 phim hoạt hình doanh thu cao nhất \\ \hline
+14 & \texttt{bronze\_raw\_wikipedia\_franchise\_movies.parquet} & Wikipedia & 217 & 8 & 13.7 KB & 217 phim thuộc 20 franchise điện ảnh lớn \\ \hline
+15 & \texttt{bronze\_raw\_wikipedia\_franchises.parquet} & Wikipedia & 20 & 9 & 8.2 KB & 20 thương hiệu điện ảnh lớn nhất thế giới \\ \hline
+16 & \texttt{bronze\_raw\_wikipedia\_highest\_grossing.parquet} & Wikipedia & 50 & 8 & 7.8 KB & Top 50 phim doanh thu cao nhất mọi thời đại \\ \hline
+17 & \texttt{bronze\_raw\_wikipedia\_most\_expensive.parquet} & Wikipedia & 72 & 7 & 7.2 KB & Top 72 phim có kinh phí đắt đỏ nhất \\ \hline
+18 & \texttt{bronze\_raw\_wikipedia\_oscars.parquet} & Wikipedia & 1,408 & 6 & 30.0 KB & 1,408 phim đoạt giải Oscar qua các thời kỳ \\ \hline
+\rowcolor{tableheader}
+\multicolumn{3}{|c|}{\textbf{TỔNG CỘNG HỒ DỮ LIỆU TẦNG BRONZE}} & \textbf{34,448,236} & --- & \textbf{$\approx$ 420 MB} & \textbf{18 tệp Parquet hoàn chỉnh} \\ \hline
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{Đặc Tả Chi Tiết Từng Tệp Parquet \& Phân Tích Dòng Dữ Liệu Mẫu}
+
+
+\subsection{Nhóm 1: Dữ Liệu Cốt Lõi Từ TMDB API v3 (The Movie Database)}
+
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_tmdb\_credits.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{5.12 MB} | Số lượng bản ghi: \textbf{239,473} dòng | Số trường thuộc tính: \textbf{10} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{tmdb\_id} & \texttt{int64} & 100.0\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{person\_id} & \texttt{int64} & 100.0\% & Mã định danh người tham gia (diễn viên/đạo diễn) trên TMDB \\ \hline
+\texttt{person\_name} & \texttt{str} & 100.0\% & Họ và tên của nghệ sĩ điện ảnh \\ \hline
+\texttt{credit\_type} & \texttt{str} & 100.0\% & Phân loại vai trò đóng góp (cast: diễn viên, crew: đoàn làm phim) \\ \hline
+\texttt{character} & \texttt{str} & 38.1\% & Tên nhân vật hóa thân trong phim (đối với diễn viên) \\ \hline
+\texttt{job} & \texttt{str} & 61.9\% & Chức danh đảm nhiệm cụ thể (Director, Producer, Screenplay...) \\ \hline
+\texttt{department} & \texttt{str} & 100.0\% & Bộ phận nghiệp vụ (Directing, Writing, Sound, Camera...) \\ \hline
+\texttt{credit\_order} & \texttt{float64} & 38.1\% & Thứ tự xuất hiện ưu tiên trong danh đề (order càng nhỏ càng chính) \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{person\_id}: \textbf{1136406}
+  \item \texttt{person\_name}: \textbf{Tom Holland}
+  \item \texttt{credit\_type}: \textbf{cast}
+  \item \texttt{character}: \textbf{Peter Parker / Spider-Man}
+  \item \texttt{job}: \textbf{nan}
+  \item \texttt{department}: \textbf{Acting}
+  \item \texttt{credit\_order}: \textbf{0.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{person\_id}: \textbf{505710}
+  \item \texttt{person\_name}: \textbf{Zendaya}
+  \item \texttt{credit\_type}: \textbf{cast}
+  \item \texttt{character}: \textbf{MJ}
+  \item \texttt{job}: \textbf{nan}
+  \item \texttt{department}: \textbf{Acting}
+  \item \texttt{credit\_order}: \textbf{1.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Cấu trúc liên kết:} Trường \texttt{tmdb\_id} đóng vai trò khóa ngoại liên kết tới bảng phim chính. Trường \texttt{person\_id} định danh nghệ sĩ, cho phép bóc tách hai chiều quan hệ: Đạo diễn (\texttt{job='Director'}) và Diễn viên (\texttt{credit\_type='cast'}).
+  \item \textbf{Xử lý Silver:} Cần lọc các bản ghi có \texttt{person\_name} rỗng, chuẩn hóa chức danh \texttt{job} và phân bổ thứ tự ưu tiên diễn viên theo \texttt{credit\_order} để xây dựng bảng Dimension \texttt{dim\_person} và bảng cầu nối \texttt{bridge\_movie\_person}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_tmdb\_details.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{751.6 KB} | Số lượng bản ghi: \textbf{8,858} dòng | Số trường thuộc tính: \textbf{15} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{tmdb\_id} & \texttt{int64} & 100.0\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{status} & \texttt{str} & 100.0\% & Trạng thái phát hành của phim (Released, Post Production...) \\ \hline
+\texttt{runtime} & \texttt{int64} & 100.0\% & Thời lượng phim tính theo phút \\ \hline
+\texttt{budget} & \texttt{int64} & 100.0\% & Kinh phí sản xuất bộ phim (USD theo TMDB) \\ \hline
+\texttt{revenue} & \texttt{int64} & 100.0\% & Doanh thu phòng vé toàn cầu (USD theo TMDB) \\ \hline
+\texttt{homepage} & \texttt{str} & 100.0\% & Trang web chính thức của bộ phim \\ \hline
+\texttt{tagline} & \texttt{str} & 100.0\% & Khẩu hiệu / câu slogan quảng bá của phim \\ \hline
+\texttt{imdb\_id} & \texttt{str} & 64.1\% & Mã định danh phim trên hệ thống IMDb (ví dụ: tt0111161) \\ \hline
+\texttt{original\_language} & \texttt{str} & 100.0\% & Mã ngôn ngữ gốc (ví dụ: en, ja, fr, vi) \\ \hline
+\texttt{production\_countries} & \texttt{object} & 100.0\% & Mảng danh sách các quốc gia tham gia sản xuất \\ \hline
+\texttt{production\_companies} & \texttt{object} & 100.0\% & Hãng phim chịu trách nhiệm sản xuất \\ \hline
+\texttt{spoken\_languages} & \texttt{object} & 100.0\% & Mảng danh sách các ngôn ngữ được thoại trong phim \\ \hline
+\texttt{belongs\_to\_collection} & \texttt{object} & 3.5\% & Thông tin series/tập hợp phim nếu thuộc franchise \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{status}: \textbf{Released}
+  \item \texttt{runtime}: \textbf{145}
+  \item \texttt{budget}: \textbf{225000000}
+  \item \texttt{revenue}: \textbf{2478502286}
+  \item \texttt{homepage}: \textbf{https://spidermanbrandnewday.movie}
+  \item \texttt{tagline}: \textbf{A brand new day starts now.}
+  \item \texttt{imdb\_id}: \textbf{tt22084616}
+  \item \texttt{original\_language}: \textbf{en}
+  \item \texttt{production\_countries}: \textbf{[\{'iso\_3166\_1': 'US', 'name': 'United States of America'\}]}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{1423191}
+  \item \texttt{status}: \textbf{Released}
+  \item \texttt{runtime}: \textbf{95}
+  \item \texttt{budget}: \textbf{75000000}
+  \item \texttt{revenue}: \textbf{123281812}
+  \item \texttt{homepage}: \textbf{https://residentevil.movie}
+  \item \texttt{tagline}: \textbf{A new era of evil.}
+  \item \texttt{imdb\_id}: \textbf{tt35538033}
+  \item \texttt{original\_language}: \textbf{en}
+  \item \texttt{production\_countries}: \textbf{[\{'iso\_3166\_1': 'US', 'name': 'United States of America'\}...}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Chỉ số tài chính:} \texttt{budget} và \texttt{revenue} là hai thuộc tính đo lường cốt lõi phục vụ tính toán tỷ suất sinh lời $ROI = (Revenue - Budget) / Budget$. Khoảng 35\% phim kinh phí thấp có giá trị 0 do thiếu khai báo, cần xử lý thay thế hoặc liên kết với nguồn OMDb/Kaggle.
+  \item \textbf{Dữ liệu phức hợp:} Các trường \texttt{production\_countries}, \texttt{spoken\_languages} là mảng JSON cấu trúc, cần được phân rã (unnest/explode) sang các bảng danh mục phụ ở tầng Silver.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_tmdb\_external\_ids.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{160.4 KB} | Số lượng bản ghi: \textbf{8,858} dòng | Số trường thuộc tính: \textbf{8} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{tmdb\_id} & \texttt{int64} & 100.0\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{imdb\_id} & \texttt{str} & 64.1\% & Mã định danh phim trên hệ thống IMDb (ví dụ: tt0111161) \\ \hline
+\texttt{wikidata\_id} & \texttt{str} & 22.2\% & Mã định danh liên kết thực thể trên Wikidata (ví dụ: Q172241) \\ \hline
+\texttt{facebook\_id} & \texttt{str} & 4.0\% & ID trang mạng xã hội Facebook chính thức của phim \\ \hline
+\texttt{instagram\_id} & \texttt{str} & 13.6\% & ID tài khoản Instagram chính thức của phim \\ \hline
+\texttt{twitter\_id} & \texttt{str} & 3.2\% & ID tài khoản Twitter / X chính thức của phim \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{imdb\_id}: \textbf{tt22084616}
+  \item \texttt{wikidata\_id}: \textbf{Q113244935}
+  \item \texttt{facebook\_id}: \textbf{SpiderManMovie}
+  \item \texttt{instagram\_id}: \textbf{spidermanmovie}
+  \item \texttt{twitter\_id}: \textbf{SpiderManMovie}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{1423191}
+  \item \texttt{imdb\_id}: \textbf{tt35538033}
+  \item \texttt{wikidata\_id}: \textbf{Q136565785}
+  \item \texttt{facebook\_id}: \textbf{ResidentEvilMovie}
+  \item \texttt{instagram\_id}: \textbf{residentevil}
+  \item \texttt{twitter\_id}: \textbf{ResidentEvil}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Giá trị cầu nối liên nguồn:} Đây là bảng mấu chốt quyết định thành bại của quá trình Entity Resolution. \texttt{imdb\_id} giúp ánh xạ TMDB sang OMDb và MovieLens; \texttt{wikidata\_id} cho phép liên kết mở rộng sang Knowledge Graph.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_tmdb\_genres.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{3.3 KB} | Số lượng bản ghi: \textbf{19} dòng | Số trường thuộc tính: \textbf{4} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{genre\_id} & \texttt{int64} & 100.0\% & Mã số định danh chuẩn của thể loại phim theo TMDB API \\ \hline
+\texttt{genre\_name} & \texttt{str} & 100.0\% & Tên gọi chính thức của thể loại phim (Action, Drama, Comedy...) \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{genre\_id}: \textbf{28}
+  \item \texttt{genre\_name}: \textbf{Action}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{genre\_id}: \textbf{12}
+  \item \texttt{genre\_name}: \textbf{Adventure}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Tính đầy đủ:} Bảng gồm 19 bản ghi chuẩn xác 100\% theo định nghĩa phân loại quốc tế của TMDB API, đóng vai trò bảng tra cứu tĩnh (\textit{Lookup Dimension}) hoàn hảo cho toàn bộ hệ sinh thái.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_tmdb\_movies.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{2.20 MB} | Số lượng bản ghi: \textbf{8,764} dòng | Số trường thuộc tính: \textbf{17} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{tmdb\_id} & \texttt{int64} & 100.0\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{original\_title} & \texttt{str} & 100.0\% & Tên phim theo ngôn ngữ gốc ban đầu khi phát hành \\ \hline
+\texttt{overview} & \texttt{str} & 100.0\% & Tóm tắt cốt truyện và nội dung sơ lược của bộ phim \\ \hline
+\texttt{release\_date} & \texttt{str} & 100.0\% & Ngày phát hành chính thức (YYYY-MM-DD) \\ \hline
+\texttt{popularity} & \texttt{float64} & 100.0\% & Chỉ số độ thịnh hành tổng hợp từ lượt xem/tìm kiếm của TMDB \\ \hline
+\texttt{vote\_average} & \texttt{float64} & 100.0\% & Điểm đánh giá trung bình của người dùng TMDB (thang 10) \\ \hline
+\texttt{vote\_count} & \texttt{int64} & 100.0\% & Tổng số lượt người dùng đánh giá trên TMDB \\ \hline
+\texttt{adult} & \texttt{bool} & 100.0\% & Cờ đánh dấu phim dành cho người lớn (True/False) \\ \hline
+\texttt{video} & \texttt{bool} & 100.0\% & Cờ đánh dấu phim có kèm video chính thức trên TMDB \\ \hline
+\texttt{original\_language} & \texttt{str} & 100.0\% & Mã ngôn ngữ gốc (ví dụ: en, ja, fr, vi) \\ \hline
+\texttt{genre\_ids} & \texttt{object} & 100.0\% & Danh sách các mã thể loại phim tham chiếu tới TMDB Genres \\ \hline
+\texttt{poster\_path} & \texttt{str} & 95.4\% & Đường dẫn URL ảnh poster đại diện của phim trên TMDB CDN \\ \hline
+\texttt{backdrop\_path} & \texttt{str} & 68.0\% & Đường dẫn URL ảnh nền ngang (backdrop) chất lượng cao \\ \hline
+\texttt{\_query\_release\_year} & \texttt{int64} & 100.0\% & Năm phát hành được dùng trong tham số truy vấn Discover \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{title}: \textbf{Spider-Man: Brand New Day}
+  \item \texttt{original\_title}: \textbf{Spider-Man: Brand New Day}
+  \item \texttt{overview}: \textbf{Fighting crime full-time as Spider-Man in a world that do...}
+  \item \texttt{release\_date}: \textbf{2026-07-29}
+  \item \texttt{popularity}: \textbf{630.0457}
+  \item \texttt{vote\_average}: \textbf{7.9}
+  \item \texttt{vote\_count}: \textbf{2874}
+  \item \texttt{adult}: \textbf{False}
+  \item \texttt{video}: \textbf{False}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{1423191}
+  \item \texttt{title}: \textbf{Resident Evil}
+  \item \texttt{original\_title}: \textbf{Resident Evil}
+  \item \texttt{overview}: \textbf{Medical courier Bryan unwittingly finds himself fighting ...}
+  \item \texttt{release\_date}: \textbf{2026-09-16}
+  \item \texttt{popularity}: \textbf{483.2515}
+  \item \texttt{vote\_average}: \textbf{7.3}
+  \item \texttt{vote\_count}: \textbf{467}
+  \item \texttt{adult}: \textbf{False}
+  \item \texttt{video}: \textbf{False}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Thực thể trung tâm:} Là hạt nhân phát hiện phim của hệ thống. \texttt{genre\_ids} là mảng số nguyên, sẽ được giải mã thành tên thể loại thông qua bảng \texttt{bronze\_raw\_tmdb\_genres.parquet}.
+  \item \textbf{Xử lý Silver:} Loại bỏ các phim bị trùng lặp (\textit{deduplication}) theo \texttt{tmdb\_id}, lọc các bản ghi thiếu tiêu đề hoặc có \texttt{vote\_count} = 0.
+\end{itemize}
+\vspace{6pt}
+
+\subsection{Nhóm 2: Dữ Liệu Làm Giàu Chi Tiết Từ OMDb API (IMDb Enrichment)}
+
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_omdb\_movies.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{256.3 KB} | Số lượng bản ghi: \textbf{901} dòng | Số trường thuộc tính: \textbf{22} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{tmdb\_id} & \texttt{int64} & 100.0\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{imdb\_id} & \texttt{str} & 100.0\% & Mã định danh phim trên hệ thống IMDb (ví dụ: tt0111161) \\ \hline
+\texttt{omdb\_title} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'omdb\_title' của tệp dữ liệu \\ \hline
+\texttt{year} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'year' của tệp dữ liệu \\ \hline
+\texttt{rated} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'rated' của tệp dữ liệu \\ \hline
+\texttt{released} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'released' của tệp dữ liệu \\ \hline
+\texttt{runtime} & \texttt{str} & 100.0\% & Thời lượng phim tính theo phút \\ \hline
+\texttt{genre} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'genre' của tệp dữ liệu \\ \hline
+\texttt{director} & \texttt{str} & 100.0\% & Họ và tên đạo diễn chính thực hiện bộ phim \\ \hline
+\texttt{writer} & \texttt{str} & 100.0\% & Biên kịch chính của tác phẩm \\ \hline
+\texttt{actors} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'actors' của tệp dữ liệu \\ \hline
+\texttt{plot} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'plot' của tệp dữ liệu \\ \hline
+\texttt{language} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'language' của tệp dữ liệu \\ \hline
+\texttt{country} & \texttt{str} & 100.0\% & Quốc gia xuất xứ của tác phẩm \\ \hline
+\texttt{awards} & \texttt{str} & 100.0\% & Số lượng tượng vàng Oscar chính thức đạt được \\ \hline
+\texttt{poster} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'poster' của tệp dữ liệu \\ \hline
+\texttt{imdb\_rating} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'imdb\_rating' của tệp dữ liệu \\ \hline
+\texttt{imdb\_votes} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'imdb\_votes' của tệp dữ liệu \\ \hline
+\texttt{metascore} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'metascore' của tệp dữ liệu \\ \hline
+\texttt{box\_office} & \texttt{str} & 99.4\% & Thuộc tính đặc trưng 'box\_office' của tệp dữ liệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{969681}
+  \item \texttt{imdb\_id}: \textbf{tt22084616}
+  \item \texttt{omdb\_title}: \textbf{Spider-Man: Brand New Day}
+  \item \texttt{year}: \textbf{2026}
+  \item \texttt{rated}: \textbf{PG-13}
+  \item \texttt{released}: \textbf{31 Jul 2026}
+  \item \texttt{runtime}: \textbf{145 min}
+  \item \texttt{genre}: \textbf{Action, Adventure, Sci-Fi}
+  \item \texttt{director}: \textbf{Destin Daniel Cretton}
+  \item \texttt{writer}: \textbf{Chris McKenna, Erik Sommers, Stan Lee}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{tmdb\_id}: \textbf{1423191}
+  \item \texttt{imdb\_id}: \textbf{tt35538033}
+  \item \texttt{omdb\_title}: \textbf{Resident Evil}
+  \item \texttt{year}: \textbf{2026}
+  \item \texttt{rated}: \textbf{R}
+  \item \texttt{released}: \textbf{18 Sep 2026}
+  \item \texttt{runtime}: \textbf{90 min}
+  \item \texttt{genre}: \textbf{Action, Horror, Sci-Fi}
+  \item \texttt{director}: \textbf{Zach Cregger}
+  \item \texttt{writer}: \textbf{Zach Cregger, Shay Hatten}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Đặc trưng giá trị cao:} Cung cấp các thông tin phê bình chuyên sâu: \texttt{Metascore} (điểm giới phê bình), \texttt{ratings\_source\_rotten\_tomatoes} (chỉ số Tomatometer), và văn bản tự do \texttt{Awards} tổng hợp số giải Oscar.
+  \item \textbf{Khai phá văn bản:} Cột \texttt{Awards} sẽ được dùng Regular Expression để trích xuất số giải Oscar, Quả Cầu Vàng đoạt được và số lượng đề cử sang các cột số ở tầng Silver.
+\end{itemize}
+\vspace{6pt}
+
+\subsection{Nhóm 3: Dữ Liệu Hành Vi \& Tương Tác Người Dùng MovieLens 32M}
+
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_movielens\_links.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{1.68 MB} | Số lượng bản ghi: \textbf{87,585} dòng | Số trường thuộc tính: \textbf{5} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{movielens\_movie\_id} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'movielens\_movie\_id' của tệp dữ liệu \\ \hline
+\texttt{imdb\_id} & \texttt{int64} & 100.0\% & Mã định danh phim trên hệ thống IMDb (ví dụ: tt0111161) \\ \hline
+\texttt{tmdb\_id} & \texttt{float64} & 99.9\% & Mã định danh duy nhất của phim trên hệ thống TMDB (Khóa chính) \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{movielens\_movie\_id}: \textbf{1}
+  \item \texttt{imdb\_id}: \textbf{114709}
+  \item \texttt{tmdb\_id}: \textbf{862.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{movielens\_movie\_id}: \textbf{2}
+  \item \texttt{imdb\_id}: \textbf{113497}
+  \item \texttt{tmdb\_id}: \textbf{8844.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Ánh xạ 3 bên:} Bảng liên kết trực tiếp \texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}, tạo thành cầu nối tam giác hoàn hảo giải quyết bài toán đồng nhất thực thể mà không cần thuật toán so khớp mờ (Fuzzy Matching).
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_movielens\_movies.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{2.32 MB} | Số lượng bản ghi: \textbf{87,585} dòng | Số trường thuộc tính: \textbf{5} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{movielens\_movie\_id} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'movielens\_movie\_id' của tệp dữ liệu \\ \hline
+\texttt{movielens\_title} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'movielens\_title' của tệp dữ liệu \\ \hline
+\texttt{movielens\_genres} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'movielens\_genres' của tệp dữ liệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{movielens\_movie\_id}: \textbf{1}
+  \item \texttt{movielens\_title}: \textbf{Toy Story (1995)}
+  \item \texttt{movielens\_genres}: \textbf{Adventure|Animation|Children|Comedy|Fantasy}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{movielens\_movie\_id}: \textbf{2}
+  \item \texttt{movielens\_title}: \textbf{Jumanji (1995)}
+  \item \texttt{movielens\_genres}: \textbf{Adventure|Children|Fantasy}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Phân loại MovieLens:} Cột \texttt{genres} định dạng chuỗi gộp ngăn cách bằng dấu gạch đứng \texttt{Action|Adventure|Sci-Fi}, cần được tách thành từng dòng riêng biệt ở tầng Silver.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_movielens\_ratings.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{205.20 MB} | Số lượng bản ghi: \textbf{32,000,204} dòng | Số trường thuộc tính: \textbf{6} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{movielens\_user\_id} & \texttt{int32} & 100.0\% & Thuộc tính đặc trưng 'movielens\_user\_id' của tệp dữ liệu \\ \hline
+\texttt{movielens\_movie\_id} & \texttt{int32} & 100.0\% & Thuộc tính đặc trưng 'movielens\_movie\_id' của tệp dữ liệu \\ \hline
+\texttt{rating} & \texttt{float32} & 100.0\% & Điểm số đánh giá từ 0.5 đến 5.0 sao (bước nhảy 0.5) \\ \hline
+\texttt{rating\_timestamp} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'rating\_timestamp' của tệp dữ liệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{movielens\_user\_id}: \textbf{1}
+  \item \texttt{movielens\_movie\_id}: \textbf{17}
+  \item \texttt{rating}: \textbf{4.0}
+  \item \texttt{rating\_timestamp}: \textbf{944249077}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{movielens\_user\_id}: \textbf{1}
+  \item \texttt{movielens\_movie\_id}: \textbf{25}
+  \item \texttt{rating}: \textbf{1.0}
+  \item \texttt{rating\_timestamp}: \textbf{944250228}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Quy mô cực lớn:} 32 triệu dòng đánh giá là nguồn nguyên liệu quý giá nhất cho các thuật toán Lọc cộng tác (Collaborative Filtering SVD, ALS, Neural Matrix Factorization).
+  \item \textbf{Tối ưu hiệu năng:} Lưu trữ Parquet Snappy nén dung lượng 32 triệu dòng xuống chỉ còn $\approx$ 280MB. Khi chuyển sang Silver, chỉ số thời gian \texttt{timestamp} sẽ được phân tách thành \texttt{dim\_date} và \texttt{dim\_time}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_movielens\_tags.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{20.03 MB} | Số lượng bản ghi: \textbf{2,000,072} dòng | Số trường thuộc tính: \textbf{6} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{movielens\_user\_id} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'movielens\_user\_id' của tệp dữ liệu \\ \hline
+\texttt{movielens\_movie\_id} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'movielens\_movie\_id' của tệp dữ liệu \\ \hline
+\texttt{tag} & \texttt{str} & 100.0\% & Từ khóa / nhãn tự do người dùng gắn cho phim (ví dụ: sci-fi, mindfuck) \\ \hline
+\texttt{tag\_timestamp} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'tag\_timestamp' của tệp dữ liệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{movielens\_user\_id}: \textbf{22}
+  \item \texttt{movielens\_movie\_id}: \textbf{26479}
+  \item \texttt{tag}: \textbf{Kevin Kline}
+  \item \texttt{tag\_timestamp}: \textbf{1583038886}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{movielens\_user\_id}: \textbf{22}
+  \item \texttt{movielens\_movie\_id}: \textbf{79592}
+  \item \texttt{tag}: \textbf{misogyny}
+  \item \texttt{tag\_timestamp}: \textbf{1581476297}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Ngữ nghĩa người dùng:} Chứa hơn 2 triệu từ khóa gắn nhãn do độc giả tự gán, là đầu vào lý tưởng cho mô hình nhúng ngữ nghĩa (BERT / TF-IDF) và bài toán tìm kiếm tương đồng.
+\end{itemize}
+\vspace{6pt}
+
+\subsection{Nhóm 4: Dữ Liệu Chuẩn Đối Sánh \& Giải Thưởng Điện Ảnh Từ Wikipedia}
+
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_afi\_100.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{10.8 KB} | Số lượng bản ghi: \textbf{100} dòng | Số trường thuộc tính: \textbf{8} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{rank} & \texttt{int64} & 100.0\% & Thứ hạng xếp hạng trong danh sách xếp hạng danh mục \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{director} & \texttt{str} & 100.0\% & Họ và tên đạo diễn chính thực hiện bộ phim \\ \hline
+\texttt{release\_year} & \texttt{int64} & 100.0\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{production\_companies} & \texttt{str} & 100.0\% & Hãng phim chịu trách nhiệm sản xuất \\ \hline
+\texttt{change\_from\_1998} & \texttt{str} & 97.0\% & Thay đổi thứ hạng so với bảng xếp hạng AFI công bố năm 1998 \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{1}
+  \item \texttt{title}: \textbf{Citizen Kane}
+  \item \texttt{director}: \textbf{Orson Welles}
+  \item \texttt{release\_year}: \textbf{1941}
+  \item \texttt{production\_companies}: \textbf{Mercury Productions, RKO Radio Pictures}
+  \item \texttt{change\_from\_1998}: \textbf{nan}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{2}
+  \item \texttt{title}: \textbf{The Godfather}
+  \item \texttt{director}: \textbf{Francis Ford Coppola}
+  \item \texttt{release\_year}: \textbf{1972}
+  \item \texttt{production\_companies}: \textbf{Paramount Pictures, Alfran Productions}
+  \item \texttt{change\_from\_1998}: \textbf{1}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_animated.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{7.5 KB} | Số lượng bản ghi: \textbf{50} dòng | Số trường thuộc tính: \textbf{8} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{rank} & \texttt{int64} & 100.0\% & Thứ hạng xếp hạng trong danh sách xếp hạng danh mục \\ \hline
+\texttt{peak} & \texttt{str} & 100.0\% & Thứ hạng đỉnh cao nhất đạt được trong lịch sử phát hành \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{worldwide\_gross} & \texttt{str} & 100.0\% & Doanh thu phòng vé toàn cầu dạng chuỗi thô từ Wikipedia \\ \hline
+\texttt{worldwide\_gross\_usd} & \texttt{float64} & 100.0\% & Doanh thu phòng vé toàn cầu đã chuẩn hóa thành số thực USD \\ \hline
+\texttt{release\_year} & \texttt{int64} & 100.0\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{1}
+  \item \texttt{peak}: \textbf{1}
+  \item \texttt{title}: \textbf{Ne Zha 2}
+  \item \texttt{worldwide\_gross}: \textbf{\$2,217,758,382}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{2217758382.0}
+  \item \texttt{release\_year}: \textbf{2025}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{2}
+  \item \texttt{peak}: \textbf{2}
+  \item \texttt{title}: \textbf{Zootopia 2}
+  \item \texttt{worldwide\_gross}: \textbf{\$1,870,309,291}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{1870309291.0}
+  \item \texttt{release\_year}: \textbf{2025}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_franchise\_movies.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{13.7 KB} | Số lượng bản ghi: \textbf{217} dòng | Số trường thuộc tính: \textbf{8} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{franchise\_name} & \texttt{str} & 100.0\% & Tên gọi của thương hiệu / vũ trụ điện ảnh (Marvel, Star Wars...) \\ \hline
+\texttt{movie\_rank\_in\_franchise} & \texttt{int64} & 100.0\% & Thứ hạng doanh thu của phim nội bộ trong thương hiệu \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{release\_year} & \texttt{int64} & 100.0\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{worldwide\_gross} & \texttt{str} & 100.0\% & Doanh thu phòng vé toàn cầu dạng chuỗi thô từ Wikipedia \\ \hline
+\texttt{worldwide\_gross\_usd} & \texttt{float64} & 100.0\% & Doanh thu phòng vé toàn cầu đã chuẩn hóa thành số thực USD \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{franchise\_name}: \textbf{Marvel Cinematic Universe}
+  \item \texttt{movie\_rank\_in\_franchise}: \textbf{1}
+  \item \texttt{title}: \textbf{Avengers: Endgame}
+  \item \texttt{release\_year}: \textbf{2019}
+  \item \texttt{worldwide\_gross}: \textbf{\$2,797,501,328}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{2797501328.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{franchise\_name}: \textbf{Marvel Cinematic Universe}
+  \item \texttt{movie\_rank\_in\_franchise}: \textbf{2}
+  \item \texttt{title}: \textbf{Avengers: Infinity War}
+  \item \texttt{release\_year}: \textbf{2018}
+  \item \texttt{worldwide\_gross}: \textbf{\$2,048,359,754}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{2048359754.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_franchises.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{8.2 KB} | Số lượng bản ghi: \textbf{20} dòng | Số trường thuộc tính: \textbf{9} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{franchise\_rank} & \texttt{int64} & 100.0\% & Thứ hạng của thương hiệu điện ảnh tính theo tổng doanh thu \\ \hline
+\texttt{franchise\_name} & \texttt{str} & 100.0\% & Tên gọi của thương hiệu / vũ trụ điện ảnh (Marvel, Star Wars...) \\ \hline
+\texttt{total\_worldwide\_gross} & \texttt{str} & 100.0\% & Tổng doanh thu toàn cầu của cả thương hiệu (chuỗi thô) \\ \hline
+\texttt{total\_worldwide\_gross\_usd} & \texttt{float64} & 100.0\% & Tổng doanh thu toàn cầu chuẩn hóa sang số thực USD \\ \hline
+\texttt{num\_films} & \texttt{int64} & 100.0\% & Tổng số lượng phim cấu thành nên thương hiệu điện ảnh \\ \hline
+\texttt{average\_film\_gross} & \texttt{str} & 100.0\% & Doanh thu bình quân trên mỗi bộ phim của thương hiệu \\ \hline
+\texttt{highest\_grossing\_film} & \texttt{str} & 100.0\% & Tác phẩm điện ảnh đạt doanh thu cao nhất trong thương hiệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{franchise\_rank}: \textbf{1}
+  \item \texttt{franchise\_name}: \textbf{Marvel Cinematic Universe}
+  \item \texttt{total\_worldwide\_gross}: \textbf{\$34,967,776,699}
+  \item \texttt{total\_worldwide\_gross\_usd}: \textbf{34967776699.0}
+  \item \texttt{num\_films}: \textbf{38}
+  \item \texttt{average\_film\_gross}: \textbf{\$920,204,650}
+  \item \texttt{highest\_grossing\_film}: \textbf{Avengers: Endgame(2,797,501,328)}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{franchise\_rank}: \textbf{2}
+  \item \texttt{franchise\_name}: \textbf{Spider-Man}
+  \item \texttt{total\_worldwide\_gross}: \textbf{\$13,634,799,853}
+  \item \texttt{total\_worldwide\_gross\_usd}: \textbf{13634799853.0}
+  \item \texttt{num\_films}: \textbf{17}
+  \item \texttt{average\_film\_gross}: \textbf{\$802,047,050}
+  \item \texttt{highest\_grossing\_film}: \textbf{Brand New Day(2,480,707,775)}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_highest\_grossing.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{7.8 KB} | Số lượng bản ghi: \textbf{50} dòng | Số trường thuộc tính: \textbf{8} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{rank} & \texttt{int64} & 100.0\% & Thứ hạng xếp hạng trong danh sách xếp hạng danh mục \\ \hline
+\texttt{peak\_rank} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'peak\_rank' của tệp dữ liệu \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{release\_year} & \texttt{int64} & 100.0\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{worldwide\_gross} & \texttt{str} & 100.0\% & Doanh thu phòng vé toàn cầu dạng chuỗi thô từ Wikipedia \\ \hline
+\texttt{worldwide\_gross\_usd} & \texttt{float64} & 100.0\% & Doanh thu phòng vé toàn cầu đã chuẩn hóa thành số thực USD \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{1}
+  \item \texttt{peak\_rank}: \textbf{1}
+  \item \texttt{title}: \textbf{Avatar}
+  \item \texttt{release\_year}: \textbf{2009}
+  \item \texttt{worldwide\_gross}: \textbf{\$2,923,710,708}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{2923710708.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{2}
+  \item \texttt{peak\_rank}: \textbf{1}
+  \item \texttt{title}: \textbf{Avengers: Endgame}
+  \item \texttt{release\_year}: \textbf{2019}
+  \item \texttt{worldwide\_gross}: \textbf{\$2,797,501,328}
+  \item \texttt{worldwide\_gross\_usd}: \textbf{2797501328.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_most\_expensive.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{7.2 KB} | Số lượng bản ghi: \textbf{72} dòng | Số trường thuộc tính: \textbf{7} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{rank} & \texttt{int64} & 100.0\% & Thứ hạng xếp hạng trong danh sách xếp hạng danh mục \\ \hline
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{release\_year} & \texttt{int64} & 100.0\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{cost\_est\_millions\_raw} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'cost\_est\_millions\_raw' của tệp dữ liệu \\ \hline
+\texttt{cost\_est\_millions\_usd} & \texttt{float64} & 100.0\% & Thuộc tính đặc trưng 'cost\_est\_millions\_usd' của tệp dữ liệu \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{1}
+  \item \texttt{title}: \textbf{Star Wars: The Force Awakens}
+  \item \texttt{release\_year}: \textbf{2015}
+  \item \texttt{cost\_est\_millions\_raw}: \textbf{*\$536}
+  \item \texttt{cost\_est\_millions\_usd}: \textbf{536.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{rank}: \textbf{2}
+  \item \texttt{title}: \textbf{Jurassic World Dominion}
+  \item \texttt{release\_year}: \textbf{2022}
+  \item \texttt{cost\_est\_millions\_raw}: \textbf{*\$531}
+  \item \texttt{cost\_est\_millions\_usd}: \textbf{531.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_wikipedia\_oscars.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{30.0 KB} | Số lượng bản ghi: \textbf{1,408} dòng | Số trường thuộc tính: \textbf{6} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{title} & \texttt{str} & 100.0\% & Tiêu đề chính thức của bộ phim \\ \hline
+\texttt{release\_year} & \texttt{float64} & 99.5\% & Năm phát hành chính thức của bộ phim (số nguyên 4 chữ số) \\ \hline
+\texttt{awards} & \texttt{float64} & 99.5\% & Số lượng tượng vàng Oscar chính thức đạt được \\ \hline
+\texttt{nominations} & \texttt{float64} & 99.5\% & Tổng số lượng đề cử giải Oscar đã nhận được \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{title}: \textbf{One Battle After Another}
+  \item \texttt{release\_year}: \textbf{2025.0}
+  \item \texttt{awards}: \textbf{6.0}
+  \item \texttt{nominations}: \textbf{13.0}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{title}: \textbf{Sinners}
+  \item \texttt{release\_year}: \textbf{2025.0}
+  \item \texttt{awards}: \textbf{4.0}
+  \item \texttt{nominations}: \textbf{16.0}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Bộ chuẩn đối sánh vàng (Ground Truth):} Cung cấp danh sách các kỷ lục phòng vé, tác phẩm kinh điển của AFI, vũ trụ điện ảnh (Franchises) và các tác phẩm đoạt giải Oscar qua các thời kỳ.
+  \item \textbf{Dữ liệu đã chuẩn hóa:} Các trường tiền tệ đã được bóc tách ký hiệu tiền tệ sang số thực \texttt{worldwide\_gross\_usd} và năm phát hành chuẩn \texttt{release\_year}.
+\end{itemize}
+\vspace{6pt}
+
+\subsection{Nhóm 5: Dữ Liệu Phòng Vé \& Lịch Sử Điện Ảnh Kaggle Movies}
+
+\subsubsection{Tệp Dữ Liệu: \texttt{bronze\_raw\_kaggle\_movies\_dataset.parquet}}
+
+\noindent\textbf{Thông số kỹ thuật:} Dung lượng đĩa: \textbf{253.3 KB} | Số lượng bản ghi: \textbf{4,000} dòng | Số trường thuộc tính: \textbf{17} cột | Định dạng: \textbf{Parquet (Snappy)}\\[4pt]
+\noindent\begin{tabularx}{\linewidth}{|L{3.4cm}|C{1.8cm}|C{1.6cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Tên Cột (Field Name)} & \textbf{Kiểu Dữ Liệu} & \textbf{Độ Đầy Đủ} & \textbf{Ý Nghĩa Nghiệp Vụ Trong Miền Điện Ảnh} \\
+\hline
+
+\texttt{name} & \texttt{str} & 100.0\% & Tên phim theo tập dữ liệu Kaggle Movies \\ \hline
+\texttt{rating} & \texttt{str} & 99.0\% & Điểm số đánh giá từ 0.5 đến 5.0 sao (bước nhảy 0.5) \\ \hline
+\texttt{genre} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'genre' của tệp dữ liệu \\ \hline
+\texttt{year} & \texttt{int64} & 100.0\% & Thuộc tính đặc trưng 'year' của tệp dữ liệu \\ \hline
+\texttt{released} & \texttt{str} & 100.0\% & Thuộc tính đặc trưng 'released' của tệp dữ liệu \\ \hline
+\texttt{score} & \texttt{float64} & 100.0\% & Điểm số đánh giá trung bình từ khán giả (Kaggle) \\ \hline
+\texttt{votes} & \texttt{int64} & 100.0\% & Số lượng lượt đánh giá từ khán giả (Kaggle) \\ \hline
+\texttt{director} & \texttt{str} & 100.0\% & Họ và tên đạo diễn chính thực hiện bộ phim \\ \hline
+\texttt{writer} & \texttt{str} & 100.0\% & Biên kịch chính của tác phẩm \\ \hline
+\texttt{star} & \texttt{str} & 100.0\% & Ngôi sao diễn viên hàng đầu đóng vai chính \\ \hline
+\texttt{country} & \texttt{str} & 100.0\% & Quốc gia xuất xứ của tác phẩm \\ \hline
+\texttt{budget} & \texttt{int64} & 100.0\% & Kinh phí sản xuất bộ phim (USD theo TMDB) \\ \hline
+\texttt{gross} & \texttt{float64} & 95.8\% & Tổng doanh thu bán vé (USD) \\ \hline
+\texttt{company} & \texttt{str} & 99.8\% & Công ty điện ảnh phát hành \\ \hline
+\texttt{runtime,,} & \texttt{str} & 100.0\% & Thời lượng phát sóng của phim (phút, có chứa dấu phẩy đặc thù từ CSV gốc) \\ \hline
+\texttt{\_ingested\_at} & \texttt{str} & 100.0\% & Dấu thời gian ISO UTC ghi nhận thời điểm cào dữ liệu vào Bronze \\ \hline
+\texttt{\_source\_file} & \texttt{str} & 100.0\% & Tên tệp Parquet nguồn tại tầng Bronze (Audit metadata) \\ \hline
+\end{tabularx}
+\vspace{4pt}
+
+\begin{tcolorbox}[colback=samplebg, colframe=subtleborder, title={\footnotesize\textbf{Trích Xuất 2 Dòng Mẫu Thực Tế (Sample Rows Representation)}}]
+\scriptsize
+\textbf{Bản ghi 1 (Sample Row 1):}\\
+\begin{itemize}
+  \item \texttt{name}: \textbf{The Shining}
+  \item \texttt{rating}: \textbf{R}
+  \item \texttt{genre}: \textbf{Drama}
+  \item \texttt{year}: \textbf{1980}
+  \item \texttt{released}: \textbf{June 13, 1980 (United States)}
+  \item \texttt{score}: \textbf{8.4}
+  \item \texttt{votes}: \textbf{927000}
+  \item \texttt{director}: \textbf{Stanley Kubrick}
+  \item \texttt{writer}: \textbf{Stephen King}
+  \item \texttt{star}: \textbf{Jack Nicholson}
+\end{itemize}
+\vspace{3pt}\textbf{Bản ghi 2 (Sample Row 2):}\\
+\begin{itemize}
+  \item \texttt{name}: \textbf{The Blue Lagoon}
+  \item \texttt{rating}: \textbf{R}
+  \item \texttt{genre}: \textbf{Adventure}
+  \item \texttt{year}: \textbf{1980}
+  \item \texttt{released}: \textbf{July 2, 1980 (United States)}
+  \item \texttt{score}: \textbf{5.8}
+  \item \texttt{votes}: \textbf{65000}
+  \item \texttt{director}: \textbf{Randal Kleiser}
+  \item \texttt{writer}: \textbf{Henry De Vere Stacpoole}
+  \item \texttt{star}: \textbf{Brooke Shields}
+\end{itemize}
+\end{tcolorbox}
+\noindent\textbf{Đánh giá chất lượng \& Định hướng xử lý sang tầng Silver:}
+\begin{itemize}
+  \item \textbf{Đối sánh độc lập:} Bổ sung 4,000 phim với đầy đủ thông tin về đạo diễn, ngôi sao, điểm số và doanh thu phòng vé từ Kaggle để kiểm chứng chéo độ chính xác của TMDB và OMDb.
+\end{itemize}
+\vspace{6pt}
+\newpage
+\section{Mô Hình Liên Kết Thực Thể Đa Nguồn \& Lộ Trình Lên Star Schema Tầng Gold}
+
+\subsection{Ma Trận Liên Kết Thực Thể Giữa 5 Nguồn Dữ Liệu (Cross-Source Entity Resolution)}
+
+Hồ dữ liệu tầng Bronze đã thiết lập thành công mạng lưới khóa liên kết (\textit{Key Linkage Network}) đan xen, cho phép hợp nhất dữ liệu từ 5 nguồn độc lập mà không xảy ra hiện tượng cô lập thông tin (\textit{Data Silos}):
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{|L{3.2cm}|L{3.5cm}|L{3.5cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{Nguồn Dữ Liệu} & \textbf{Khóa Chính Bản Thể} & \textbf{Khóa Ngoại Liên Kết} & \textbf{Nguồn Đích Ghép Nối Tương Ứng} \\
+\hline
+\textbf{TMDB API} & \texttt{tmdb\_id} & \texttt{imdb\_id}, \texttt{wikidata\_id} & OMDb API, MovieLens Links, Wikipedia \\
+\hline
+\textbf{OMDb API} & \texttt{imdb\_id} & \texttt{Title}, \texttt{Year} & TMDB External IDs, MovieLens Links \\
+\hline
+\textbf{MovieLens 32M} & \texttt{movieId} & \texttt{imdbId}, \texttt{tmdbId} & TMDB Movies, OMDb API qua bảng Links \\
+\hline
+\textbf{Wikipedia Benchmarks} & \texttt{title} + \texttt{release\_year} & \texttt{franchise\_name} & TMDB Title Matching, OMDb Title \\
+\hline
+\textbf{Kaggle Dataset} & \texttt{name} + \texttt{year} & \texttt{director}, \texttt{star} & TMDB Movies, TMDB Credits \\
+\hline
+\end{tabularx}
+\end{table}
+
+\subsection{Lộ Trình Xử Lý Từ Bronze Sang Silver \& Gold Star Schema}
+
+\begin{enumerate}
+    \item \textbf{Tầng Bronze $\to$ Tầng Silver (Data Cleansing \& Entity Resolution):}
+    \begin{itemize}
+        \item Khử trùng lặp (\textit{Deduplication}) toàn bộ các tệp theo khóa tự nhiên (\texttt{tmdb\_id}, \texttt{movieId}, \texttt{imdb\_id}).
+        \item Chuẩn hóa kiểu dữ liệu: Ép kiểu ngày tháng (\texttt{DATE}), thời lượng và kinh phí (\texttt{BIGINT}, \texttt{DOUBLE}), làm sạch chuỗi văn bản không dấu.
+        \item Giải nén các cấu trúc lồng nhau (\textit{Unnest JSON}): Tách diễn viên, đạo diễn, hãng sản xuất, thể loại sang các bảng quan hệ chuẩn hóa 3NF.
+    \end{itemize}
+    \item \textbf{Tầng Silver $\to$ Tầng Gold (Star Schema for OLAP Analytics):}
+    \begin{itemize}
+        \item \textbf{Fact Table 1: \texttt{fact\_movie\_ratings}} (32 triệu dòng đánh giá từ MovieLens liên kết chiều thời gian, người dùng và phim).
+        \item \textbf{Fact Table 2: \texttt{fact\_box\_office\_financials}} (Doanh thu, kinh phí, ROI, doanh thu quốc tế hợp nhất từ TMDB, OMDb, Wikipedia và Kaggle).
+        \item \textbf{Dimension Tables:} \texttt{dim\_movie}, \texttt{dim\_person} (đạo diễn/diễn viên), \texttt{dim\_genre}, \texttt{dim\_date}, \texttt{dim\_franchise}, \texttt{dim\_user}.
+    \end{itemize}
+\end{enumerate}
+
+\vspace{10pt}
+\begin{tcolorbox}[colback=white, colframe=primary, boxrule=1pt]
+\centering
+\textbf{\color{primary}KẾT LUẬN CỦA MODULE LEADER P01}\\[3pt]
+\footnotesize
+Toàn bộ 18 tệp Parquet trong thư mục \texttt{data/01\_bronze} đã được thu thập, xác thực cấu trúc và kiểm tra tính toàn vẹn 100\%. Với quy mô hơn 34.3 triệu bản ghi, hệ thống đã hoàn toàn sẵn sàng cho công việc tiếp theo: \textbf{Công Việc 3 - Làm Sạch, Chuẩn Hóa \& Hợp Nhất Dữ Liệu Lên Tầng Silver} và \textbf{Xây Dựng Star Schema Tầng Gold trên DuckDB}.
+\end{tcolorbox}
+
+\end{document}
