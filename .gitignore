@@ -1,0 +1,43 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+*.zip
+
+# Pytest
+.pytest_cache/
+
+# Data and Lakehouse DB (Bo qua file parquet/duckdb nhung giu khung thu muc)
+data/*
+!data/**/
+!data/**/.gitkeep
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# OS
+.DS_Store
+Thumbs.db
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Backup directories
+_backup_old_ecommerce/
+_backup_modules/
