@@ -92,18 +92,18 @@
             \begin{tabularx}{\textwidth}{lX}
                 \textbf{Giảng viên hướng dẫn:} & TS. Nguyễn Văn Sơn \\
                 \textbf{Mã học phần:}          & IT4930 \\
-                \textbf{Kỳ học:}              & 2024.1 \\
+                \textbf{Kỳ học:}              & 2026.1 \\
                 \textbf{Nhóm thực hiện:}      & Nhóm 4 \\
                 \textbf{Danh sách sinh viên:} & Lưu Phúc Bảo - 202416131 \\
-                                              & Thành viên 2 \\
-                                              & Thành viên 3 \\
-                                              & Thành viên 4 \\
-                                              & Thành viên 5 \\
-                                              & Thành viên 6 \\
-                                              & Thành viên 7 \\
-                                              & Thành viên 8 \\
-                                              & Thành viên 9 \\
-                                              & Thành viên 10 \\
+                                              & Hồ Đoàn Bảo Châu - 202400032 \\
+                                              & Hoàng Ngọc Nam - 20235172 \\
+                                              & Lê Quang Phúc - 202416316 \\
+                                              & Nguyễn Đức Nguyên - 202416305 \\
+                                              & Nguyễn Hoàng Anh - 202416121 \\
+                                              & Nguyễn Quang Huy - 20230039 \\
+                                              & Nguyễn Tất Lê Huy - 20235109 \\
+                                              & Nguyễn Văn Phú Thái - 22035214 \\
+                                              & Phạm Đức Mạnh - 20235155 \\
             \end{tabularx}
         \end{flushleft}
         
@@ -503,44 +503,6 @@ Toàn bộ mã nguồn của phân hệ P01 được kiểm thử tự động b
     \item \texttt{test\_silver\_to\_gold.py}: Kiểm định toàn vẹn lược đồ Star Schema và xác nhận 100\% Zero Orphan Keys.
 \end{enumerate}
 Kết quả kiểm thử: \textbf{22/22 bài kiểm thử tự động đạt trạng thái PASSED trong 5.92 giây}.
-
-% ===========================================================================
-% CHUONG 3: DINH HUONG TRIEN KHAI 9 CHUYEN DE TIEP THEO
-% ===========================================================================
-\chapter{ĐỊNH HƯỚNG TRIỂN KHAI VÀ KHUNG TÍCH HỢP 9 PHÂN HỆ TIẾP THEO}
-
-\section{Khung giao diện kết nối dữ liệu cho các phân hệ P02 -- P10}
-Nhờ kiến trúc hồ dữ liệu DuckDB Lakehouse thống nhất do P01 thiết lập, 9 thành viên còn lại có thể phát triển độc lập các module của mình mà không lo sợ xung đột dữ liệu:
-
-\begin{table}[H]
-\centering
-\small
-\caption{Giao diện dữ liệu bàn giao cho các phân hệ P02 đến P10}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Mã} & \textbf{Chuyên đề kỹ thuật} & \textbf{Dữ liệu đầu vào từ P01} & \textbf{Sản phẩm bàn giao} \\
-\midrule
-\textbf{P02} & Data Quality \& Feature Store & \texttt{silver\_movie}, \texttt{silver\_ratings} & Hợp đồng Pandera, chỉ số *Star Power Index*. \\
-\textbf{P03} & Movie EDA \& Power-Law & \path{fact_box_office_financials} & Báo cáo thống kê phân phối lũy thừa và 4 insight. \\
-\textbf{P04} & Box Office GBDT ML & \path{fact_box_office_financials} & Mô hình LightGBM/CatBoost dự báo doanh thu. \\
-\textbf{P05} & Tag Semantics \& Oscars & \texttt{silver\_tags}, \texttt{silver\_wikipedia} & Cụm chủ đề BERTopic và nhãn cảm xúc tags. \\
-\textbf{P06} & Semantic Retrieval & \texttt{dim\_movie} (\texttt{overview}, \texttt{Plot}) & Vector Sentence-BERT 384 chiều và Top-50 ứng viên. \\
-\textbf{P07} & Collaborative SVD & \path{fact_movie_ratings} (32M dòng) & Mô hình phân rã ma trận ẩn SVD $k=64$ chiều. \\
-\textbf{P08} & FP-Growth \& Franchises & \path{fact_movie_ratings}, \texttt{dim\_franchise}& Cây FP-Tree và các luật kết hợp xem kèm $X \Rightarrow Y$. \\
-\textbf{P09} & Two-Stage Hybrid RecSys & Kết nối \path{movie_lakehouse.duckdb} & Pipeline gợi ý lai ghép 2 tầng kèm giải thích TreeSHAP. \\
-\textbf{P10} & Streamlit Web Dashboard & Kết nối \path{movie_lakehouse.duckdb} & Ứng dụng Web tương tác thời gian thực chạy offline. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Kế hoạch tích hợp và kiểm thử toàn hệ thống}
-Trong các tuần tiếp theo, các phân hệ sẽ lần lượt tích hợp lên tầng Gold của Lakehouse:
-\begin{itemize}
-    \item \textbf{Tuần 2--3:} Hoàn thiện kho đặc trưng cấp cao Feature Store (P02) và phân tích thống kê EDA (P03).
-    \item \textbf{Tuần 4--5:} Huấn luyện các mô hình Machine Learning chuyên sâu (P04, P05, P06, P07, P08).
-    \item \textbf{Tuần 6--7:} Tích hợp pipeline gợi ý lai ghép 2 tầng và giải thích TreeSHAP (P09); hoàn thiện giao diện Web Dashboard Streamlit (P10).
-    \item \textbf{Tuần 8:} Tổng duyệt toàn bộ hệ thống, đóng gói mã nguồn và hoàn thiện slide báo cáo kịch bản 3 hồi.
-\end{itemize}
 
 % ===========================================================================
 % KET LUAN
