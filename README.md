@@ -128,3 +128,79 @@ python -m pytest
 Nếu màn hình báo `22 passed` là hệ thống dữ liệu đã sẵn sàng 100% để code.
 
 *(Chi tiết về báo cáo lý thuyết, công thức toán và phân tích nghiệp vụ xem tại file `KeHoach_BTL_IT4930_Nhom.tex` và `docs/01_star_schema_spec.md`).*
+
+---
+
+## 7. P02 — Data Quality, Drift & Feature Store
+
+**Nguyễn Tất Lê Huy — MSSV 20235109.** Mã nguồn nằm trong
+`src/02_data_quality/`, branch `feature/p02-data-quality-feature-store`.
+Đã triển khai 18 Pandera contracts Silver, kiểm full SQL, feature mart,
+temporal audit, cohort drift và publication/consumer verification.
+
+### Chạy từ repository root trên Windows
+
+```powershell
+.\src\02_data_quality\setup\setup_env.ps1
+.\.venv\Scripts\python.exe src/02_data_quality/setup/prepare_data.py --verify-only
+.\.venv\Scripts\python.exe src/02_data_quality/setup/build_local_catalog.py
+.\.venv\Scripts\python.exe -m src.02_data_quality.run
+.\.venv\Scripts\python.exe src/02_data_quality/setup/run_checks.py
+```
+
+Runner in ra path của run mới. ID tự sinh UTC+random, không ghi đè run cũ.
+Mặc định DuckDB 2GB/2 threads; không nạp 32 triệu ratings sang pandas.
+Snapshot 47 file (~1,11GB) lấy từ [Drive được nhóm giao](https://drive.google.com/drive/folders/1MYuU2Fk7qcgWVQ2vM-QlYoai5266UZV-),
+không tạo lại dữ liệu. Source/output binary, venv và reports sinh ra không commit.
+DB nguồn có 28 views trỏ ổ D máy upstream; runner đọc Parquet đã verify qua
+memory catalog, giữ nguyên DB/Parquet gốc. Catalog setup cần tạo lại khi đổi checkout.
+
+### Thành viên sau dùng output làm input
+
+Dùng **cả thư mục run** có `COMPLETED.json` và `manifest.json`. Đổi `<run_id>`
+thành ID thực trên máy, đọc [hướng dẫn đầy đủ](docs/02_p02/03_handoff_contract.md).
+
+```powershell
+.\.venv\Scripts\python.exe -m src.02_data_quality.consumer --run-dir src/02_data_quality/artifacts/<run_id>
+```
+
+| Artifact trong run | Dùng thế nào |
+| --- | --- |
+| `features/feature_store.duckdb` | Mở `read_only=True`; bảng vật lý `gold_feature_mart` và `trusted_franchise_membership` |
+| `features/movie_features_snapshot.parquet` | Một dòng/movie_key, snapshot/version cùng catalog |
+| `features/trusted_franchise_membership.parquet` | P08 dùng movie_key + franchise_name đã kiểm title/year; không dùng Gold dense_rank làm identity |
+| `features/feature_catalog.json` | Công thức, lineage, unit, null/support, coverage và temporal class |
+| `features/temporal_audit.json` | **P04 allowlist rỗng, as-of NOT_AVAILABLE**; snapshot không được chứng nhận pre-release |
+| `quality/summary.json`, `report.html`, `quarantine.json` | P03/P10 đọc issues và phạm vi; quarantine là diagnostics giới hạn, không xóa source |
+| `drift/summary.json`, `report.html`, `evidently_report.html` | So sánh cohort hồi cứu; explicit metrics và Evidently preset report tách biệt |
+
+P03 dùng mô tả, P08 dùng trusted membership, P09 chỉ snapshot display/fallback,
+P10 dùng reports/catalog. Consumer smoke của P02 **chưa chứng minh tích hợp
+thực vào mã P03–P10**. `--require-p04` cố ý trả exit1 khi availability chưa xác minh.
+
+### Kết quả và giới hạn
+
+- Mart **96.187 unique movies**, **29 meaningful features** (31 implemented entries);
+  không đếm ID/title/coverage/support hoặc hai boolean flags vào ngưỡng ≥25.
+- Quality run nghiệm thu: **219 checks, 0 fatal, 36 WARN**. Không tuyên bố dữ liệu
+  100% sạch; 2.783 orphan credit rows, 4.726 unresolved rating events, missing
+  fields và mapping semantic được giữ trong diagnostics/coverage.
+- Ratings: **32.000.204 = 31.995.478 aggregated + 4.726 unresolved**.
+  Canonical finance: TMDB trước, Kaggle đúng title/year sau; 3.476 trusted Kaggle,
+  294 mapped rows bị loại khỏi aggregates, source không đổi.
+- Drift dùng Kaggle **1980–1989 / 1990–2001**, 1.423 / 2.053 phim, sáu biến đủ
+  sample, Evidently report đã sinh. Thiết kế trước/sau2020 **NOT_RUN** vì nguồn
+  không đủ coverage. Không chứng minh concept drift, streaming causality hay R².
+- Regression cuối: **106 passed, 1 deselected**, 10 dependency deprecation warnings.
+  Runner kiểm P01 bằng alternate catalog/memory config chỉ trong process.
+  Một test nạp 32M Bronze pandas được thay đúng NULL predicates bằng full SQL
+  trên 18 Bronze. Đây không phải kết quả default pytest của mục6.
+- Source SHA47 files giữ nguyên. Source LaTeX đã thêm hồ sơ/chương P02;
+  PDF mới chưa biên dịch/xác minh do compiler host lỗi môi trường.
+
+### Tài liệu dùng chung cho nhóm
+
+| Tài liệu | Mục đích |
+| --- | --- |
+| [Setup P02](docs/02_p02/00_setup.md) | Môi trường Windows, nguồn, lệnh chạy và xử lý lỗi |
+| [Hợp đồng bàn giao](docs/02_p02/03_handoff_contract.md) | Schema/path/version, đọc output và giới hạn từng consumer |

@@ -44,3 +44,6 @@ _backup_modules/
 
 # P02 generated local artifacts (datasets, inventory, logs, reports)
 src/02_data_quality/artifacts/
+
+# Personal learning notes and local recovery backups (never publish)
+/private_notes/
