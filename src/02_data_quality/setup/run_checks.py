@@ -1,0 +1,86 @@
+"""Run setup regressions and P01 baseline without writing the supplied database.
+
+P01's metadata test loads every Bronze column, including 32M ratings, into
+pandas. Deselect only that test and check its exact NULL predicates with SQL
+over all 18 Bronze files instead. This is disclosed in the evidence report.
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+import sys
+
+os.environ.setdefault("DO_NOT_TRACK", "1")
+
+import duckdb
+import pytest
+
+from build_local_catalog import DEFAULT_OUTPUT, catalog_spec, verify_catalog
+from prepare_data import ARTIFACT_DIR, DEFAULT_MANIFEST, REPO_ROOT, confined_path, load_manifest, sha256_file, utc_now, write_json
+
+
+class TestEvidence:
+    def __init__(self):
+        self.passed = 0
+        self.failed = 0
+        self.skipped = 0
+        self.errors = 0
+        self.deselected = 0
+
+    def pytest_runtest_logreport(self, report):
+        if report.when == "call":
+            self.passed += int(report.passed)
+            self.failed += int(report.failed)
+        self.skipped += int(report.skipped)
+        self.errors += int(report.failed and report.when != "call")
+
+    def pytest_collectreport(self, report):
+        self.errors += int(report.failed)
+
+    def pytest_deselected(self, items):
+        self.deselected += len(items)
+
+
+def main() -> int:
+    os.chdir(REPO_ROOT)
+    sys.path.insert(0, str(REPO_ROOT))
+    manifest = load_manifest(DEFAULT_MANIFEST)
+    before = {entry["path"]: sha256_file(confined_path(entry["path"])) for entry in manifest["files"]}
+    spec, _ = catalog_spec(DEFAULT_MANIFEST)
+    verify_catalog(DEFAULT_OUTPUT, spec)
+    metadata_checks = []
+    with duckdb.connect(":memory:") as connection:
+        connection.execute("SET memory_limit = '2GB'")
+        connection.execute("SET threads = 2")
+        for entry in manifest["files"]:
+            if not entry["path"].startswith("data/01_bronze/"):
+                continue
+            path = confined_path(entry["path"]).as_posix().replace("'", "''")
+            result = connection.execute(f"SELECT count(*), count(*) FILTER (WHERE _ingested_at IS NULL), count(*) FILTER (WHERE _source_file IS NULL) FROM read_parquet('{path}')").fetchone()
+            metadata_checks.append({"path": entry["path"], "rows": result[0], "ingested_at_nulls": result[1], "source_file_nulls": result[2], "passed": result[1] == 0 and result[2] == 0})
+    # Override only this Python process; do not edit P01 code or the source DB.
+    config = importlib.import_module("src.01_data_pipeline.config")
+    config.DUCKDB_PATH = DEFAULT_OUTPUT
+    connection_module = importlib.import_module("src.01_data_pipeline.connection")
+    connection_module.DUCKDB_PATH = ":memory:"
+    evidence = TestEvidence()
+    exit_code = int(pytest.main(["tests/test_01_pipeline", "tests/test_02_setup", "-q", "-k", "not test_metadata_columns_format"], plugins=[evidence]))
+    unchanged = all(sha256_file(confined_path(path)) == digest for path, digest in before.items())
+    passed = exit_code == 0 and all(item["passed"] for item in metadata_checks) and unchanged
+    report = {
+        "checked_at_utc": utc_now(), "pytest_exit_code": exit_code,
+        "pytest": vars(evidence), "baseline_catalog": DEFAULT_OUTPUT.relative_to(REPO_ROOT).as_posix(),
+        "connection_utility_database": ":memory:",
+        "deselection_reason": "P01 test_metadata_columns_format loads all 32M Bronze ratings into pandas; its metadata NULL checks are performed by full-file SQL instead.",
+        "bronze_metadata_sql": metadata_checks, "source_files_unchanged": unchanged,
+        "scope": "Setup regressions + P01 tests with alternate local catalog. Not the unmodified default pytest command; not business P02 acceptance.",
+        "passed": passed,
+    }
+    write_json(ARTIFACT_DIR / "test_results.json", report)
+    print(f"Setup checks passed={passed}; source files unchanged={unchanged}; SQL metadata files={len(metadata_checks)}")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
