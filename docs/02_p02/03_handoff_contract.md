@@ -1,11 +1,11 @@
 # P02 — Hợp đồng bàn giao đã triển khai
 
-**Interface 1.0.0 đã triển khai; consumer smoke được thực hiện trong P02.** Chưa xác nhận tích hợp vào mã P03/P04/P08/P09/P10. Lệnh chuẩn bị và chạy pipeline xem [setup](00_setup.md).
+**Interface 1.1.0, artifact contract 2; consumer smoke được thực hiện trong P02.** Consumer vẫn đọc legacy contract 1, nhưng legacy không có candidate API. Chưa xác nhận tích hợp vào mã P03/P04/P08/P09/P10. Lệnh chuẩn bị và chạy pipeline xem [setup](00_setup.md). [Bundle có sẵn và cách giải nén](../../deliveries/p02/p02-release-02/README.md).
 
 ## 1. API và phạm vi
 
 - `MovieDataQualityGovernance(connection, output_dir, sample_rows=2000).run()`: registry 18 Silver contracts, full SQL, JSON/HTML và quarantine diagnostics.
-- `CinematicFeatureStore(connection, output_dir, snapshot_id, feature_version="1.0.0").build()`: canonical features, catalog, temporal audit, Parquet và physical DB riêng.
+- `CinematicFeatureStore(connection, output_dir, snapshot_id, feature_version="1.1.0").build()`: canonical features, catalog, temporal audit, Parquet và physical DB riêng.
 - `MovieDriftMonitor(connection, output_dir, snapshot_id, min_samples=100).run()`: cần trusted Kaggle TEMP tables do feature builder chuẩn bị trong cùng connection.
 - CLI: `python -m src.02_data_quality.run`, rồi `python -m src.02_data_quality.consumer --run-dir <path>`.
 
@@ -22,6 +22,8 @@ Nguồn là Parquet đã verify theo ledger 47 files. DB gốc có 28 external v
 | `features/trusted_franchise_membership.parquet` | Unique pair `(movie_key, franchise_name)`, snapshot/version; đã kiểm title/year |
 | `features/feature_catalog.json` | Formula/source/grain/type/unit/NULL/support/coverage/temporal/version và support_outputs |
 | `features/temporal_audit.json` | Predictive/as-of NOT_AVAILABLE, approved P04 allowlist rỗng |
+| `features/p04_candidate_allowlist.json`, `p04_candidate_features.parquet` | 11 candidates + movie_key/snapshot/version; CANDIDATE_UNVERIFIED, điều kiện theo từng field; physical table cùng tên |
+| `drift/ratings/summary.json`, `report.html`, `reference_manifest.json`, `current_manifest.json` | Epoch UTC 2015–2019/2020–2023, full 10-bin KS D/PSI/Wasserstein, hash sample ≤10.000 mỗi cohort và nominal p |
 | `drift/reference_manifest.json`, `drift/current_manifest.json` | SQL/filter/movie keys/counts/snapshot; dùng đủ eligible rows, không sampling |
 | `drift/summary.json`, `drift/report.html` | KS/PSI/Wasserstein/BH, missingness, bins/config; actual cohorts và NOT_RUN2020 |
 
@@ -43,7 +45,7 @@ Canonical movie key là Gold movie_key/TMDB ID, không title hay DataFrame index
 | Consumer | Input đã xuất | Giới hạn |
 | --- | --- | --- |
 | P03 | Mart/catalog/quality/drift | Mô tả; kiểm source mix, NULL và coverage |
-| P04 | Temporal audit/refusal API | Snapshot chưa approved; budget/runtime candidates vẫn cần historical evidence; outcome/power/prestige không vào X pre-release |
+| P04 | Matrix 11 candidates, candidate policy và temporal audit | Opt-in retrospective; mọi field cần cutoff/history audit để dùng pre-release; outcome/power/prestige không trong candidate X |
 | P08 | Trusted mapping 70 pairs trên nguồn này | Dùng movie_key + franchise_name; không dùng original ambiguous ranks/IDs |
 | P09 | Snapshot display/fallback | Evaluation cần audit cutoff event/user/item riêng |
 | P10 | Reports/catalog/audit/mart | Giữ WARN/NOT_AVAILABLE, không biến thành “100% sạch” |
@@ -87,7 +89,31 @@ Module bắt đầu bằng số nên dùng importlib. Title không là join key.
 - Ratings: **32.000.204 = 31.995.478 aggregated + 4.726 unresolved**. Mâu thuẫn Gold/MovieLens identity bị chặn.
 - Finance: TMDB trước rồi Kaggle đúng title/year; **3.476 trusted**, 294 mapped rows không đạt policy. Không chứng minh mọi rejected mapping đều sai. Budget có trên 3.786 phim, revenue trên 3.714 phim.
 - P08 mapping gồm **70 pairs**; không dùng original franchise ranks làm identity.
-- Drift cùng nguồn Kaggle 1980–1989/1990–2001, **1.423/2.053 phim**, sáu metrics đủ sample và Evidently HTML đã sinh. Phép trước/sau 2020 NOT_RUN; không kết luận causal/concept drift.
+- Drift cùng nguồn Kaggle 1980–1989/1990–2001, **1.423/2.053 phim**, sáu metrics đủ sample và Evidently HTML đã sinh. Phép tài chính theo năm phát hành trước/sau 2020 vẫn NOT_RUN vì thiếu coverage; phép rating theo thời điểm đánh giá UTC đã bổ sung riêng. Không kết luận causal/concept drift.
 - P04/as-of **NOT_AVAILABLE** do thiếu historical observation evidence. Không có file as-of được chứng nhận hoặc tuyên bố cải thiện R².
 
 Đây là kết quả nguồn đã nghiệm thu, không cam kết mọi snapshot mới cho cùng số. Consumer đã kiểm integrity/portable DB nhưng chưa tích hợp vào mã P03–P10. Source báo cáo LaTeX có P02; PDF mới chưa compile/xác minh do host lỗi môi trường. Đọc JSON/manifest của run thực, không chỉ dựa tên folder.
+
+## 8. P04: nhận candidates mà không bỏ temporal audit
+
+11 tên cột: `budget_log1p`, `runtime_minutes`, `release_month_sin`, `release_month_cos`, `is_summer_release`, `genre_count`, `cast_count`, `director_count`, `lead_cast_count`, `competition_density_snapshot`, `budget_per_minute`.
+
+```python
+names = consumer.candidate_feature_names(run)  # explicit retrospective opt-in
+with duckdb.connect(str(run / "features/feature_store.duckdb"), read_only=True) as con:
+    candidates = con.execute("SELECT * FROM p04_candidate_features").df()
+X = candidates[names]
+keys = candidates[["movie_key", "source_snapshot_id", "feature_version"]]
+```
+
+CLI `consumer --run-dir <run> --p04-candidates` kiểm policy/schema/grain/metadata và đối chiếu toàn bộ giá trị candidate Parquet với DB/mart. Không có target trong matrix. Join target riêng bằng movie_key với nguồn và snapshot được audit; ghi rõ số phim có budget/runtime/credits, không dùng 96.187 như số mẫu train đủ dữ liệu. Chia tập thời gian trước khi fit imputer/encoder; giữ NULL. Archive năm-only không được suy ra tháng từ 01/01.
+
+Competition density là lịch hồi cứu, thiếu lịch công bố trước cutoff; budget/runtime/credits cũng thiếu lịch sử quan sát. Vì vậy **candidate không đồng nghĩa approved**: `predictive_feature_names` và `--require-p04` vẫn từ chối. Star/Director Power loại phim mục tiêu bằng leave-one-out nhưng có thể dùng doanh thu phim tương lai, chỉ dùng StudioSimulator như mô tả snapshot phi nhân quả với support/coverage; không tuyên bố tăng R² 8,5% nếu chưa đo trên holdout hợp lệ.
+
+## 9. Rating drift và bản bàn giao đã lược bỏ dữ liệu dòng
+
+Release-02: reference **8.267.082**, current **4.635.230** valid events; KS D full **0,00896569**, PSI **0,00211579**, Wasserstein **0,02230924 điểm**. Sample 10.000 mỗi cohort có nominal p **0,639893**, Evidently PASS, rating monitor PASS theo policy. Pipeline tổng thể WARN do financial/quality diagnostics. Regression cuối **127 passed, 1 deselected**, 27,29 giây; SHA47 nguồn không đổi. Bundle giải nén độc lập đã cho normal/candidate exit0 và certified prediction exit1.
+
+`rating_timestamp` epoch UTC là trục thời gian, không phải `release_year` hay `rating_date` nguồn. Reference `[2015-01-01,2020-01-01)`, current `[2020-01-01,2024-01-01)`. Bao gồm event chưa ánh xạ TMDB; đếm missing/invalid riêng. KS D, Wasserstein (đơn vị điểm rating, bước 0,5) và PSI dùng histogram đầy đủ 10 mức; PSI pseudocount 0,5 cho cả bin rỗng. SciPy KS p-value và Evidently dùng hash sample tối đa 10.000/cohort. User/phim lặp làm vi phạm độc lập; p chỉ nominal, không chứng minh Covid/streaming gây thay đổi. Dữ liệu dừng tháng 10/2023 nên current không đủ toàn năm.
+
+Bundle Git là derivative đã kiểm integrity, có run_id/manifest/COMPLETED mới và SHA liên kết original run. Feature/DB/report drift giữ nguyên; quality chỉ aggregate, không row examples; không pipeline logs, raw source hoặc ghi chú riêng. Source run gốc không bị sửa. Consumer kiểm hash/size/DB/Parquet trước dùng; checksum không thay thế xác thực nguồn cung cấp.

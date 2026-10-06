@@ -47,3 +47,6 @@ src/02_data_quality/artifacts/
 
 # Personal learning notes and local recovery backups (never publish)
 /private_notes/
+
+# Reviewed P02 team delivery only (raw runs remain ignored)
+!/deliveries/p02/p02-release-02/p02-release-02-team.zip

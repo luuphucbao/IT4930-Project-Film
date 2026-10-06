@@ -151,7 +151,7 @@ temporal audit, cohort drift và publication/consumer verification.
 Runner in ra path của run mới. ID tự sinh UTC+random, không ghi đè run cũ.
 Mặc định DuckDB 2GB/2 threads; không nạp 32 triệu ratings sang pandas.
 Snapshot 47 file (~1,11GB) lấy từ [Drive được nhóm giao](https://drive.google.com/drive/folders/1MYuU2Fk7qcgWVQ2vM-QlYoai5266UZV-),
-không tạo lại dữ liệu. Source/output binary, venv và reports sinh ra không commit.
+không tạo lại dữ liệu. Source, venv và raw runs không commit. Riêng [bundle P02 đã rà soát](deliveries/p02/p02-release-02/README.md) được bàn giao trên Git để dùng ngay, không cần chạy lại nguồn.
 DB nguồn có 28 views trỏ ổ D máy upstream; runner đọc Parquet đã verify qua
 memory catalog, giữ nguyên DB/Parquet gốc. Catalog setup cần tạo lại khi đổi checkout.
 
@@ -171,12 +171,14 @@ thành ID thực trên máy, đọc [hướng dẫn đầy đủ](docs/02_p02/03
 | `features/trusted_franchise_membership.parquet` | P08 dùng movie_key + franchise_name đã kiểm title/year; không dùng Gold dense_rank làm identity |
 | `features/feature_catalog.json` | Công thức, lineage, unit, null/support, coverage và temporal class |
 | `features/temporal_audit.json` | **P04 allowlist rỗng, as-of NOT_AVAILABLE**; snapshot không được chứng nhận pre-release |
+| `features/p04_candidate_allowlist.json`, `p04_candidate_features.parquet` | Matrix 11 candidates + policy; opt-in retrospective, chưa certified pre-release |
 | `quality/summary.json`, `report.html`, `quarantine.json` | P03/P10 đọc issues và phạm vi; quarantine là diagnostics giới hạn, không xóa source |
 | `drift/summary.json`, `report.html`, `evidently_report.html` | So sánh cohort hồi cứu; explicit metrics và Evidently preset report tách biệt |
+| `drift/ratings/` | Rating event UTC 2015–2019 vs 2020–2023; full histogram + sample/Evidently reports |
 
 P03 dùng mô tả, P08 dùng trusted membership, P09 chỉ snapshot display/fallback,
 P10 dùng reports/catalog. Consumer smoke của P02 **chưa chứng minh tích hợp
-thực vào mã P03–P10**. `--require-p04` cố ý trả exit1 khi availability chưa xác minh.
+thực vào mã P03–P10**. `--p04-candidates` mở riêng 11 candidates chưa xác minh thời điểm; `--require-p04` cố ý trả exit1 khi availability chưa xác minh. Star/Director Power chỉ mô tả StudioSimulator hồi cứu; không có kết quả tăng R² 8,5% đã đo.
 
 ### Kết quả và giới hạn
 
@@ -188,15 +190,15 @@ thực vào mã P03–P10**. `--require-p04` cố ý trả exit1 khi availabilit
 - Ratings: **32.000.204 = 31.995.478 aggregated + 4.726 unresolved**.
   Canonical finance: TMDB trước, Kaggle đúng title/year sau; 3.476 trusted Kaggle,
   294 mapped rows bị loại khỏi aggregates, source không đổi.
-- Drift dùng Kaggle **1980–1989 / 1990–2001**, 1.423 / 2.053 phim, sáu biến đủ
-  sample, Evidently report đã sinh. Thiết kế trước/sau2020 **NOT_RUN** vì nguồn
-  không đủ coverage. Không chứng minh concept drift, streaming causality hay R².
-- Regression cuối: **106 passed, 1 deselected**, 10 dependency deprecation warnings.
+- Drift tài chính Kaggle **1980–1989 / 1990–2001**, 1.423 / 2.053 phim. Tài chính theo năm phát hành trước/sau2020 vẫn **NOT_RUN** do thiếu coverage. Rating event UTC đã chạy **2015–2019 / 2020–2023**: **8.267.082 / 4.635.230 events**, full KS D **0,00896569**, PSI **0,00211579**, Wasserstein **0,02230924 điểm**. Sample 10.000/cohort có nominal p **0,639893**; Evidently PASS, rating monitor PASS. Không chứng minh concept drift, streaming causality hay R²; 2023 chỉ tới 13/10.
+- Regression trước release-02: **123 passed, 1 deselected**, 21,47 giây. Sau bổ sung phục hồi export: **127 passed, 1 deselected**, 27,29 giây.
   Runner kiểm P01 bằng alternate catalog/memory config chỉ trong process.
   Một test nạp 32M Bronze pandas được thay đúng NULL predicates bằng full SQL
   trên 18 Bronze. Đây không phải kết quả default pytest của mục6.
 - Source SHA47 files giữ nguyên. Source LaTeX đã thêm hồ sơ/chương P02;
   PDF mới chưa biên dịch/xác minh do compiler host lỗi môi trường.
+
+Không bắt buộc uv: setup tự fallback pip (hoặc `setup_env.ps1 -UsePip`). Trong venv có thể dùng `python -m pip install -r requirements-p02.in`; nghiệm thu tái lập Windows Python 3.12 dùng lock và `--require-hashes`. Chi tiết [setup](docs/02_p02/00_setup.md).
 
 ### Tài liệu dùng chung cho nhóm
 

@@ -1,0 +1,9 @@
+{
+  "archive": "p02-release-02-team.zip",
+  "sha256": "5cf6660a34956331794dda8192fb459734e622a916f71fac30ed594db4a49237",
+  "size_bytes": 8009306,
+  "delivery_run_id": "delivery-74fb086ac1ec4ce2ab47",
+  "manifest_sha256": "095c4ebedc4955d88a9e024f2c57b217b0ad60d0ae7c5ad1588a7cc22011226e",
+  "origin_run_id": "p02-release-02",
+  "origin_manifest_sha256": "411adf001e3723681a77a13964915508cccb1eae4c89def7aac4b9164742ca74"
+}
