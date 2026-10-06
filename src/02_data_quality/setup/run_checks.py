@@ -65,7 +65,11 @@ def main() -> int:
     connection_module = importlib.import_module("src.01_data_pipeline.connection")
     connection_module.DUCKDB_PATH = ":memory:"
     evidence = TestEvidence()
-    exit_code = int(pytest.main(["tests/test_01_pipeline", "tests/test_02_setup", "tests/test_02_quality", "tests/test_02_features", "tests/test_02_runtime", "tests/test_02_drift", "-q", "-k", "not test_metadata_columns_format"], plugins=[evidence]))
+    # The delivery boundary is part of P02's public artifact contract.
+    targets = ["tests/test_01_pipeline", "tests/test_02_setup", "tests/test_02_quality",
+               "tests/test_02_features", "tests/test_02_runtime", "tests/test_02_drift",
+               "tests/test_02_delivery"]
+    exit_code = int(pytest.main(targets + ["-q", "-k", "not test_metadata_columns_format"], plugins=[evidence]))
     unchanged = all(sha256_file(confined_path(path)) == digest for path, digest in before.items())
     passed = exit_code == 0 and all(item["passed"] for item in metadata_checks) and unchanged
     report = {
@@ -74,7 +78,7 @@ def main() -> int:
         "connection_utility_database": ":memory:",
         "deselection_reason": "P01 test_metadata_columns_format loads all 32M Bronze ratings into pandas; its metadata NULL checks are performed by full-file SQL instead.",
         "bronze_metadata_sql": metadata_checks, "source_files_unchanged": unchanged,
-        "scope": "P02 setup/quality/features/runtime/drift regressions + P01 tests with alternate local catalog. Not the unmodified default pytest command. Real-data P02 acceptance is recorded in a completed run manifest separately.",
+        "scope": "P02 setup/quality/features/runtime/drift/delivery regressions + P01 tests with alternate local catalog. Not the unmodified default pytest command. Real-data P02 acceptance is recorded in a completed run manifest separately.",
         "passed": passed,
     }
     write_json(ARTIFACT_DIR / "test_results.json", report)
