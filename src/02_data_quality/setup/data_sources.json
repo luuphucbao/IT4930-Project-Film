@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "source_folder_url": "https://drive.google.com/drive/folders/1MYuU2Fk7qcgWVQ2vM-QlYoai5266UZV-",
+  "inventory_client_date": "2026-10-06",
+  "checksum_note": "SHA256 will be computed locally after download; Drive does not provide an upstream checksum in this connector response.",
+  "files": [
+    {
+      "path": "data/01_bronze/bronze_raw_kaggle_movies_dataset.parquet",
+      "file_id": "1cLy0wpKqe0dKm4kECJjHeGhMcpjNzHty",
+      "size_bytes": 259349,
+      "modified_time": "2026-09-26T07:53:21.419Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_movielens_links.parquet",
+      "file_id": "13GDx_kOQz3ORekEcMv0BkpH4Gs7IOUc4",
+      "size_bytes": 1761656,
+      "modified_time": "2026-09-26T07:32:43.659Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_movielens_movies.parquet",
+      "file_id": "1S_kMBxmrbxwx0H7d1zDMVYNI0avudWfC",
+      "size_bytes": 2434476,
+      "modified_time": "2026-09-26T07:32:32.809Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_movielens_ratings.parquet",
+      "file_id": "1MhlqbTYVhpwHgo4Akb0eW7lxMLCujFfL",
+      "size_bytes": 215171877,
+      "modified_time": "2026-09-26T07:32:42.817Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_movielens_tags.parquet",
+      "file_id": "1hTcUrt8JhBMM3oz1QIr0CZhw4QGC9J63",
+      "size_bytes": 21005690,
+      "modified_time": "2026-09-26T07:32:43.606Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_omdb_movies.parquet",
+      "file_id": "1NgLBo3ksnuYBxiciMvUZIliVf9bp4aw7",
+      "size_bytes": 262472,
+      "modified_time": "2026-09-26T07:32:32.763Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_tmdb_credits.parquet",
+      "file_id": "19mIny3jWmFNioA1WLw8zkhaKvZbYarrj",
+      "size_bytes": 5367055,
+      "modified_time": "2026-09-26T07:32:32.746Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_tmdb_details.parquet",
+      "file_id": "12kEFgB5b43kWCec4aFaMvzygo1Nn8COI",
+      "size_bytes": 769609,
+      "modified_time": "2026-09-26T07:32:32.584Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_tmdb_external_ids.parquet",
+      "file_id": "1-PLvgdadsmooMeWOsSAfAW4ABjLA1627",
+      "size_bytes": 164251,
+      "modified_time": "2026-09-26T07:32:32.756Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_tmdb_genres.parquet",
+      "file_id": "1cs2C3MGUsONdLuBTJkHrCRnxrvlYkIet",
+      "size_bytes": 3407,
+      "modified_time": "2026-09-26T07:32:32.504Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_tmdb_movies.parquet",
+      "file_id": "13CF_G4gY2nZc1UfuJK7Yoawr3rg-5w9h",
+      "size_bytes": 2305112,
+      "modified_time": "2026-09-26T07:32:32.500Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_afi_100.parquet",
+      "file_id": "1nKyBIXxaTVMVASwY6_z-WZKII7hMF07h",
+      "size_bytes": 11031,
+      "modified_time": "2026-09-26T08:01:20.963Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_animated.parquet",
+      "file_id": "1yfVpgJCSqHB_7zLovG8NaYyWelyUqcBr",
+      "size_bytes": 7704,
+      "modified_time": "2026-09-26T08:01:20.976Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_franchise_movies.parquet",
+      "file_id": "1RNy2mDcrqEl73G8HR3st3MGps6lDobwC",
+      "size_bytes": 14011,
+      "modified_time": "2026-09-26T08:01:20.967Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_franchises.parquet",
+      "file_id": "1BKO2CJZ0gThWug5U3wLPSa3MazZp000n",
+      "size_bytes": 8369,
+      "modified_time": "2026-09-26T08:01:20.966Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_highest_grossing.parquet",
+      "file_id": "1xG1uxMf5kqXNVzwzBLeqkTlPRa0vAdL2",
+      "size_bytes": 8012,
+      "modified_time": "2026-09-26T08:01:20.956Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_most_expensive.parquet",
+      "file_id": "1IyJjMAmm2l583YOJojerz8m1JgivZn9B",
+      "size_bytes": 7410,
+      "modified_time": "2026-09-26T08:01:20.961Z"
+    },
+    {
+      "path": "data/01_bronze/bronze_raw_wikipedia_oscars.parquet",
+      "file_id": "1VnEQoT1USe94tzmlqhnMIi0Vbqlx8Ugg",
+      "size_bytes": 30742,
+      "modified_time": "2026-09-26T08:01:20.973Z"
+    },
+    {
+      "path": "data/02_silver/silver_entity_match.parquet",
+      "file_id": "1oLuciCUoOGIl2tm3vO11-UEuHndEMqPp",
+      "size_bytes": 4663759,
+      "modified_time": "2026-09-26T09:30:32.366Z"
+    },
+    {
+      "path": "data/02_silver/silver_entity_unresolved.parquet",
+      "file_id": "1diNvICSePidRZ0OPvwiw4oT6Dm9jKUeP",
+      "size_bytes": 19625,
+      "modified_time": "2026-09-26T09:30:32.369Z"
+    },
+    {
+      "path": "data/02_silver/silver_franchise_movie.parquet",
+      "file_id": "17AIXXYHrRQirAou5r1zsfeyGsf-gkW63",
+      "size_bytes": 7300,
+      "modified_time": "2026-09-26T09:30:32.891Z"
+    },
+    {
+      "path": "data/02_silver/silver_franchise.parquet",
+      "file_id": "14hO7pRFm7ryIUp7kcopWGjrrH3YsSIec",
+      "size_bytes": 2641,
+      "modified_time": "2026-09-26T09:30:32.877Z"
+    },
+    {
+      "path": "data/02_silver/silver_genre.parquet",
+      "file_id": "1US0IcOxslVZT2OefdEZ_sytYY-Yzvq1a",
+      "size_bytes": 635,
+      "modified_time": "2026-09-26T09:30:32.784Z"
+    },
+    {
+      "path": "data/02_silver/silver_kaggle_movie.parquet",
+      "file_id": "1ZmJ7z6IK53aIC210YZN40HaDXIBgStNX",
+      "size_bytes": 296650,
+      "modified_time": "2026-09-26T09:30:32.934Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_company.parquet",
+      "file_id": "1bQTF3HD631ufslVHabb_jFBnLPHyVrEV",
+      "size_bytes": 302117,
+      "modified_time": "2026-09-26T09:30:32.816Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_country.parquet",
+      "file_id": "1XDJwtgSMZIH04BC6JgqerJkI0BO3sJj4",
+      "size_bytes": 57263,
+      "modified_time": "2026-09-26T09:30:32.828Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_enrichment.parquet",
+      "file_id": "1_yzntuAd4jLzuBmhcQ9-eYZqn3v7R7EA",
+      "size_bytes": 193070,
+      "modified_time": "2026-09-26T09:30:32.866Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_genre.parquet",
+      "file_id": "1LSvHELIXYanSDycU6Mcnz2UzNdrpEUkT",
+      "size_bytes": 72726,
+      "modified_time": "2026-09-26T09:30:32.798Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_ids.parquet",
+      "file_id": "1DQlop_6yTxYi5b6LeFUxDpwNmuXseIJj",
+      "size_bytes": 136964,
+      "modified_time": "2026-09-26T09:30:32.488Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_language.parquet",
+      "file_id": "1y4wRD07mu5Bu23okbEmK-IAEZe87HUXn",
+      "size_bytes": 58068,
+      "modified_time": "2026-09-26T09:30:32.842Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie_person.parquet",
+      "file_id": "12kRPyMUqGo_fQV1nh_TiE2wshtgC5mfv",
+      "size_bytes": 3121565,
+      "modified_time": "2026-09-26T09:30:32.772Z"
+    },
+    {
+      "path": "data/02_silver/silver_movie.parquet",
+      "file_id": "1fUvo-GrPcMpuuWPo9mR6tViKRMpn7XUY",
+      "size_bytes": 2445710,
+      "modified_time": "2026-09-26T09:30:32.451Z"
+    },
+    {
+      "path": "data/02_silver/silver_person.parquet",
+      "file_id": "1sdKC9d0nxfuEYetvxqI6eRbFCee-_OFI",
+      "size_bytes": 3340132,
+      "modified_time": "2026-09-26T09:30:32.614Z"
+    },
+    {
+      "path": "data/02_silver/silver_ratings.parquet",
+      "file_id": "1AP5hm3YG_KOpgYqbSj9LFguRie9bPeXB",
+      "size_bytes": 328963395,
+      "modified_time": "2026-09-26T09:30:35.413Z"
+    },
+    {
+      "path": "data/02_silver/silver_tags.parquet",
+      "file_id": "1jDW7nCiWDV_SUfxCyfQAXMFHIV5rgo7A",
+      "size_bytes": 39919652,
+      "modified_time": "2026-09-26T09:30:33.939Z"
+    },
+    {
+      "path": "data/02_silver/silver_wikipedia_benchmarks.parquet",
+      "file_id": "1zxn2ANW0bzYAzp9H_cyAZ_Ii1-5ydXpb",
+      "size_bytes": 40800,
+      "modified_time": "2026-09-26T09:30:32.910Z"
+    },
+    {
+      "path": "data/03_gold/bridge_movie_genre.parquet",
+      "file_id": "1Drjf4LJAEj5ZA4xVdnBTeLEsGmf6UpiX",
+      "size_bytes": 51714,
+      "modified_time": "2026-09-26T09:31:33.000Z"
+    },
+    {
+      "path": "data/03_gold/bridge_movie_person.parquet",
+      "file_id": "1NXcsBy0Z5e7TKSLArZ1sIf9x5vDTfihb",
+      "size_bytes": 2295510,
+      "modified_time": "2026-09-26T09:31:33.087Z"
+    },
+    {
+      "path": "data/03_gold/dim_date.parquet",
+      "file_id": "1qPYFNCGFDNVW90tvAK7OpM69wMhnp9mR",
+      "size_bytes": 392873,
+      "modified_time": "2026-09-26T09:31:32.455Z"
+    },
+    {
+      "path": "data/03_gold/dim_franchise.parquet",
+      "file_id": "16VIQQSq2eIivQRU2-eJpGqP82XWiVqEx",
+      "size_bytes": 2916,
+      "modified_time": "2026-09-26T09:31:32.787Z"
+    },
+    {
+      "path": "data/03_gold/dim_genre.parquet",
+      "file_id": "1r35liCZilUdZZGeCOQSD1qx4sB6n4L-H",
+      "size_bytes": 641,
+      "modified_time": "2026-09-26T09:31:32.779Z"
+    },
+    {
+      "path": "data/03_gold/dim_movie.parquet",
+      "file_id": "1q7sO65yi8D9gU2rT4b4y-KT_m9yifVnH",
+      "size_bytes": 7068820,
+      "modified_time": "2026-09-26T09:31:32.664Z"
+    },
+    {
+      "path": "data/03_gold/dim_person.parquet",
+      "file_id": "1hu8MrZhSS8RJMHv01VkJDUJ8SH8-bfv5",
+      "size_bytes": 3266599,
+      "modified_time": "2026-09-26T09:31:32.767Z"
+    },
+    {
+      "path": "data/03_gold/dim_user.parquet",
+      "file_id": "1Zmhtn7q0HbAj3-WjT1lTCe9YY21YTqTH",
+      "size_bytes": 2513028,
+      "modified_time": "2026-09-26T09:31:32.941Z"
+    },
+    {
+      "path": "data/03_gold/fact_box_office_financials.parquet",
+      "file_id": "1V4EiPrY3gVmenA4B9X3LLJYOXYZ6HjAR",
+      "size_bytes": 294465,
+      "modified_time": "2026-09-26T09:31:32.988Z"
+    },
+    {
+      "path": "data/03_gold/fact_movie_ratings.parquet",
+      "file_id": "1NZd2vm1KYqgZZ97Hhs4KCAA84L-NOm_E",
+      "size_bytes": 457219884,
+      "modified_time": "2026-09-26T09:31:39.625Z"
+    },
+    {
+      "path": "data/movie_lakehouse.duckdb",
+      "file_id": "1YAgY5-W9O4SOdaHxEMq9cnU3LvHRiBJg",
+      "size_bytes": 274432,
+      "modified_time": "2026-09-26T09:31:39.714Z"
+    }
+  ]
+}

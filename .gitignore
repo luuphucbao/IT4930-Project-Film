@@ -41,3 +41,12 @@ Thumbs.db
 # Backup directories
 _backup_old_ecommerce/
 _backup_modules/
+
+# P02 generated local artifacts (datasets, inventory, logs, reports)
+src/02_data_quality/artifacts/
+
+# Personal learning notes and local recovery backups (never publish)
+/private_notes/
+
+# Reviewed P02 team delivery only (raw runs remain ignored)
+!/deliveries/p02/p02-release-02/p02-release-02-team.zip

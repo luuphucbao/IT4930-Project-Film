@@ -128,3 +128,120 @@ python -m pytest
 Nếu màn hình báo `22 passed` là hệ thống dữ liệu đã sẵn sàng 100% để code.
 
 *(Chi tiết về báo cáo lý thuyết, công thức toán và phân tích nghiệp vụ xem tại file `KeHoach_BTL_IT4930_Nhom.tex` và `docs/01_star_schema_spec.md`).*
+
+---
+
+## 7. P02 — Data Quality, Drift & Feature Store
+
+**Nguyễn Tất Lê Huy — MSSV 20235109.** Mã nguồn nằm trong
+`src/02_data_quality/`, branch `feature/p02-data-quality-feature-store`.
+Đã triển khai 18 Pandera contracts Silver, kiểm full SQL, feature mart,
+temporal audit, cohort drift và publication/consumer verification.
+
+### ⚡ Dành cho P03, P04, P08, P10: Lấy dữ liệu dùng ngay (Không cần chạy lại nguồn)
+
+Dữ liệu Feature Store và báo cáo chất lượng đã được đóng gói sẵn trong file ZIP (~8MB) ngay trên Git tại [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/).
+Chỉ cần mở PowerShell tại thư mục gốc dự án và chạy:
+
+```powershell
+# Giải nén gói dữ liệu bàn giao release-02
+Expand-Archive -LiteralPath 'deliveries/p02/p02-release-02/p02-release-02-team.zip' -DestinationPath 'src/02_data_quality/artifacts/team-release-02'
+```
+
+Sau khi giải nén, các thành viên tiếp theo có thể nạp dữ liệu trực tiếp bằng Python:
+
+```python
+import duckdb
+import pandas as pd
+
+# P03 (EDA): Đọc toàn bộ 29 đặc trưng của 96.187 phim
+df_features = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/movie_features_snapshot.parquet"
+)
+
+# P04 (Dự báo phòng vé): Đọc 11 đặc trưng an toàn tiền phát hành
+df_candidates = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/p04_candidate_features.parquet"
+)
+
+# P08 (Franchise Mining): Đọc 70 cặp phim - franchise tin cậy
+df_franchise = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/trusted_franchise_membership.parquet"
+)
+
+# P10 (Streamlit Web Dashboard): Kết nối DuckDB Feature Store
+con = duckdb.connect(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/feature_store.duckdb",
+    read_only=True,
+)
+print(con.execute("SHOW TABLES").fetchall())
+```
+
+### Chạy kiểm thử / tái lập pipeline P02 từ repository root (Tùy chọn)
+
+```powershell
+.\src\02_data_quality\setup\setup_env.ps1
+.\.venv\Scripts\python.exe src/02_data_quality/setup/prepare_data.py --verify-only
+.\.venv\Scripts\python.exe src/02_data_quality/setup/build_local_catalog.py
+.\.venv\Scripts\python.exe -m src.02_data_quality.run
+.\.venv\Scripts\python.exe src/02_data_quality/setup/run_checks.py
+```
+
+Runner in ra path của run mới. ID tự sinh UTC+random, không ghi đè run cũ.
+Mặc định DuckDB 2GB/2 threads; không nạp 32 triệu ratings sang pandas.
+Snapshot 47 file (~1,11GB) lấy từ [Drive được nhóm giao](https://drive.google.com/drive/folders/1MYuU2Fk7qcgWVQ2vM-QlYoai5266UZV-),
+không tạo lại dữ liệu. Source, venv và raw runs không commit. Riêng [bundle P02 đã rà soát](deliveries/p02/p02-release-02/README.md) được bàn giao trên Git để dùng ngay, không cần chạy lại nguồn.
+DB nguồn có 28 views trỏ ổ D máy upstream; runner đọc Parquet đã verify qua
+memory catalog, giữ nguyên DB/Parquet gốc. Catalog setup cần tạo lại khi đổi checkout.
+
+### Thành viên sau dùng output làm input
+
+Dùng **cả thư mục run** có `COMPLETED.json` và `manifest.json`. Đổi `<run_id>`
+thành ID thực trên máy, đọc [hướng dẫn đầy đủ](docs/02_p02/03_handoff_contract.md).
+
+```powershell
+.\.venv\Scripts\python.exe -m src.02_data_quality.consumer --run-dir src/02_data_quality/artifacts/<run_id>
+```
+
+| Artifact trong run | Dùng thế nào |
+| --- | --- |
+| `features/feature_store.duckdb` | Mở `read_only=True`; bảng vật lý `gold_feature_mart` và `trusted_franchise_membership` |
+| `features/movie_features_snapshot.parquet` | Một dòng/movie_key, snapshot/version cùng catalog |
+| `features/trusted_franchise_membership.parquet` | P08 dùng movie_key + franchise_name đã kiểm title/year; không dùng Gold dense_rank làm identity |
+| `features/feature_catalog.json` | Công thức, lineage, unit, null/support, coverage và temporal class |
+| `features/temporal_audit.json` | **P04 allowlist rỗng, as-of NOT_AVAILABLE**; snapshot không được chứng nhận pre-release |
+| `features/p04_candidate_allowlist.json`, `p04_candidate_features.parquet` | Matrix 11 candidates + policy; opt-in retrospective, chưa certified pre-release |
+| `quality/summary.json`, `report.html`, `quarantine.json` | P03/P10 đọc issues và phạm vi; quarantine là diagnostics giới hạn, không xóa source |
+| `drift/summary.json`, `report.html`, `evidently_report.html` | So sánh cohort hồi cứu; explicit metrics và Evidently preset report tách biệt |
+| `drift/ratings/` | Rating event UTC 2015–2019 vs 2020–2023; full histogram + sample/Evidently reports |
+
+P03 dùng mô tả, P08 dùng trusted membership, P09 chỉ snapshot display/fallback,
+P10 dùng reports/catalog. Consumer smoke của P02 **chưa chứng minh tích hợp
+thực vào mã P03–P10**. `--p04-candidates` mở riêng 11 candidates chưa xác minh thời điểm; `--require-p04` cố ý trả exit1 khi availability chưa xác minh. Star/Director Power chỉ mô tả StudioSimulator hồi cứu; không có kết quả tăng R² 8,5% đã đo.
+
+### Kết quả và giới hạn
+
+- Mart **96.187 unique movies**, **29 meaningful features** (31 implemented entries);
+  không đếm ID/title/coverage/support hoặc hai boolean flags vào ngưỡng ≥25.
+- Quality run nghiệm thu: **219 checks, 0 fatal, 36 WARN**. Không tuyên bố dữ liệu
+  100% sạch; 2.783 orphan credit rows, 4.726 unresolved rating events, missing
+  fields và mapping semantic được giữ trong diagnostics/coverage.
+- Ratings: **32.000.204 = 31.995.478 aggregated + 4.726 unresolved**.
+  Canonical finance: TMDB trước, Kaggle đúng title/year sau; 3.476 trusted Kaggle,
+  294 mapped rows bị loại khỏi aggregates, source không đổi.
+- Drift tài chính Kaggle **1980–1989 / 1990–2001**, 1.423 / 2.053 phim. Tài chính theo năm phát hành trước/sau2020 vẫn **NOT_RUN** do thiếu coverage. Rating event UTC đã chạy **2015–2019 / 2020–2023**: **8.267.082 / 4.635.230 events**, full KS D **0,00896569**, PSI **0,00211579**, Wasserstein **0,02230924 điểm**. Sample 10.000/cohort có nominal p **0,639893**; Evidently PASS, rating monitor PASS. Không chứng minh concept drift, streaming causality hay R²; 2023 chỉ tới 13/10.
+- Regression trước release-02: **123 passed, 1 deselected**, 21,47 giây. Sau bổ sung phục hồi export: **127 passed, 1 deselected**, 27,29 giây.
+  Runner kiểm P01 bằng alternate catalog/memory config chỉ trong process.
+  Một test nạp 32M Bronze pandas được thay đúng NULL predicates bằng full SQL
+  trên 18 Bronze. Đây không phải kết quả default pytest của mục6.
+- Source SHA47 files giữ nguyên. Source LaTeX đã thêm hồ sơ/chương P02;
+  PDF mới chưa biên dịch/xác minh do compiler host lỗi môi trường.
+
+Không bắt buộc uv: setup tự fallback pip (hoặc `setup_env.ps1 -UsePip`). Trong venv có thể dùng `python -m pip install -r requirements-p02.in`; nghiệm thu tái lập Windows Python 3.12 dùng lock và `--require-hashes`. Chi tiết [setup](docs/02_p02/00_setup.md).
+
+### Tài liệu dùng chung cho nhóm
+
+| Tài liệu | Mục đích |
+| --- | --- |
+| [Setup P02](docs/02_p02/00_setup.md) | Môi trường Windows, nguồn, lệnh chạy và xử lý lỗi |
+| [Hợp đồng bàn giao](docs/02_p02/03_handoff_contract.md) | Schema/path/version, đọc output và giới hạn từng consumer |
