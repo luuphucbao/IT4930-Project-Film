@@ -138,7 +138,46 @@ Nếu màn hình báo `22 passed` là hệ thống dữ liệu đã sẵn sàng 
 Đã triển khai 18 Pandera contracts Silver, kiểm full SQL, feature mart,
 temporal audit, cohort drift và publication/consumer verification.
 
-### Chạy từ repository root trên Windows
+### ⚡ Dành cho P03, P04, P08, P10: Lấy dữ liệu dùng ngay (Không cần chạy lại nguồn)
+
+Dữ liệu Feature Store và báo cáo chất lượng đã được đóng gói sẵn trong file ZIP (~8MB) ngay trên Git tại [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/).
+Chỉ cần mở PowerShell tại thư mục gốc dự án và chạy:
+
+```powershell
+# Giải nén gói dữ liệu bàn giao release-02
+Expand-Archive -LiteralPath 'deliveries/p02/p02-release-02/p02-release-02-team.zip' -DestinationPath 'src/02_data_quality/artifacts/team-release-02'
+```
+
+Sau khi giải nén, các thành viên tiếp theo có thể nạp dữ liệu trực tiếp bằng Python:
+
+```python
+import duckdb
+import pandas as pd
+
+# P03 (EDA): Đọc toàn bộ 29 đặc trưng của 96.187 phim
+df_features = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/movie_features_snapshot.parquet"
+)
+
+# P04 (Dự báo phòng vé): Đọc 11 đặc trưng an toàn tiền phát hành
+df_candidates = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/p04_candidate_features.parquet"
+)
+
+# P08 (Franchise Mining): Đọc 70 cặp phim - franchise tin cậy
+df_franchise = pd.read_parquet(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/trusted_franchise_membership.parquet"
+)
+
+# P10 (Streamlit Web Dashboard): Kết nối DuckDB Feature Store
+con = duckdb.connect(
+    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/feature_store.duckdb",
+    read_only=True,
+)
+print(con.execute("SHOW TABLES").fetchall())
+```
+
+### Chạy kiểm thử / tái lập pipeline P02 từ repository root (Tùy chọn)
 
 ```powershell
 .\src\02_data_quality\setup\setup_env.ps1
