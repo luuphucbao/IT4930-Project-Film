@@ -78,16 +78,16 @@ with duckdb.connect(str(run / "features/feature_store.duckdb"), read_only=True) 
     membership = con.execute("SELECT * FROM trusted_franchise_membership").df()
 ```
 
-Module bắt đầu bằng số nên dùng importlib. Title không là join key. JOIN nguồnP01 cần catalog local trên máy và snapshot/version đúng; aggregate bridge/ratings trước JOIN để tránh nhân dòng. CLI `consumer --run-dir ... --require-p04` trả exit1 trên snapshot này đúng kỳ vọng, API `predictive_feature_names(run)` cũng từ chối; không đổi candidate thành approved khi chưa có evidence.
+Module bắt đầu bằng số nên dùng importlib. Title không là join key. JOIN nguồn P01 cần catalog local trên máy và snapshot/version đúng; aggregate bridge/ratings trước JOIN để tránh nhân dòng. CLI `consumer --run-dir ... --require-p04` trả exit1 trên snapshot này đúng kỳ vọng, API `predictive_feature_names(run)` cũng từ chối; không đổi candidate thành approved khi chưa có evidence.
 
 ## 7. Kết quả nghiệm thu và giới hạn consumer cần giữ
 
-- 96.187unique movies,31implemented/29meaningful features; coverage khác nhau, đọc non_null_count/support.
-- Quality219checks,0fatal,36WARN;2.783creditrows ngoài catalog giữ trong diagnostics.
-- Ratings32.000.204=31.995.478aggregated+4.726unresolved; mâu thuẫn Gold/MovieLens identity bị chặn.
-- FinanceTMDBtrước rồi Kaggleđúngtitle/year:3.476trusted,294mappedrows không đạt policy; không chứng minh mọi rejectedmapping đều sai. Budget3.786/revenue3.714phim.
-- P08mapping70pairs, không dùng originalfranchiseranks làmidentity.
-- Drift cùng nguồn Kaggle1980–1989/1990–2001,1.423/2.053phim,6metricsđủsample và EvidentlyHTML. Trước/sau2020NOT_RUN, không causal/conceptdriftclaim.
-- P04/as-ofNOT_AVAILABLE, không historicalobservationevidence, không fileas-of được chứng nhận hay cải thiệnR².
+- **96.187 unique movies**, 31 implemented entries/29 meaningful features. Coverage khác nhau; đọc non_null_count và support.
+- Quality: **219 checks, 0 fatal, 36 WARN**. 2.783 credit rows ngoài catalog được giữ trong diagnostics.
+- Ratings: **32.000.204 = 31.995.478 aggregated + 4.726 unresolved**. Mâu thuẫn Gold/MovieLens identity bị chặn.
+- Finance: TMDB trước rồi Kaggle đúng title/year; **3.476 trusted**, 294 mapped rows không đạt policy. Không chứng minh mọi rejected mapping đều sai. Budget có trên 3.786 phim, revenue trên 3.714 phim.
+- P08 mapping gồm **70 pairs**; không dùng original franchise ranks làm identity.
+- Drift cùng nguồn Kaggle 1980–1989/1990–2001, **1.423/2.053 phim**, sáu metrics đủ sample và Evidently HTML đã sinh. Phép trước/sau 2020 NOT_RUN; không kết luận causal/concept drift.
+- P04/as-of **NOT_AVAILABLE** do thiếu historical observation evidence. Không có file as-of được chứng nhận hoặc tuyên bố cải thiện R².
 
-Đây là kết quả nguồn đã nghiệm thu, không cam kết mọi snapshot mới cho cùng số. Consumer đã kiểm integrity/portableDB nhưng chưa tích hợp mãP03–P10. Source báo cáoLaTeX cóP02;PDF mới chưacompile/xácminh do host lỗi môi trường. Đọc JSON/manifest run thực, không dựa tên folder.
+Đây là kết quả nguồn đã nghiệm thu, không cam kết mọi snapshot mới cho cùng số. Consumer đã kiểm integrity/portable DB nhưng chưa tích hợp vào mã P03–P10. Source báo cáo LaTeX có P02; PDF mới chưa compile/xác minh do host lỗi môi trường. Đọc JSON/manifest của run thực, không chỉ dựa tên folder.
