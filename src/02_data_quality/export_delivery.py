@@ -10,6 +10,7 @@ import copy
 import html
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -36,6 +37,41 @@ REGENERATED_OUTPUTS = frozenset({"quality/summary.json", "quality/quarantine.jso
 MAX_ARCHIVE_BYTES = 95_000_000
 CHECK_FIELDS = frozenset({"name", "table", "check_id", "status", "severity", "count",
                          "denominator", "rows_checked", "violation_count", "scope", "dimension"})
+
+
+def _publish_pair(archive: Path, output: Path, checksum_path: Path, checksum: dict) -> None:
+    """Prepare and validate both files before exclusive publication on one volume.
+
+    Hard links fail if the destination exists on Windows and POSIX. A failed
+    second publication rolls back only the link created by this invocation.
+    """
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".p02_delivery_", dir=output.parent) as temporary:
+        staged_archive = Path(temporary) / output.name
+        staged_checksum = Path(temporary) / checksum_path.name
+        with staged_archive.open("xb") as target, archive.open("rb") as source:
+            shutil.copyfileobj(source, target)
+        with staged_checksum.open("x", encoding="utf-8") as stream:
+            json.dump(checksum, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.write("\n")
+        if sha256_file(staged_archive) != checksum["sha256"] or staged_archive.stat().st_size != checksum["size_bytes"]:
+            raise ValueError("Prepared delivery archive checksum differs")
+        with zipfile.ZipFile(staged_archive) as zipped:
+            if zipped.testzip() is not None:
+                raise ValueError("Prepared delivery ZIP failed CRC validation")
+        if json.loads(staged_checksum.read_text(encoding="utf-8")) != checksum:
+            raise ValueError("Prepared delivery sidecar differs")
+        published = []
+        try:
+            for source, destination in ((staged_archive, output), (staged_checksum, checksum_path)):
+                os.link(source, destination)
+                published.append((source, destination))
+        except BaseException:
+            for source, destination in reversed(published):
+                # Preserve a concurrent replacement: only unlink our own inode.
+                if destination.exists() and os.path.samefile(source, destination):
+                    destination.unlink()
+            raise
 
 
 def _numeric_metrics(value):
@@ -151,6 +187,7 @@ def export_delivery(run_dir: Path, output: Path, staging_root: Path | None = Non
                          "code": code, "outputs": outputs,
                          "results": {"quality": quality, **{name: _result_summary(origin.get("results", {}).get(name, {}), deliverable_paths) for name in ("features", "drift")}},
                          "delivery": {"origin_run_id": origin["run_id"], "origin_manifest_sha256": origin_manifest_hash,
+                                      "exporter_sha256": sha256_file(Path(__file__)),
                                       "origin_completed_sha256": origin_marker_hash,
                                       "redactions": ["quality row examples/raw details/samples", "quality HTML rebuilt", "quarantine aggregate metadata only", "manifest working_tree_status", "unallowlisted artifacts/logs/run_state/raw source data"],
                                       "source_verification": "Original completed-run provenance retained; exporter verifies artifact checksums, not source datasets afresh."},
@@ -171,15 +208,11 @@ def export_delivery(run_dir: Path, output: Path, staging_root: Path | None = Non
         load_completed_run(run_dir)
         if sha256_file(run_dir / "manifest.json") != origin_manifest_hash or sha256_file(run_dir / "COMPLETED.json") != origin_marker_hash:
             raise ValueError("Original publication changed during delivery export")
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with output.open("xb") as target, archive.open("rb") as source:
-            shutil.copyfileobj(source, target)
-        checksum = {"archive": output.name, "sha256": sha256_file(output), "size_bytes": output.stat().st_size,
+        checksum = {"archive": output.name, "sha256": sha256_file(archive), "size_bytes": archive.stat().st_size,
                     "delivery_run_id": delivery_id, "manifest_sha256": sha256_file(delivery / "manifest.json"),
-                    "origin_run_id": origin["run_id"], "origin_manifest_sha256": origin_manifest_hash}
-        with checksum_path.open("x", encoding="utf-8") as stream:
-            json.dump(checksum, stream, ensure_ascii=False, indent=2, allow_nan=False)
-            stream.write("\n")
+                    "origin_run_id": origin["run_id"], "origin_manifest_sha256": origin_manifest_hash,
+                    "exporter_sha256": sha256_file(Path(__file__))}
+        _publish_pair(archive, output, checksum_path, checksum)
     return {"archive": str(output), "checksum": str(checksum_path), "delivery_run_id": delivery_id,
             "size_bytes": checksum["size_bytes"], "sha256": checksum["sha256"], "rows": handoff["rows"], "status": "PASS"}
 

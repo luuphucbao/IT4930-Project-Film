@@ -131,3 +131,50 @@ def test_archive_bound_refused_before_output(published_run, tmp_path, monkeypatc
     with pytest.raises(ValueError, match="95 MB"):
         delivery.export_delivery(published_run, tmp_path / "team.zip", staging_root=tmp_path / "staging")
     assert not (tmp_path / "team.zip").exists()
+
+
+@pytest.mark.parametrize("failure", ["copy", "sidecar", "publish_sidecar"])
+def test_publication_failure_leaves_no_partial_and_retry_succeeds(published_run, tmp_path, monkeypatch, failure):
+    output = tmp_path / "team.zip"
+    original_hash = runtime.sha256_file(published_run / "manifest.json")
+    with monkeypatch.context() as patch:
+        if failure == "copy":
+            def broken_copy(source, target, *args, **kwargs):
+                target.write(b"partial")
+                raise OSError("injected copy failure")
+            patch.setattr(delivery.shutil, "copyfileobj", broken_copy)
+        elif failure == "sidecar":
+            def broken_dump(value, stream, *args, **kwargs):
+                stream.write("partial")
+                raise OSError("injected sidecar write failure")
+            patch.setattr(delivery.json, "dump", broken_dump)
+        else:
+            original_link = delivery.os.link
+            def broken_link(source, destination):
+                if str(destination).endswith(".sha256.json"):
+                    raise OSError("injected sidecar publication failure")
+                original_link(source, destination)
+            patch.setattr(delivery.os, "link", broken_link)
+        with pytest.raises(OSError, match="injected"):
+            delivery.export_delivery(published_run, output, staging_root=tmp_path / "staging")
+    assert not output.exists()
+    assert not output.with_name(output.name + ".sha256.json").exists()
+    assert not list(tmp_path.glob(".p02_delivery_*"))
+    assert runtime.sha256_file(published_run / "manifest.json") == original_hash
+    result = delivery.export_delivery(published_run, output, staging_root=tmp_path / "staging")
+    assert runtime.sha256_file(output) == result["sha256"]
+
+
+def test_concurrent_sidecar_preserved_on_publication_failure(published_run, tmp_path, monkeypatch):
+    output = tmp_path / "team.zip"
+    checksum = output.with_name(output.name + ".sha256.json")
+    original_link = delivery.os.link
+    def racing_link(source, destination):
+        if Path(destination) == checksum:
+            checksum.write_text("concurrent existing sidecar", encoding="utf-8")
+        original_link(source, destination)
+    monkeypatch.setattr(delivery.os, "link", racing_link)
+    with pytest.raises(FileExistsError):
+        delivery.export_delivery(published_run, output, staging_root=tmp_path / "staging")
+    assert not output.exists()
+    assert checksum.read_text() == "concurrent existing sidecar"
