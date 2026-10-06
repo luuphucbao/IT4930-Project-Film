@@ -45,17 +45,28 @@ def consumer_fixture(publication, snapshot, bad_membership=False):
     results = feature_fixture(publication, snapshot)
     folder = publication.path / "features"
     feature_version = snapshot.config.feature_version
-    movie = pa.table({"movie_key": [1], "source_snapshot_id": [snapshot.snapshot_id], "feature_version": [feature_version]})
+    columns = {"movie_key": [1], "source_snapshot_id": [snapshot.snapshot_id], "feature_version": [feature_version]}
+    columns.update({name: [1.0] for name in consumer.P04_CANDIDATE_FEATURES})
+    movie = pa.table(columns)
     member = pa.table({"movie_key": [2 if bad_membership else 1], "franchise_name": ["fixture franchise"], "source_snapshot_id": [snapshot.snapshot_id], "feature_version": [feature_version]})
     pq.write_table(movie, folder / "movie_features_snapshot.parquet")
     pq.write_table(member, folder / "trusted_franchise_membership.parquet")
+    pq.write_table(movie, folder / "p04_candidate_features.parquet")
     with duckdb.connect(str(folder / "feature_store.duckdb")) as con:
         con.register("movie_fixture", movie)
         con.register("member_fixture", member)
         con.execute("CREATE OR REPLACE TABLE gold_feature_mart AS SELECT * FROM movie_fixture")
         con.execute("CREATE TABLE trusted_franchise_membership AS SELECT * FROM member_fixture")
+        con.execute("CREATE TABLE p04_candidate_features AS SELECT * FROM movie_fixture")
     runtime.write_json(folder / "feature_catalog.json", {"actual_feature_count": 1})
     runtime.write_json(folder / "temporal_audit.json", {"predictive_status": "NOT_AVAILABLE", "approved_p04_features": []})
+    runtime.write_json(folder / "p04_candidate_allowlist.json", {
+        "status": "CANDIDATE_UNVERIFIED", "p04_approved": False,
+        "approved_p04_features": [], "approved_p04_allowlist": [],
+        "candidate_features": consumer.P04_CANDIDATE_FEATURES,
+        "columns": list(columns), "source_snapshot_id": snapshot.snapshot_id,
+        "feature_version": feature_version, "row_count": 1,
+    })
     return results
 
 
@@ -149,6 +160,7 @@ def test_consumer_reads_portable_bundle_but_blocks_p04(snapshot):
     output = publication.publish(registry, consumer_fixture(publication, registry), {})
     handoff = consumer.inspect_handoff(output)
     assert handoff["rows"] == handoff["trusted_franchise_memberships"] == 1
+    assert consumer.candidate_feature_names(output) == consumer.P04_CANDIDATE_FEATURES
     with pytest.raises(ValueError, match="Historical availability"):
         consumer.predictive_feature_names(output)
 
@@ -168,3 +180,40 @@ def test_superseded_prototype_cannot_be_consumed(snapshot):
     runtime.write_json(output / "SUPERSEDED.json", {"reason": "Synthetic replaced prototype"})
     with pytest.raises(ValueError, match="superseded"):
         runtime.load_completed_run(output)
+
+
+def _reseal(output):
+    """Model a producer publishing a new manifest, not circumvent checksum tests."""
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    for entry in manifest["outputs"]:
+        path = output / entry["path"]
+        entry.update(size_bytes=path.stat().st_size, sha256=runtime.sha256_file(path))
+    runtime.write_json(output / "manifest.json", manifest)
+    runtime.write_json(output / "COMPLETED.json", {"run_id": manifest["run_id"], "manifest_sha256": runtime.sha256_file(output / "manifest.json")})
+
+
+def test_candidate_policy_cannot_silently_certify_prediction(snapshot):
+    registry, _ = snapshot
+    publication = runtime.RunPublication(registry.config)
+    output = publication.publish(registry, consumer_fixture(publication, registry), {})
+    policy_path = output / "features/p04_candidate_allowlist.json"
+    policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    policy["p04_approved"] = True
+    runtime.write_json(policy_path, policy)
+    _reseal(output)
+    with pytest.raises(ValueError, match="candidate policy"):
+        consumer.candidate_feature_names(output)
+
+
+def test_contract_v1_still_readable_without_candidate_artifacts(snapshot):
+    registry, _ = snapshot
+    publication = runtime.RunPublication(registry.config)
+    output = publication.publish(registry, consumer_fixture(publication, registry), {})
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    manifest.pop("artifact_contract_version")
+    manifest["outputs"] = [entry for entry in manifest["outputs"] if entry["path"] in runtime.LEGACY_REQUIRED_OUTPUTS]
+    runtime.write_json(output / "manifest.json", manifest)
+    _reseal(output)
+    assert consumer.inspect_handoff(output)["rows"] == 1
+    with pytest.raises(ValueError, match="legacy run"):
+        consumer.candidate_feature_names(output)

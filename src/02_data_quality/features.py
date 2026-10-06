@@ -58,12 +58,39 @@ SPECS = [
     ("franchise_momentum_snapshot", "mean CURRENT franchise metric across trusted film memberships: (last3 mean gross-prior3 mean gross)/prior3 mean; >=6 unique source title/year films, excluding gross conflicts; year DESC, source rank DESC, normalized title ASC ties", "silver_franchise_movie.franchise_name,title_source,release_year,movie_rank_in_franchise,worldwide_gross_usd", "S", "relative change"),
 ]
 
+P04_CANDIDATE_FEATURES = [
+    "budget_log1p", "runtime_minutes", "release_month_sin", "release_month_cos",
+    "is_summer_release", "genre_count", "cast_count", "director_count",
+    "lead_cast_count", "competition_density_snapshot", "budget_per_minute",
+]
+
+
+def _candidate_conditions(name):
+    conditions = [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+    ]
+    if name in {"release_month_sin", "release_month_cos", "is_summer_release", "competition_density_snapshot"}:
+        conditions.append("Require an exact release date and the schedule version known before cutoff; archive year-only dates remain NULL.")
+    if name == "competition_density_snapshot":
+        conditions.append("WARNING: current cohort release-month density is retrospective; announced schedule history is missing, so prospective competition is not certified.")
+    if name in {"cast_count", "director_count", "lead_cast_count", "genre_count"}:
+        conditions.append("Require dated credits/genre observations before cutoff; missing bridge coverage is NULL, not observed zero.")
+    if name == "lead_cast_count":
+        conditions.append("Top-five orders 0..4 must themselves be known before cutoff; missing credit order is not zero.")
+    if name in {"budget_log1p", "budget_per_minute"}:
+        conditions.append("Require a positive finite budget revision known before cutoff, using Silver TMDB priority or strictly title/year-validated unique Kaggle mapping.")
+    if name in {"runtime_minutes", "budget_per_minute"}:
+        conditions.append("Require positive runtime known before cutoff; final theatrical runtime may differ from the earlier announced value.")
+    return conditions
+
 
 class CinematicFeatureStore:
     """Build snapshot features in ``output_dir/features`` with fail-closed keys."""
 
     def __init__(self, connection, output_dir: Path, snapshot_id: str,
-                 feature_version: str = "1.0.0", computed_at_utc: str | None = None):
+                 feature_version: str = "1.1.0", computed_at_utc: str | None = None):
         self.connection = connection
         self.output_dir = Path(output_dir) / "features"
         self.snapshot_id = snapshot_id
@@ -176,12 +203,34 @@ class CinematicFeatureStore:
                 "availability_status": "SNAPSHOT_AVAILABLE" if implemented and non_null else "NOT_AVAILABLE",
                 "availability_evidence": "No field-level historical observation timestamps. Release event history is reconstructed; snapshot ingest is not availability evidence.",
                 "p04_approved": False, "allowed_consumers": ["P03", "P08", "P09 snapshot display only", "P10"] if implemented else [],
+                "p04_candidate": name in P04_CANDIDATE_FEATURES,
+                "p04_candidate_status": "CANDIDATE_UNVERIFIED" if name in P04_CANDIDATE_FEATURES else "NOT_CANDIDATE",
+                "p04_candidate_conditions": _candidate_conditions(name) if name in P04_CANDIDATE_FEATURES else [],
                 "feature_version": self.feature_version, "implemented": implemented,
                 "non_null_count": non_null, "row_count": actual_count,
                 "coverage": non_null / actual_count if actual_count else 0,
                 "counts_toward_meaningful_minimum": implemented and non_null > 0 and name not in {"has_collection", "is_summer_release"},
             })
         available = sum(e["counts_toward_meaningful_minimum"] for e in entries)
+        candidate_columns = ["movie_key", "source_snapshot_id", "feature_version"] + P04_CANDIDATE_FEATURES
+        c.execute("CREATE OR REPLACE TEMP TABLE _p02_p04_candidates AS SELECT " + ",".join(candidate_columns) + " FROM _p02_feature_mart")
+        candidate_allowlist = {
+            "source_snapshot_id": self.snapshot_id, "feature_version": self.feature_version,
+            "computed_at_utc": self.computed_at_utc, "status": "CANDIDATE_UNVERIFIED",
+            "predictive_status": "NOT_AVAILABLE", "p04_approved": False,
+            "approved_p04_features": [], "approved_p04_allowlist": [],
+            "candidate_features": P04_CANDIDATE_FEATURES,
+            "columns": candidate_columns, "row_count": actual_count,
+            "data_path": "features/p04_candidate_features.parquet",
+            "grain": "one movie per source snapshot; retrospective candidate values",
+            "permitted_scenarios": ["retrospective exploration with disclosed coverage and availability limitations"],
+            "prospective_use": "Not certified for pre-release prediction. Validate historical field observations, source mappings, release schedule revisions and cutoff-safe transformations before approval.",
+            "excluded_outcome_lineage": ["revenue", "profit", "roi", "ratings", "awards", "star_power_snapshot", "director_power_snapshot", "franchise_gross_snapshot_log1p", "franchise_momentum_snapshot"],
+            "features": [{"name": name, "status": "CANDIDATE_UNVERIFIED", "p04_approved": False,
+                          "conditions": _candidate_conditions(name),
+                          "non_null_count": next(e["non_null_count"] for e in entries if e["name"] == name)} for name in P04_CANDIDATE_FEATURES],
+            "studio_simulator_power_policy": "Star/Director Power may support descriptive StudioSimulator scenarios only with support/coverage disclosure; snapshot association is noncausal and implies no R2 or forecast gain. These outcome-derived features are excluded from the candidate set.",
+        }
         catalog = {"feature_version": self.feature_version, "snapshot_id": self.snapshot_id,
                    "computed_at_utc": self.computed_at_utc, "mode": "snapshot",
                    "parameters": {"rating_prior_strength": 20, "oscar_nomination_lambda": .25, "lead_cast_orders": [0, 4], "momentum_window": 3},
@@ -201,7 +250,10 @@ class CinematicFeatureStore:
                  "asof_reason": "Missing historical source observation timestamps; franchise members supply years, not exact release or gross availability dates.",
                  "approved_p04_allowlist": [],
                  "approved_p04_features": [], "predictive_status": "NOT_AVAILABLE",
-                 "candidate_p04_features": [e["name"] for e in entries if e["temporal_class"] == "C"],
+                 "candidate_p04_features": P04_CANDIDATE_FEATURES,
+                 "candidate_status": "CANDIDATE_UNVERIFIED",
+                 "candidate_allowlist_path": "features/p04_candidate_allowlist.json",
+                 "candidate_data_path": "features/p04_candidate_features.parquet",
                  "reconstructed_history_features": [e["name"] for e in entries if e["temporal_class"] == "H" and e["implemented"]],
                  "denied_features": [e["name"] for e in entries],
                  "direct_and_indirect_outcome_policy": "Rating, awards, final gross and power lineage blocked; budget/runtime candidates require availability proof. No targets exported.",
@@ -212,6 +264,8 @@ class CinematicFeatureStore:
                  "catalog": self.output_dir / "feature_catalog.json",
                  "temporal_audit": self.output_dir / "temporal_audit.json",
                  "trusted_franchise_membership": self.output_dir / "trusted_franchise_membership.parquet",
+                 "p04_candidate_allowlist": self.output_dir / "p04_candidate_allowlist.json",
+                 "p04_candidate_features": self.output_dir / "p04_candidate_features.parquet",
                  "database": self.output_dir / "feature_store.duckdb"}
         if any(p.exists() for p in paths.values()):
             raise FileExistsError("Feature outputs already exist; use a fresh run staging directory")
@@ -221,12 +275,16 @@ class CinematicFeatureStore:
         c.execute(f"COPY (SELECT * FROM _p02_feature_mart ORDER BY movie_key) TO '{parquet}' (FORMAT PARQUET)")
         membership_parquet = paths["trusted_franchise_membership"].resolve().as_posix().replace("'", "''")
         c.execute(f"COPY (SELECT * FROM _p02_franchise_members_output ORDER BY movie_key,franchise_name) TO '{membership_parquet}' (FORMAT PARQUET)")
+        candidate_parquet = paths["p04_candidate_features"].resolve().as_posix().replace("'", "''")
+        c.execute(f"COPY (SELECT * FROM _p02_p04_candidates ORDER BY movie_key) TO '{candidate_parquet}' (FORMAT PARQUET)")
         with duckdb.connect(str(paths["database"])) as out:
             out.execute("CREATE TABLE gold_feature_mart AS SELECT * FROM read_parquet(?)", [str(paths["snapshot"])])
             out.execute("CREATE TABLE trusted_franchise_membership AS SELECT * FROM read_parquet(?)", [str(paths["trusted_franchise_membership"])])
+            out.execute("CREATE TABLE p04_candidate_features AS SELECT * FROM read_parquet(?)", [str(paths["p04_candidate_features"])])
             out.execute("CHECKPOINT")
         paths["catalog"].write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
         paths["temporal_audit"].write_text(json.dumps(audit, ensure_ascii=False, indent=2), encoding="utf-8")
+        paths["p04_candidate_allowlist"].write_text(json.dumps(candidate_allowlist, ensure_ascii=False, indent=2), encoding="utf-8")
         return {"status": "WARN", "actual_feature_count": available,
                 "implemented_feature_count": catalog["implemented_count"], "catalog_coverage": entries,
                 "row_count": actual_count, "output_paths": {k: str(Path('features') / p.name).replace('\\', '/') for k, p in paths.items()},

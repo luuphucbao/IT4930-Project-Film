@@ -52,6 +52,11 @@ def cohort_connection(rows=200):
 
 
 def test_evidently_real_api_on_explicit_synthetic_fixture(tmp_path):
+    pytest.importorskip("evidently")
+    try:
+        drift.importlib.metadata.version("evidently")
+    except drift.importlib.metadata.PackageNotFoundError:
+        pytest.skip("Evidently distribution metadata unavailable")
     with cohort_connection() as con:
         result = drift.MovieDriftMonitor(con, tmp_path, "synthetic-fixture").run()
     assert result["evidently_status"] == "PASS"
@@ -65,3 +70,14 @@ def test_no_broken_evidently_link_when_cohort_too_small(tmp_path):
         result = drift.MovieDriftMonitor(con, tmp_path, "synthetic-fixture").run()
     assert result["evidently_status"] == "NOT_RUN"
     assert "href='evidently_report.html'" not in (tmp_path / "drift/report.html").read_text(encoding="utf-8")
+
+
+def test_missing_evidently_metadata_keeps_core_metrics(tmp_path, monkeypatch):
+    def missing(name):
+        raise drift.importlib.metadata.PackageNotFoundError(name)
+    monkeypatch.setattr(drift.importlib.metadata, "version", missing)
+    with cohort_connection() as con:
+        result = drift.MovieDriftMonitor(con, tmp_path, "fixture").run()
+    assert result["eligible_features"] == 6
+    assert result["evidently_status"] == "NOT_RUN"
+    assert (tmp_path / "drift/summary.json").exists()

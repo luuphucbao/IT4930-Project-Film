@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import importlib.metadata
+import importlib.util
 import math
 import os
 from pathlib import Path
@@ -112,8 +113,14 @@ class MovieDriftMonitor:
             metrics[name]["ks_pvalue_BH"] = pvalue
             metrics[name]["ks_warning_FDR_0_05"] = pvalue < 0.05
         planned_coverage = self.connection.execute("SELECT catalog_source, min(release_year), max(release_year), count(*) FROM dim_movie GROUP BY catalog_source ORDER BY catalog_source").fetchall()
-        report = {"status": "WARN" if any(result.get("ks_warning_FDR_0_05") or result.get("psi", {}).get("warning") for result in metrics.values()) else "PASS", "comparison_kind": "1980s versus 1990..2001 trusted Kaggle movie cohorts from one snapshot", "scope": "Not concept drift, not streaming causality, not evidence of model performance degradation.", "planned_2020_comparison": {"status": "NOT_RUN", "reason": "TMDB supplied cohort contains only 2026; supplied Kaggle contains only 1980..2001. No common-source financial population spanning 2020.", "observed_gold_cohort_year_ranges": planned_coverage, "policy": "Cutoff adaptation is explicit; no invented post-2020 records."}, "source_snapshot_id": self.snapshot_id, "metrics": metrics, "eligible_KS_tests": eligible, "multiple_comparison": "Benjamini-Hochberg FDR alpha=0.05, including both raw/log financial representations (dependent tests).", "financial_unit": "Nominal source USD, no inflation or FX adjustment.", "evidently_version": importlib.metadata.version("evidently"), "evidently_status": "NOT_RUN"}
-        if eligible:
+        from .rating_drift import RatingEventDriftMonitor
+        ratings_result = RatingEventDriftMonitor(self.connection, self.output_dir.parent, self.snapshot_id, self.min_samples).run()
+        try:
+            evidently_version = importlib.metadata.version("evidently") if importlib.util.find_spec("evidently") else None
+        except importlib.metadata.PackageNotFoundError:
+            evidently_version = None
+        report = {"status": "WARN" if any(result.get("ks_warning_FDR_0_05") or result.get("psi", {}).get("warning") for result in metrics.values()) else "PASS", "comparison_kind": "1980s versus 1990..2001 trusted Kaggle movie cohorts from one snapshot", "scope": "Not concept drift, not streaming causality, not evidence of model performance degradation.", "planned_2020_comparison": {"financial_basis": "Movie release-year cohorts from common-source finance; not MovieLens rating event time", "status": "NOT_RUN", "reason": "TMDB supplied cohort contains only 2026; supplied Kaggle contains only 1980..2001. No common-source financial population spanning 2020.", "observed_gold_cohort_year_ranges": planned_coverage, "policy": "Cutoff adaptation is explicit; no invented post-2020 records."}, "source_snapshot_id": self.snapshot_id, "metrics": metrics, "eligible_KS_tests": eligible, "multiple_comparison": "Benjamini-Hochberg FDR alpha=0.05, including both raw/log financial representations (dependent tests).", "financial_unit": "Nominal source USD, no inflation or FX adjustment.", "ratings_2020_comparison": ratings_result, "evidently_version": evidently_version, "evidently_status": "NOT_RUN"}
+        if eligible and evidently_version is not None:
             from evidently import DataDefinition, Dataset, Report
             from evidently.presets import DataDriftPreset
             definition = DataDefinition(numerical_columns=eligible)
@@ -126,12 +133,14 @@ class MovieDriftMonitor:
             report["evidently_scope"] = "Default preset methods are automatically selected. Explicit KS/PSI/Wasserstein results are in summary.json/report.html, not inferred from the preset."
         else:
             report["status"] = "WARN"
-            report["evidently_reason"] = "No feature meets minimum finite cohort size."
+            report["evidently_reason"] = "Evidently metadata unavailable." if evidently_version is None else "No feature meets minimum finite cohort size."
+        if ratings_result["status"] != "PASS":
+            report["status"] = "WARN"
         write_json(self.output_dir / "summary.json", report)
         rows = []
         for name, result in metrics.items():
             rows.append(f"<tr><td>{html.escape(name)}</td><td>{result['status']}</td><td>{result['reference_valid']}</td><td>{result['current_valid']}</td><td>{result.get('ks_D', '—')}</td><td>{result.get('ks_pvalue_BH', '—')}</td><td>{result.get('psi', {}).get('value', '—')}</td><td>{result.get('wasserstein_raw', '—')}</td></tr>")
-        evidently_link = "<a href='evidently_report.html'>Evidently report với preset tự chọn method</a>" if report["evidently_status"] == "PASS" else "Evidently NOT_RUN: không đủ dữ liệu."
-        document = "<!doctype html><html lang='vi'><meta charset='utf-8'><title>P02 — So sánh cohort</title><style>body{font:16px system-ui;max-width:1200px;margin:32px auto;padding:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}</style><h1>P02 — So sánh phân phối cohort phim</h1><p>Thiết kế trước/sau 2020: NOT_RUN vì nguồn không đủ coverage. Thiết kế khả dụng đã công bố: Kaggle 1980–1989 so với 1990–2001, chỉ nhận mapping đúng năm/tên phim. Không chứng minh concept drift hay tác động của streaming. Tài chính là USD nominal, không hiệu chỉnh lạm phát.</p><p>NULL/nonfinite được báo riêng trong summary.json. PSI bins cố định từ reference; KS p-values điều chỉnh BH. Ngưỡng là policy pilot.</p><table><tr><th>Biến</th><th>Status</th><th>n ref</th><th>n cur</th><th>KS D</th><th>p BH</th><th>PSI</th><th>Wasserstein</th></tr>" + "".join(rows) + "</table><p>" + evidently_link + " · <a href='summary.json'>Metric config, missingness và giới hạn</a></p></html>"
+        evidently_link = "<a href='evidently_report.html'>Evidently report với preset tự chọn method</a>" if report["evidently_status"] == "PASS" else "Evidently NOT_RUN: xem lý do trong summary.json."
+        document = "<!doctype html><html lang='vi'><meta charset='utf-8'><title>P02 — So sánh cohort</title><style>body{font:16px system-ui;max-width:1200px;margin:32px auto;padding:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px}</style><h1>P02 — So sánh phân phối cohort phim</h1><p>Thiết kế TÀI CHÍNH theo năm phát hành phim trước/sau 2020: NOT_RUN vì nguồn không đủ coverage. Thiết kế khả dụng đã công bố: Kaggle 1980–1989 so với 1990–2001, chỉ nhận mapping đúng năm/tên phim. Không chứng minh concept drift hay tác động của streaming. Tài chính là USD nominal, không hiệu chỉnh lạm phát.</p><p>NULL/nonfinite được báo riêng trong summary.json. PSI bins cố định từ reference; KS p-values điều chỉnh BH. Ngưỡng là policy pilot.</p><table><tr><th>Biến</th><th>Status</th><th>n ref</th><th>n cur</th><th>KS D</th><th>p BH</th><th>PSI</th><th>Wasserstein</th></tr>" + "".join(rows) + "</table><h2>MovieLens rating theo thời gian sự kiện UTC</h2><p>2015–2019 so với 2020–2023 (khoảng UTC kết thúc tại 2024-01-01, dữ liệu thực tế có thể kết thúc sớm hơn). Status: " + html.escape(ratings_result["status"]) + " · <a href='ratings/report.html'>Báo cáo rating: histogram toàn bộ và mẫu giới hạn</a> · <a href='ratings/summary.json'>Rating metrics và provenance</a></p><p>" + evidently_link + " · <a href='summary.json'>Metric config, missingness và giới hạn</a></p></html>"
         (self.output_dir / "report.html").write_text(document, encoding="utf-8")
-        return {"status": report["status"], "scope": report["scope"], "eligible_features": len(eligible), "evidently_status": report["evidently_status"], "summary": "drift/summary.json", "report": "drift/report.html"}
+        return {"status": report["status"], "scope": report["scope"], "ratings_2020_comparison": ratings_result, "eligible_features": len(eligible), "evidently_status": report["evidently_status"], "summary": "drift/summary.json", "report": "drift/report.html"}

@@ -23,13 +23,18 @@ import pyarrow.parquet as pq
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MODULE_ROOT = Path(__file__).resolve().parent
 ARTIFACT_ROOT = MODULE_ROOT / "artifacts"
-REQUIRED_OUTPUTS = {
+LEGACY_REQUIRED_OUTPUTS = {
     "quality/summary.json", "quality/quarantine.json", "quality/report.html",
     "features/movie_features_snapshot.parquet", "features/feature_catalog.json",
     "features/temporal_audit.json", "features/feature_store.duckdb",
     "features/trusted_franchise_membership.parquet",
     "drift/summary.json", "drift/report.html",
     "drift/reference_manifest.json", "drift/current_manifest.json",
+}
+REQUIRED_OUTPUTS = LEGACY_REQUIRED_OUTPUTS | {
+    "features/p04_candidate_allowlist.json", "features/p04_candidate_features.parquet",
+    "drift/ratings/summary.json", "drift/ratings/report.html",
+    "drift/ratings/reference_manifest.json", "drift/ratings/current_manifest.json",
 }
 
 
@@ -95,7 +100,7 @@ class RuntimeConfig:
     threads: int = 2
     sample_rows: int = 2000
     drift_min_samples: int = 100
-    feature_version: str = "1.0.0"
+    feature_version: str = "1.1.0"
 
     def __post_init__(self):
         if not re.fullmatch(r"[1-9][0-9]*(?:MB|GB)", self.memory_limit):
@@ -216,6 +221,7 @@ class RunPublication:
         if not REQUIRED_OUTPUTS <= {item["path"] for item in outputs}:
             raise ValueError("Required feature/quality/drift artifacts are missing; refusing publication.")
         manifest = {"schema_version": 1, "run_id": self.run_id, "source_snapshot_id": snapshot.snapshot_id, "feature_version": self.config.feature_version, "published_at_utc": utc_now(), "source_files": sources, "source_files_unchanged": True, "code": provenance, "config": {"memory_limit": self.config.memory_limit, "threads": self.config.threads, "sample_rows": self.config.sample_rows, "drift_min_samples": self.config.drift_min_samples}, "results": results, "outputs": outputs, "limitations": ["Offline snapshot feature store; no historical observation timestamps for certified pre-release prediction.", "Source DuckDB absolute-path issue is preserved; runtime queries supplied Parquet through an in-memory catalog."]}
+        manifest["artifact_contract_version"] = 2
         write_json(self.path / "manifest.json", manifest)
         # Rename within the same filesystem; never replace an earlier run.
         os.rename(self.path, self.final_path)
@@ -256,6 +262,10 @@ def load_completed_run(path: Path) -> dict:
         output = artifact_path(path, item["path"])
         if not output.is_file() or output.stat().st_size != item["size_bytes"] or sha256_file(output) != item["sha256"]:
             raise ValueError(f"Artifact checksum mismatch: {item['path']}")
-    if not REQUIRED_OUTPUTS <= paths:
+    contract = manifest.get("artifact_contract_version", 1)
+    if contract not in {1, 2}:
+        raise ValueError("Unsupported artifact contract version.")
+    required = REQUIRED_OUTPUTS if contract == 2 else LEGACY_REQUIRED_OUTPUTS
+    if not required <= paths:
         raise ValueError("Required feature/quality/drift artifacts are missing in manifest.")
     return manifest

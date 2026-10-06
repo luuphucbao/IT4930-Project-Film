@@ -236,7 +236,7 @@ def test_trusted_franchise_membership_export(connection, tmp_path):
     rows = connection.execute("SELECT * FROM read_parquet(?) ORDER BY movie_key", [str(path)]).fetchall()
     columns = [r[0] for r in connection.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(path)]).fetchall()]
     assert columns == ["movie_key", "franchise_name", "source_snapshot_id", "feature_version"]
-    assert rows == [(i, "Correct name", "fixture", "1.0.0") for i in range(1, 9)]
+    assert rows == [(i, "Correct name", "fixture", "1.1.0") for i in range(1, 9)]
     assert len({(r[0], r[1]) for r in rows}) == len(rows)
     catalog = json.loads((tmp_path / result["output_paths"]["catalog"]).read_text())
     assert catalog["support_outputs"][0]["row_count"] == 8
@@ -247,3 +247,39 @@ def test_gold_rating_existing_keys_with_wrong_movielens_identity_fail(connection
     with pytest.raises(ValueError, match="contradicts MovieLens"):
         build(connection, tmp_path)
     assert not (tmp_path / "features/movie_features_snapshot.parquet").exists()
+
+
+def test_p04_candidate_exact_schema_values_and_approval_denied(connection, tmp_path):
+    result, _ = build(connection, tmp_path)
+    names = ["budget_log1p", "runtime_minutes", "release_month_sin", "release_month_cos",
+             "is_summer_release", "genre_count", "cast_count", "director_count",
+             "lead_cast_count", "competition_density_snapshot", "budget_per_minute"]
+    columns = ["movie_key", "source_snapshot_id", "feature_version"] + names
+    candidate_path = tmp_path / result["output_paths"]["p04_candidate_features"]
+    actual_columns = [r[0] for r in connection.execute("DESCRIBE SELECT * FROM read_parquet(?)", [str(candidate_path)]).fetchall()]
+    assert actual_columns == columns
+    assert not set(actual_columns) & {"revenue", "star_power_snapshot", "director_power_snapshot", "oscar_prestige_snapshot"}
+    connection.execute("CREATE TEMP TABLE exported_candidates AS SELECT * FROM read_parquet(?)", [str(candidate_path)])
+    differences = " OR ".join(f'c."{name}" IS DISTINCT FROM m."{name}"' for name in columns)
+    assert connection.execute("SELECT count(*) FROM exported_candidates c JOIN _p02_feature_mart m USING(movie_key) WHERE " + differences).fetchone()[0] == 0
+    assert connection.execute("SELECT count(*) FROM exported_candidates").fetchone()[0] == 9
+    allowlist = json.loads((tmp_path / result["output_paths"]["p04_candidate_allowlist"]).read_text())
+    assert allowlist["candidate_features"] == names
+    assert allowlist["status"] == "CANDIDATE_UNVERIFIED"
+    assert allowlist["approved_p04_features"] == []
+    assert allowlist["feature_version"] == "1.1.0"
+    assert all(e["conditions"] and not e["p04_approved"] for e in allowlist["features"])
+    competition = next(e for e in allowlist["features"] if e["name"] == "competition_density_snapshot")
+    assert any("schedule history is missing" in condition for condition in competition["conditions"])
+    catalog = json.loads((tmp_path / result["output_paths"]["catalog"]).read_text())
+    assert {e["name"] for e in catalog["features"] if e["p04_candidate"]} == set(names)
+    assert all(not e["p04_approved"] for e in catalog["features"])
+    with duckdb.connect(str(tmp_path / result["output_paths"]["database"]), read_only=True) as db:
+        assert db.execute("SELECT count(*) FROM p04_candidate_features").fetchone()[0] == 9
+
+
+def test_candidate_version_explicit_override_preserved(connection, tmp_path):
+    result = features.CinematicFeatureStore(connection, tmp_path, "fixture", feature_version="custom-version").build()
+    allowlist = json.loads((tmp_path / result["output_paths"]["p04_candidate_allowlist"]).read_text())
+    assert allowlist["feature_version"] == "custom-version"
+    assert connection.execute("SELECT DISTINCT feature_version FROM _p02_p04_candidates").fetchall() == [("custom-version",)]
