@@ -1,0 +1,5 @@
+# P02 setup/runtime additions; keep the upstream dependency list intact.
+-r requirements.txt
+pandera[pandas]>=0.24
+evidently>=0.7
+gdown>=5.2
