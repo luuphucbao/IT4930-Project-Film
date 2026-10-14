@@ -245,3 +245,59 @@ Không bắt buộc uv: setup tự fallback pip (hoặc `setup_env.ps1 -UsePip`)
 | --- | --- |
 | [Setup P02](docs/02_p02/00_setup.md) | Môi trường Windows, nguồn, lệnh chạy và xử lý lỗi |
 | [Hợp đồng bàn giao](docs/02_p02/03_handoff_contract.md) | Schema/path/version, đọc output và giới hạn từng consumer |
+
+---
+
+## 8. P06 — Content-Based Semantic Movie Retrieval
+
+Mã nguồn trong `src/06_semantic_search/`. Nhúng cốt truyện bằng Sentence-BERT
+(`all-MiniLM-L6-v2`, 384 chiều), truy hồi Top-K ứng viên bằng Cosine Similarity —
+đây là **Tầng 1** của hệ gợi ý lai ghép mà P09 tiêu thụ.
+
+### Cài đặt
+
+```powershell
+# torch bản CPU trước, tránh tải nhầm wheel CUDA ~2.5GB
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### Chạy demo
+
+```powershell
+# Lần đầu: tải model (~90MB) + nhúng 7.758 phim + lưu index, rồi in demo
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run
+
+# Các lần sau đọc index có sẵn trong artifacts/ (nhanh, không cần encode lại)
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run --query "a heist gone wrong in Tokyo"
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run --like "Hoppers" --top-k 20
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run --rebuild   # ép nhúng lại từ Parquet
+```
+
+Kiểm thử: `python -m pytest tests/test_06_semantic_search` → **27 passed**.
+
+### Đầu ra cho P09 / P10
+
+`src/06_semantic_search/search.py::SemanticSearchEngine` là API chính:
+
+```python
+import importlib
+engine = importlib.import_module("src.06_semantic_search.search").SemanticSearchEngine.load()
+
+engine.search_text("a lonely astronaut stranded far from home", top_k=50)
+engine.search_similar_to_movie(title="Hoppers", top_k=50)
+```
+
+Kết quả trả về DataFrame cột `rank, movie_key, title, release_year, genres, score, overview`.
+Dùng `movie_key` làm định danh (160 tựa phim bị trùng trong corpus), và loại trùng
+với `exclude_movie_key` khi truy vấn theo phim gốc.
+
+### ⚠️ Giới hạn phải đọc trước khi báo cáo
+
+Corpus hiện tại là **7.758 phim TMDB 2026**, không phải 96.187 phim. Lý do: 87.423
+phim `movielens_archive` trong `dim_movie` có `overview` NULL 100%, không có gì để
+nhúng. Ngoài ra `data/movie_lakehouse.duckdb` chứa 75 VIEW trỏ path tuyệt đối ổ D
+máy upstream nên **không truy vấn được** — P06 đọc thẳng Parquet.
+
+Chi tiết số liệu và 3 phương án mở rộng corpus (chờ chốt với nhóm):
+[docs/06_p06/01_corpus_scope.md](docs/06_p06/01_corpus_scope.md).
