@@ -1,0 +1,979 @@
+{
+  "e1_portfolio": {
+    "n_sim": 20000,
+    "aggregate_roi": 1.424926004929473,
+    "all_films": {
+      "1": {
+        "p_loss": 0.4152,
+        "p_below_real_be": 0.6907,
+        "p5": -0.9034,
+        "p25": -0.5099,
+        "median": 0.3686,
+        "p75": 2.0233,
+        "p95": 8.9699
+      },
+      "2": {
+        "p_loss": 0.3116,
+        "p_below_real_be": 0.6785,
+        "p5": -0.7119,
+        "p25": -0.1743,
+        "median": 0.6364,
+        "p75": 2.0358,
+        "p95": 6.5667
+      },
+      "3": {
+        "p_loss": 0.2316,
+        "p_below_real_be": 0.6564,
+        "p5": -0.5622,
+        "p25": 0.0522,
+        "median": 0.8242,
+        "p75": 2.0714,
+        "p95": 5.7413
+      },
+      "5": {
+        "p_loss": 0.149,
+        "p_below_real_be": 0.6395,
+        "p5": -0.3485,
+        "p25": 0.284,
+        "median": 0.9901,
+        "p75": 2.0403,
+        "p95": 4.575
+      },
+      "8": {
+        "p_loss": 0.0797,
+        "p_below_real_be": 0.6282,
+        "p5": -0.1166,
+        "p25": 0.4917,
+        "median": 1.11,
+        "p75": 1.9625,
+        "p95": 3.9571
+      },
+      "10": {
+        "p_loss": 0.0512,
+        "p_below_real_be": 0.6186,
+        "p5": -0.0053,
+        "p25": 0.5765,
+        "median": 1.1741,
+        "p75": 1.9541,
+        "p95": 3.7026
+      },
+      "15": {
+        "p_loss": 0.0193,
+        "p_below_real_be": 0.606,
+        "p5": 0.1845,
+        "p25": 0.7438,
+        "median": 1.2586,
+        "p75": 1.9182,
+        "p95": 3.3115
+      },
+      "20": {
+        "p_loss": 0.0088,
+        "p_below_real_be": 0.6058,
+        "p5": 0.2976,
+        "p25": 0.8216,
+        "median": 1.2903,
+        "p75": 1.8546,
+        "p95": 3.0452
+      },
+      "30": {
+        "p_loss": 0.0015,
+        "p_below_real_be": 0.6034,
+        "p5": 0.4741,
+        "p25": 0.9288,
+        "median": 1.325,
+        "p75": 1.8014,
+        "p95": 2.7377
+      },
+      "50": {
+        "p_loss": 0.0,
+        "p_below_real_be": 0.5995,
+        "p5": 0.6529,
+        "p25": 1.0406,
+        "median": 1.3685,
+        "p75": 1.7457,
+        "p95": 2.4213
+      },
+      "100": {
+        "p_loss": 0.0,
+        "p_below_real_be": 0.6094,
+        "p5": 0.8554,
+        "p25": 1.153,
+        "median": 1.3912,
+        "p75": 1.6661,
+        "p95": 2.114
+      }
+    },
+    "by_budget_band": {
+      "Phim rẻ (< $9M)": {
+        "1": {
+          "p_loss": 0.3821,
+          "p_below_real_be": 0.6224,
+          "median": 0.6455
+        },
+        "2": {
+          "p_loss": 0.265,
+          "p_below_real_be": 0.5691,
+          "median": 1.0949
+        },
+        "3": {
+          "p_loss": 0.1904,
+          "p_below_real_be": 0.537,
+          "median": 1.3124
+        },
+        "5": {
+          "p_loss": 0.102,
+          "p_below_real_be": 0.5044,
+          "median": 1.4838
+        },
+        "8": {
+          "p_loss": 0.0461,
+          "p_below_real_be": 0.4698,
+          "median": 1.5999
+        },
+        "10": {
+          "p_loss": 0.0273,
+          "p_below_real_be": 0.4548,
+          "median": 1.6403
+        },
+        "15": {
+          "p_loss": 0.0084,
+          "p_below_real_be": 0.4148,
+          "median": 1.7278
+        },
+        "20": {
+          "p_loss": 0.0021,
+          "p_below_real_be": 0.3818,
+          "median": 1.7934
+        },
+        "30": {
+          "p_loss": 0.0001,
+          "p_below_real_be": 0.3316,
+          "median": 1.8752
+        },
+        "50": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.2478,
+          "median": 1.9964
+        },
+        "100": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.1426,
+          "median": 2.0739
+        }
+      },
+      "Kinh phí trung bình ($23–46M)": {
+        "1": {
+          "p_loss": 0.4888,
+          "p_below_real_be": 0.7466,
+          "median": 0.055
+        },
+        "2": {
+          "p_loss": 0.3506,
+          "p_below_real_be": 0.7141,
+          "median": 0.4504
+        },
+        "3": {
+          "p_loss": 0.2746,
+          "p_below_real_be": 0.6976,
+          "median": 0.6231
+        },
+        "5": {
+          "p_loss": 0.1692,
+          "p_below_real_be": 0.6818,
+          "median": 0.8242
+        },
+        "8": {
+          "p_loss": 0.0992,
+          "p_below_real_be": 0.6671,
+          "median": 0.9666
+        },
+        "10": {
+          "p_loss": 0.0704,
+          "p_below_real_be": 0.6618,
+          "median": 1.0385
+        },
+        "15": {
+          "p_loss": 0.0276,
+          "p_below_real_be": 0.6619,
+          "median": 1.1235
+        },
+        "20": {
+          "p_loss": 0.0126,
+          "p_below_real_be": 0.6706,
+          "median": 1.1533
+        },
+        "30": {
+          "p_loss": 0.0022,
+          "p_below_real_be": 0.6852,
+          "median": 1.1833
+        },
+        "50": {
+          "p_loss": 0.0002,
+          "p_below_real_be": 0.7212,
+          "median": 1.2066
+        },
+        "100": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.7647,
+          "median": 1.2373
+        }
+      },
+      "Phim đắt (> $65M)": {
+        "1": {
+          "p_loss": 0.3098,
+          "p_below_real_be": 0.6408,
+          "median": 0.8072
+        },
+        "2": {
+          "p_loss": 0.1552,
+          "p_below_real_be": 0.6324,
+          "median": 1.0537
+        },
+        "3": {
+          "p_loss": 0.095,
+          "p_below_real_be": 0.6192,
+          "median": 1.151
+        },
+        "5": {
+          "p_loss": 0.0377,
+          "p_below_real_be": 0.621,
+          "median": 1.208
+        },
+        "8": {
+          "p_loss": 0.0101,
+          "p_below_real_be": 0.6065,
+          "median": 1.2799
+        },
+        "10": {
+          "p_loss": 0.0047,
+          "p_below_real_be": 0.6093,
+          "median": 1.3003
+        },
+        "15": {
+          "p_loss": 0.0005,
+          "p_below_real_be": 0.6042,
+          "median": 1.3407
+        },
+        "20": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.5961,
+          "median": 1.3678
+        },
+        "30": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.607,
+          "median": 1.3817
+        },
+        "50": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.6054,
+          "median": 1.4056
+        },
+        "100": {
+          "p_loss": 0.0,
+          "p_below_real_be": 0.6226,
+          "median": 1.422
+        }
+      }
+    },
+    "band_aggregate_roi": {
+      "Phim rẻ (< $9M)": 2.1388718667151134,
+      "Kinh phí trung bình ($23–46M)": 1.2567245209889149,
+      "Phim đắt (> $65M)": 1.4374379332660228
+    }
+  },
+  "e2_star_director": {
+    "start_year": 1986,
+    "n": 2038,
+    "hit_threshold_real_musd": 140.41779052416356,
+    "groups": {
+      "Chưa ai có hit": {
+        "n": 1267,
+        "med_rev": 15384815.7491,
+        "med_budget": 15945378.1513,
+        "med_roi": 0.0828,
+        "p_loss": 0.4791,
+        "p_hit5": 0.0868,
+        "sd_lm": 1.5884
+      },
+      "Chỉ diễn viên từng có hit": {
+        "n": 356,
+        "med_rev": 51127314.7673,
+        "med_budget": 36768166.09,
+        "med_roi": 0.3433,
+        "p_loss": 0.4157,
+        "p_hit5": 0.0871,
+        "sd_lm": 1.2914
+      },
+      "Chỉ đạo diễn từng có hit": {
+        "n": 191,
+        "med_rev": 45569620.9952,
+        "med_budget": 40634799.2352,
+        "med_roi": 0.2857,
+        "p_loss": 0.445,
+        "p_hit5": 0.0838,
+        "sd_lm": 1.3895
+      },
+      "Cả hai từng có hit": {
+        "n": 224,
+        "med_rev": 138011604.9705,
+        "med_budget": 58425500.9696,
+        "med_roi": 1.1065,
+        "p_loss": 0.2455,
+        "p_hit5": 0.1429,
+        "sd_lm": 1.0907
+      }
+    },
+    "any_hit_vs_none": {
+      "revenue_ratio": 4.8191343492605405,
+      "revenue_p": 7.148560985753345e-87,
+      "multiple_ratio": 1.4620894224819017,
+      "multiple_p": 3.8849504710519414e-09,
+      "levene_dispersion_p": 5.194843021667892e-07,
+      "loss_odds_ratio": 0.6483366930326318,
+      "loss_fisher_p": 3.3035801498087385e-06
+    },
+    "cv_r2_base": 0.3902215419247669,
+    "cv_r2_with_track_record": 0.4038173868525604,
+    "r2_base": 0.4067630276549128,
+    "r2_with": 0.42016869796965073,
+    "coefficients_pct": {
+      "dir_hit": {
+        "pct": 35.44224304867436,
+        "p": 0.00033615141784036005,
+        "ci95_pct": [
+          14.767186551345901,
+          59.84186554794526
+        ]
+      },
+      "star_hit": {
+        "pct": 56.445138853520845,
+        "p": 3.2229746670638178e-09,
+        "ci95_pct": [
+          34.97750133716344,
+          81.32711917492492
+        ]
+      },
+      "dir_experienced": {
+        "pct": -4.608784172452163,
+        "p": 0.5254447882703478,
+        "ci95_pct": [
+          -17.542479968770074,
+          10.353598478482962
+        ]
+      }
+    },
+    "directors_5plus_films_top_median_roi": [
+      {
+        "director": "Ang Lee",
+        "n": 5,
+        "med_roi": 5.933,
+        "p_loss": 0.4,
+        "total_rev": 394038968.539
+      },
+      {
+        "director": "Chris Columbus",
+        "n": 8,
+        "med_roi": 5.483,
+        "p_loss": 0.25,
+        "total_rev": 2975169200.271
+      },
+      {
+        "director": "Steven Spielberg",
+        "n": 10,
+        "med_roi": 4.594,
+        "p_loss": 0.1,
+        "total_rev": 4362433443.002
+      },
+      {
+        "director": "James Cameron",
+        "n": 5,
+        "med_roi": 4.107,
+        "p_loss": 0.0,
+        "total_rev": 3899739649.686
+      },
+      {
+        "director": "Robert Zemeckis",
+        "n": 8,
+        "med_roi": 3.743,
+        "p_loss": 0.0,
+        "total_rev": 3229682572.758
+      },
+      {
+        "director": "Jon Turteltaub",
+        "n": 6,
+        "med_roi": 3.606,
+        "p_loss": 0.167,
+        "total_rev": 759284873.979
+      },
+      {
+        "director": "Stephen Herek",
+        "n": 8,
+        "med_roi": 3.163,
+        "p_loss": 0.25,
+        "total_rev": 727173451.942
+      },
+      {
+        "director": "Joe Johnston",
+        "n": 5,
+        "med_roi": 2.965,
+        "p_loss": 0.0,
+        "total_rev": 1089914266.763
+      }
+    ],
+    "directors_5plus_films_bottom_median_roi": [
+      {
+        "director": "Mike Figgis",
+        "n": 6,
+        "med_roi": -0.609,
+        "p_loss": 0.667,
+        "total_rev": 88060091.666
+      },
+      {
+        "director": "Barbet Schroeder",
+        "n": 5,
+        "med_roi": -0.626,
+        "p_loss": 0.6,
+        "total_rev": 107929601.247
+      },
+      {
+        "director": "Roman Polanski",
+        "n": 5,
+        "med_roi": -0.627,
+        "p_loss": 0.8,
+        "total_rev": 97200788.23
+      },
+      {
+        "director": "David Cronenberg",
+        "n": 5,
+        "med_roi": -0.703,
+        "p_loss": 0.8,
+        "total_rev": 119489678.572
+      },
+      {
+        "director": "Abel Ferrara",
+        "n": 5,
+        "med_roi": -0.874,
+        "p_loss": 0.8,
+        "total_rev": 9491762.01
+      }
+    ]
+  },
+  "e3_movielens": {
+    "total_ratings": 32000204,
+    "n_movies": 84432,
+    "n_users": 200948,
+    "per_movie_powerlaw": {
+      "alpha": 1.4396075631411678,
+      "alpha_se": 0.002509708738009652,
+      "xmin": 10.0,
+      "n_tail": 30682.0,
+      "tail_share": 0.3633930263407239,
+      "ks_D": 0.03660785365089858,
+      "gof_p": 0.0,
+      "lognormal_mu": -5.884228107096877,
+      "lognormal_sigma": 5.137590247555958,
+      "exp_lambda": 0.001013891561091955,
+      "pl_vs_lognormal": {
+        "R": -287.5173500291662,
+        "z": -19.865749841188382,
+        "p": 8.054035499722961e-88
+      },
+      "pl_vs_exponential": {
+        "R": 51961.96583963977,
+        "z": 82.98836283981383,
+        "p": 0.0
+      }
+    },
+    "per_user_powerlaw": {
+      "alpha": 3.6480977567202757,
+      "alpha_se": 0.05225604098820801,
+      "xmin": 1163.0,
+      "n_tail": 2568.0,
+      "tail_share": 0.01277942552302088,
+      "ks_D": 0.02730793235880208,
+      "gof_p": 0.0,
+      "lognormal_mu": 3.864806013182233,
+      "lognormal_sigma": 1.2128306969319982,
+      "exp_lambda": 0.0014952772752776945,
+      "pl_vs_lognormal": {
+        "R": -7.708969105851228,
+        "z": -1.9820779712663361,
+        "p": 0.04747051462508286
+      },
+      "pl_vs_exponential": {
+        "R": 111.58120296609614,
+        "z": 2.735579318884895,
+        "p": 0.006227057685265931
+      }
+    },
+    "top1pct_movies_share": 0.5484963158359866,
+    "top1pct_users_share": 0.1256158554489215,
+    "movies_for_half_of_ratings": 691,
+    "main_cohort_matched": 2437,
+    "excluded_er_suspects": 23,
+    "spearman_imdb_vs_movielens": 0.9304389923038164,
+    "movielens_x2_minus_imdb_bias": -0.16921754988704085,
+    "limits_of_agreement": [
+      -0.9567669979383877,
+      0.618331898164306
+    ],
+    "spearman_revenue_vs_n_ratings": 0.688172492239606,
+    "log_n_on_log_revenue_coef": 0.6737795181218645,
+    "log_n_r2": 0.49535454226883824,
+    "cult": [
+      {
+        "title": "The Boondock Saints",
+        "year": 1999,
+        "revenue_real": 32391.441,
+        "n": 12878.0,
+        "mean_rating": 3.856
+      },
+      {
+        "title": "Repo Man",
+        "year": 1984,
+        "revenue_real": 219883.542,
+        "n": 6678.0,
+        "mean_rating": 3.589
+      },
+      {
+        "title": "Ginger Snaps",
+        "year": 2000,
+        "revenue_real": 2626.675,
+        "n": 1250.0,
+        "mean_rating": 3.472
+      },
+      {
+        "title": "Reservoir Dogs",
+        "year": 1992,
+        "revenue_real": 3677878.492,
+        "n": 43730.0,
+        "mean_rating": 4.093
+      },
+      {
+        "title": "Heathers",
+        "year": 1988,
+        "revenue_real": 1742509.805,
+        "n": 12600.0,
+        "mean_rating": 3.754
+      },
+      {
+        "title": "This Is Spinal Tap",
+        "year": 1984,
+        "revenue_real": 8072967.99,
+        "n": 19492.0,
+        "mean_rating": 4.008
+      },
+      {
+        "title": "The Shawshank Redemption",
+        "year": 1994,
+        "revenue_real": 34436857.194,
+        "n": 102929.0,
+        "mean_rating": 4.405
+      },
+      {
+        "title": "The Evil Dead",
+        "year": 1981,
+        "revenue_real": 5760386.942,
+        "n": 7663.0,
+        "mean_rating": 3.699
+      },
+      {
+        "title": "Dead Alive (Braindead)",
+        "year": 1992,
+        "revenue_real": 306261.82,
+        "n": 3413.0,
+        "mean_rating": 3.712
+      },
+      {
+        "title": "Blade Runner",
+        "year": 1982,
+        "revenue_real": 76486788.537,
+        "n": 46289.0,
+        "mean_rating": 4.11
+      }
+    ],
+    "forgotten_hits": [
+      {
+        "title": "Rugrats in Paris: The Movie",
+        "year": 2000,
+        "revenue_real": 106230309.524,
+        "n": 894.0,
+        "mean_rating": 2.579
+      },
+      {
+        "title": "Housesitter",
+        "year": 1992,
+        "revenue_real": 119792604.836,
+        "n": 550.0,
+        "mean_rating": 3.13
+      },
+      {
+        "title": "Pokémon the Movie 2000",
+        "year": 1999,
+        "revenue_real": 142391450.882,
+        "n": 1384.0,
+        "mean_rating": 2.089
+      },
+      {
+        "title": "The Rugrats Movie",
+        "year": 1998,
+        "revenue_real": 153082496.58,
+        "n": 1499.0,
+        "mean_rating": 2.671
+      },
+      {
+        "title": "102 Dalmatians",
+        "year": 2000,
+        "revenue_real": 188836496.191,
+        "n": 2114.0,
+        "mean_rating": 2.363
+      },
+      {
+        "title": "Dinosaur",
+        "year": 2000,
+        "revenue_real": 359777071.321,
+        "n": 3403.0,
+        "mean_rating": 3.031
+      },
+      {
+        "title": "Dr. Dolittle 2",
+        "year": 2001,
+        "revenue_real": 176104344.0,
+        "n": 2604.0,
+        "mean_rating": 2.35
+      },
+      {
+        "title": "Jimmy Neutron: Boy Genius",
+        "year": 2001,
+        "revenue_real": 102992536.0,
+        "n": 1836.0,
+        "mean_rating": 2.837
+      },
+      {
+        "title": "Pokémon: The First Movie",
+        "year": 1998,
+        "revenue_real": 177800427.24,
+        "n": 1974.0,
+        "mean_rating": 2.327
+      },
+      {
+        "title": "Legal Eagles",
+        "year": 1986,
+        "revenue_real": 150521412.099,
+        "n": 520.0,
+        "mean_rating": 2.809
+      }
+    ]
+  },
+  "e4_prediction": {
+    "n": 2451,
+    "cv_r2": 0.35691402926638294,
+    "pooled_80pct_multipliers": [
+      0.17246684063797546,
+      5.17552094905023
+    ],
+    "pooled_80pct_width": 30.008788529466646,
+    "width_by_budget_tercile": {
+      "Budget thấp": 56.69005405254451,
+      "Budget giữa": 27.95455991839912,
+      "Budget cao": 16.362057414175435
+    },
+    "local_interval_coverage": 0.7942973523421588,
+    "scenarios": [
+      {
+        "scenario": "Horror $10M, R, tháng 10",
+        "budget": 10000000.0,
+        "median": 14740410.168005092,
+        "p10": 1910074.7236797297,
+        "p90": 65611662.37586505,
+        "p_loss": 0.4060846560846561,
+        "p_real_profit": 0.3306878306878307,
+        "p_hit5": 0.11243386243386243,
+        "n_local": 756
+      },
+      {
+        "scenario": "Comedy $30M, PG-13, hè",
+        "budget": 30000000.0,
+        "median": 43173155.50358844,
+        "p10": 8725483.831132067,
+        "p90": 198162933.36613408,
+        "p_loss": 0.37468354430379747,
+        "p_real_profit": 0.3227848101265823,
+        "p_hit5": 0.11265822784810127,
+        "n_local": 790
+      },
+      {
+        "scenario": "Action $80M, PG-13, hè",
+        "budget": 80000000.0,
+        "median": 218764552.90627718,
+        "p10": 52780587.57528333,
+        "p90": 553444803.752111,
+        "p_loss": 0.18633540372670807,
+        "p_real_profit": 0.5527950310559007,
+        "p_hit5": 0.12732919254658384,
+        "n_local": 322
+      },
+      {
+        "scenario": "Drama $25M, R, mùa lễ",
+        "budget": 25000000.0,
+        "median": 19698082.969461083,
+        "p10": 3796714.873017772,
+        "p90": 99487412.4793824,
+        "p_loss": 0.5712616822429907,
+        "p_real_profit": 0.17523364485981308,
+        "p_hit5": 0.05023364485981308,
+        "n_local": 856
+      },
+      {
+        "scenario": "Animation $60M, G, hè",
+        "budget": 60000000.0,
+        "median": 178244782.55261847,
+        "p10": 36802400.30965377,
+        "p90": 502727606.8014933,
+        "p_loss": 0.19290465631929046,
+        "p_real_profit": 0.5609756097560976,
+        "p_hit5": 0.21951219512195122,
+        "n_local": 451
+      },
+      {
+        "scenario": "Crime $35M, R, tháng 9",
+        "budget": 35000000.0,
+        "median": 21330465.43635007,
+        "p10": 4266301.178913806,
+        "p90": 89917114.56482945,
+        "p_loss": 0.6652949245541838,
+        "p_real_profit": 0.1056241426611797,
+        "p_hit5": 0.01646090534979424,
+        "n_local": 729
+      }
+    ]
+  },
+  "e5_robustness": {
+    "variants": {
+      "Gốc": {
+        "n": 2461.0,
+        "% lỗ": 41.8935,
+        "ROI trung vị": 0.3671,
+        "ρ(budget, ROI)": -0.0181,
+        "OR lỗ: giữa vs 2 đầu": 1.9954,
+        "η² thể loại": 0.0466,
+        "Hè × (cùng budget)": 1.6766,
+        "Oscar × (có kiểm soát)": 4.7035,
+        "α revenue/budget": 2.7418,
+        "Gini doanh thu": 0.6787
+      },
+      "Budget ≥ $1M": {
+        "n": 2407.0,
+        "% lỗ": 42.4179,
+        "ROI trung vị": 0.3344,
+        "ρ(budget, ROI)": 0.0138,
+        "OR lỗ: giữa vs 2 đầu": 1.6845,
+        "η² thể loại": 0.0428,
+        "Hè × (cùng budget)": 1.6255,
+        "Oscar × (có kiểm soát)": 4.6774,
+        "α revenue/budget": 2.9086,
+        "Gini doanh thu": 0.6742
+      },
+      "Bỏ 23 phim nối nhầm": {
+        "n": 2438.0,
+        "% lỗ": 42.0016,
+        "ROI trung vị": 0.3593,
+        "ρ(budget, ROI)": -0.0168,
+        "OR lỗ: giữa vs 2 đầu": 1.9392,
+        "η² thể loại": 0.0466,
+        "Hè × (cùng budget)": 1.7104,
+        "Oscar × (có kiểm soát)": 4.7134,
+        "α revenue/budget": 2.6914,
+        "Gini doanh thu": 0.677
+      },
+      "Cắt 1% ROI hai đầu": {
+        "n": 2411.0,
+        "% lỗ": 41.7254,
+        "ROI trung vị": 0.3671,
+        "ρ(budget, ROI)": -0.0154,
+        "OR lỗ: giữa vs 2 đầu": 1.9104,
+        "η² thể loại": 0.0485,
+        "Hè × (cùng budget)": 1.7262,
+        "Oscar × (có kiểm soát)": 4.0851,
+        "α revenue/budget": 3.2448,
+        "Gini doanh thu": 0.6687
+      },
+      "Hè = T5–8": {
+        "n": 2461.0,
+        "% lỗ": 41.8935,
+        "ROI trung vị": 0.3671,
+        "ρ(budget, ROI)": -0.0181,
+        "OR lỗ: giữa vs 2 đầu": 1.9954,
+        "η² thể loại": 0.0466,
+        "Hè × (cùng budget)": 1.5718,
+        "Oscar × (có kiểm soát)": 4.7241,
+        "α revenue/budget": 2.7418,
+        "Gini doanh thu": 0.6787
+      },
+      "Chỉ phát hành tại Mỹ": {
+        "n": 2370.0,
+        "% lỗ": 40.7173,
+        "ROI trung vị": 0.4293,
+        "ρ(budget, ROI)": -0.0466,
+        "OR lỗ: giữa vs 2 đầu": 2.1112,
+        "η² thể loại": 0.0417,
+        "Hè × (cùng budget)": 1.7592,
+        "Oscar × (có kiểm soát)": 4.6348,
+        "α revenue/budget": 2.7443,
+        "Gini doanh thu": 0.6695
+      }
+    },
+    "bootstrap_ci95": {
+      "% lỗ": [
+        40.063998374644456,
+        43.722064201544086
+      ],
+      "ROI trung vị": [
+        0.2648949040678879,
+        0.46631211052322163
+      ],
+      "Gini doanh thu": [
+        0.662770138906814,
+        0.6936584743862613
+      ],
+      "Top 10% lợi nhuận (%)": [
+        72.4864622928842,
+        79.58580897721907
+      ]
+    },
+    "share_below_breakeven_pct": {
+      "2.0× budget": 61.64160910199106,
+      "2.5× budget": 68.79317350670459,
+      "3.0× budget": 74.52255180820805
+    },
+    "n_boot": 1000
+  },
+  "e6_forensics": {
+    "heaping": {
+      "budget": {
+        "bội số $1M": 0.8561560341324664,
+        "bội số $5M": 0.3852092645266152,
+        "bội số $10M": 0.20195042665583096
+      },
+      "revenue": {
+        "bội số $1M": 0.004876066639577408,
+        "bội số $5M": 0.001219016659894352,
+        "bội số $10M": 0.0008126777732629012
+      }
+    },
+    "budget_under_1m_round_100k_share": 0.5,
+    "benford_budget": {
+      "chi2": 18.06456406545739,
+      "p": 0.02074761466167002,
+      "mad": 0.00823172017797338,
+      "verdict": "chấp nhận được",
+      "n": 2461
+    },
+    "benford_revenue": {
+      "chi2": 30.306845874497107,
+      "p": 0.00018653608022987993,
+      "mad": 0.010549895645768002,
+      "verdict": "chấp nhận được",
+      "n": 2461
+    },
+    "benford_budget_observed": [
+      0.3178,
+      0.1906,
+      0.1227,
+      0.0837,
+      0.0719,
+      0.0711,
+      0.0532,
+      0.0528,
+      0.0362
+    ],
+    "benford_revenue_observed": [
+      0.3267,
+      0.1942,
+      0.1256,
+      0.1,
+      0.0695,
+      0.0601,
+      0.0447,
+      0.0423,
+      0.037
+    ],
+    "er_suspects": 23,
+    "er_suspect_share": 0.009345794392523364,
+    "er_examples": [
+      {
+        "kaggle_name": "Harry Potter and the Sorcerer's Stone",
+        "tmdb_title": "Harry Potter and the Chamber of Secrets",
+        "year": 2001,
+        "revenue": 1006968171.0
+      },
+      {
+        "kaggle_name": "Ghostbusters",
+        "tmdb_title": "Ghost",
+        "year": 1984,
+        "revenue": 296187079.0
+      },
+      {
+        "kaggle_name": "Dracula",
+        "tmdb_title": "Dracula Rising",
+        "year": 1992,
+        "revenue": 215862692.0
+      },
+      {
+        "kaggle_name": "The X Files",
+        "tmdb_title": "The Fixer",
+        "year": 1998,
+        "revenue": 189176423.0
+      },
+      {
+        "kaggle_name": "Amélie",
+        "tmdb_title": "Amélia",
+        "year": 2001,
+        "revenue": 173997108.0
+      },
+      {
+        "kaggle_name": "Romeo + Juliet",
+        "tmdb_title": "Tromeo and Juliet",
+        "year": 1996,
+        "revenue": 147554998.0
+      },
+      {
+        "kaggle_name": "Friday the 13th Part III",
+        "tmdb_title": "Friday the 13th Part 2",
+        "year": 1982,
+        "revenue": 36690067.0
+      },
+      {
+        "kaggle_name": "Loaded Weapon 1",
+        "tmdb_title": "Loaded",
+        "year": 1993,
+        "revenue": 27979399.0
+      },
+      {
+        "kaggle_name": "The Postman",
+        "tmdb_title": "The Snowman",
+        "year": 1994,
+        "revenue": 21898920.0
+      },
+      {
+        "kaggle_name": "The Legend of 1900",
+        "tmdb_title": "The Legend of Speed",
+        "year": 1998,
+        "revenue": 21057208.0
+      },
+      {
+        "kaggle_name": "The Final Conflict",
+        "tmdb_title": "The Final Countdown",
+        "year": 1981,
+        "revenue": 20471382.0
+      },
+      {
+        "kaggle_name": "American Warrior",
+        "tmdb_title": "American Dreamer",
+        "year": 1985,
+        "revenue": 10499694.0
+      }
+    ]
+  }
+}

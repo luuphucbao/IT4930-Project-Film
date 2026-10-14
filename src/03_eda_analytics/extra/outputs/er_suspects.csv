@@ -1,0 +1,24 @@
+movie_key,tmdb_title,year,revenue,is_oscar_winner,kaggle_name,similarity,number_conflict,er_suspect
+672,Harry Potter and the Chamber of Secrets,2001,1006968171.0,False,Harry Potter and the Sorcerer's Stone,0.71875,False,True
+258570,Ghost,1984,296187079.0,False,Ghostbusters,0.5882352941176471,False,True
+222357,Dracula Rising,1992,215862692.0,False,Dracula,0.7,False,True
+269339,The Fixer,1998,189176423.0,False,The X Files,0.5454545454545454,False,True
+258436,Amélia,2001,173997108.0,False,Amélie,0.8333333333333334,False,True
+16233,Tromeo and Juliet,1996,147554998.0,False,Romeo + Juliet,0.8461538461538461,False,True
+9725,Friday the 13th Part 2,1982,36690067.0,False,Friday the 13th Part III,0.9444444444444444,True,True
+54850,Loaded,1993,27979399.0,False,Loaded Weapon 1,0.631578947368421,False,True
+327566,The Snowman,1994,21898920.0,False,The Postman,0.5714285714285714,False,True
+49199,The Legend of Speed,1998,21057208.0,False,The Legend of 1900,0.64,False,True
+8738,The Final Countdown,1981,20471382.0,False,The Final Conflict,0.6666666666666666,False,True
+52471,American Dreamer,1985,10499694.0,False,American Warrior,0.6666666666666666,False,True
+403576,The Red Ribbon,1998,10019109.0,False,The Red Violin,0.6666666666666666,False,True
+53185,The Wedding Gift,1993,6933459.0,False,The Wedding Banquet,0.64,False,True
+26793,The Devils,2001,6582065.0,False,The Devil's Backbone,0.6,False,True
+40037,Evil Dead Trap,1987,5923798.0,False,Evil Dead II,0.7619047619047619,False,True
+12616,One Night Stand,1997,5727130.0,False,One Eight Seven,0.6923076923076923,False,True
+4288,The Final Terror,1982,2666873.0,False,The Final Option,0.5454545454545454,False,True
+9977,Children of the Revolution,1997,933933.0,False,Children of Heaven,0.717948717948718,False,True
+34226,The Night Caller,1997,125397.0,False,The Night Flier,0.7619047619047619,False,True
+40220,The Boogeyman,1981,123843.0,False,The Beyond,0.5333333333333333,False,True
+307905,The Vultures on the Road,1991,29679.0,False,The Lovers on the Bridge,0.5882352941176471,False,True
+108904,The Silencer,2000,24963.0,False,The Isle,0.5,False,True

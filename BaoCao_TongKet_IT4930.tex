@@ -1,5 +1,13 @@
 \documentclass[12pt,a4paper]{report}
-\usepackage[utf8]{vietnam}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+  \setsansfont{Helvetica}
+  \setmonofont{Menlo}
+\else
+  \usepackage[utf8]{vietnam}
+\fi
 \usepackage[top=2cm, bottom=2cm, left=3cm, right=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage{titlesec}
@@ -102,7 +110,7 @@
                                               & Nguyễn Hoàng Anh - 202416121 \\
                                               & Nguyễn Quang Huy - 20230039 \\
                                               & Nguyễn Tất Lê Huy - 20235109 \\
-                                              & Nguyễn Văn Phú Thái - 22035214 \\
+                                              & Nguyễn Văn Phú Thái - 20235214 \\
                                               & Phạm Đức Mạnh - 20235155 \\
             \end{tabularx}
         \end{flushleft}
@@ -238,7 +246,7 @@ Lần chạy \texttt{p02-release-01} đã xuất bản kho snapshot gồm 96,187
 \subsection{Hồ sơ tóm tắt các chuyên đề từ Phần 2 đến Phần 10}
 \begin{itemize}
     \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với Pandera Data Contracts trên 18 tệp Parquet; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
-    \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA); kiểm định phân phối lũy thừa lệch nặng cực đoan của doanh thu phòng vé; kiểm định ANOVA 19 thể loại và t-test mùa vụ chiếu rạp.
+    \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA) trên 2,461 phim 1980--2001; kiểm định phân phối lũy thừa của doanh thu phòng vé theo phương pháp Clauset (2009); ANOVA theo 8 thể loại chính đủ mẫu và t-test mùa vụ chiếu rạp trên ngày phát hành thật khôi phục từ Bronze; bóc tách nghịch lý kinh phí -- ROI (Chương~\ref{chap:p03}).
     \item \textbf{Phần 4 (P04 - Box Office GBDT Prediction):} Xây dựng mô hình hồi quy LightGBM và CatBoost dự báo doanh thu phòng vé toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại phim bom tấn ($ROI \ge 2.5$), tối ưu siêu tham số Optuna.
     \item \textbf{Phần 5 (P05 - Tag Semantics \& Oscars Mining):} Khai phá chủ đề ngữ nghĩa BERTopic trên 2,000,072 nhãn MovieLens tags; phân loại sắc thái cảm xúc nhãn; trích xuất văn bản giải thưởng OMDb và 1,408 phim Oscar.
     \item \textbf{Phần 6 (P06 - Content-Based Semantic Movie Retrieval):} Trích xuất vector nhúng 384 chiều bằng mô hình Sentence-BERT từ cốt truyện và thể loại; xây dựng chỉ mục tương đồng Cosine Similarity thu hồi Top-50 ứng viên.
@@ -680,15 +688,430 @@ Kiểm tra SQL toàn bảng có chi phí cao hơn mẫu nhưng cần thiết cho
 
 Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở cấp trường, làm rõ múi giờ nguồn rating, đánh giá ánh xạ bị bác với nhóm P01, bổ sung nguồn lịch phát hành/tài chính lịch sử có độ phủ nhất quán và tích hợp consumer thực tế. Chỉ sau khi có dữ liệu khả dụng theo thời điểm mới xây dựng allowlist P04 và đánh giá mô hình trên chia tập thời gian. Nguồn LaTeX đã được kiểm tra tĩnh; lần thử compiler tích hợp sau khi chốt P02 vẫn báo \texttt{Unable to find standard directories for platform}. PDF mới chưa được biên dịch/xác minh bố cục; chưa có diagnostics để quy lỗi cho nội dung TeX. PDF có sẵn trước chỉnh sửa không được coi là bản báo cáo P02 mới.
 
+\chapter{P03: KHÁM PHÁ DỮ LIỆU PHIM VÀ ĐỘNG HỌC LŨY THỪA CỦA DOANH THU PHÒNG VÉ}
+\label{chap:p03}
+
+\section{Dữ liệu và phương pháp}
+
+P03 trả lời ba câu hỏi lớn:
+\begin{enumerate}
+    \item Doanh thu và lợi nhuận phim phân phối thế nào?
+    \item Yếu tố nào (thể loại, mùa, kinh phí, Oscar) gắn với doanh thu?
+    \item Đuôi phân phối có tuân theo luật lũy thừa không?
+\end{enumerate}
+
+\textbf{Tập dữ liệu.} Bảng \texttt{fact\_box\_office\_financials} có 2,619 phim đủ budget và revenue (budget $\ge$ \$100K), chia hai cohort:
+\begin{itemize}
+    \item \textbf{archive} --- 2,461 phim (1980--2001, Kaggle): dùng cho \textbf{toàn bộ suy luận chính}.
+    \item \textbf{recent\_2026} --- 158 phim TMDB (01--09/2026): chỉ dùng đối chiếu nguồn.
+\end{itemize}
+Hai cohort không được trộn vì khác bản chất: riêng phim \textit{Obsession} (2026, ROI 692$\times$) làm độ lệch chuẩn ROI tăng từ 5.3 lên 14.5.
+
+\textbf{Làm giàu dữ liệu.} Gold đặt \texttt{date\_key} = YYYY0101 cho mọi phim archive nên mọi phân tích mùa vụ trên Gold đều sai. P03 khôi phục ngày thật từ Bronze (phủ 99.9\%). Thể loại, MPAA, thời lượng lấy từ \texttt{silver\_kaggle\_movie} (phủ 100\%). Tiền quy về USD 2001 theo CPI-U.
+
+\textbf{Nguyên tắc.} Kiểm định trên thang log, báo tỷ lệ trung bình hình học. Mỗi p-value đi kèm cỡ hiệu ứng ($\eta^2$, Cohen's $d$, CI 95\%). Biến gây nhiễu kiểm soát bằng OLS với sai số HC3.
+
+\textbf{Mã nguồn:} 13 script tại \texttt{src/03\_eda\_analytics/}, tạo lại 30 biểu đồ trong $\sim$10 giây. Con số ghi vào \texttt{p03\_key\_findings.json}, kiểm tra bằng 6 test (\texttt{tests/test\_03\_eda}).
+
+\subsection{Hai lỗi phương pháp đã phát hiện}
+\begin{enumerate}
+    \item \textbf{Kiểm định vòng tròn:} \texttt{is\_blockbuster} $= ROI \ge 2.5$, nên kiểm ``blockbuster có doanh thu cao hơn'' chỉ xác nhận định nghĩa. \textbf{Sửa:} so sánh đầu vào --- blockbuster có budget \emph{thấp hơn} (\$13M so với \$18M, $p = 2\times10^{-8}$).
+    \item \textbf{Power-law bằng hồi quy log-log:} cho $\alpha = 0.62$ (không chuẩn hóa được). \textbf{Sửa:} dùng quy trình Clauset (2009), xem Mục~\ref{sec:p03-powerlaw}.
+    \item \textbf{Ma trận tương quan trộn cohort:} mỗi ô tính trên tập phim khác nhau do trộn cột chỉ tồn tại ở 2026. \textbf{Sửa:} chỉ dùng cột đầy đủ archive, đặt Pearson cạnh Spearman (chênh lệch lớn, ví dụ Profit--ROI: 0.48 so với 0.89, cho thấy Pearson bị outlier chi phối).
+\end{enumerate}
+
+%-------------------------------------------------------------------
+\section{Phim kiếm tiền thế nào?}
+
+\textbf{Kết luận:} 42\% phim lỗ trên giấy, 69\% chưa hòa vốn thật --- nhưng top 10\% phim chiếm 76\% tổng lợi nhuận. Thị trường phim hoạt động giống ``xổ số'': phần lớn thua, một số ít thắng rất lớn.
+
+\begin{table}[H]
+\centering
+\caption{Tổng quan tài chính (2,461 phim archive, USD danh nghĩa)}
+\small
+\begin{tabularx}{\textwidth}{L{6.2cm}X}
+\toprule
+\textbf{Chỉ số} & \textbf{Giá trị} \\
+\midrule
+Budget trung vị / trung bình & \$17.0M / \$24.5M \\
+Doanh thu trung vị / trung bình & \$19.9M / \$58.5M (gấp 2.9$\times$ trung vị) \\
+ROI trung vị / trung bình & 0.37 / 1.84 \\
+Phim lỗ trên giấy ($ROI < 0$) & 41.9\% \\
+Chưa hòa vốn thực tế ($< 2.5\times$ budget) & 68.8\% \\
+Phim siêu lãi ($ROI \ge 5$) & 11.0\% \\
+Gini budget / Gini doanh thu (USD 2001) & 0.45 / 0.68 \\
+Lợi nhuận top 1\% / top 10\% & 19\% / 76\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Điểm đáng chú ý:
+\begin{itemize}
+    \item Gini doanh thu (0.68) cao hơn Gini budget (0.45) --- thị trường \textbf{khuếch đại} chênh lệch đầu vào.
+    \item Lợi nhuận ròng \$83.6 tỷ do 1,430 phim lãi (58\%) tạo ra ở mức 115\%; 42\% phim lỗ xóa đi 15\%.
+    \item Ngưỡng $2.5\times$ budget là quy tắc kinh nghiệm (rạp giữ phần doanh thu, marketing không nằm trong budget).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/outputs/figures/08_profit_concentration.png}
+\caption{Đường Lorenz tích lũy lợi nhuận ròng --- top 10\% phim chiếm 76\% tổng lợi nhuận}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Đuôi phân phối có phải luật lũy thừa?}
+\label{sec:p03-powerlaw}
+
+\textbf{Kết luận:} Cả doanh thu và hệ số thu hồi đều có đuôi dày, chấp nhận được là lũy thừa (GoF $p > 0.1$). Tuy nhiên dữ liệu không đủ loại trừ lognormal --- P03 \textbf{không khẳng định} ``chắc chắn là luật lũy thừa''. Đuôi cực dày nằm ở \textbf{hệ số thu hồi} ($\alpha = 2.74 < 3$), không ở doanh thu ($\alpha = 3.47$) --- đây là lý do ROI trung bình không ổn định.
+
+\textbf{Phương pháp} (Clauset, Shalizi \& Newman, 2009): chọn $x_{\min}$ cực tiểu khoảng cách KS $\to$ ước lượng $\alpha$ bằng MLE trên phần đuôi:
+\begin{equation}
+\hat{\alpha} = 1 + n_{\text{tail}} \left[ \sum_{i=1}^{n_{\text{tail}}} \ln \frac{x_i}{x_{\min}} \right]^{-1}, \qquad \sigma_{\hat{\alpha}} = \frac{\hat{\alpha} - 1}{\sqrt{n_{\text{tail}}}};
+\end{equation}
+$\to$ bootstrap 1,000 mẫu (GoF $p > 0.1$ = chấp nhận) $\to$ so sánh lognormal/exponential bằng Vuong LR.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm định luật lũy thừa}
+\small
+\begin{tabularx}{\textwidth}{L{3.2cm}L{2.4cm}C{1.9cm}C{1.4cm}X}
+\toprule
+\textbf{Biến} & \textbf{$x_{\min}$ (đuôi)} & \textbf{$\alpha \pm$ SE} & \textbf{GoF $p$} & \textbf{So với lognormal / exponential} \\
+\midrule
+Doanh thu (USD 2001) & \$305M (129 phim, 5\%) & $3.47 \pm 0.22$ & 0.19 & không phân biệt ($p = 0.52$) / không phân biệt ($p = 0.38$) \\
+Doanh thu / budget & 6.5$\times$ (250 phim, 10\%) & $2.74 \pm 0.11$ & 0.87 & không phân biệt ($p = 0.39$) / lũy thừa tốt hơn ($p = 0.006$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Ý nghĩa thực tiễn:
+\begin{itemize}
+    \item Với $2 < \alpha < 3$, phương sai vô hạn về lý thuyết. Mô phỏng $300 \times 500$ phim: dải dao động 90\% của ROI trung bình rộng 0.64, trung vị chỉ 0.32 $\to$ \textbf{nên dùng trung vị cho ROI}.
+    \item Thân phân phối log doanh thu gần lognormal nhưng lệch trái (skewness $-0.93$): thảm họa phòng vé (ví dụ \textit{Trojan War}, 1997: \$15M $\to$ \$309) nhiều hơn mô hình dự đoán.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{src/03_eda_analytics/outputs/figures/11_powerlaw_ccdf.png}
+\caption{CCDF log doanh thu: đường lũy thừa và lognormal đều khớp đuôi, không tách được bằng LR}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Thể loại nào lãi nhất?}
+
+\textbf{Kết luận:} Horror lãi nhất (tỷ lệ lỗ chỉ 30\%, siêu lãi 20\%), Crime rủi ro nhất (lỗ 51\%). Tuy nhiên, thể loại chỉ giải thích \textbf{dưới 5\%} biến thiên doanh thu.
+
+\begin{table}[H]
+\centering
+\caption{ANOVA theo thể loại (8 thể loại $\ge$ 30 phim, $n = 2{,}410$)}
+\small
+\begin{tabularx}{\textwidth}{L{4.5cm}X}
+\toprule
+\textbf{Kiểm định} & \textbf{Kết quả} \\
+\midrule
+ANOVA log(doanh thu) & $F = 16.8$, $p = 10^{-21}$, $\eta^2 = 0.047$ \\
+Levene log(doanh thu) & $p = 0.11$ (phương sai đồng nhất) \\
+ANOVA log(ROI) & Alexander--Govern $p = 10^{-6}$, KW $p = 2\times10^{-7}$, $\eta^2 = 0.018$ \\
+Levene log(ROI) & $p = 0.002$ (không đồng nhất $\to$ dùng AG/KW) \\
+Tukey HSD & 13/28 cặp khác biệt \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Điểm nổi bật:
+\begin{itemize}
+    \item \textbf{Horror:} budget trung vị thấp nhất (\$9M), tỷ lệ lỗ 30\%, siêu lãi 20\% --- ``vé số giá rẻ''.
+    \item \textbf{Crime:} tỷ lệ lỗ cao nhất (51\%), ROI trung vị âm.
+    \item $\eta^2 < 0.05$ $\to$ thể loại có ý nghĩa thống kê nhưng tác động nhỏ; yếu tố khác quan trọng hơn.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{src/03_eda_analytics/outputs/figures/07_genre_risk_return.png}
+\caption{Bản đồ rủi ro -- lợi nhuận: Horror ở góc ``rủi ro thấp, lãi cao'', Crime ngược lại}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Phát hành mùa nào tốt nhất?}
+
+\textbf{Kết luận:} Hè (tháng 5--7) tốt nhất --- tháng 6 chỉ 24\% phim lỗ. Tháng 9--10 xấu nhất (51--52\% lỗ). Hiệu ứng vẫn tồn tại sau khi kiểm soát budget.
+
+\begin{table}[H]
+\centering
+\caption{So sánh doanh thu theo mùa (so với phim ngoài mùa)}
+\small
+\begin{tabularx}{\textwidth}{L{2.5cm}C{2.2cm}C{3.5cm}C{3.5cm}}
+\toprule
+\textbf{Mùa} & \textbf{Tỷ lệ thô} & \textbf{Sau kiểm soát budget} & \textbf{Welch $p$} \\
+\midrule
+Hè (T5--7) & gấp 2.44$\times$ & gấp 1.67$\times$ (CI 1.45--1.94) & $5\times10^{-22}$ \\
+Lễ (T11--12) & gấp 1.98$\times$ & gấp 1.30$\times$ (CI 1.10--1.53) & $4\times10^{-11}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item Budget phim hè cao hơn 47\% $\to$ hãng phim chủ động xếp phim lớn vào mùa cao điểm.
+    \item ANOVA 12 tháng: $p = 8\times10^{-29}$ --- hiệu ứng rất mạnh.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/outputs/figures/09_season_ttest.png}
+\caption{Hiệu ứng mùa phát hành: trước và sau khi kiểm soát budget}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Phim Oscar có thu nhiều hơn?}
+
+\textbf{Kết luận:} Có --- gấp 5.6 lần. Kể cả khi kiểm soát budget, năm, thể loại, mùa và MPAA vẫn gấp 4.7 lần. Nhưng đây là \textbf{liên hệ, không phải nhân quả}.
+
+\begin{table}[H]
+\centering
+\caption{So sánh phim Oscar (167) và phim thường (2,294)}
+\small
+\begin{tabularx}{\textwidth}{L{4cm}C{3cm}X}
+\toprule
+\textbf{Chỉ số} & \textbf{Giá trị} & \textbf{Kiểm định} \\
+\midrule
+Doanh thu trung vị Oscar / thường & \$90M / \$18M & --- \\
+Tỷ lệ trung bình hình học & 5.6$\times$ (CI 4.5--7.1) & Welch $t = 15.0$, $p = 5\times10^{-35}$ \\
+Cohen's $d$ & 0.97 & --- \\
+Sau kiểm soát nhiễu & 4.7$\times$ (CI 3.9--5.7) & OLS HC3 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Lưu ý cho P04:} Oscar là thông tin \textbf{sau phát hành} --- không được dùng làm đặc trưng dự báo.
+
+%-------------------------------------------------------------------
+\section{Chi nhiều có lãi nhiều hơn?}
+
+\textbf{Kết luận: KHÔNG.} Doanh thu tăng gần tỷ lệ thuận với budget (độ co giãn 0.96, CI 0.89--1.02), nên ROI trung bình \textbf{không phụ thuộc} budget (Spearman $= -0.02$, $p = 0.37$). Chia 10 nhóm budget cho thấy cấu trúc chữ U bất ngờ:
+
+\begin{itemize}
+    \item \textbf{Budget thấp ($<$ \$5M):} ROI trung vị 1.22, 26\% siêu lãi --- nhưng phân tán nhất. Cảnh báo: thiên lệch sống sót (phim rẻ thất bại thường không ra rạp).
+    \item \textbf{Budget trung bình (\$23--46M):} tỷ lệ lỗ \textbf{49\%} --- vùng nguy hiểm nhất (odds ratio 2.0 so với hai đầu, Fisher $p = 10^{-8}$; $\chi^2 = 37.5$, $p = 2\times10^{-5}$).
+    \item \textbf{Budget cao ($>$ \$65M):} tỷ lệ lỗ thấp nhất (31\%), độ phân tán thấp nhất.
+\end{itemize}
+
+Độ phân tán giảm đều theo budget (Spearman $\rho = -0.92$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{src/03_eda_analytics/outputs/figures/10_budget_deciles.png}
+\caption{Nghịch lý chữ U: phim rẻ và phim đắt lãi hơn, vùng giữa rủi ro nhất}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Yếu tố nào quyết định doanh thu?}
+
+\textbf{Kết luận:} Budget một mình giải thích 33\% biến thiên, toàn bộ thông tin tiền phát hành chỉ 37\%. Thêm thông tin sau phát hành (IMDb, vote, Oscar) nâng lên 61\% --- vẫn còn 39\% chưa giải thích, phù hợp với ``nobody knows anything'' (Goldman, 1983).
+
+\begin{table}[H]
+\centering
+\caption{Mô hình OLS log(doanh thu), $n = 2{,}451$, sai số HC3}
+\small
+\begin{tabularx}{\textwidth}{L{4.5cm}C{2.8cm}C{2.8cm}}
+\toprule
+\textbf{Khối biến} & \textbf{$R^2$ đứng một mình} & \textbf{$R^2$ riêng phần} \\
+\midrule
+Log budget & 32.7\% & 14.4\% \\
+Thể loại / Mùa / MPAA / Thời lượng / Năm & --- & $<$ 1.5\% mỗi yếu tố \\
+\midrule
+\textbf{Tổng tiền phát hành} & \multicolumn{2}{c}{$R^2 = 36.7\%$ (CV 5-fold: 35.7\%)} \\
++ hậu phát hành (IMDb, vote, Oscar) & \multicolumn{2}{c}{$R^2_{\text{CV}} = 60.9\%$} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tác động riêng khi cùng budget (OLS HC3):
+\begin{itemize}
+    \item Phim rated G hơn phim R: \textbf{+114\%}; phim hè hơn ngoài mùa: \textbf{+56\%}
+    \item Horror hơn Comedy: \textbf{+50\%}; Crime kém Comedy: \textbf{$-$36\%}
+\end{itemize}
+
+\textbf{Xu hướng thời gian (1980--2001):} budget thực tăng 3.9\%/năm, doanh thu chỉ tăng 2.0\%/năm (63\% mức tăng danh nghĩa do lạm phát). ROI giảm 1.9\%/năm ($p = 0.0002$), tỷ lệ lỗ tăng từ 32\% (1980--1985) lên 47\% (1992--1999) --- ngành phim ngày càng khó kiếm lời.
+
+%-------------------------------------------------------------------
+\section{Bao nhiêu phim thì xóa được rủi ro?}
+
+\textbf{Kết luận:} Mô phỏng Monte Carlo 20,000 danh mục cho thấy \textbf{đa dạng hóa là lợi thế cấu trúc}: hãng làm 10 phim/năm giảm P(lỗ) từ 41.5\% xuống 5.1\%, ROI điển hình tăng từ 0.37 lên 1.17. Đây là lý do thị trường winner-take-all vẫn nuôi sống các studio lớn.
+
+\begin{table}[H]
+\centering
+\caption{Mô phỏng danh mục (rút ngẫu nhiên có hoàn lại từ 2,461 phim, USD 2001)}
+\small
+\begin{tabularx}{\textwidth}{C{2.5cm}C{2.5cm}C{2.5cm}X}
+\toprule
+\textbf{Số phim $N$} & \textbf{P(lỗ)} & \textbf{ROI trung vị} & \textbf{Nhận xét} \\
+\midrule
+1 & 41.5\% & 0.37 & Vé số --- gần 1/2 mất trắng \\
+5 & 14.9\% & 0.99 & Bắt đầu có lãi \\
+\textbf{10} & \textbf{5.1\%} & \textbf{1.17} & Gần hết rủi ro lỗ \\
+20 & 0.9\% & 1.29 & Rủi ro biến mất \\
+50 & $\sim$0\% & 1.37 & Hội tụ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Đáng chú ý, nghịch lý chữ U tái xuất hiện ở cấp danh mục ($N = 10$): phim rẻ lỗ 2.7\%, phim đắt 0.5\%, nhưng phim vùng budget trung bình lỗ tới 7.0\%.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/extra/outputs/figures/e1_portfolio_simulation.png}
+\caption{Monte Carlo 20,000 danh mục: P(lỗ) giảm nhanh khi tăng số phim, dải ROI thu hẹp}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Ngôi sao và đạo diễn có giảm rủi ro?}
+
+\textbf{Kết luận:} Thị trường trả tiền cho \textbf{thành tích}, không phải \textbf{thâm niên}. Diễn viên từng có hit: +56\% doanh thu; đạo diễn từng có hit: +35\%. Nhưng kinh nghiệm nhiều phim mà chưa có hit: không có tác dụng ($-5\%$, $p = 0.53$).
+
+\textbf{Phương pháp:} chỉ xét phim phát hành \emph{trước} phim hiện tại (không rò rỉ dữ liệu). ``Hit'' $= ROI \ge 2.5$ trước đó.
+
+\begin{table}[H]
+\centering
+\caption{So sánh 4 nhóm theo thành tích diễn viên/đạo diễn}
+\small
+\begin{tabularx}{\textwidth}{L{3.5cm}C{1.4cm}C{2.5cm}C{1.8cm}C{2cm}}
+\toprule
+\textbf{Nhóm} & \textbf{$n$} & \textbf{ROI trung vị} & \textbf{\% Lỗ} & \textbf{\% ROI $\ge$ 5} \\
+\midrule
+Chưa ai có hit & 1,267 & 0.08 & 48\% & 9\% \\
+Chỉ diễn viên hit & 356 & 0.34 & 42\% & 9\% \\
+Chỉ đạo diễn hit & 191 & 0.29 & 45\% & 8\% \\
+\textbf{Cả hai hit} & \textbf{224} & \textbf{1.11} & \textbf{25\%} & \textbf{14\%} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Khi kiểm soát budget, năm, thể loại, mùa, MPAA (OLS HC3):
+\begin{itemize}
+    \item Diễn viên từng có hit: \textbf{+56\%} doanh thu (CI +35\% $\to$ +81\%)
+    \item Đạo diễn từng có hit: \textbf{+35\%} (CI +15\% $\to$ +60\%)
+    \item Kinh nghiệm không kèm hit: $-5\%$, $p = 0.53$ --- \textbf{không đáng kể}
+\end{itemize}
+
+Nhóm ``cả hai hit'' vẫn lỗ 25\% --- ngôi sao giảm bất định nhưng không xóa nó.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/extra/outputs/figures/e2_star_director_power.png}
+\caption{Star \& Director Power: nhóm ``cả hai hit'' vượt trội, nhưng kinh nghiệm đơn thuần $\approx 0$}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Khoảng dự báo rộng bao nhiêu?}
+
+\textbf{Kết luận:} Khoảng dự báo 80\% rộng khoảng \textbf{30 lần} --- với phim hài \$30M ra mùa hè, mô hình tốt nhất chỉ nói doanh thu nằm đâu đó từ \$9M đến \$198M. Đây là lượng hóa cụ thể cho ``nobody knows anything''.
+
+\textbf{Phương pháp:} Dùng mô hình tiền phát hành (Mục 4.8) + phân phối sai số ngoài mẫu theo nhóm budget. Hiệu chuẩn: độ phủ thực tế 79\% $\approx$ mục tiêu 80\%.
+
+\begin{table}[H]
+\centering
+\caption{Khoảng dự báo 80\% cho 6 kịch bản phim}
+\small
+\begin{tabularx}{\textwidth}{L{3.6cm}C{2cm}C{2.8cm}C{1.3cm}C{1.3cm}}
+\toprule
+\textbf{Kịch bản} & \textbf{Trung vị} & \textbf{Khoảng 80\%} & \textbf{P(lỗ)} & \textbf{P(5$\times$)} \\
+\midrule
+Horror \$10M, R, T10 & \$15M & \$1.9M -- \$66M & 41\% & 11\% \\
+Comedy \$30M, PG-13, hè & \$43M & \$9M -- \$198M & 37\% & 11\% \\
+\textbf{Action \$80M, PG-13, hè} & \textbf{\$219M} & \$53M -- \$553M & \textbf{19\%} & 13\% \\
+Drama \$25M, R, lễ & \$20M & \$3.8M -- \$99M & 57\% & 5\% \\
+Animation \$60M, G, hè & \$178M & \$37M -- \$503M & 19\% & \textbf{22\%} \\
+Crime \$35M, R, T9 & \$21M & \$4.3M -- \$90M & \textbf{67\%} & 2\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Phim rẻ có khoảng rộng nhất ($\sim$57$\times$), phim đắt hẹp hơn ($\sim$16$\times$) --- phù hợp với việc độ phân tán giảm theo budget (Mục 4.7). Đây là lý do ngành phim được quản trị như \textbf{danh mục đầu tư}, không phải từng dự án.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/extra/outputs/figures/e4_prediction_uncertainty.png}
+\caption{Khoảng dự báo 80\% cho 6 kịch bản: rộng 16--57 lần tùy budget}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Kiểm tra độ nhạy}
+
+\textbf{Kết luận: Mọi kết luận giữ nguyên} qua 6 biến thể dữ liệu và bootstrap 95\% CI. Ngoại lệ duy nhất: $\alpha$ tăng từ 2.74 $\to$ 3.24 khi cắt 1\% ROI cực đoan $\to$ kết luận ``phương sai vô hạn'' phụ thuộc $\sim$25 phim, nên nói ``đuôi rất dày, sát ngưỡng'' thay vì khẳng định tuyệt đối.
+
+\textbf{6 biến thể:} (1) gốc, (2) chỉ budget $\ge$ \$1M, (3) bỏ 23 phim nối nhầm, (4) cắt 1\% ROI hai đầu, (5) hè = T5--8 thay vì T5--7, (6) chỉ phim Mỹ.
+
+\begin{table}[H]
+\centering
+\caption{Độ nhạy: các chỉ số chính qua 6 biến thể + bootstrap}
+\small
+\begin{tabularx}{\textwidth}{L{4.5cm}C{2cm}C{2.5cm}C{2.8cm}}
+\toprule
+\textbf{Chỉ số} & \textbf{Gốc} & \textbf{Khoảng 6 biến thể} & \textbf{Bootstrap 95\% CI} \\
+\midrule
+\% lỗ & 41.9\% & 40.7--42.4\% & [40.1; 43.7] \\
+ROI trung vị & 0.37 & 0.33--0.43 & [0.27; 0.47] \\
+Gini doanh thu & 0.68 & 0.67--0.68 & [0.66; 0.69] \\
+Hiệu ứng hè (cùng budget) & $\times$1.68 & $\times$1.57--1.76 & --- \\
+Oscar (có kiểm soát) & $\times$4.70 & $\times$4.09--4.72 & --- \\
+Top 10\% lợi nhuận & 76\% & --- & [72.5; 79.6] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{src/03_eda_analytics/extra/outputs/figures/e5_robustness.png}
+\caption{Kiểm tra độ nhạy: khoảng thay đổi hẹp qua 6 biến thể dữ liệu}
+\end{figure}
+
+%-------------------------------------------------------------------
+\section{Đối chiếu nguồn và bàn giao}
+
+\textbf{Đối chiếu nguồn (cohort 2026):}
+\begin{itemize}
+    \item Doanh thu nội địa OMDB chiếm trung vị 54\% doanh thu toàn cầu TMDB, nhưng \textbf{6 phim} có nội địa $>$ toàn cầu --- lỗi dữ liệu.
+    \item Điểm TMDB cao hơn IMDb trung bình 0.58 điểm ($p = 3\times10^{-11}$), giới hạn đồng thuận 95\%: $[-1.04;\ 2.20]$ $\to$ hai thang không thay thế cho nhau.
+    \item Cột \texttt{vote\_average} trong Gold mang điểm IMDb (archive) và TMDB (2026).
+\end{itemize}
+
+\textbf{Bàn giao cho nhóm:}
+\begin{itemize}
+    \item Bảng \texttt{p03\_analysis\_table} (Parquet + CSV), tệp \texttt{p03\_key\_findings.json}
+    \item Hệ số OLS làm baseline P04 ($R^2_{\text{CV}} = 0.36$; nếu mô hình đạt $\sim$0.6 cần kiểm tra rò rỉ thông tin hậu phát hành)
+    \item Danh sách đặc trưng tiền phát hành và đặc trưng rò rỉ
+    \item 7 vấn đề chất lượng gửi P01/P02: ngày giả, nghĩa kép \texttt{vote\_average}, cột chỉ có 2026, định nghĩa blockbuster, doanh thu nội địa vượt toàn cầu, doanh thu 2026 chưa chốt, franchise phủ thấp
+\end{itemize}
+
+\textbf{Giới hạn.} Tập con 2,461 phim (96\% có ngày phát hành Mỹ); budget không gồm marketing; CPI Mỹ xấp xỉ cho doanh thu toàn cầu; mọi kết quả là quan sát, không nhân quả. Với $\sim$30 kiểm định, các kết luận chính ($p < 10^{-4}$) vững dưới Bonferroni; kết quả $p \in [0.002, 0.05]$ (Horror, mùa lễ đa biến, MPAA Kruskal--Wallis) chỉ nên xem là gợi ý.
+
+
 \chapter*{KẾT LUẬN}
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
 
-Chuyên đề Phần 1 (P01) đã hoàn thành xuất sắc mục tiêu xây dựng nền tảng kỹ nghệ dữ liệu cốt lõi cho toàn bộ dự án Bài tập lớn học phần Nhập môn Khoa học Dữ liệu (IT4930):
+Ba chuyên đề do nhóm thực hiện (P01, P02, P03) đã hoàn thành đầy đủ các mục tiêu đề ra:
+
+\textbf{P01 --- Kỹ nghệ Hồ dữ liệu:}
 \begin{enumerate}
-    \item \textbf{Xây dựng thành công Hồ dữ liệu thực tế lớn nhất khóa học:} Tự động thu thập từ 5 nguồn độc lập, tổ chức thành \textbf{18 tệp Parquet tầng Bronze với 34,357,980 bản ghi} (~325 MB nén Snappy tối ưu).
-    \item \textbf{Làm chủ quy trình làm sạch và hợp nhất thực thể:} Xử lý triệt để các vấn đề dữ liệu khuyết thiếu, phân rã cấu trúc JSON lồng nhau, và ứng dụng giải thuật so khớp chuỗi \textbf{Jaro-Winkler Similarity} đạt tỷ lệ khớp chính xác $99.1\%$.
-    \item \textbf{Thiết kế lược đồ Star Schema chuẩn Kimball:} Thiết lập 2 bảng Fact, 6 bảng Dimension và 2 bảng Bridge trong cơ sở dữ liệu DuckDB Lakehouse, bảo đảm \textbf{100\% Zero Orphan Foreign Keys}.
-    \item \textbf{Đạt hiệu năng phân tích vượt trội:} Động cơ DuckDB Vectorized SIMD thực thi các câu lệnh truy vấn phân tích trên hàng chục triệu dòng dữ liệu chỉ trong dưới 25ms, tiết kiệm 95\% dung lượng RAM so với Pandas truyền thống.
-    \item \textbf{Bàn giao hoàn chỉnh cho toàn nhóm:} Toàn bộ dữ liệu sạch, file CSDL DuckDB và bộ mã nguồn kiểm thử (22/22 tests passed) đã được đóng gói và chia sẻ qua Google Drive, tạo tiền đề vững chắc cho 9 mảng phân tích, học máy và giao diện Web tiếp theo hoàn thành đúng tiến độ.
+    \item Xây dựng thành công Hồ dữ liệu thực tế lớn nhất khóa học: tự động thu thập từ 5 nguồn độc lập, tổ chức thành \textbf{18 tệp Parquet tầng Bronze với 34,357,980 bản ghi} ($\sim$325\,MB nén Snappy).
+    \item Làm chủ quy trình làm sạch và hợp nhất thực thể: giải thuật so khớp chuỗi \textbf{Jaro-Winkler Similarity} đạt tỷ lệ khớp $99.1\%$.
+    \item Thiết kế lược đồ Star Schema chuẩn Kimball: 2 Fact, 6 Dimension, 2 Bridge trong DuckDB, \textbf{100\% Zero Orphan Foreign Keys}. Truy vấn phân tích trên hàng chục triệu dòng dưới 25\,ms.
+    \item Bàn giao hoàn chỉnh: 22/22 unit tests passed, đóng gói qua Google Drive cho 9 mảng tiếp theo.
+\end{enumerate}
+
+\textbf{P02 --- Quản trị Chất lượng Dữ liệu \& Kho Đặc trưng:}
+\begin{enumerate}
+    \item 18 hợp đồng Pandera cho Silver kết hợp kiểm tra SQL toàn bảng; chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa.
+    \item Xuất bản kho snapshot gồm 96,187 phim duy nhất, 31 đặc trưng ($\ge$29 biến có ý nghĩa). Quản trị thực hiện 219 kiểm tra, không lỗi chặn.
+    \item Giám sát trôi dạt phân phối bằng KS, PSI, Wasserstein và Evidently AI; bundle ZIP portable cho nhóm.
+\end{enumerate}
+
+\textbf{P03 --- Khám phá Dữ liệu \& Động học Lũy thừa Phòng vé:}
+\begin{enumerate}
+    \item Phân tích toàn diện 2,461 phim 1980--2001 qua 13 script chính + 7 script mở rộng, trả lời 14 câu hỏi nghiệp vụ. Mọi giá tiền quy về USD thực giá 2001 bằng CPI-U.
+    \item Kiểm định phân phối lũy thừa (Clauset 2009): doanh thu $\alpha = 3.47$, hệ số thu hồi $\alpha = 2.74$ (phương sai vô hạn về lý thuyết). Power-law không tách được với lognormal (Vuong LR).
+    \item Mô hình tiền phát hành chỉ giải thích $R^2_\text{CV} = 35.7\%$ doanh thu --- ``nobody knows anything''. Budget áp đảo mọi yếu tố khác ($R^2$ riêng phần 14.4\%).
+    \item Kiểm toán khoa học đầy đủ: sửa 1 lỗi CRITICAL (Tukey HSD $\to$ Welch pairwise khi phương sai không đồng nhất), 5 HIGH, 2 MEDIUM; thêm BH correction cho kiểm định đa lần; 9/9 tests passed.
+    \item Mô phỏng Monte Carlo danh mục: đa dạng hóa 20 phim giảm P(thua lỗ) từ 42\% xuống $<$10\%.
 \end{enumerate}
 \end{document}

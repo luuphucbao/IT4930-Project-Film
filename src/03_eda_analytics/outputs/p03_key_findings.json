@@ -1,0 +1,941 @@
+{
+  "01_distribution": {
+    "n": 2461,
+    "budget": {
+      "median_musd": 17.0,
+      "mean_musd": 24.502585190979275,
+      "std_musd": 24.386480510649072,
+      "min_musd": 0.1,
+      "max_musd": 200.0,
+      "skewness": 2.0782568926030383,
+      "excess_kurtosis": 5.685543543643449,
+      "mean_over_median": 1.4413285406458396
+    },
+    "revenue": {
+      "median_musd": 19.885552,
+      "mean_musd": 58.45669306948395,
+      "std_musd": 110.23205149148605,
+      "min_musd": 0.000309,
+      "max_musd": 2201.647264,
+      "skewness": 6.043135685156731,
+      "excess_kurtosis": 73.67634647056862,
+      "mean_over_median": 2.9396565440820526
+    },
+    "profit": {
+      "median_musd": 3.875268,
+      "mean_musd": 33.95410787850467,
+      "std_musd": 98.94896725844336,
+      "min_musd": -98.301101,
+      "max_musd": 2001.647264,
+      "skewness": 6.501955620257031,
+      "excess_kurtosis": 82.37942023372119,
+      "mean_over_median": 8.761744446707858
+    }
+  },
+  "02_roi": {
+    "n": 2461,
+    "median_roi": 0.367063675,
+    "mean_roi": 1.8442741410728098,
+    "std_roi": 5.274265071565097,
+    "q1": -0.5174020277777778,
+    "q3": 2.041905933333333,
+    "share_loss": 0.4189353921170256,
+    "share_below_real_breakeven": 0.687931735067046,
+    "share_hit_5x": 0.10971149939049167,
+    "category_shares": {
+      "Lỗ trên giấy": 0.4189353921170256,
+      "Lãi trên giấy, có thể lỗ thật": 0.26899634295002034,
+      "Lãi thật": 0.2023567655424624,
+      "Siêu lãi": 0.10971149939049167
+    },
+    "top5": [
+      {
+        "title": "E.T. the Extra-Terrestrial",
+        "year": 1982,
+        "budget_musd": 10.5,
+        "revenue_musd": 792.910554,
+        "roi": 74.51529085714286
+      },
+      {
+        "title": "The Full Monty",
+        "year": 1997,
+        "budget_musd": 3.5,
+        "revenue_musd": 257.938649,
+        "roi": 72.69675685714286
+      },
+      {
+        "title": "Friday the 13th",
+        "year": 1980,
+        "budget_musd": 0.55,
+        "revenue_musd": 39.754601,
+        "roi": 71.28109272727272
+      },
+      {
+        "title": "Four Weddings and a Funeral",
+        "year": 1994,
+        "budget_musd": 4.4,
+        "revenue_musd": 245.700832,
+        "roi": 54.84109818181818
+      },
+      {
+        "title": "Hollywood Shuffle",
+        "year": 1987,
+        "budget_musd": 0.1,
+        "revenue_musd": 5.228617,
+        "roi": 51.28617
+      }
+    ]
+  },
+  "03_time_trend": {
+    "years": [
+      1980,
+      2001
+    ],
+    "budget_real_growth": {
+      "pct_per_year": 3.9495954476509665,
+      "p": 6.059307988922019e-27,
+      "ci95_pct": [
+        3.2261730103482433,
+        4.678087723421309
+      ]
+    },
+    "revenue_real_growth": {
+      "pct_per_year": 2.000641464723918,
+      "p": 0.0008346880322251711,
+      "ci95_pct": [
+        0.823065154016156,
+        3.1919714335397975
+      ]
+    },
+    "budget_nominal_growth": {
+      "pct_per_year": 7.4499447197110324,
+      "p": 2.6400969233847956e-84,
+      "ci95_pct": [
+        6.704171253413471,
+        8.200930522663308
+      ]
+    },
+    "revenue_nominal_growth": {
+      "pct_per_year": 5.435362586659465,
+      "p": 6.080179267630635e-19,
+      "ci95_pct": [
+        4.221560836125149,
+        6.6633007085720175
+      ]
+    },
+    "inflation_share_of_nominal_revenue_growth": 0.6319212503625268,
+    "median_roi_kendall_tau": -0.5151515151515151,
+    "median_roi_kendall_p": 0.0005440949983368612,
+    "loss_share_kendall_tau": 0.45454545454545453,
+    "loss_share_kendall_p": 0.0026144720102174645,
+    "revenue_multiple_change_pct_per_year": -1.8749029032138265,
+    "revenue_multiple_change_p": 0.00020047351398650261,
+    "loss_share_1980_1985": 0.3215130023640662,
+    "loss_share_1992_1999": 0.47224749772520475,
+    "median_budget_real_1980_musd": 13.970266990291261,
+    "median_budget_real_2001_musd": 35.0
+  },
+  "04_group_compare": {
+    "oscar": {
+      "revenue": {
+        "median_oscar": 90000098.0,
+        "median_non": 18083822.5,
+        "geo_mean_ratio": 5.647944697037851,
+        "mw_p": 1.3435059960822002e-33,
+        "cohen_d_log": 0.9666034731596369
+      },
+      "budget": {
+        "median_oscar": 20000000.0,
+        "median_non": 16000000.0,
+        "geo_mean_ratio": 1.4026316261264224,
+        "mw_p": 0.0010654445712451742,
+        "cohen_d_log": 0.3035599776262209
+      },
+      "multiple": {
+        "median_oscar": 4.875035657142871,
+        "median_non": 1.2439199163879604,
+        "geo_mean_ratio": 4.026677134491491,
+        "mw_p": 2.14327386042771e-33,
+        "cohen_d_log": 0.9458859050622999
+      }
+    },
+    "n_oscar": 167,
+    "blockbuster_definition": "is_blockbuster = ROI >= 2.5 (src/01_data_pipeline/gold_builder.py)",
+    "blockbuster_share": 0.21454693214140594,
+    "blockbuster_median_budget_musd": 13.0,
+    "non_blockbuster_median_budget_musd": 18.0,
+    "blockbuster_budget_mw_p": 1.711517963650508e-08,
+    "blockbuster_runtime_median": 104.0,
+    "non_blockbuster_runtime_median": 104.0,
+    "blockbuster_runtime_mw_p": 0.6859005503012225,
+    "blockbuster_rate_by_season": {
+      "Summer": 0.2895622895622896,
+      "Holiday": 0.21029082774049218,
+      "Other": 0.18489767113620326
+    }
+  },
+  "05_relationships": {
+    "elasticity": 0.958548790967205,
+    "elasticity_ci95": [
+      0.8928686665057787,
+      1.0242289154286315
+    ],
+    "loglog_r2": 0.3106252103978162,
+    "spearman_budget_revenue": 0.567401017020727,
+    "spearman_budget_roi": -0.01811603483881219,
+    "spearman_budget_roi_p": 0.3690118551336803,
+    "pearson_budget_roi": -0.08979399340510422,
+    "spearman_imdb_revenue": 0.24505888573748344,
+    "pearson_imdb_logrevenue": 0.23295062406255662,
+    "spearman_votes_revenue": 0.7161186750903653,
+    "spearman_runtime_revenue": 0.2584277315794429,
+    "largest_pearson_spearman_gap": {
+      "pair": [
+        "Profit",
+        "ROI"
+      ],
+      "pearson": 0.47620283969505245,
+      "spearman": 0.8920562601174741
+    }
+  },
+  "06_hypothesis_oscar": {
+    "n_oscar": 167,
+    "n_non": 2294,
+    "welch_t": 15.012136394806753,
+    "welch_p": 5.103442926195176e-35,
+    "mw_p": 1.3435059960822002e-33,
+    "cohen_d_log": 0.9666034731596369,
+    "raw_ratio": 5.647944697037851,
+    "raw_ratio_ci95": [
+      4.499366229300125,
+      7.089727236042287
+    ],
+    "adjusted_ratio": 4.7034574161048575,
+    "adjusted_ratio_ci95": [
+      3.9001241882023043,
+      5.672258266039671
+    ],
+    "adjusted_p": 3.348018202619774e-56,
+    "adjusted_model_r2": 0.3982292598438507,
+    "adjusted_model_n": 2451,
+    "n_raw": 2461,
+    "n_dropped_for_adjusted": 10,
+    "median_revenue_oscar_musd": 90.000098,
+    "median_revenue_non_musd": 18.0838225
+  },
+  "07_genre_anova": {
+    "groups": [
+      "Animation",
+      "Action",
+      "Adventure",
+      "Biography",
+      "Comedy",
+      "Horror",
+      "Drama",
+      "Crime"
+    ],
+    "n": 2410,
+    "min_group_size": 30,
+    "log_revenue": {
+      "k": 8,
+      "n": 2410,
+      "anova_F": 16.766314940269616,
+      "anova_p": 9.677743377180939e-22,
+      "eta_sq": 0.04658485040330467,
+      "alexander_govern_A": 112.19570404719289,
+      "alexander_govern_p": 3.2154131443349082e-21,
+      "kruskal_H": 110.841005599112,
+      "kruskal_p": 6.1440515195138434e-21,
+      "epsilon_sq": 0.046011210294359485,
+      "levene_W": 1.6900548857648514,
+      "levene_p": 0.10685708950932239
+    },
+    "log_multiple": {
+      "k": 8,
+      "n": 2410,
+      "anova_F": 6.163334509478414,
+      "anova_p": 3.6378284269493704e-07,
+      "eta_sq": 0.017644504039060323,
+      "alexander_govern_A": 40.284150048469314,
+      "alexander_govern_p": 1.1105717267934506e-06,
+      "kruskal_H": 44.14167292632919,
+      "kruskal_p": 2.0062653539279742e-07,
+      "epsilon_sq": 0.018323650031685013,
+      "levene_W": 3.2559151469189467,
+      "levene_p": 0.001916383121140515
+    },
+    "posthoc_method": {
+      "log_revenue": "Tukey HSD",
+      "log_multiple": "Pairwise Welch t + BH"
+    },
+    "posthoc_significant_pairs": {
+      "log_revenue": 13,
+      "log_multiple": 10
+    },
+    "by_genre": {
+      "Action": {
+        "n": 592,
+        "p_loss": 0.3682,
+        "med_roi": 0.5802,
+        "p_hit": 0.0929,
+        "sd_lm": 1.2955,
+        "med_budget_musd": 32.3863
+      },
+      "Adventure": {
+        "n": 158,
+        "p_loss": 0.4747,
+        "med_roi": 0.1032,
+        "p_hit": 0.1076,
+        "sd_lm": 1.4884,
+        "med_budget_musd": 29.3561
+      },
+      "Animation": {
+        "n": 72,
+        "p_loss": 0.3611,
+        "med_roi": 1.5678,
+        "p_hit": 0.1389,
+        "sd_lm": 1.4851,
+        "med_budget_musd": 35.327
+      },
+      "Biography": {
+        "n": 102,
+        "p_loss": 0.451,
+        "med_roi": 0.2453,
+        "p_hit": 0.098,
+        "sd_lm": 1.3965,
+        "med_budget_musd": 23.5837
+      },
+      "Comedy": {
+        "n": 776,
+        "p_loss": 0.4046,
+        "med_roi": 0.3503,
+        "p_hit": 0.1302,
+        "sd_lm": 1.5283,
+        "med_budget_musd": 18.7077
+      },
+      "Crime": {
+        "n": 211,
+        "p_loss": 0.5071,
+        "med_roi": -0.0553,
+        "p_hit": 0.0379,
+        "sd_lm": 1.5174,
+        "med_budget_musd": 19.4615
+      },
+      "Drama": {
+        "n": 393,
+        "p_loss": 0.4911,
+        "med_roi": 0.055,
+        "p_hit": 0.1145,
+        "sd_lm": 1.686,
+        "med_budget_musd": 20.8353
+      },
+      "Horror": {
+        "n": 106,
+        "p_loss": 0.3019,
+        "med_roi": 1.2451,
+        "p_hit": 0.1981,
+        "sd_lm": 1.688,
+        "med_budget_musd": 9.4588
+      }
+    },
+    "tmdb_genre_coverage_with_financials": 158
+  },
+  "08_pareto": {
+    "gini_revenue_real": 0.6787473096273913,
+    "gini_budget_real": 0.4489315473939586,
+    "top1_revenue_share": 0.12463328219944289,
+    "top10_revenue_share": 0.519621255668374,
+    "top20_revenue_share": 0.7143262171539273,
+    "total_profit_nominal_busd": 83.561059489,
+    "top1_profit_share": 0.19453720397286142,
+    "top10_profit_share": 0.7604686290432346,
+    "profit_peak_share": 1.151177312629251,
+    "profit_peak_films": 1430,
+    "profit_peak_film_share": 0.5810646078829744,
+    "share_loss": 0.4189353921170256,
+    "share_below_real_breakeven": 0.687931735067046,
+    "log_revenue_skew": -0.8550928769535584,
+    "log_revenue_excess_kurtosis": 1.8628951453231473
+  },
+  "09_season": {
+    "n": 2458,
+    "tests_vs_other": {
+      "Cao điểm (Hè+Lễ) | Revenue": {
+        "ratio": 2.230281441421399,
+        "ci95": [
+          1.9269112398496733,
+          2.5814138218098557
+        ],
+        "welch_t": 10.758934395381862,
+        "welch_p": 2.6160898542321657e-26,
+        "mw_p": 1.6039448284480454e-33,
+        "cohen_d": 0.4473682909817111,
+        "n_group": 1041,
+        "n_other": 1417
+      },
+      "Cao điểm (Hè+Lễ) | Budget": {
+        "ratio": 1.50802679030602,
+        "ci95": [
+          1.381102367418932,
+          1.6466156701553585
+        ],
+        "welch_t": 9.16275884030737,
+        "welch_p": 1.1053765869360575e-19,
+        "mw_p": 7.916726509175604e-21,
+        "cohen_d": 0.37351040386094725,
+        "n_group": 1041,
+        "n_other": 1417
+      },
+      "Cao điểm (Hè+Lễ) | Revenue/Budget": {
+        "ratio": 1.4789401990456863,
+        "ci95": [
+          1.3129931817991392,
+          1.6658609828850581
+        ],
+        "welch_t": 6.447788390583102,
+        "welch_p": 1.3812537531646035e-10,
+        "mw_p": 3.1940755342434138e-15,
+        "cohen_d": 0.26200313309383266,
+        "n_group": 1041,
+        "n_other": 1417
+      },
+      "Hè (T5–7) | Revenue": {
+        "ratio": 2.4420907995928625,
+        "ci95": [
+          2.0448248242896243,
+          2.9165371050930697
+        ],
+        "welch_t": 9.868489790930651,
+        "welch_p": 5.496946573843267e-22,
+        "mw_p": 2.407531608396797e-28,
+        "cohen_d": 0.5063751894114379,
+        "n_group": 594,
+        "n_other": 1417
+      },
+      "Hè (T5–7) | Budget": {
+        "ratio": 1.4735702306253324,
+        "ci95": [
+          1.3240459851650999,
+          1.639980218900354
+        ],
+        "welch_t": 7.109551393392458,
+        "welch_p": 2.093600706477019e-12,
+        "mw_p": 2.566058181745474e-13,
+        "cohen_d": 0.34961079599364264,
+        "n_group": 594,
+        "n_other": 1417
+      },
+      "Hè (T5–7) | Revenue/Budget": {
+        "ratio": 1.6572612209711446,
+        "ci95": [
+          1.4390949086601839,
+          1.9085014740909685
+        ],
+        "welch_t": 7.021851285007034,
+        "welch_p": 3.732062990774919e-12,
+        "mw_p": 8.43347687993485e-17,
+        "cohen_d": 0.33779918246091634,
+        "n_group": 594,
+        "n_other": 1417
+      },
+      "Lễ (T11–12) | Revenue": {
+        "ratio": 1.9769686566044855,
+        "ci95": [
+          1.6205677471562998,
+          2.4117504967347645
+        ],
+        "welch_t": 6.731897052498703,
+        "welch_p": 3.560119281701619e-11,
+        "mw_p": 2.3314475397885917e-15,
+        "cohen_d": 0.3889725812883164,
+        "n_group": 447,
+        "n_other": 1417
+      },
+      "Lễ (T11–12) | Budget": {
+        "ratio": 1.555064594076062,
+        "ci95": [
+          1.387653348712216,
+          1.7426729045788942
+        ],
+        "welch_t": 7.609190273389465,
+        "welch_p": 8.001037335670509e-14,
+        "mw_p": 2.1031179467641972e-14,
+        "cohen_d": 0.4038305897940641,
+        "n_group": 447,
+        "n_other": 1417
+      },
+      "Lễ (T11–12) | Revenue/Budget": {
+        "ratio": 1.2713096704379037,
+        "ci95": [
+          1.0856205652931972,
+          1.488759820713631
+        ],
+        "welch_t": 2.9844363720694527,
+        "welch_p": 0.002931468692334097,
+        "mw_p": 0.00012015955038659383,
+        "cohen_d": 0.15971032732015658,
+        "n_group": 447,
+        "n_other": 1417
+      }
+    },
+    "adjusted_for_budget_year": {
+      "Summer": {
+        "ratio": 1.6748214169186753,
+        "ci95": [
+          1.4466115698564335,
+          1.939032451432598
+        ],
+        "p": 6.430484378104604e-12
+      },
+      "Holiday": {
+        "ratio": 1.297335780354913,
+        "ci95": [
+          1.102536650506607,
+          1.5265525424626285
+        ],
+        "p": 0.0017246501777186043
+      }
+    },
+    "month_anova_log_revenue": {
+      "k": 12,
+      "n": 2458,
+      "anova_F": 15.107369612172366,
+      "anova_p": 8.056365512223219e-29,
+      "eta_sq": 0.0636177437750501,
+      "alexander_govern_A": 156.07135176434377,
+      "alexander_govern_p": 8.53970793180176e-28,
+      "kruskal_H": 191.82960809487122,
+      "kruskal_p": 3.672814496472229e-35,
+      "epsilon_sq": 0.07807472856934115,
+      "levene_W": 3.746863707531136,
+      "levene_p": 2.461019103274645e-05
+    },
+    "month_anova_log_multiple": {
+      "k": 12,
+      "n": 2458,
+      "anova_F": 6.565435645866177,
+      "anova_p": 6.896635363754087e-11,
+      "eta_sq": 0.02867890734993087,
+      "alexander_govern_A": 75.37275802158754,
+      "alexander_govern_p": 1.1496074850458337e-11,
+      "kruskal_H": 93.44406311094826,
+      "kruskal_p": 3.5140763219001423e-15,
+      "epsilon_sq": 0.03803177171792766,
+      "levene_W": 2.830715718754283,
+      "levene_p": 0.0011022746329199023
+    },
+    "loss_share_by_month": {
+      "T1": 0.48295454545454547,
+      "T2": 0.46842105263157896,
+      "T3": 0.4694835680751174,
+      "T4": 0.44565217391304346,
+      "T5": 0.391304347826087,
+      "T6": 0.24,
+      "T7": 0.2761904761904762,
+      "T8": 0.451063829787234,
+      "T9": 0.5135135135135135,
+      "T10": 0.5170940170940171,
+      "T11": 0.4248927038626609,
+      "T12": 0.3411214953271028
+    },
+    "median_roi_by_month": {
+      "T1": 0.15576616145833333,
+      "T2": 0.069420925,
+      "T3": 0.21141135483870968,
+      "T4": 0.19747460833333336,
+      "T5": 0.6661305333333334,
+      "T6": 1.3514179357142857,
+      "T7": 1.0151826821428571,
+      "T8": 0.2735544285714286,
+      "T9": -0.09552184,
+      "T10": -0.04770319852941177,
+      "T11": 0.376062,
+      "T12": 0.6827691666666666
+    },
+    "geo_mean_revenue_by_month_musd": {
+      "T1": 13.829299653333152,
+      "T2": 13.95784043317775,
+      "T3": 12.34075678075607,
+      "T4": 11.473236852788625,
+      "T5": 19.492139874988673,
+      "T6": 41.058930206155,
+      "T7": 32.74833615099043,
+      "T8": 15.115729563141342,
+      "T9": 8.208225188342691,
+      "T10": 12.113308836962778,
+      "T11": 19.23267427828199,
+      "T12": 31.511670277357005
+    },
+    "release_country_non_us_share": 0.03661513425549227
+  },
+  "10_budget_paradox": {
+    "deciles": [
+      {
+        "label": "<$5M",
+        "n": 247.0,
+        "bmin": 155897.88732394367,
+        "bmax": 5113570.741097208,
+        "med_roi": 1.22358,
+        "mean_roi": 4.96373001055969,
+        "p_loss": 0.3360323886639676,
+        "p_hit": 0.2591093117408907,
+        "sd_lm": 1.9536108564795147,
+        "med_profit": 1378172.0
+      },
+      {
+        "label": "$5–9M",
+        "n": 247.0,
+        "bmin": 5142276.422764228,
+        "bmax": 9353873.23943662,
+        "med_roi": 0.27428425,
+        "mean_roi": 1.6659559620086433,
+        "p_loss": 0.4331983805668016,
+        "p_hit": 0.08502024291497975,
+        "sd_lm": 1.8467824678659903,
+        "med_profit": 1635247.0
+      },
+      {
+        "label": "$9–13M",
+        "n": 248.0,
+        "bmin": 9380802.968960864,
+        "bmax": 13481660.899653979,
+        "med_roi": 0.50053985,
+        "mean_roi": 1.8843243760553718,
+        "p_loss": 0.38306451612903225,
+        "p_hit": 0.12096774193548387,
+        "sd_lm": 1.7082871920423532,
+        "med_profit": 3948557.5
+      },
+      {
+        "label": "$14–18M",
+        "n": 243.0,
+        "bmin": 13544933.07839388,
+        "bmax": 17672131.147540983,
+        "med_roi": 0.28901253846153846,
+        "mean_roi": 1.4644692624558746,
+        "p_loss": 0.4609053497942387,
+        "p_hit": 0.0823045267489712,
+        "sd_lm": 1.6194554862059232,
+        "med_profit": 2919570.0
+      },
+      {
+        "label": "$18–23M",
+        "n": 249.0,
+        "bmin": 17700000.0,
+        "bmax": 22622262.77372263,
+        "med_roi": 0.4028444666666667,
+        "mean_roi": 1.9913197242505096,
+        "p_loss": 0.39759036144578314,
+        "p_hit": 0.13253012048192772,
+        "sd_lm": 1.3338227828007712,
+        "med_profit": 5795189.0
+      },
+      {
+        "label": "$23–28M",
+        "n": 247.0,
+        "bmin": 22705128.205128204,
+        "bmax": 27585669.781931467,
+        "med_roi": -0.0124132,
+        "mean_roi": 1.3802980392004145,
+        "p_loss": 0.5060728744939271,
+        "p_hit": 0.10931174089068826,
+        "sd_lm": 1.4507268521162142,
+        "med_profit": -248264.0
+      },
+      {
+        "label": "$28–34M",
+        "n": 243.0,
+        "bmin": 27638655.462184872,
+        "bmax": 34316955.01730104,
+        "med_roi": 0.05524884,
+        "mean_roi": 1.1158908421185156,
+        "p_loss": 0.48148148148148145,
+        "p_hit": 0.06995884773662552,
+        "sd_lm": 1.191180053290108,
+        "med_profit": 1374595.0
+      },
+      {
+        "label": "$34–46M",
+        "n": 245.0,
+        "bmin": 34415881.619937696,
+        "bmax": 45510279.00146843,
+        "med_roi": 0.206712,
+        "mean_roi": 1.3120102757757546,
+        "p_loss": 0.47346938775510206,
+        "p_hit": 0.09387755102040816,
+        "sd_lm": 1.3591405746133485,
+        "med_profit": 5950002.0
+      },
+      {
+        "label": "$46–65M",
+        "n": 249.0,
+        "bmin": 45703225.80645161,
+        "bmax": 65190184.04907975,
+        "med_roi": 0.510320224489796,
+        "mean_roi": 1.2795836536561567,
+        "p_loss": 0.40963855421686746,
+        "p_hit": 0.08835341365461848,
+        "sd_lm": 1.2703469253334652,
+        "med_profit": 19319029.0
+      },
+      {
+        "label": ">$65M",
+        "n": 243.0,
+        "bmin": 65409756.09756098,
+        "bmax": 220685358.25545174,
+        "med_roi": 0.80718925,
+        "mean_roi": 1.3582518557044285,
+        "p_loss": 0.30864197530864196,
+        "p_hit": 0.053497942386831275,
+        "sd_lm": 1.0464362874814346,
+        "med_profit": 62127760.0
+      }
+    ],
+    "chi2_loss_by_decile": 37.54971542093629,
+    "chi2_p": 2.09902203090356e-05,
+    "fisher_mid_vs_extremes_odds_ratio": 1.9953664842359735,
+    "fisher_p": 9.639758300721864e-09,
+    "loss_share_mid": 0.48707482993197276,
+    "loss_share_extremes": 0.3224489795918367,
+    "levene_dispersion_p": 1.013416014572644e-15,
+    "spearman_decile_sd": -0.9151515151515152,
+    "spearman_decile_sd_p": 0.0002044724061488323,
+    "lpm_quadratic_coef": -0.027289685211974647,
+    "lpm_quadratic_p": 1.867599972368042e-12,
+    "spearman_budget_roi": -0.01811603483881219
+  },
+  "11_powerlaw": {
+    "method": "Clauset-Shalizi-Newman 2009: KS-min xmin, MLE alpha, semi-parametric bootstrap GoF, Vuong LR",
+    "n_boot": 1000,
+    "revenue_real": {
+      "alpha": 3.466019848471492,
+      "alpha_se": 0.21712094106037025,
+      "xmin": 304877090.8487395,
+      "n_tail": 129.0,
+      "tail_share": 0.052417716375457134,
+      "ks_D": 0.06463457077810075,
+      "gof_p": 0.188,
+      "lognormal_mu": 17.36454851214309,
+      "lognormal_sigma": 1.0861172738260445,
+      "exp_lambda": 5.196714728208119e-09,
+      "pl_vs_lognormal": {
+        "R": -0.701470134172375,
+        "z": -0.646775136769034,
+        "p": 0.5177774861355307
+      },
+      "pl_vs_exponential": {
+        "R": 4.761858906953947,
+        "z": 0.8871763937419572,
+        "p": 0.37498393964482124
+      }
+    },
+    "revenue_real_verdict": "power-law CHẤP NHẬN được (GoF p = 0.19); không phân biệt được với lognormal; chưa phân biệt với exponential",
+    "revenue_multiple": {
+      "alpha": 2.7417599562865504,
+      "alpha_se": 0.11015857198281623,
+      "xmin": 6.490685666666663,
+      "n_tail": 250.0,
+      "tail_share": 0.10158472165786266,
+      "ks_D": 0.02957958765573554,
+      "gof_p": 0.866,
+      "lognormal_mu": -2.626353956002901,
+      "lognormal_sigma": 1.7869572503627464,
+      "exp_lambda": 0.13730653285492345,
+      "pl_vs_lognormal": {
+        "R": -0.8337797556735274,
+        "z": -0.8559186650600158,
+        "p": 0.3920427699360082
+      },
+      "pl_vs_exponential": {
+        "R": 23.983838953870293,
+        "z": 2.759858859146467,
+        "p": 0.005782633831145246
+      }
+    },
+    "revenue_multiple_verdict": "power-law CHẤP NHẬN được (GoF p = 0.87); không phân biệt được với lognormal; tốt hơn exponential",
+    "log10_revenue_skew": -0.9316913759594536,
+    "log10_revenue_excess_kurtosis": 2.082044339825499,
+    "sample500_band_width_mean_roi": 0.6370562546201983,
+    "sample500_band_width_median_roi": 0.32262935916666574
+  },
+  "12_revenue_drivers": {
+    "n_pre": 2451,
+    "n_post": 2451,
+    "pre_release_r2": 0.3671344852603363,
+    "pre_release_cv_r2": 0.35691402926637883,
+    "with_post_release_r2": 0.615845158734567,
+    "with_post_release_cv_r2": 0.6089955626558097,
+    "importance_alone": {
+      "Năm": 0.028676090489327843,
+      "Thể loại": 0.04722463023791712,
+      "Mùa phát hành": 0.048318252318125365,
+      "Thời lượng": 0.05779173832627793,
+      "MPAA": 0.06176987597714112,
+      "Budget (log)": 0.3274039404237601
+    },
+    "importance_unique": {
+      "Năm": 0.0002554109762837875,
+      "Thể loại": 0.01440677786650757,
+      "Mùa phát hành": 0.00920304576403741,
+      "Thời lượng": 0.01138423392052157,
+      "MPAA": 0.004354463272531306,
+      "Budget (log)": 0.14363949776380036
+    },
+    "budget_elasticity": 0.8241414496784515,
+    "budget_elasticity_ci95": [
+      0.745935560531335,
+      0.902347338825568
+    ],
+    "effects_pct": {
+      "MPAA: Other": {
+        "est": -50.0909,
+        "lo": -80.757,
+        "hi": 29.4451,
+        "p": 0.1529
+      },
+      "Thể loại: Crime": {
+        "est": -35.7938,
+        "lo": -49.7227,
+        "hi": -18.006,
+        "p": 0.0004
+      },
+      "Thể loại: Drama": {
+        "est": -34.736,
+        "lo": -46.9974,
+        "hi": -19.6381,
+        "p": 0.0001
+      },
+      "Thể loại: Biography": {
+        "est": -33.0223,
+        "lo": -51.5203,
+        "hi": -7.4661,
+        "p": 0.0151
+      },
+      "Thể loại: Adventure": {
+        "est": -27.6663,
+        "lo": -44.2657,
+        "hi": -6.123,
+        "p": 0.0149
+      },
+      "Thể loại: Other": {
+        "est": -14.7209,
+        "lo": -46.7569,
+        "hi": 36.5911,
+        "p": 0.5075
+      },
+      "Năm +1": {
+        "est": -0.5712,
+        "lo": -1.7299,
+        "hi": 0.6011,
+        "p": 0.338
+      },
+      "Thể loại: Action": {
+        "est": 7.2591,
+        "lo": -8.3319,
+        "hi": 25.5019,
+        "p": 0.3817
+      },
+      "Thể loại: Animation": {
+        "est": 8.5274,
+        "lo": -36.0356,
+        "hi": 84.1368,
+        "p": 0.7615
+      },
+      "Thời lượng +10 phút": {
+        "est": 13.5991,
+        "lo": 8.5469,
+        "hi": 18.8864,
+        "p": 0.0
+      },
+      "MPAA: PG-13": {
+        "est": 15.4285,
+        "lo": -1.5561,
+        "hi": 35.3434,
+        "p": 0.0772
+      },
+      "MPAA: PG": {
+        "est": 16.8159,
+        "lo": -0.9872,
+        "hi": 37.8201,
+        "p": 0.0654
+      },
+      "Mùa: Holiday": {
+        "est": 20.9983,
+        "lo": 2.701,
+        "hi": 42.5554,
+        "p": 0.0227
+      },
+      "Thể loại: Horror": {
+        "est": 49.6426,
+        "lo": 7.442,
+        "hi": 108.4184,
+        "p": 0.0171
+      },
+      "Mùa: Summer": {
+        "est": 55.6136,
+        "lo": 34.281,
+        "hi": 80.3351,
+        "p": 0.0
+      },
+      "MPAA: G": {
+        "est": 114.3329,
+        "lo": 29.9771,
+        "hi": 253.436,
+        "p": 0.0028
+      }
+    },
+    "post_release_features": [
+      "imdb_score",
+      "log_votes",
+      "oscar"
+    ]
+  },
+  "13_cross_source": {
+    "revenue_pairs": 93,
+    "domestic_share_median": 0.5379265874196903,
+    "domestic_share_iqr": [
+      0.3961569562261507,
+      0.7690338261962427
+    ],
+    "impossible_domestic_gt_worldwide": 6,
+    "impossible_titles": [
+      "Her Private Hell",
+      "I Love Boosters",
+      "Psycho Killer",
+      "Super Troopers 3",
+      "The Death of Robin Hood",
+      "Young Washington"
+    ],
+    "spearman_domestic_worldwide": 0.9070305272895466,
+    "rating_pairs": 110,
+    "tmdb_minus_imdb_bias": 0.5830818181818183,
+    "bias_p": 3.111021262656068e-11,
+    "limits_of_agreement": [
+      -1.0381720936922099,
+      2.2043357300558464
+    ],
+    "pearson_tmdb_imdb": 0.6196898204146793,
+    "cohorts": {
+      "archive_1980_2001": {
+        "n": 2461,
+        "median_budget_musd": 17.0,
+        "median_revenue_musd": 19.885552,
+        "median_roi": 0.367063675,
+        "share_loss": 0.4189353921170256,
+        "share_hit_5x": 0.10971149939049167
+      },
+      "recent_2026": {
+        "n": 158,
+        "median_budget_musd": 17.0,
+        "median_revenue_musd": 16.0141725,
+        "median_roi": 0.22068745666666667,
+        "share_loss": 0.44936708860759494,
+        "share_hit_5x": 0.13924050632911392
+      }
+    },
+    "recent_late_release_multiple_ratio": 0.5437816809557492,
+    "recent_late_release_mw_p": 0.08645949679500971,
+    "recent_n_late": 28,
+    "vote_average_semantics": "archive: Kaggle IMDb score; recent_2026: TMDB vote_average (same column, different source)"
+  }
+}
