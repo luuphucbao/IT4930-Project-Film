@@ -108,7 +108,7 @@ def test_missing_sentence_transformers_gives_an_install_hint():
 
     builtins.__import__ = blocked
     try:
-        with pytest.raises(RuntimeError, match="requirements-p06.in"):
+        with pytest.raises(RuntimeError, match="requirements.txt"):
             embedder_module.load_model()
     finally:
         builtins.__import__ = real_import

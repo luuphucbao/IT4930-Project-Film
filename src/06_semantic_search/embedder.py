@@ -13,7 +13,8 @@ from .config import EMBEDDING_DIM, EMBEDDING_MODEL
 
 _INSTALL_HINT = (
     "sentence-transformers is not installed. Run:\n"
-    "  .venv/Scripts/python.exe -m pip install -r requirements-p06.in"
+    "  .venv/Scripts/python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu\n"
+    "  .venv/Scripts/python.exe -m pip install -r requirements.txt"
 )
 
 
