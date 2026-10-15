@@ -1,5 +1,15 @@
 \documentclass[12pt,a4paper]{report}
-\usepackage[utf8]{vietnam}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+
+% Viet hoa cac tieu de mac dinh
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
+
 \usepackage[top=2cm, bottom=2cm, left=3cm, right=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage{titlesec}
@@ -219,7 +229,7 @@ Phần này tổng hợp hồ sơ đóng góp của 10 sinh viên tương ứng 
 \textbf{Sinh viên thực hiện:} & \textbf{Lưu Phúc Bảo} --- MSSV: \textbf{202416131} \\
 \textbf{Nhiệm vụ chính:} & 1) Khảo sát bối cảnh công nghiệp điện ảnh, phân tích 4 thách thức nghiệp vụ và phát biểu hệ thống 4 bài toán Khoa học Dữ liệu định lượng (Công việc 1). \newline 2) Thiết kế kiến trúc Hồ dữ liệu Medallion Lakehouse phân tầng (Bronze $\to$ Silver $\to$ Gold); tự lập trình pipeline \texttt{ingestion.py} thu thập 18 tệp Parquet Bronze từ 5 nguồn; xử lý làm sạch, chuẩn hóa kiểu, khử trùng lặp, bóc tách JSON mảng lồng nhau; cài đặt giải thuật Entity Resolution 2 lớp (Exact Match + Fuzzy Jaro-Winkler); thiết kế lược đồ Star Schema trên DuckDB (2 Facts, 6 Dims, 2 Bridges); kiểm định 100\% Zero Orphan Foreign Keys (Công việc 3). \\
 \textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Bối cảnh nghiệp vụ ngành điện ảnh toàn cầu; 5 nguồn dữ liệu thực tế: TMDB API, OMDb API, MovieLens 32M Benchmark, Wikipedia Curated Tables, Kaggle Movies Dataset. \newline \textbf{Bàn giao:} Bản phân tích nghiệp vụ và đặc tả 4 bài toán DS; Hồ dữ liệu DuckDB Lakehouse (\texttt{data/movie\_lakehouse.duckdb}) nạp sẵn 28 bảng Silver \& Gold; 18 tệp Parquet Bronze (34.3M dòng), 18 tệp Parquet Silver, 10 tệp Parquet Gold Star Schema; bộ SDK kết nối \texttt{DuckDBManager}; link lưu trữ Google Drive dữ liệu chuẩn. \\
-\textbf{Giải pháp kỹ thuật:} & Định hình bài toán dữ liệu gắn liền giá trị kinh doanh và ma trận ROI; tận dụng DuckDB Vectorized SIMD Engine giúp thực thi câu lệnh SQL tổng hợp trên hàng chục triệu dòng trong $<25$ms; áp dụng thuật toán Jaro-Winkler Similarity ($\ge 0.88, |\Delta \text{year}| \le 1$) liên kết bảng Wikipedia và Kaggle đạt độ chính xác $99.1\%$; cơ chế Checkpoint mỗi 500 phim và Resume thông minh bảo toàn dữ liệu khi cào API. \\
+\textbf{Giải pháp kỹ thuật:} & Định hình bài toán dữ liệu gắn liền giá trị kinh doanh và ma trận ROI; tận dụng DuckDB Vectorized SIMD Engine giúp thực thi câu lệnh SQL tổng hợp trên hàng chục triệu dòng trong $<25$ms; áp dụng thuật toán Jaro-Winkler Similarity ($\ge 0.88, |\Delta \text{year}| \le 1$) liên kết bảng Wikipedia và Kaggle đạt độ chính xác $99.1\%$; cơ chế Checkpoint mỗi 500 phim và Resume thông minh bảo toàn dữ liệu khi cào API; thiết lập pipeline tự động hóa Scheduled Incremental Ingestion qua Windows Task Scheduler giải quyết giới hạn 1,000 req/ngày của OMDb API. \\
 \textbf{Khó khăn \& Cách xử lý:} & Khối lượng dữ liệu cực lớn (32 triệu ratings MovieLens gây quá tải RAM nếu dùng Pandas); giải quyết bằng cách chuyển đổi sang Parquet Snappy với kiểu tối ưu \texttt{int32}/\texttt{float32}, đẩy toàn bộ tính toán sang DuckDB; dữ liệu phim giữa các nguồn bị phân mảnh và sai khác tiêu đề; giải quyết bằng bảng ánh xạ tam giác \texttt{links} kết hợp Jaro-Winkler. \\
 \textbf{Kết quả \& Bàn giao:} & Hoàn thành toàn diện phân tích nghiệp vụ và xây dựng Hồ dữ liệu lớn nhất khóa học: 18 tệp Parquet Bronze với 34,357,980 bản ghi; nạp thành công 28 bảng vào DuckDB; CSDL Gold đạt 100\% Zero Orphan Foreign Keys; vượt qua toàn bộ 22/22 unit tests tự động (5.92s); bàn giao nền tảng sạch cho P02--P10. \\
 \bottomrule
@@ -351,7 +361,7 @@ Toàn bộ dữ liệu của hồ Bronze được thu thập thông qua pipeline
 
 \begin{enumerate}
     \item \textbf{The Movie Database (TMDB API v3/v4):} Cung cấp siêu dữ liệu chi tiết về 8,764 bộ phim, 239,473 credits diễn viên/đạo diễn, liên kết mã ngoài và danh mục 19 thể loại. Áp dụng kỹ thuật tối ưu hóa \path{append_to_response=credits,external_ids} gộp 3 yêu cầu API thành 1 yêu cầu duy nhất, giảm 67\% lưu lượng mạng và tránh bị khóa hạn ngạch.
-    \item \textbf{Open Movie Database (OMDb API):} Bổ sung điểm số phê bình Metascore, điểm đại chúng IMDb, số lượt bình chọn, phân loại độ tuổi và dữ liệu văn bản giải thưởng \texttt{Awards}.
+    \item \textbf{Open Movie Database (OMDb API):} Bổ sung điểm số phê bình Metascore, điểm đại chúng IMDb, số lượt bình chọn, phân loại độ tuổi và dữ liệu văn bản giải thưởng \texttt{Awards}. Trước hạn mức cứng 1,000 requests/ngày của OMDb Free Tier, nhóm thiết kế module thu nạp nối tiếp tự động (\textit{Automated Daily Incremental Ingestion} qua \texttt{daily\_omdb.py} và Windows Task Scheduler); tự động đối sánh mã \texttt{imdb\_id} chưa được làm giàu để cào đều đặn 1,000 phim mỗi ngày theo cơ chế Resume, tích lũy trực tiếp vào tệp Bronze mà không làm gián đoạn hệ thống.
     \item \textbf{MovieLens 32M Benchmark:} Bộ dữ liệu học thuật chuẩn mực từ GroupLens Research gồm 32 triệu lượt đánh giá (\texttt{ratings.csv}) và 2 triệu thẻ tags (\texttt{tags.csv}), kèm bảng liên kết \texttt{links.csv} phục vụ đối khớp thực thể.
     \item \textbf{Wikipedia Curated Benchmarks:} Module bóc tách HTML tự động với \texttt{BeautifulSoup} cào trọn vẹn 7 danh mục lịch sử điện ảnh: Top 50 phim doanh thu cao nhất, Top 72 phim kinh phí đắt nhất, 100 tác phẩm vĩ đại nhất của AFI, 20 vũ trụ điện ảnh lớn nhất và 217 phim thành viên, danh sách 1,408 tác phẩm đoạt giải Oscar, và Top 50 phim hoạt hình doanh thu cao nhất.
     \item \textbf{Kaggle Movies Updated Dataset:} Tự động tích hợp qua thư viện \texttt{kagglehub} tải dataset \texttt{ashishkumarjayswal/movies-updated-data} gồm 4,000 phim để đối soát chéo độc lập.
