@@ -24,6 +24,7 @@ data/*
 *.parquet
 *.duckdb
 *.duckdb.wal
+data/**/.omdb_not_found.json
 
 # OS
 .DS_Store

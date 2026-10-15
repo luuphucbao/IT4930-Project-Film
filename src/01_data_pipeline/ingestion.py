@@ -30,6 +30,7 @@ Lenh chay tieu bieu:
 """
 
 import argparse
+import json
 import os
 import random
 import re
@@ -693,6 +694,7 @@ class MovieDataIngestionPipeline:
         """
         Lay OMDb bo sung theo IMDb ID.
         Tu dong phat hien het han muc (1,000 request/ngay) de dung lai an toan.
+        Tu dong luu cache cac phim khong ton tai tren OMDb va uu tien phim pho bien.
         """
         if not self.omdb_api_key:
             print("[OMDb] Bo qua: chua co OMDB_API_KEY.")
@@ -702,7 +704,11 @@ class MovieDataIngestionPipeline:
             print("[OMDb] Bo qua: khong co TMDB external IDs.")
             return pd.DataFrame()
 
-        merged = movies[["tmdb_id", "title", "release_date"]].merge(
+        cols_to_use = [
+            c for c in ["tmdb_id", "title", "release_date", "vote_count", "popularity"]
+            if c in movies.columns
+        ]
+        merged = movies[cols_to_use].merge(
             external_ids[["tmdb_id", "imdb_id"]],
             on="tmdb_id",
             how="inner",
@@ -713,7 +719,7 @@ class MovieDataIngestionPipeline:
             & merged["imdb_id"].astype(str).str.startswith("tt")
         ]
 
-        # Resume OMDb
+        # Resume OMDb: Doc cac phim da co trong Bronze
         existing_omdb_path = self.bronze_dir / "bronze_raw_omdb_movies.parquet"
         existing_imdb_ids: Set[str] = set()
         rows: List[dict] = []
@@ -728,70 +734,137 @@ class MovieDataIngestionPipeline:
             except Exception:
                 pass
 
-        merged = merged[~merged["imdb_id"].isin(existing_imdb_ids)].head(omdb_limit)
-        print(f"[OMDb] So phim se goi OMDb: {len(merged):,}")
-
-        consecutive_errors = 0
-        for index, row in enumerate(merged.itertuples(index=False), start=1):
-            params = {
-                "apikey": self.omdb_api_key,
-                "i": row.imdb_id,
-                "type": "movie",
-            }
-
+        # Doc danh sach cache cac IMDb IDs khong ton tai tren OMDb
+        unfound_cache_path = self.bronze_dir / ".omdb_not_found.json"
+        unfound_imdb_ids: Set[str] = set()
+        if self.resume and unfound_cache_path.exists():
             try:
-                response = requests.get(
-                    self.OMDB_BASE_URL,
-                    params=params,
-                    timeout=20,
-                )
-                response.raise_for_status()
-                data = response.json()
+                with open(unfound_cache_path, "r", encoding="utf-8") as f:
+                    unfound_imdb_ids = set(json.load(f))
+                if unfound_imdb_ids:
+                    print(f"[OMDb Resume] Phat hien {len(unfound_imdb_ids):,} phim khong co tren OMDb duoc bo qua tu truoc.")
+            except Exception:
+                pass
 
-                if data.get("Response") == "True":
-                    consecutive_errors = 0
-                    rows.append(
-                        {
-                            "tmdb_id": row.tmdb_id,
-                            "imdb_id": data.get("imdbID"),
-                            "omdb_title": data.get("Title"),
-                            "year": data.get("Year"),
-                            "rated": data.get("Rated"),
-                            "released": data.get("Released"),
-                            "runtime": data.get("Runtime"),
-                            "genre": data.get("Genre"),
-                            "director": data.get("Director"),
-                            "writer": data.get("Writer"),
-                            "actors": data.get("Actors"),
-                            "plot": data.get("Plot"),
-                            "language": data.get("Language"),
-                            "country": data.get("Country"),
-                            "awards": data.get("Awards"),
-                            "poster": data.get("Poster"),
-                            "imdb_rating": data.get("imdbRating"),
-                            "imdb_votes": data.get("imdbVotes"),
-                            "metascore": data.get("Metascore"),
-                            "box_office": data.get("BoxOffice"),
-                        }
+        # Loc cac phim chua lay va chua bi danh dau la khong ton tai
+        pending = merged[
+            ~merged["imdb_id"].isin(existing_imdb_ids)
+            & ~merged["imdb_id"].isin(unfound_imdb_ids)
+        ].copy()
+
+        # Uu tien theo so luong vote va do pho bien de toi da hoa ty le thanh cong
+        sort_cols = []
+        asc_flags = []
+        if "vote_count" in pending.columns:
+            pending["_vc"] = pd.to_numeric(pending["vote_count"], errors="coerce").fillna(0)
+            sort_cols.append("_vc")
+            asc_flags.append(False)
+        if "popularity" in pending.columns:
+            pending["_pop"] = pd.to_numeric(pending["popularity"], errors="coerce").fillna(0)
+            sort_cols.append("_pop")
+            asc_flags.append(False)
+
+        if sort_cols:
+            pending = pending.sort_values(by=sort_cols, ascending=asc_flags)
+            pending = pending.drop(columns=[c for c in ["_vc", "_pop"] if c in pending.columns])
+
+        to_query = pending.head(omdb_limit)
+        print(f"[OMDb] So phim se goi OMDb: {len(to_query):,} (trong tong so {len(pending):,} phim con lai)")
+
+        if to_query.empty:
+            print("[OMDb] Khong con phim nao can goi OMDb.")
+            return pd.DataFrame(rows)
+
+        def _save_unfound_cache():
+            try:
+                with open(unfound_cache_path, "w", encoding="utf-8") as f:
+                    json.dump(sorted(list(unfound_imdb_ids)), f)
+            except Exception:
+                pass
+
+        new_fetched = 0
+        new_unfound = 0
+        consecutive_network_errors = 0
+
+        try:
+            for index, row in enumerate(to_query.itertuples(index=False), start=1):
+                params = {
+                    "apikey": self.omdb_api_key,
+                    "i": row.imdb_id,
+                    "type": "movie",
+                }
+
+                try:
+                    response = requests.get(
+                        self.OMDB_BASE_URL,
+                        params=params,
+                        timeout=20,
                     )
-                else:
-                    err_msg = data.get("Error", "")
-                    if "limit reached" in err_msg.lower() or "invalid api key" in err_msg.lower():
-                        print(f"[OMDb DUNG] Ngung goi OMDb do loi: '{err_msg}'.")
+                    response.raise_for_status()
+                    data = response.json()
+                    consecutive_network_errors = 0
+
+                    if data.get("Response") == "True":
+                        rows.append(
+                            {
+                                "tmdb_id": row.tmdb_id,
+                                "imdb_id": data.get("imdbID"),
+                                "omdb_title": data.get("Title"),
+                                "year": data.get("Year"),
+                                "rated": data.get("Rated"),
+                                "released": data.get("Released"),
+                                "runtime": data.get("Runtime"),
+                                "genre": data.get("Genre"),
+                                "director": data.get("Director"),
+                                "writer": data.get("Writer"),
+                                "actors": data.get("Actors"),
+                                "plot": data.get("Plot"),
+                                "language": data.get("Language"),
+                                "country": data.get("Country"),
+                                "awards": data.get("Awards"),
+                                "poster": data.get("Poster"),
+                                "imdb_rating": data.get("imdbRating"),
+                                "imdb_votes": data.get("imdbVotes"),
+                                "metascore": data.get("Metascore"),
+                                "box_office": data.get("BoxOffice"),
+                            }
+                        )
+                        new_fetched += 1
+                    else:
+                        err_msg = str(data.get("Error", ""))
+                        if "limit reached" in err_msg.lower() or "invalid api key" in err_msg.lower():
+                            print(f"\n[OMDb DUNG] Dung goi OMDb do loi he thong/han muc: '{err_msg}'.")
+                            break
+                        # Phim khong co du lieu tren OMDb ("Error getting data." / "Movie not found!")
+                        unfound_imdb_ids.add(row.imdb_id)
+                        new_unfound += 1
+
+                except requests.RequestException as exc:
+                    consecutive_network_errors += 1
+                    print(f"[WARN] OMDb '{row.imdb_id}' loi mang ({consecutive_network_errors}/10): {exc}")
+                    if consecutive_network_errors >= 10:
+                        print(f"\n[OMDb DUNG] Gap {consecutive_network_errors} loi ket noi mang lien tiep. Tam dung goi OMDb.")
                         break
-                    consecutive_errors += 1
-                    if consecutive_errors >= 15:
-                        print(f"[OMDb DUNG] Gap 15 loi lien tiep ({err_msg}). Dung goi OMDb.")
-                        break
 
-            except requests.RequestException as exc:
-                print(f"[WARN] OMDb '{row.imdb_id}': {exc}")
+                if index % 50 == 0 or index == len(to_query):
+                    print(
+                        f"[OMDb] Tien do: {index:,}/{len(to_query):,} "
+                        f"(Thanh cong: +{new_fetched:,} | Khong co: +{new_unfound:,})"
+                    )
 
-            if index % 100 == 0 or index == len(merged):
-                print(f"[OMDb] {index:,}/{len(merged):,}")
+                # Checkpoint dinh ky
+                if new_fetched > 0 and new_fetched % self.checkpoint_interval == 0:
+                    _save_unfound_cache()
+                    self.save_to_bronze({"bronze_raw_omdb_movies": pd.DataFrame(rows)})
 
-            time.sleep(0.15)
+                time.sleep(self.request_sleep if hasattr(self, "request_sleep") and self.request_sleep > 0 else 0.15)
 
+        except KeyboardInterrupt:
+            print("\n[INTERRUPT] Nhan tin hieu dung tu ban phim (Ctrl+C). Dang luu tien do...")
+        finally:
+            _save_unfound_cache()
+
+        print(f"[OMDb] Tong ket phien: Lay thanh cong {new_fetched:,} phim, ghi nhan {new_unfound:,} phim khong ton tai tren OMDb.")
         return pd.DataFrame(rows)
 
     # ------------------------------------------------------------------
