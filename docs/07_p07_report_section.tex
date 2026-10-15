@@ -58,7 +58,7 @@ Một hàm mục tiêu thường dùng để huấn luyện mô hình bias-aware
     \sum_i\|\mathbf{q}_i\|_2^2+\sum_u b_u^2+\sum_i b_i^2\right),
     \label{eq:p07-loss}
 \end{align}
-trong đó $\lambda\geq 0$ kiểm soát mức phạt đối với các tham số có độ lớn lớn. Thành phần sai số đo mức phù hợp với ratings quan sát; thành phần điều chuẩn giúp hạn chế quá khớp. Biểu thức này trình bày dạng lý thuyết tổng quát; chi tiết tham số nào được điều chuẩn cần được đối chiếu với phần triển khai trong \texttt{model.py}.
+trong đó $\lambda\geq 0$ kiểm soát mức phạt đối với các tham số có độ lớn lớn. Thành phần sai số đo mức phù hợp với ratings quan sát; thành phần điều chuẩn giúp hạn chế quá khớp. Trong triển khai P07, hệ số điều chuẩn được áp dụng cho cả bias người dùng, bias phim và các vector tiềm ẩn trong bước cập nhật SGD.
 
 \subsection{Tối ưu hóa bằng SGD}
 
@@ -69,7 +69,7 @@ P07 sử dụng tối ưu hóa theo độ dốc ngẫu nhiên (\textit{Stochasti
     \mathbf{p}_u &\leftarrow \mathbf{p}_u+\eta(e_{ui}\mathbf{q}_i-\lambda\mathbf{p}_u),\\
     \mathbf{q}_i &\leftarrow \mathbf{q}_i+\eta(e_{ui}\mathbf{p}_u-\lambda\mathbf{q}_i),
 \end{align}
-trong đó $\eta$ là learning rate. Đây là dạng cập nhật minh họa cho thuật toán; thứ tự cập nhật và các hệ số chính xác trong kết quả thực nghiệm phải khớp với mã nguồn thực tế.
+trong đó $\eta$ là learning rate và $\lambda$ là hệ số điều chuẩn. Triển khai sử dụng các vector tiềm ẩn trước cập nhật để tính nhất quán bước cập nhật cho vector người dùng và vector phim.
 
 \subsection{Chỉ số đánh giá dự đoán điểm}
 
@@ -124,7 +124,7 @@ P07 xử lý dữ liệu theo batch để tránh nạp toàn bộ 32 triệu s�
 
 \subsection{Cấu hình huấn luyện}
 
-Cấu hình được dùng trong lệnh chạy pipeline P07 được tổng hợp tại Bảng~\ref{tab:p07-config}. Nếu lệnh thực tế của lần chạy cuối thay đổi, cần cập nhật bảng này để khớp với đầu ra mới nhất.
+Bảng~\ref{tab:p07-config} tổng hợp cấu hình của lần chạy pipeline P07 được dùng để tạo các kết quả trình bày trong chương này.
 
 \begin{table}[htbp]
     \centering
@@ -162,7 +162,7 @@ Các chỉ số Hit Rate@10, NDCG@10 và Precision@10 được tính trên tập
 
 \subsection{Đánh giá chất lượng dự đoán điểm}
 
-Bảng~\ref{tab:p07-rating-metrics} tổng hợp chỉ số dự đoán điểm và baseline. Các giá trị bên dưới là kết quả đã ghi nhận ở lần chạy huấn luyện trước; trước khi nộp, phải đối chiếu với các file JSON từ lần chạy pipeline cuối và sửa nếu khác.
+Bảng~\ref{tab:p07-rating-metrics} tổng hợp kết quả dự đoán điểm của Funk-SVD và global-mean baseline trên cùng tập kiểm thử của lần chạy bàn giao.
 
 \begin{table}[htbp]
     \centering
@@ -207,7 +207,7 @@ Các kết quả ranking trên phụ thuộc vào số lượng phim âm, quy t�
 
 \subsection{Trực quan hóa và chẩn đoán}
 
-Các hình sau được sinh tự động bởi pipeline P07. Nếu tên file thực tế khác hoặc hình không tồn tại, cần kiểm tra thư mục \texttt{outputs/figures/} và cập nhật đường dẫn trước khi biên dịch bản cuối.
+Ba hình chẩn đoán dưới đây được pipeline P07 sinh tự động và lưu trong thư mục \texttt{outputs/figures/}.
 
 \begin{figure}[htbp]
     \centering
