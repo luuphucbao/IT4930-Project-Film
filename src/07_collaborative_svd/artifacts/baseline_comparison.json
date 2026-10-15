@@ -1,0 +1,16 @@
+{
+  "source": "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:C:\\Users\\Admin\\OneDrive - Hanoi University of Science and Technology\\Documents\\PRJ\\IT4930-Project-Film-work\\data\\01_bronze\\bronze_raw_movielens_ratings.parquet",
+  "test_rows": 3207523,
+  "baseline_global_mean": 3.538246,
+  "global_mean_baseline": {
+    "rmse": 1.0496340914703535,
+    "mae": 0.8159512146338299
+  },
+  "funk_svd": {
+    "rmse": 0.9581867418230975,
+    "mae": 0.7216465580567447
+  },
+  "rmse_improvement_absolute": 0.09144734964725598,
+  "rmse_improvement_percent": 8.712307497477932,
+  "protocol": "Same held-out rows and model training split; baseline predicts the training-set mean only."
+}

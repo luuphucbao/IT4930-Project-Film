@@ -1,0 +1,31 @@
+{
+  "bronze_path": "C:\\Users\\Admin\\OneDrive - Hanoi University of Science and Technology\\Documents\\PRJ\\IT4930-Project-Film-work\\data\\01_bronze\\bronze_raw_movielens_ratings.parquet",
+  "bronze_raw_rows": 32000204,
+  "bronze_valid_rating_rows": 32000204,
+  "dim_movie_rows": 96187,
+  "dim_movie_distinct_movielens_ids": 87425,
+  "dim_movie_null_movielens_ids": 8762,
+  "dim_movie_duplicate_movielens_id_groups": 0,
+  "dim_movie_conflicting_movielens_id_groups": 0,
+  "gold_fact_movie_ratings_rows": 32000204,
+  "gold_fact_valid_rating_rows": 32000204,
+  "gold_fact_valid_rows_with_movie_key": 31995478,
+  "gold_fact_null_movie_key_rows": 4726,
+  "gold_fact_distinct_movielens_ids_with_key": 84310,
+  "gold_fact_movielens_ids_with_conflicting_movie_keys": 0,
+  "bronze_rows_mapped_via_gold_fact_bridge": 31995478,
+  "valid_bronze_rows_without_gold_bridge_mapping": 4726,
+  "gold_alias_ids_not_stored_as_dim_movie_primary_id": 35,
+  "mapped_count_equals_gold_mapped_count": true,
+  "gold_bridge_safe_for_bronze_mapping": true,
+  "gold_fact_movie_ratings_columns": [
+    "rating_key",
+    "user_key",
+    "movie_key",
+    "movielens_movie_id",
+    "date_key",
+    "rating",
+    "rating_timestamp"
+  ],
+  "note": "Bronze rating events are kept intact; Gold fact_movie_ratings supplies the resolved external MovieLens ID -> canonical movie_key bridge. IDs with no movie_key remain unmapped."
+}
