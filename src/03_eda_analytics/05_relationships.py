@@ -53,6 +53,23 @@ def main():
     ax.legend(fontsize=10, loc="lower right")
     save_fig(fig, "05_budget_vs_revenue.png")
 
+    # Biểu đồ 12b: Hexbin density — Budget vs Revenue (log-log)
+    fig, ax = plt.subplots(figsize=(11, 8))
+    hb = ax.hexbin(lb, lr, gridsize=30, cmap="YlOrRd", mincnt=1)
+    ax.plot(xs, a + b * xs, color=COLORS["navy"], lw=2.5, ls="--",
+            label=f"OLS log-log: b = {b:.2f}")
+    ax.plot(xs, xs, color=COLORS["gray"], lw=1.5, ls=":", label="Revenue = Budget")
+    ax.set_xlim(lb.min() - 0.1, lb.max() + 0.1)
+    ax.set_ylim(max(lr.min(), -3) - 0.1, lr.max() + 0.2)
+    log_axis_labels(ax, "x")
+    log_axis_labels(ax, "y")
+    ax.set_xlabel("Budget (triệu USD giá 2001, thang log)")
+    ax.set_ylabel("Revenue (triệu USD giá 2001, thang log)")
+    ax.set_title("Mật độ Budget–Revenue (Hexbin): vùng tập trung và vùng ngoại lai")
+    cb = fig.colorbar(hb, ax=ax, label="Số phim trong ô")
+    ax.legend(fontsize=10, loc="lower right")
+    save_fig(fig, "05_hexbin_budget_revenue.png")
+
     # Biểu đồ 13: IMDb score vs Revenue
     rated = fin[fin["imdb_score"].notna()]
     rho_s = stats.spearmanr(rated["imdb_score"], rated["revenue_real"])
@@ -101,8 +118,9 @@ def main():
     save_fig(fig, "05_correlation_heatmap.png")
 
     gap = (spear - pear).abs()
-    np.fill_diagonal(gap.values, 0)
-    i, j = np.unravel_index(gap.values.argmax(), gap.shape)
+    gap_arr = gap.to_numpy(copy=True)
+    np.fill_diagonal(gap_arr, 0)
+    i, j = np.unravel_index(gap_arr.argmax(), gap.shape)
     findings = {
         "elasticity": b, "elasticity_ci95": [b_lo, b_hi], "loglog_r2": fit["r2"],
         "spearman_budget_revenue": rho,

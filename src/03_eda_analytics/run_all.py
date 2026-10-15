@@ -1,5 +1,6 @@
 """
 P03 - Chạy lại toàn bộ phân tích: python src/03_eda_analytics/run_all.py
+       Hoặc chạy pipeline OOP:     python src/03_eda_analytics/run_all.py --oop
 """
 import runpy
 import sys
@@ -20,6 +21,13 @@ SCRIPTS = [
 
 
 def main():
+    if "--oop" in sys.argv:
+        from analyzer import MovieEDAAnalyzer
+        analyzer = MovieEDAAnalyzer(rebuild=True)
+        path = analyzer.run_full_pipeline()
+        print(f"\nPipeline OOP hoàn tất. Kết quả: {path}")
+        return
+
     FINDINGS_PATH.unlink(missing_ok=True)
     load_all(rebuild=True)
     for name in SCRIPTS:
