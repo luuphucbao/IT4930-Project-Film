@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from .data import open_rating_source
 from .model import SVDMovieRecommender
+from .paths import project_relative_path
 
 
 def main() -> int:
@@ -16,7 +17,7 @@ def main() -> int:
     a = ap.parse_args()
     model = SVDMovieRecommender.load(root / a.model)
     if model.config.split_strategy != "temporal_timestamp" or model.config.test_percent != 20:
-        raise ValueError("Model tuning harus dilatih dengan --split-strategy temporal_timestamp --test-percent 20.")
+        raise ValueError("Model tuning phải được huấn luyện với --split-strategy temporal_timestamp --test-percent 20.")
     low = model.training_summary.get("temporal_cutoff_timestamp")
     if low is None:
         raise ValueError("Không thấy temporal cutoff trong model.")
@@ -43,7 +44,7 @@ def main() -> int:
         if not n:
             raise ValueError("Validation window rỗng.")
         result = {
-            "model_path": str((root/a.model).resolve()),
+            "model_path": project_relative_path(root / a.model, root),
             "source": source.source_description,
             "training_cutoff_timestamp_80pct": int(low),
             "validation_cutoff_timestamp_90pct": int(high),

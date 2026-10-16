@@ -1,282 +1,123 @@
-\# 📦 Hướng Dẫn Bàn Giao \& Tiêu Thụ Dữ Liệu — P07
+# 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — P07
 
+> **Chuyên đề:** Collaborative Filtering bằng Funk-SVD trên MovieLens 32M
+> **Phụ trách:** Nguyễn Hoàng Anh (MSSV: 202416121)
+> **Trạng thái:** Đã triển khai pipeline; xác nhận lại kết quả và artifact trên môi trường nhận bàn giao trước khi tích hợp.
 
+---
 
-> \*\*Chuyên đề:\*\* Collaborative Filtering bằng Funk-SVD trên MovieLens 32M
+## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
 
-> \*\*Phụ trách:\*\* \[Nguyễn Hoàng Anh] (MSSV: 202416121)
-
-> \*\*Trạng thái:\*\* Pipeline đã chạy thành công; sẵn sàng hoàn thiện bàn giao
-
-
-
-\## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
-
-
-
-| Sản phẩm | Đường dẫn | Chức năng |
-
+| Sản phẩm | Đường dẫn | Chức năng / ghi chú |
 |---|---|---|
+| Mã nguồn mô hình | `src/07_collaborative_svd/model.py` | Bias-aware Funk-SVD, API dự đoán và gợi ý |
+| Đọc nguồn dữ liệu | `src/07_collaborative_svd/data.py` | DuckDB read-only, xử lý theo batch và ánh xạ MovieLens ID qua Gold |
+| Pipeline | `src/07_collaborative_svd/run_all.py` | Chạy audit, huấn luyện, đánh giá và sinh biểu đồ |
+| Bộ kiểm thử | `tests/test_07_collaborative_svd/` | Kiểm tra ánh xạ dữ liệu, mô hình và backend SciPy Sparse |
+| Audit dữ liệu | `src/07_collaborative_svd/artifacts/source_audit.json` | Số dòng hợp lệ, mapping thành công và ID chưa ánh xạ; được cập nhật khi chạy pipeline |
+| Mô hình đã huấn luyện | `src/07_collaborative_svd/artifacts/svd_model.npz` | File sinh ra bởi pipeline; bị loại khỏi Git vì là artifact nhị phân |
+| Metrics dự đoán điểm | `src/07_collaborative_svd/artifacts/metrics.json` | RMSE, MAE, cấu hình và thông tin huấn luyện |
+| So sánh baseline | `src/07_collaborative_svd/artifacts/baseline_comparison.json` | Funk-SVD so với global-mean baseline trên cùng tập kiểm thử |
+| Ranking evaluation | `src/07_collaborative_svd/artifacts/ranking_sampled_negatives.json` | HitRate@K, NDCG@K và Precision@K theo giao thức negative sampling |
+| Biểu đồ chẩn đoán | `outputs/figures/` | RMSE theo epoch, phân phối bias và heatmap latent factors |
 
-| Source code | `src/07\_collaborative\_svd/` | Cài đặt mô hình, đọc dữ liệu và huấn luyện |
+**Snapshot dữ liệu của lần audit trước:** 32.000.204 rating nguồn, trong đó 31.995.478 sự kiện ánh xạ được qua cầu nối Gold và 4.726 sự kiện chưa ánh xạ. Đây là số liệu của snapshot đó, không phải hằng số của pipeline; `source_audit.json` sẽ được sinh lại khi chạy pipeline.
 
-| Pipeline | `src/07\_collaborative\_svd/run\_all.py` | Điều phối audit, huấn luyện, đánh giá và tạo biểu đồ |
+### Cách có file mô hình đã huấn luyện
 
-| Unit tests | `tests/test\_07\_collaborative\_svd/` | Kiểm tra các chức năng của P07 |
+`svd_model.npz` không được commit lên Git. Sau khi chuẩn bị dữ liệu nhóm theo cấu trúc trong repository, chạy pipeline ở Mục 2.3 để tự tạo lại mô hình. Nếu P09 cần đúng artifact đã dùng cho một lần đánh giá cụ thể, hãy chia sẻ file qua Google Drive/kênh lưu trữ do nhóm thống nhất và ghi kèm phiên bản dữ liệu, cấu hình cùng JSON metrics tương ứng.
 
-| Source audit | `src/07\_collaborative\_svd/artifacts/source\_audit.json` | Kết quả kiểm tra ánh xạ dữ liệu |
+## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
 
-| Mô hình đã huấn luyện | `src/07\_collaborative\_svd/artifacts/svd\_model.npz` | Lưu tham số mô hình SVD |
+### 2.1. Yêu cầu môi trường
 
-| Metrics | `src/07\_collaborative\_svd/artifacts/metrics.json` | Chỉ số và thông tin đánh giá mô hình |
+- Python 3.12.
+- Cài các thư viện trong `requirements.txt`; Numba được dùng để tăng tốc huấn luyện dữ liệu lớn.
+- Dữ liệu nhóm cần có tại `data/01_bronze/bronze_raw_movielens_ratings.parquet`, `data/03_gold/dim_movie.parquet` và `data/03_gold/fact_movie_ratings.parquet`.
 
-| Baseline comparison | `src/07\_collaborative\_svd/artifacts/baseline\_comparison.json` | So sánh mô hình với baseline |
+### 2.2. Cài đặt môi trường
 
-| Ranking evaluation | `src/07\_collaborative\_svd/artifacts/ranking\_sampled\_negatives.json` | Kết quả đánh giá xếp hạng bằng negative sampling |
-
-| Diagnostic figures | `outputs/figures/` | Biểu đồ chẩn đoán mô hình |
-
-
-
-Các file kết quả được sinh ra khi chạy pipeline. Cần kiểm tra sự tồn tại và kích thước thực tế của từng file trước khi bàn giao.
-
-
-
-Lưu ý: thư mục `artifacts/` có thể bị Git bỏ qua. Các file cần thiết cho thành viên tiếp theo phải được chia sẻ theo quy trình lưu trữ của nhóm, không mặc định rằng chúng đã được đẩy lên GitHub.
-
-
-
-\## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
-
-
-
-\### 2.1. Yêu cầu môi trường
-
-
-
-\- Python 3.12.
-
-\- Các thư viện được khai báo trong `requirements.txt`.
-
-\- Dữ liệu đầu vào được chuẩn bị theo cấu trúc thư mục của dự án.
-
-\- Các bảng Gold cần thiết cho việc kiểm tra ánh xạ phim phải tồn tại trong `data/03\_gold/`.
-
-
-
-\### 2.2. Cài đặt môi trường
-
-
-
-Chạy từ thư mục gốc của repository:
-
-
+Chạy từ thư mục gốc repository:
 
 ```powershell
-
 py -3.12 -m venv .venv
-
-.\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt
-
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-
-
-\### 2.3. Chạy toàn bộ pipeline P07
-
-
+### 2.3. Tạo/cập nhật mô hình và toàn bộ đầu ra
 
 ```powershell
-
-.\\.venv\\Scripts\\python.exe -m src.07\_collaborative\_svd.run\_all
-
+.\.venv\Scripts\python.exe -m src.07_collaborative_svd.run_all
 ```
 
+Lệnh này chạy audit, huấn luyện Funk-SVD, đánh giá baseline, đánh giá ranking và tạo lại các biểu đồ. Pipeline dừng nếu thiếu dữ liệu đầu vào hoặc một bước không thành công. Thời gian chạy phụ thuộc phần cứng, dữ liệu và cấu hình; không coi một thời lượng cố định là bảo đảm.
 
-
-Pipeline thực hiện các bước kiểm tra dữ liệu, huấn luyện Funk-SVD, so sánh baseline, đánh giá xếp hạng và tạo biểu đồ. Nếu một bước thất bại, cần xử lý lỗi trước khi sử dụng kết quả đầu ra.
-
-
-
-\### 2.4. Chạy kiểm thử
-
-
+### 2.4. Chạy kiểm thử
 
 ```powershell
-
-.\\.venv\\Scripts\\python.exe -m pytest tests\\test\_07\_collaborative\_svd -q
-
+.\.venv\Scripts\python.exe -m pytest tests\test_07_collaborative_svd -q
 ```
 
+Có thể dùng `pytest tests/test_07_collaborative_svd -q` sau khi đã kích hoạt đúng môi trường và đảm bảo gốc repository được thêm vào `sys.path` như thiết lập ở đầu các file test.
 
+### 2.5. Nạp mô hình và dự đoán điểm phim
 
-\### 2.5. Sử dụng mô hình trong Python
-
-
-
-Mô hình được lưu tại:
-
-
-`src/07\_collaborative\_svd/artifacts/svd\_model.npz`
-
-
-Mô hình đã huấn luyện được lưu tại:
-
-`src/07_collaborative_svd/artifacts/svd_model.npz`
-
-### Nạp mô hình và dự đoán điểm phim
-
-Sử dụng phương thức `SVDMovieRecommender.load()` để nạp mô hình đã lưu. Ví dụ dưới đây lấy một người dùng và một phim có trong mô hình để minh họa cách dự đoán điểm:
+**Chạy pipeline ở Mục 2.3 trước**, vì file mô hình bị loại khỏi Git và không có sẵn chỉ bằng thao tác clone/pull.
 
 ```python
-from pathlib import Path
 from importlib import import_module
+from pathlib import Path
 
 SVDMovieRecommender = import_module(
     "src.07_collaborative_svd.model"
 ).SVDMovieRecommender
 
-model_path = Path(
-    "src/07_collaborative_svd/artifacts/svd_model.npz"
-)
-
+model_path = Path("src/07_collaborative_svd/artifacts/svd_model.npz")
 model = SVDMovieRecommender.load(model_path)
 
-# Chọn ID đã xuất hiện trong mô hình đã huấn luyện.
+# Minh họa bằng ID đã có trong model; dùng ID canonical movie_key của pipeline.
 user_id = int(model.user_ids[0])
 movie_id = int(model.movie_ids[0])
-
-predicted_rating = model.predict(
-    user_id=user_id,
-    movie_id=movie_id,
-)
-
+predicted_rating = model.predict(user_id=user_id, movie_id=movie_id)
 print(f"Predicted rating: {predicted_rating:.3f}")
 ```
 
-`user_id` và `movie_id` phải dùng cùng hệ định danh với dữ liệu mà mô hình đã được huấn luyện. Trong pipeline P07 hiện tại, cần đặc biệt chú ý việc ánh xạ MovieLens movie ID sang khóa phim chuẩn `movie_key` qua bảng Gold.
+`predict()` trả về một giá trị `float`. Người dùng/phim chưa có trong train có hạn chế cold-start. Khi tích hợp P09, cần thống nhất hệ định danh: `movie_id` mà mô hình nhận là khóa phim canonical `movie_key`, không mặc nhiên là MovieLens external movie ID.
 
-Hàm `predict()` trả về một giá trị `float` biểu diễn điểm đánh giá dự đoán. Tham số `clip` mặc định là `True`, cho phép áp dụng giới hạn điểm theo cách triển khai của mô hình.
-
-### Tạo danh sách phim đề xuất
-
-Có thể sử dụng `recommend_for_user()` để xếp hạng các phim ứng viên cho người dùng:
+### 2.6. Tạo danh sách phim đề xuất
 
 ```python
-candidate_movie_ids = [
-    int(movie_id) for movie_id in model.movie_ids
-]
-
+candidate_movie_ids = [int(movie_id) for movie_id in model.movie_ids]
 recommendations = model.recommend_for_user(
     user_id=user_id,
     candidate_movie_ids=candidate_movie_ids,
     top_k=10,
     exclude_movie_ids=[],
 )
-
 for recommendation in recommendations:
     print(recommendation)
 ```
 
-Trong tích hợp thực tế, `exclude_movie_ids` nên được cung cấp bằng danh sách phim người dùng đã xem hoặc đã đánh giá nếu mục tiêu là tránh gợi ý lại những phim đó. Các ID phim ứng viên phải thuộc hệ định danh mà mô hình sử dụng.
-
-### Lưu ý khi tích hợp vào P09
-
-- Đảm bảo file `svd_model.npz` đã được chuyển giao và tồn tại tại đường dẫn tương ứng.
-- Người dùng hoặc phim chưa có trong mô hình huấn luyện có thể gặp hạn chế cold-start.
-- Các ví dụ trên minh họa cách gọi API. Trước khi tích hợp, cần chạy thử với model được bàn giao và xác nhận kiểu dữ liệu đầu vào, đầu ra theo phiên bản code thực tế.
-
-
-
-
-\## 3. Quy Cách Lược Đồ \& Ràng Buộc Dữ Liệu (Data Contract \& Notes)
-
-
-
-\### 3.1. Nguồn dữ liệu
-
-
-
-P07 sử dụng các sự kiện đánh giá MovieLens 32M từ tầng Bronze:
-
-
-
-`data/01\_bronze/bronze\_raw\_movielens\_ratings.parquet`
-
-
-
-Hai bảng Gold phục vụ kiểm tra ánh xạ là:
-
-
-
-\- `data/03\_gold/dim\_movie.parquet`
-
-\- `data/03\_gold/fact\_movie\_ratings.parquet`
-
-
-
-Bảng Gold `fact\_movie\_ratings` cung cấp cầu nối từ MovieLens movie ID sang khóa phim chuẩn `movie\_key`. Các sự kiện đánh giá không ánh xạ được phải được ghi nhận, không tự gán khóa phim giả.
-
-
-
-Kết quả kiểm tra mới nhất được ghi tại `source\_audit.json`. Khi dữ liệu thay đổi, cần đọc lại file này thay vì giả định số dòng và số ID luôn cố định.
-
-
-
-\### 3.2. Mô hình
-
-
-
-Funk-SVD dự đoán điểm đánh giá bằng cách kết hợp trung bình toàn cục, độ lệch của người dùng, độ lệch của phim và tích vô hướng giữa các latent factors.
-
-
-
-Mô hình sử dụng tối ưu hóa SGD và regularization L2. Quá trình huấn luyện đọc và xử lý dữ liệu theo batch nhằm hạn chế bộ nhớ sử dụng.
-
-
-
-\### 3.3. Đánh giá
-
-
-
-Các chỉ số dự đoán điểm được lưu trong `metrics.json`. Kết quả so sánh baseline được lưu riêng trong `baseline\_comparison.json`.
-
-
-
-Kết quả ranking trong `ranking\_sampled\_negatives.json` sử dụng giao thức lấy mẫu phim âm. Khi diễn giải kết quả phải ghi rõ số lượng phim âm và cách chọn người dùng; không đồng nhất kết quả ranking với RMSE hoặc MAE.
-
-
-
-\### 3.4. Các hạn chế
-
-
-
-\- Người dùng hoặc phim chưa xuất hiện trong tập train có thể gặp vấn đề cold-start.
-
-\- Các ID phim không ánh xạ được sang `movie\_key` cần được xử lý theo quy tắc của code.
-
-\- Kết quả phụ thuộc vào cách chia train/test, cấu hình huấn luyện và giao thức đánh giá.
-
-\- Mô hình dự đoán điểm đánh giá không đồng nghĩa với việc mọi đề xuất đều phù hợp với sở thích hiện tại của người dùng.
-
-
-
-\## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive References)
-
-
-
-\- `src/07\_collaborative\_svd/model.py`: thuật toán và API của mô hình.
-
-\- `src/07\_collaborative\_svd/data.py`: đọc và xử lý dữ liệu.
-
-\- `src/07\_collaborative\_svd/cli.py`: huấn luyện và đánh giá mô hình.
-
-\- `src/07\_collaborative\_svd/run\_all.py`: pipeline điều phối.
-
-\- `tests/test\_07\_collaborative\_svd/`: bộ kiểm thử tự động.
-
-\- `BaoCao\_TongKet\_IT4930.tex`: báo cáo học thuật tổng hợp, sau khi chương P07 đã được tích hợp và kiểm tra.
-
-
-
-Các chỉ số, hình ảnh và kết quả thực nghiệm trong báo cáo phải lấy từ đầu ra thực tế của lần chạy được chọn làm phiên bản bàn giao.
+Trong tích hợp thực tế, hãy truyền các phim đã xem/đánh giá vào `exclude_movie_ids` nếu không muốn đề xuất lại. Candidate IDs phải cùng hệ định danh với mô hình.
+
+## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Data Contract & Notes)
+
+- Nguồn ratings mặc định: `data/01_bronze/bronze_raw_movielens_ratings.parquet`.
+- Cầu nối ánh xạ đã được xác nhận bởi P01: `data/03_gold/fact_movie_ratings.parquet`; `data/03_gold/dim_movie.parquet` được dùng trong audit. Không tự tạo `movie_key` cho sự kiện chưa ánh xạ.
+- DuckDB được mở ở chế độ `read_only=True` khi dùng file cơ sở dữ liệu. Với Parquet, DuckDB in-memory đọc file nguồn theo batch.
+- Code dùng `scipy.sparse.coo_matrix` theo batch để biểu diễn các tương tác quan sát được, không materialize ma trận user-item dày toàn phần. Các sự kiện trùng tọa độ phải được giữ như các rating event riêng biệt.
+- Funk-SVD gồm global mean, user bias, item bias và 64 latent factors theo cấu hình mặc định; SGD có regularization L2.
+- `metrics.json` chứa kết quả dự đoán điểm; ranking metrics ở `ranking_sampled_negatives.json` dùng negative sampling. Khi so sánh, phải giữ cùng giao thức và cùng số lượng negative samples.
+- Các số liệu, JSON và biểu đồ được tạo lại bởi pipeline. Không giả định số dòng, kích thước file hoặc metrics không đổi khi nguồn dữ liệu được cập nhật.
+- Nếu một rating không ánh xạ được sang `movie_key`, hãy xem thống kê trong `source_audit.json`; không gán khóa giả để tăng coverage.
+
+## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive References)
+
+- `src/07_collaborative_svd/model.py`: thuật toán Funk-SVD, bias và API mô hình.
+- `src/07_collaborative_svd/data.py`: mở nguồn dữ liệu, chuẩn hóa lược đồ và chia batch.
+- `src/07_collaborative_svd/cli.py`: huấn luyện và ghi metrics.
+- `src/07_collaborative_svd/run_all.py`: pipeline điều phối tổng thể.
+- `src/07_collaborative_svd/evaluate_baseline.py`: đánh giá so sánh baseline.
+- `src/07_collaborative_svd/evaluate_sampled_ranking.py`: đánh giá Top-K theo sampled negatives.
+- `tests/test_07_collaborative_svd/`: bộ kiểm thử tự động.
+- `docs/07_p07_report_section.tex` và `BaoCao_TongKet_IT4930.tex`: chương P07 trong báo cáo học thuật tổng hợp.

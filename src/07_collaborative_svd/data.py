@@ -8,6 +8,8 @@ from typing import Iterator, List, Optional, Sequence, Tuple
 
 import duckdb
 
+from .paths import project_relative_path
+
 
 @dataclass
 class RatingSource:
@@ -232,7 +234,7 @@ def open_rating_source(
         relation = '"fact_movie_ratings"'
         cols = _columns(conn, relation)
         base_query = _normalized_query(relation, cols, "gold")
-        return RatingSource(conn, base_query, f"DuckDB:{source} / {table}")
+        return RatingSource(conn, base_query, f"DuckDB:{project_relative_path(source, root)} / {table}")
 
     conn = _connect_memory(memory_limit, threads)
     if source.name == "bronze_raw_movielens_ratings.parquet":
@@ -291,11 +293,13 @@ def open_rating_source(
         return RatingSource(
             conn,
             base_query,
-            f"Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:{source}",
+            "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:"
+            f"{project_relative_path(source, root)} "
+            f"(bridge: {project_relative_path(gold_ratings, root)})",
         )
 
     relation = f"read_parquet({_quote_literal(source)})"
     cols = _columns(conn, relation)
     kind = "silver" if source.name == "silver_ratings.parquet" else "gold"
     base_query = _normalized_query(relation, cols, kind)
-    return RatingSource(conn, base_query, f"Parquet:{source}")
+    return RatingSource(conn, base_query, f"Parquet:{project_relative_path(source, root)}")

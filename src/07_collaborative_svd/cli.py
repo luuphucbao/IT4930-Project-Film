@@ -12,6 +12,7 @@ from typing import Optional, Sequence
 from .config import SVDConfig
 from .data import open_rating_source
 from .model import SVDMovieRecommender
+from .paths import project_relative_path
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -94,7 +95,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 "training_summary": model.training_summary,
                 "runtime_seconds": {"fit": fit_seconds, "evaluation": evaluation_seconds},
                 "evaluation": metrics,
-                "model_path": str(model_path),
+                "model_path": project_relative_path(model_path, project_root),
             }
             metrics_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
 

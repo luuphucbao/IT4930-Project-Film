@@ -1,5 +1,5 @@
 {
-  "bronze_path": "C:\\Users\\Admin\\OneDrive - Hanoi University of Science and Technology\\Documents\\PRJ\\IT4930-Project-Film-work\\data\\01_bronze\\bronze_raw_movielens_ratings.parquet",
+  "bronze_path": "data/01_bronze/bronze_raw_movielens_ratings.parquet",
   "bronze_raw_rows": 32000204,
   "bronze_valid_rating_rows": 32000204,
   "dim_movie_rows": 96187,

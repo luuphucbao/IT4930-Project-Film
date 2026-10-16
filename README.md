@@ -126,17 +126,20 @@ IT4930-Project-Film/
 ├── docs/                               # CẨM NANG TÀI LIỆU CHI TIẾT TỪNG MẢNG
 │   ├── 01_p01/                         # README.md (bàn giao Lakehouse), Star Schema, Bài toán DS
 │   ├── 02_p02/                         # README.md (bàn giao Feature Store), Pandera, Drift, Setup
-│   └── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
+│   ├── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
+│   └── 07_p07/                         # README.md hướng dẫn dùng pipeline, model API và bàn giao P09
 ├── deliveries/                         # CÁC GÓI BÀN GIAO ARTIFACTS ĐÓNG GÓI
 │   └── p02/p02-release-02/             # Bundle zip Feature Store ~8MB + checksums
 ├── src/                                # MÃ NGUỒN CÁC PHÂN HỆ CHUYÊN MÔN
 │   ├── 01_data_pipeline/               # Ingestion, Cleaning, Entity Resolution, Lakehouse
 │   ├── 02_data_quality/                # Pandera Contracts, Drift Monitoring, Feature Store
-│   └── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
+│   ├── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
+│   └── 07_collaborative_svd/          # Funk-SVD, DuckDB batch I/O, đánh giá và artifacts P07
 ├── tests/                              # KIỂM THỬ TỰ ĐỘNG PYTEST
 │   ├── test_01_pipeline/               # Unit test tầng Bronze, Silver, Gold, DuckDB
 │   ├── test_02_*/                      # Unit test hợp đồng Pandera, Feature store, Drift
-│   └── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
+│   ├── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
+│   └── test_07_collaborative_svd/     # Test ánh xạ Bronze/Gold, mô hình và SciPy Sparse
 ├── run_daily_omdb.bat                  # Launcher nạp OMDb tự động hàng ngày 1-Click
 ├── requirements.txt                    # Thư viện dùng chung toàn dự án
 ├── requirements-p02.in / .lock         # Khóa phụ thuộc tái lập môi trường chuẩn P02

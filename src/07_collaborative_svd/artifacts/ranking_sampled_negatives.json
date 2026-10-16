@@ -1,13 +1,14 @@
 {
-  "source": "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:C:\\Users\\Admin\\OneDrive - Hanoi University of Science and Technology\\Documents\\PRJ\\IT4930-Project-Film-work\\data\\01_bronze\\bronze_raw_movielens_ratings.parquet",
+  "source": "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:data/01_bronze/bronze_raw_movielens_ratings.parquet (bridge: data/03_gold/fact_movie_ratings.parquet)",
+  "model_path": "src/07_collaborative_svd/artifacts/svd_model.npz",
   "users_scored": 390,
   "users_with_at_least_one_heldout_relevant_item": 390,
   "heldout_positive_users": 390,
   "negative_samples_per_user_requested": 100,
   "average_candidates_per_user": 101.0,
-  "hit_rate@10": 0.7,
-  "ndcg@10": 0.4163606354936881,
-  "precision@10": 0.0700000000000003,
+  "hit_rate@10": 0.6846153846153846,
+  "ndcg@10": 0.40941342793616786,
+  "precision@10": 0.06846153846153874,
   "protocol": {
     "split": "temporal_timestamp",
     "relevance_threshold": 4.0,

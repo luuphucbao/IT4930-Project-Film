@@ -6,6 +6,8 @@ from pathlib import Path
 
 import duckdb
 
+from .paths import project_relative_path
+
 
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
@@ -115,7 +117,7 @@ def main() -> int:
 
     gold_cols = [row[0] for row in con.execute(f"DESCRIBE SELECT * FROM {g}").fetchall()]
     result = {
-        "bronze_path": str(bronze),
+        "bronze_path": project_relative_path(bronze, root),
         "bronze_raw_rows": int(raw_rows),
         "bronze_valid_rating_rows": int(valid_raw),
         "dim_movie_rows": int(dim_rows),

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from .data import open_rating_source
 from .model import SVDMovieRecommender
+from .paths import project_relative_path
 
 
 def main() -> int:
@@ -41,6 +42,8 @@ def main() -> int:
             raise ValueError("Tập test rỗng.")
         result = {
             "source": source.source_description,
+            "model_path": project_relative_path(root / a.model, root),
+            "model_path": project_relative_path(root / a.model, root),
             "test_rows": n,
             "baseline_global_mean": round(mean, 6),
             "global_mean_baseline": {"rmse": math.sqrt(base_sq/n), "mae": base_abs/n},
