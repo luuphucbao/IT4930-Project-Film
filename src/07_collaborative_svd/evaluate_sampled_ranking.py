@@ -95,7 +95,6 @@ def main() -> int:
         result = {
             "source": source.source_description,
             "model_path": project_relative_path(root / a.model, root),
-            "model_path": project_relative_path(root / a.model, root),
             "users_scored": users_scored,
             "users_with_at_least_one_heldout_relevant_item": users_with_positive,
             "heldout_positive_users": positives_total,

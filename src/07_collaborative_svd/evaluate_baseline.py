@@ -43,7 +43,6 @@ def main() -> int:
         result = {
             "source": source.source_description,
             "model_path": project_relative_path(root / a.model, root),
-            "model_path": project_relative_path(root / a.model, root),
             "test_rows": n,
             "baseline_global_mean": round(mean, 6),
             "global_mean_baseline": {"rmse": math.sqrt(base_sq/n), "mae": base_abs/n},
