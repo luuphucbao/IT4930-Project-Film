@@ -28,7 +28,7 @@
 `svd_model.npz` không được commit lên Git.
 
 **Cách 1 — Tải mô hình đã huấn luyện:**  
-Tải file `svd_model.npz` từ [Google Drive của nhóm](DAN_LINK_GOOGLE_DRIVE_VAO_DAY), sau đó đặt tại `src/07_collaborative_svd/artifacts/svd_model.npz` trong thư mục gốc repository. Cách này giúp P09 sử dụng đúng mô hình đã được bàn giao.
+Tải file `svd_model.npz` từ [Google Drive của nhóm](https://drive.google.com/file/d/1h153rJmKP2dClJT2-OoMalzqeO5f-S1q/view?usp=drive_link), sau đó đặt tại `src/07_collaborative_svd/artifacts/svd_model.npz` trong thư mục gốc repository. Cách này giúp P09 sử dụng đúng mô hình đã được bàn giao.
 
 **Cách 2 — Tự huấn luyện lại:**  
 Nếu không có file mô hình, hãy chuẩn bị dữ liệu nhóm theo đúng cấu trúc repository và chạy pipeline tại Mục 2.3 để tạo mô hình mới.
