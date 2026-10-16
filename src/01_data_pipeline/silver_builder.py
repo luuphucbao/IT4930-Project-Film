@@ -626,8 +626,61 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_kaggle_movie: {count:,} ban ghi")
 
+    def build_silver_imdb(self):
+        """
+        13. silver_imdb_title_basics.parquet & 14. silver_imdb_title_ratings.parquet:
+        Chuan hoa va lam sach danh muc IMDb Non-Commercial Datasets:
+        - silver_imdb_title_basics: Loc bo tap am truyen hinh (tvEpisode chiem 77.3%),
+          chi giu lai phim dien anh ('movie', 'tvMovie') hoac cac tac pham co trong MovieLens links.
+        - silver_imdb_title_ratings: Diem danh gia trung binh va so luot vote chinh chu tu IMDb.
+        """
+        basics_out = self.silver_dir / "silver_imdb_title_basics.parquet"
+        ratings_out = self.silver_dir / "silver_imdb_title_ratings.parquet"
+
+        # 1. silver_imdb_title_basics
+        self.conn.execute(f"""
+            COPY (
+                SELECT 
+                    tconst AS imdb_id,
+                    title_type,
+                    primary_title,
+                    original_title,
+                    is_adult,
+                    TRY_CAST(start_year AS INT) AS start_year,
+                    TRY_CAST(end_year AS INT) AS end_year,
+                    TRY_CAST(runtime_minutes AS INT) AS runtime_minutes,
+                    genres,
+                    _ingested_at,
+                    _source_file
+                FROM '{self.bronze_dir.as_posix()}/bronze_raw_imdb_title_basics.parquet'
+                WHERE title_type IN ('movie', 'tvMovie')
+                   OR tconst IN (
+                       SELECT DISTINCT 'tt' || lpad(CAST(imdb_id AS VARCHAR), 7, '0') 
+                       FROM '{self.bronze_dir.as_posix()}/bronze_raw_movielens_links.parquet'
+                       WHERE imdb_id IS NOT NULL
+                   )
+            ) TO '{basics_out.as_posix()}' (FORMAT PARQUET, COMPRESSION SNAPPY);
+        """)
+        b_count = self.conn.execute(f"SELECT count(*) FROM '{basics_out.as_posix()}'").fetchone()[0]
+        print(f"  [OK] silver_imdb_title_basics: {b_count:,} ban ghi (da loc tap am tvEpisode)")
+
+        # 2. silver_imdb_title_ratings
+        self.conn.execute(f"""
+            COPY (
+                SELECT 
+                    tconst AS imdb_id,
+                    TRY_CAST(average_rating AS DOUBLE) AS average_rating,
+                    TRY_CAST(num_votes AS BIGINT) AS num_votes,
+                    _ingested_at,
+                    _source_file
+                FROM '{self.bronze_dir.as_posix()}/bronze_raw_imdb_title_ratings.parquet'
+            ) TO '{ratings_out.as_posix()}' (FORMAT PARQUET, COMPRESSION SNAPPY);
+        """)
+        r_count = self.conn.execute(f"SELECT count(*) FROM '{ratings_out.as_posix()}'").fetchone()[0]
+        print(f"  [OK] silver_imdb_title_ratings: {r_count:,} ban ghi")
+
     def build_all(self, skip_large_ratings: bool = False):
-        """Thuc thi toan bo qua trinh tao 18 bang tang Silver."""
+        """Thuc thi toan bo qua trinh tao cac bang tang Silver."""
         print("[*] Bat dau xay dung tang Silver Lakehouse (data/02_silver/)...")
         self.build_silver_movie()
         self.build_silver_movie_ids()
@@ -638,6 +691,7 @@ class SilverLayerBuilder:
         self.build_silver_franchises()
         self.build_silver_wikipedia_benchmarks()
         self.build_silver_kaggle_movie()
+        self.build_silver_imdb()
         self.build_silver_tags()
 
         if not skip_large_ratings:

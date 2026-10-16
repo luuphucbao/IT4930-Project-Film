@@ -46,6 +46,8 @@ REQUIRED = {
     "silver_kaggle_movie": ("kaggle_key", "name"),
     "silver_entity_match": ("source_name", "source_record_id", "tmdb_id"),
     "silver_entity_unresolved": ("source_name", "source_record_id", "unresolved_reason"),
+    "silver_imdb_title_basics": ("imdb_id", "primary_title"),
+    "silver_imdb_title_ratings": ("imdb_id", "average_rating", "num_votes"),
 }
 
 DOMAINS = {
@@ -71,6 +73,17 @@ DOMAINS = {
     "silver_wikipedia_benchmarks": [("benchmark_domain", "benchmark_type NOT IN ('highest_grossing','most_expensive','afi_100','animated','oscars') OR awards_count<0 OR nominations_count<0 OR benchmark_metric_usd<0 OR (benchmark_metric_usd IS NOT NULL AND NOT isfinite(benchmark_metric_usd))", "WARN")],
     "silver_entity_match": [("match_domain", "similarity_score<0 OR similarity_score>1 OR (similarity_score IS NOT NULL AND NOT isfinite(similarity_score)) OR year_diff<0", "WARN")],
     "silver_entity_unresolved": [("unresolved_domain", "similarity_score<0 OR similarity_score>1 OR (similarity_score IS NOT NULL AND NOT isfinite(similarity_score))", "WARN")],
+    "silver_imdb_title_basics": [
+        ("year_domain", "start_year IS NOT NULL AND (start_year < 1870 OR start_year > 2100)", "WARN"),
+        ("runtime_domain", "runtime_minutes IS NOT NULL AND runtime_minutes <= 0", "WARN"),
+        ("adult_domain", "is_adult NOT IN (0, 1)", "FAIL"),
+        ("imdb_id_format", "NOT regexp_full_match(imdb_id, 'tt[0-9]{7,8}')", "FAIL"),
+    ],
+    "silver_imdb_title_ratings": [
+        ("rating_range", "average_rating < 1.0 OR average_rating > 10.0 OR (average_rating IS NOT NULL AND NOT isfinite(average_rating))", "FAIL"),
+        ("votes_nonnegative", "num_votes < 0", "FAIL"),
+        ("imdb_id_format", "NOT regexp_full_match(imdb_id, 'tt[0-9]{7,8}')", "FAIL"),
+    ],
 }
 
 # FK severities distinguish mandatory dimensions from partial movie populations.

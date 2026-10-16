@@ -30,12 +30,12 @@ def check(result, table, name):
     return next(item for item in result["checks"] if item["table"] == table and item["check_id"] == name)
 
 
-def test_all_18_explicit_models_validate_typed_empty_samples(con, tmp_path):
-    assert len(contracts.CONTRACTS) == 18
+def test_all_20_explicit_models_validate_typed_empty_samples(con, tmp_path):
+    assert len(contracts.CONTRACTS) == 20
     result = governance.MovieDataQualityGovernance(con, tmp_path).run()
     assert result["status"] == "PASS"
     assert result["fatal_failures"] == 0
-    assert sum(item["check_id"] == "pandera_sample" for item in result["checks"]) == 18
+    assert sum(item["check_id"] == "pandera_sample" for item in result["checks"]) == 20
 
 
 def test_typed_ratings_valid_invalid_and_null_not_zero():
@@ -46,6 +46,29 @@ def test_typed_ratings_valid_invalid_and_null_not_zero():
     canonical.loc[0, "rating"] = 0.0
     with pytest.raises(pa.errors.SchemaError):
         contracts.SilverRatings.validate(canonical)
+
+
+def test_typed_imdb_ratings_valid_invalid_range():
+    frame = pd.DataFrame({"imdb_id": ["tt0111161"], "average_rating": [9.3], "num_votes": [2800000], "_ingested_at": ["2026-10-15T00:00:00Z"], "_source_file": ["bronze.parquet"]})
+    canonical = contracts.canonical_sample(frame, "silver_imdb_title_ratings")
+    contracts.SilverImdbTitleRatings.validate(canonical)
+    canonical.loc[0, "average_rating"] = 11.0
+    with pytest.raises(pa.errors.SchemaError):
+        contracts.SilverImdbTitleRatings.validate(canonical)
+    canonical.loc[0, "average_rating"] = 0.5
+    with pytest.raises(pa.errors.SchemaError):
+        contracts.SilverImdbTitleRatings.validate(canonical)
+
+
+def test_typed_imdb_basics_valid_and_missing_key():
+    frame = pd.DataFrame({
+        "imdb_id": ["tt0111161"], "title_type": ["movie"], "primary_title": ["The Shawshank Redemption"],
+        "original_title": ["The Shawshank Redemption"], "is_adult": [0], "start_year": [1994],
+        "end_year": [None], "runtime_minutes": [142], "genres": ["Drama"],
+        "_ingested_at": ["2026-10-15T00:00:00Z"], "_source_file": ["bronze.parquet"]
+    })
+    canonical = contracts.canonical_sample(frame, "silver_imdb_title_basics")
+    contracts.SilverImdbTitleBasics.validate(canonical)
 
 
 def test_global_duplicates_beyond_sample_are_fatal(con, tmp_path):

@@ -12,11 +12,11 @@ Mảng P02 chịu trách nhiệm kiểm toán chất lượng dữ liệu tầng
 
 | Sản Phẩm Bàn Giao | Tệp / Định Dạng | Quy Mô & Phạm Vi | Phân Vùng Tiêu Thụ Phù Hợp |
 | :--- | :--- | :--- | :--- |
-| **Gói Artifacts Đóng Gói** | `deliveries/p02/p02-release-02/p02-release-02-team.zip` (~8MB) | SHA-256 đã kiểm toán | Giải nén dùng cho toàn bộ các mảng P03, P04, P08, P09, P10. |
+| **Gói Artifacts Đóng Gói** | `deliveries/p02/p02-release-02/p02-release-02-team.zip` (~6.3MB) | SHA-256 đã kiểm toán | Giải nén dùng cho toàn bộ các mảng P03, P04, P08, P09, P10. |
 | **Feature Store Snapshot** | `features/movie_features_snapshot.parquet` | **96,187 phim × 29 đặc trưng** | **P03 (EDA)** và **P10 (Dashboard Web)**. |
 | **Candidate Features (Pre-Release)** | `features/p04_candidate_features.parquet` | **96,187 phim × 11 đặc trưng an toàn** | **P04 (Dự báo doanh thu)** — Tuyệt đối chống rò rỉ dữ liệu (Data Leakage). |
-| **Trusted Franchise Pairs** | `features/trusted_franchise_membership.parquet` | **70 cặp `(movie_key, franchise_name)`** | **P08 (Khai phá chuỗi phim/Franchise)** — Đã chuẩn hóa qua NFKC & release year. |
-| **Báo Cáo Kiểm Toán Chất Lượng** | `quality/report.html`, `summary.json`, `quarantine.json` | 18 Pandera Contracts | Kiểm tra vi phạm miền giá trị, kiểu dữ liệu và bản ghi bị cách ly. |
+| **Trusted Franchise Pairs** | `features/trusted_franchise_membership.parquet` | **74 cặp `(movie_key, franchise_name)`** | **P08 (Khai phá chuỗi phim/Franchise)** — Đã chuẩn hóa qua NFKC & release year. |
+| **Báo Cáo Kiểm Toán Chất Lượng** | `quality/report.html`, `summary.json`, `quarantine.json` | 20 Pandera Contracts (239 checks) | Kiểm tra vi phạm miền giá trị, kiểu dữ liệu và bản ghi bị cách ly. |
 | **Báo Cáo Trôi Dạt Phân Phối** | `drift/report.html`, `drift/ratings/summary.json` | KS-test, PSI, Wasserstein | Giám sát trôi dạt phân phối đánh giá MovieLens qua các mốc thời gian. |
 
 ---
@@ -37,7 +37,7 @@ import pandas as pd
 
 # Đọc bảng snapshot đầy đủ 29 đặc trưng của 96,187 phim
 df_features = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/movie_features_snapshot.parquet"
+    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/movie_features_snapshot.parquet"
 )
 
 print(f"Loaded {len(df_features)} movies with {len(df_features.columns)} features.")
@@ -50,7 +50,7 @@ import pandas as pd
 
 # Đọc bảng 11 đặc trưng an toàn thời điểm trước chiếu rạp
 df_candidates = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/p04_candidate_features.parquet"
+    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/p04_candidate_features.parquet"
 )
 
 # Khóa liên kết: movie_key

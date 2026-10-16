@@ -64,6 +64,8 @@ class SilverToGoldPipeline:
         "silver_franchise.parquet",
         "silver_franchise_movie.parquet",
         "silver_wikipedia_benchmarks.parquet",
+        "silver_imdb_title_basics.parquet",
+        "silver_imdb_title_ratings.parquet",
     ]
 
     GOLD_TABLES = [
