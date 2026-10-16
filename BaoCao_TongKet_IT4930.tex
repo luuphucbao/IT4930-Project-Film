@@ -254,11 +254,9 @@ Lần chạy \texttt{p02-release-01} đã xuất bản kho snapshot gồm 96,187
 Xây dựng hệ gợi ý phim dựa trên Collaborative Filtering bằng thuật toán Funk-SVD trên dữ liệu MovieLens 32M. Phạm vi bao gồm kiểm tra dữ liệu đầu vào, xử lý tương tác người dùng--phim theo batch, huấn luyện mô hình có bias người dùng và bias phim, đánh giá chất lượng dự đoán và chuẩn bị đầu ra cho hệ gợi ý lai ghép P09.
 
 \textbf{Đầu vào \& Bàn giao:}
-Đầu vào chính là các sự kiện đánh giá tại
-\texttt{data/01\_bronze/bronze\_raw\_movielens\_ratings.parquet}.
-Bảng \texttt{fact\_movie\_ratings} ở tầng Gold được dùng làm cầu nối từ MovieLens movie ID sang khóa phim chuẩn \texttt{movie\_key}. Kết quả audit ghi nhận 32,000,204 sự kiện đánh giá hợp lệ, trong đó 31,995,478 sự kiện có khóa phim ánh xạ được và 4,726 sự kiện chưa có \texttt{movie\_key}.
+Đầu vào chính là các sự kiện đánh giá tại \path{data/01_bronze/bronze_raw_movielens_ratings.parquet}. Bảng \path{fact_movie_ratings} ở tầng Gold được dùng làm cầu nối từ MovieLens movie ID sang khóa phim chuẩn \path{movie_key}. Kết quả audit ghi nhận 32,000,204 sự kiện đánh giá hợp lệ, trong đó 31,995,478 sự kiện có khóa phim ánh xạ được và 4,726 sự kiện chưa có \path{movie_key}.
 
-Sản phẩm bàn giao gồm mã nguồn tại \texttt{src/07\_collaborative\_svd/}, pipeline \texttt{run\_all.py}, mô hình đã huấn luyện, các tệp JSON đánh giá, biểu đồ chẩn đoán và bộ kiểm thử tự động. Các đầu ra cần được bàn giao theo quy trình lưu trữ của nhóm.
+Sản phẩm bàn giao gồm mã nguồn tại \path{src/07_collaborative_svd/}, pipeline \path{run_all.py}, mô hình đã huấn luyện, các tệp JSON đánh giá, biểu đồ chẩn đoán và bộ kiểm thử tự động. Các đầu ra cần được bàn giao theo quy trình lưu trữ của nhóm.
 
 \textbf{Giải pháp kỹ thuật:}
 Triển khai Funk-SVD với 64 latent factors, user bias, item bias và regularization L2; sử dụng SGD để tối ưu tham số. Pipeline hỗ trợ chia tập theo thời gian, xử lý dữ liệu theo batch và tự động hóa các bước audit, huấn luyện, so sánh baseline, đánh giá ranking và tạo biểu đồ. Cấu hình và kết quả thực nghiệm được lưu thành các tệp riêng để có thể kiểm tra và tái chạy.

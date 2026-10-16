@@ -114,7 +114,7 @@ Nguồn ratings chính là \texttt{data/01\_bronze/bronze\_raw\_movielens\_ratin
     \end{tabularx}
 \end{table}
 
-Kết quả audit xác nhận số dòng Bronze được ánh xạ qua cầu nối Gold bằng số dòng Gold có khóa phim. Không có nhóm ID MovieLens bị ánh xạ xung đột sang nhiều khóa phim chuẩn. Tuy nhiên, 4,726 sự kiện chưa có \texttt{movie\_key}; các sự kiện này được ghi nhận rõ ràng thay vì gán khóa không có căn cứ. Kết quả audit được lưu tại \texttt{src/07\_collaborative\_svd/artifacts/source\_audit.json}.
+Kết quả audit xác nhận số dòng Bronze được ánh xạ qua cầu nối Gold bằng số dòng Gold có khóa phim. Không có nhóm ID MovieLens bị ánh xạ xung đột sang nhiều khóa phim chuẩn. Tuy nhiên, 4,726 sự kiện chưa có \texttt{movie\_key}; các sự kiện này được ghi nhận rõ ràng thay vì gán khóa không có căn cứ. Kết quả audit được lưu tại \path{src/07_collaborative_svd/artifacts/source_audit.json}.
 
 \subsection{Xử lý dữ liệu quy mô lớn}
 
@@ -172,13 +172,13 @@ Bảng~\ref{tab:p07-rating-metrics} tổng hợp kết quả dự đoán điểm
         \toprule
         \textbf{Chỉ số} & \textbf{Funk-SVD} & \textbf{Global-mean baseline}\\
         \midrule
-        RMSE & 0.9582 & 1.0496\\
-        MAE & 0.7216 & 0.8159\\
+        RMSE & 0.9581 & 1.0497\\
+        MAE & 0.7215 & 0.8160\\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Trong lần chạy đã ghi nhận, Funk-SVD có RMSE và MAE thấp hơn baseline dự đoán bằng trung bình toàn cục. Điều này cho thấy việc học bias người dùng/phim và latent factors cung cấp thông tin hữu ích hơn việc chỉ dùng một điểm trung bình chung. Kết quả này không có nghĩa mô hình dự đoán chính xác mọi trường hợp; chất lượng cần được diễn giải cùng cách chia tập, phân bố ratings và các hạn chế của dữ liệu.
+Trong lần chạy đã ghi nhận, Funk-SVD có RMSE và MAE thấp hơn baseline dự đoán bằng trung bình toàn cục (cải thiện $8.73\%$ RMSE). Điều này cho thấy việc học bias người dùng/phim và latent factors cung cấp thông tin hữu ích hơn việc chỉ dùng một điểm trung bình chung. Kết quả này không có nghĩa mô hình dự đoán chính xác mọi trường hợp; chất lượng cần được diễn giải cùng cách chia tập, phân bố ratings và các hạn chế của dữ liệu.
 
 \subsection{Đánh giá chất lượng xếp hạng phim}
 
@@ -194,14 +194,14 @@ Trong lần chạy đã ghi nhận, Funk-SVD có RMSE và MAE thấp hơn baseli
         Số người dùng có ít nhất một phim liên quan trong tập giữ lại & 390\\
         Số phim âm được yêu cầu mỗi người dùng & 100\\
         Số ứng viên trung bình mỗi người dùng & 101\\
-        Hit Rate@10 & 0.7000\\
-        NDCG@10 & 0.4164\\
-        Precision@10 & 0.0700\\
+        Hit Rate@10 & 0.6846\\
+        NDCG@10 & 0.4094\\
+        Precision@10 & 0.0685\\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Hit Rate@10 đạt 0.7000 trong giao thức này, nghĩa là phim liên quan được đưa vào mười vị trí đầu đối với 70\% người dùng trong mẫu. NDCG@10 bằng 0.4164 phản ánh chất lượng vị trí xếp hạng của phim liên quan. Precision@10 bằng 0.0700 phù hợp với giao thức chỉ có một phim liên quan trong tập ứng viên của mỗi người dùng: khi phim đó xuất hiện trong Top-10, độ chính xác của danh sách là $1/10$.
+Hit Rate@10 đạt 0.6846 trong giao thức này, nghĩa là phim liên quan được đưa vào mười vị trí đầu đối với 68.46\% người dùng trong mẫu. NDCG@10 bằng 0.4094 phản ánh chất lượng vị trí xếp hạng của phim liên quan. Precision@10 bằng 0.0685 phù hợp với giao thức chỉ có một phim liên quan trong tập ứng viên của mỗi người dùng (khi phim đó xuất hiện trong Top-10, độ chính xác của danh sách là $1/10 = 0.1$ đối với từng người dùng có hit và trung bình 0.0685 trên toàn bộ 390 người dùng).
 
 Các kết quả ranking trên phụ thuộc vào số lượng phim âm, quy tắc chọn người dùng, ngưỡng rating và cách chọn phim liên quan. Vì vậy, không diễn giải Hit Rate@10 là tỷ lệ thành công trên toàn bộ danh mục phim hoặc so sánh trực tiếp với kết quả sử dụng giao thức khác.
 
@@ -248,12 +248,12 @@ Các biểu đồ giúp kiểm tra hành vi huấn luyện, mức phân tán c�
 
 \subsection{Sản phẩm và cách tái chạy}
 
-Mã nguồn P07 nằm trong \texttt{src/07\_collaborative\_svd/}; pipeline điều phối nằm tại \texttt{src/07\_collaborative\_svd/run\_all.py}; bộ kiểm thử nằm trong \texttt{tests/test\_07\_collaborative\_svd/}. Có thể chạy pipeline từ thư mục gốc của repository bằng:
+Mã nguồn P07 nằm trong \path{src/07_collaborative_svd/}; pipeline điều phối nằm tại \path{src/07_collaborative_svd/run_all.py}; bộ kiểm thử nằm trong \path{tests/test_07_collaborative_svd/}. Có thể chạy pipeline từ thư mục gốc của repository bằng:
 \begin{lstlisting}[language=bash,caption={Chạy pipeline P07}]
 .\.venv\Scripts\python.exe -m src.07_collaborative_svd.run_all
 \end{lstlisting}
 
-Mô hình đã huấn luyện và các JSON kết quả được lưu trong \texttt{src/07\_collaborative\_svd/artifacts/}; biểu đồ được lưu trong \texttt{outputs/figures/}. Vì một số artifact hoặc dữ liệu lớn có thể bị Git bỏ qua, nhóm phải bàn giao chúng qua kênh lưu trữ đã thống nhất thay vì giả định chúng có sẵn sau khi clone repository.
+Mô hình đã huấn luyện và các JSON kết quả được lưu trong \path{src/07_collaborative_svd/artifacts/}; biểu đồ được lưu trong \path{outputs/figures/}. Vì một số artifact hoặc dữ liệu lớn có thể bị Git bỏ qua, nhóm phải bàn giao chúng qua kênh lưu trữ đã thống nhất thay vì giả định chúng có sẵn sau khi clone repository.
 
 \subsection{Hợp đồng tích hợp}
 
