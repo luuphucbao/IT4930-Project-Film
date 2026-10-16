@@ -25,7 +25,15 @@
 
 ### Cách có file mô hình đã huấn luyện
 
-`svd_model.npz` không được commit lên Git. Sau khi chuẩn bị dữ liệu nhóm theo cấu trúc trong repository, chạy pipeline ở Mục 2.3 để tự tạo lại mô hình. Nếu P09 cần đúng artifact đã dùng cho một lần đánh giá cụ thể, hãy chia sẻ file qua Google Drive/kênh lưu trữ do nhóm thống nhất và ghi kèm phiên bản dữ liệu, cấu hình cùng JSON metrics tương ứng.
+`svd_model.npz` không được commit lên Git.
+
+**Cách 1 — Tải mô hình đã huấn luyện:**  
+Tải file `svd_model.npz` từ [Google Drive của nhóm](DAN_LINK_GOOGLE_DRIVE_VAO_DAY), sau đó đặt tại `src/07_collaborative_svd/artifacts/svd_model.npz` trong thư mục gốc repository. Cách này giúp P09 sử dụng đúng mô hình đã được bàn giao.
+
+**Cách 2 — Tự huấn luyện lại:**  
+Nếu không có file mô hình, hãy chuẩn bị dữ liệu nhóm theo đúng cấu trúc repository và chạy pipeline tại Mục 2.3 để tạo mô hình mới.
+
+Khi bàn giao mô hình qua Google Drive, cần ghi kèm phiên bản dữ liệu, cấu hình huấn luyện và các file JSON metrics tương ứng.
 
 ## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
 
