@@ -107,7 +107,7 @@ Mỗi mảng chuyên môn được chuẩn hóa với **01 tệp `README.md`** t
 | **P04** | **Box Office Prediction & Blockbuster Modeling**<br>👤 *[Thành viên 4]* | `src/04_box_office_prediction/` | 📖 *[`docs/04_p04/README.md`](docs/)* *(Đang cập nhật)* | Model GBDT, Baseline OLS, Evaluation Metrics |
 | **P05** | **Movie Tag Semantics, User Sentiment & Awards**<br>👤 *[Thành viên 5]* | `src/05_nlp_movie_tags/` | 📖 *[`docs/05_p05/README.md`](docs/)* *(Đang cập nhật)* | Topic Embeddings, Sentiment Scores, Oscar Prestige |
 | **P06** | **Content-Based Semantic Movie Retrieval**<br>👤 *[Thành viên 6]* | `src/06_semantic_search/` | 📖 *[`docs/06_p06/README.md`](docs/)* *(Đang cập nhật)* | Sentence-BERT 384-d Embeddings & Cosine Matrix |
-| **P07** | **Collaborative Filtering SVD on MovieLens 32M**<br>👤 *[Thành viên 7]* | `src/07_collaborative_svd/` | 📖 *[`docs/07_p07/README.md`](docs/)* *(Đang cập nhật)* | SVD Latent Factor Matrices (User/Item) |
+| **P07** | **Collaborative Filtering SVD on MovieLens 32M**<br>👤 *Nguyễn Hoàng Anh (MSSV: 202416121)* | [`src/07_collaborative_svd/`](src/07_collaborative_svd/) | 📖 **[`docs/07_p07/README.md`](docs/07_p07/README.md)**<br>*(Kèm hướng dẫn chạy pipeline, API và bàn giao cho P09)* | Funk-SVD, metrics JSON, đánh giá xếp hạng và biểu đồ chẩn đoán |
 | **P08** | **Co-Watching Mining, Animated Trends & Franchises**<br>👤 *[Thành viên 8]* | `src/08_association_franchise/` | 📖 *[`docs/08_p08/README.md`](docs/)* *(Đang cập nhật)* | FP-Tree Association Rules ($X \Rightarrow Y$) & Sequel Decay |
 | **P09** | **Two-Stage Hybrid RecSys & Explainable AI (TreeSHAP)**<br>👤 *[Thành viên 9]* | `src/09_hybrid_recommender/` | 📖 *[`docs/09_p09/README.md`](docs/)* *(Đang cập nhật)* | Pipeline Hybrid Recommender & SHAP Explainer |
 | **P10** | **Streamlit Web Platform & Storytelling Presentation**<br>👤 *[Thành viên 10]* | `src/10_web_dashboard/` | 📖 *[`docs/10_p10/README.md`](docs/)* *(Đang cập nhật)* | Streamlit Web App (Live Offline) & Slide 3 Hồi |
@@ -126,17 +126,20 @@ IT4930-Project-Film/
 ├── docs/                               # CẨM NANG TÀI LIỆU CHI TIẾT TỪNG MẢNG
 │   ├── 01_p01/                         # README.md (bàn giao Lakehouse), Star Schema, Bài toán DS
 │   ├── 02_p02/                         # README.md (bàn giao Feature Store), Pandera, Drift, Setup
-│   └── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
+│   ├── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
+│   └── 07_p07/                         # README.md hướng dẫn dùng pipeline, model API và bàn giao P09
 ├── deliveries/                         # CÁC GÓI BÀN GIAO ARTIFACTS ĐÓNG GÓI
 │   └── p02/p02-release-02/             # Bundle zip Feature Store ~6.3MB + checksums
 ├── src/                                # MÃ NGUỒN CÁC PHÂN HỆ CHUYÊN MÔN
 │   ├── 01_data_pipeline/               # Ingestion, Cleaning, Entity Resolution, Lakehouse
 │   ├── 02_data_quality/                # Pandera Contracts, Drift Monitoring, Feature Store
-│   └── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
+│   ├── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
+│   └── 07_collaborative_svd/          # Funk-SVD, DuckDB batch I/O, đánh giá và artifacts P07
 ├── tests/                              # KIỂM THỬ TỰ ĐỘNG PYTEST
 │   ├── test_01_pipeline/               # Unit test tầng Bronze, Silver, Gold, DuckDB
 │   ├── test_02_*/                      # Unit test hợp đồng Pandera, Feature store, Drift
-│   └── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
+│   ├── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
+│   └── test_07_collaborative_svd/     # Test ánh xạ Bronze/Gold, mô hình và SciPy Sparse
 ├── run_daily_omdb.bat                  # Launcher nạp OMDb tự động hàng ngày 1-Click
 ├── requirements.txt                    # Thư viện dùng chung toàn dự án
 ├── requirements-p02.in / .lock         # Khóa phụ thuộc tái lập môi trường chuẩn P02

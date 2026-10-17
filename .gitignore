@@ -51,3 +51,5 @@ src/02_data_quality/artifacts/
 
 # Reviewed P02 team delivery only (raw runs remain ignored)
 !/deliveries/p02/p02-release-02/p02-release-02-team.zip
+
+src/07_collaborative_svd/artifacts/svd_model.npz

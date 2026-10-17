@@ -1,0 +1,20 @@
+{
+  "source": "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:data/01_bronze/bronze_raw_movielens_ratings.parquet (bridge: data/03_gold/fact_movie_ratings.parquet)",
+  "model_path": "src/07_collaborative_svd/artifacts/svd_model.npz",
+  "users_scored": 390,
+  "users_with_at_least_one_heldout_relevant_item": 390,
+  "heldout_positive_users": 390,
+  "negative_samples_per_user_requested": 100,
+  "average_candidates_per_user": 101.0,
+  "hit_rate@10": 0.6846153846153846,
+  "ndcg@10": 0.40941342793616786,
+  "precision@10": 0.06846153846153874,
+  "protocol": {
+    "split": "temporal_timestamp",
+    "relevance_threshold": 4.0,
+    "users": "hash(user_id) % 20 = 0, users known in training only",
+    "candidates": "one positive per user (latest held-out rating >= threshold and not seen in train) plus randomly sampled unseen items from the model's training catalog; all train-seen items and all held-out items excluded from negative sampling",
+    "negative_sampling_seed": 42,
+    "warning": "Sampled-negative ranking metrics depend on negative count and protocol; compare only with results using the same protocol."
+  }
+}

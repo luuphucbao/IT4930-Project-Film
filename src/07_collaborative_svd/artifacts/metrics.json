@@ -1,0 +1,89 @@
+{
+  "module": "P07 Collaborative Filtering SVD",
+  "config": {
+    "factors": 64,
+    "epochs": 5,
+    "learning_rate": 0.005,
+    "regularization": 0.01,
+    "test_percent": 10,
+    "split_strategy": "temporal_timestamp",
+    "seed": 42,
+    "batch_size": 250000,
+    "top_k": 10,
+    "relevant_threshold": 4.0,
+    "rank_user_hash_mod": 20,
+    "duckdb_memory_limit": "2GB",
+    "duckdb_threads": 2
+  },
+  "training_summary": {
+    "source": "Bronze ratings mapped to canonical movie_key via Gold fact_movie_ratings:data/01_bronze/bronze_raw_movielens_ratings.parquet (bridge: data/03_gold/fact_movie_ratings.parquet)",
+    "split_strategy": "temporal_timestamp",
+    "temporal_cutoff_timestamp": 1604444014,
+    "train_rows": 28789544,
+    "test_rows": 3205934,
+    "n_users": 186655,
+    "n_movies": 65566,
+    "numba_used": true,
+    "sparse_backend": "scipy.sparse.coo_matrix (batch-wise)",
+    "dense_user_item_matrix_materialized": false,
+    "sparse_batch_size": 250000,
+    "epochs": [
+      {
+        "epoch": 1,
+        "learning_rate": 0.005,
+        "train_rmse_online": 0.900594,
+        "rows": 28789544
+      },
+      {
+        "epoch": 2,
+        "learning_rate": 0.00466252,
+        "train_rmse_online": 0.866665,
+        "rows": 28789544
+      },
+      {
+        "epoch": 3,
+        "learning_rate": 0.00438529,
+        "train_rmse_online": 0.849501,
+        "rows": 28789544
+      },
+      {
+        "epoch": 4,
+        "learning_rate": 0.00415227,
+        "train_rmse_online": 0.830649,
+        "rows": 28789544
+      },
+      {
+        "epoch": 5,
+        "learning_rate": 0.00395285,
+        "train_rmse_online": 0.812976,
+        "rows": 28789544
+      }
+    ]
+  },
+  "runtime_seconds": {
+    "fit": 275.4905457000714,
+    "evaluation": 3.233548899879679
+  },
+  "evaluation": {
+    "rating_metrics": {
+      "test_rows": 3205934,
+      "rmse": 0.9580763948858,
+      "mae": 0.7215339332169363
+    },
+    "ranking_metrics": {
+      "sampled_users_with_test_items": 1118,
+      "users_with_at_least_one_relevant_item": 1109,
+      "hit_rate@10": 0.9945897204688909,
+      "ndcg@10": 0.7854328972111524,
+      "precision@10": 0.7136158701532893
+    },
+    "evaluation_protocol": {
+      "split": "chronological rating_timestamp split at 1604444014 (approx. 90% train / 10% test)",
+      "relevance_threshold": 4.0,
+      "top_k": 10,
+      "ranking_candidates": "only items observed in each sampled user's held-out ratings; not the full unrated catalog",
+      "ranking_user_sample": "hash(user_id) % 20 = 0"
+    }
+  },
+  "model_path": "src/07_collaborative_svd/artifacts/svd_model.npz"
+}
