@@ -1,9 +1,10 @@
 {
   "archive": "p02-release-02-team.zip",
-  "sha256": "5cf6660a34956331794dda8192fb459734e622a916f71fac30ed594db4a49237",
-  "size_bytes": 8009306,
-  "delivery_run_id": "delivery-74fb086ac1ec4ce2ab47",
-  "manifest_sha256": "095c4ebedc4955d88a9e024f2c57b217b0ad60d0ae7c5ad1588a7cc22011226e",
+  "sha256": "e98aef85b3c4d5f679028704e2db921152b3bb7d09f7672579493c32eb5e259f",
+  "size_bytes": 6564856,
+  "delivery_run_id": "delivery-656d7637f5714ca081ff",
+  "manifest_sha256": "37001b1dd880548fb8262d6634f077f898ddd05fddb8325fb3ba46a74fe05732",
   "origin_run_id": "p02-release-02",
-  "origin_manifest_sha256": "411adf001e3723681a77a13964915508cccb1eae4c89def7aac4b9164742ca74"
+  "origin_manifest_sha256": "b36f95c901f99c417a9478e9c10a87b9016b2552604e7f469c7554acc071232d",
+  "exporter_sha256": "2b753ff8b3adadd474c275b710d74bfdc0ba9c62059d39c11348a751d43dc8e7"
 }

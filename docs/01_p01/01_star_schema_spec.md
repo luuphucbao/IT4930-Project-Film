@@ -8,7 +8,7 @@
 ## 1. Tổng Quan Kiến Trúc Lược Đồ Chiều (Dimensional Architecture)
 
 Hồ dữ liệu được tổ chức theo phương pháp luận thiết kế chiều của Ralph Kimball, tối ưu hóa cho các tác vụ phân tích trực tuyến (OLAP) và trích xuất dữ liệu huấn luyện học máy trên công cụ DuckDB In-Process Engine:
-- **Tầng Gold Marts:** Gồm 2 bảng Fact ghi nhận sự kiện đánh giá (32M ratings) và tài chính phòng vé (8,764 phim), 6 bảng Dimension mô tả thực thể theo chuẩn hình sao, và 2 bảng Bridge giải quyết quan hệ Many-to-Many.
+- **Tầng Gold Marts:** Gồm 2 bảng Fact ghi nhận sự kiện đánh giá (32M ratings) và tài chính phòng vé (14,144 phim), 6 bảng Dimension mô tả thực thể theo chuẩn hình sao, và 2 bảng Bridge giải quyết quan hệ Many-to-Many.
 - **Mục tiêu thiết kế:** Đảm bảo thời gian phản hồi truy vấn tính toán tổng hợp (Aggregations, Window Functions, Joins) dưới **50ms**, tối ưu hóa I/O bộ nhớ với định dạng cột Apache Parquet (Snappy Compression).
 
 ---
@@ -155,8 +155,8 @@ erDiagram
 
 ## 3. Từ Điển Dữ Liệu Chi Tiết (Data Dictionary)
 
-### 3.1. Bảng Sự Kiện 1: `fact_box_office_financials` (12,511 bản ghi)
-- **Mô tả:** Hợp nhất các chỉ số tài chính, doanh thu phòng vé, điểm số và cờ kỷ lục đa nguồn từ TMDB (2026), Kaggle Movies Dataset (1980-2020), OMDb và Wikipedia Benchmarks (Oscars, AFI 100, Animated, Most Expensive, Highest Grossing).
+### 3.1. Bảng Sự Kiện 1: `fact_box_office_financials` (14,144 bản ghi)
+- **Mô tả:** Hợp nhất các chỉ số tài chính, doanh thu phòng vé, điểm số và cờ kỷ lục đa nguồn từ TMDB (2026), Kaggle Movies Dataset (1980-2020), OMDb, IMDb Ratings và Wikipedia Benchmarks (Oscars, AFI 100, Animated, Most Expensive, Highest Grossing). Đã được làm giàu độ phủ điểm `imdb_rating` và `imdb_votes` từ IMDb Title Ratings tăng gấp 6.2 lần (đạt 6,830 phim có điểm đánh giá chính thức).
 - **Hạt dữ liệu (Grain):** Một dòng đại diện cho một bộ phim chiếu rạp có chỉ số tài chính/đánh giá.
 
 | Tên Cột | Kiểu Dữ Liệu | Khóa | Diễn Giải Nghiệp Vụ | Dữ Liệu Mẫu |
@@ -206,10 +206,11 @@ erDiagram
 ### 3.3. Các Bảng Chiều (Dimension Tables)
 
 1. **`dim_movie` (96,187 dòng):**
-   - Danh mục phim chuẩn hóa hợp nhất từ TMDB (8,764 phim 2026) và Kho lưu trữ lịch sử MovieLens (87,423 phim 1874-2023), giúp liên kết thành công 99.99% tập đánh giá 32 triệu ratings (`fact_movie_ratings`).
+   - Danh mục phim chuẩn hóa hợp nhất từ TMDB (11,757 phim gồm cohort 2026 và 2,996 phim lịch sử MovieLens-TMDB) và Kho lưu trữ lịch sử MovieLens supplemental (84,430 phim 1874-2023, tổng cộng đúng 96,187 phim duy nhất), giúp liên kết thành công 99.99% tập đánh giá 32 triệu ratings (`fact_movie_ratings`).
+   - Đã được làm giàu từ IMDb `title.basics`: độ phủ thời lượng (`runtime`) đạt 95.40% (91,766 phim), độ phủ `release_year` đạt 99.99% (96,174 phim, khôi phục 595 phim khuyết năm).
    - Các trường chính: `movie_key` (PK), `imdb_id`, `wikidata_id`, `movielens_movie_id`, `title`, `original_title`, `overview`, `release_date`, `release_year`, `original_language`, `runtime`, `status`, `tagline`, `collection_name`, `poster_path`, `catalog_source`.
 
-2. **`dim_person` (174,458 dòng):**
+2. **`dim_person` (361,233 dòng):**
    - Danh mục diễn viên, đạo diễn, nhà sản xuất, biên kịch.
    - Các trường chính: `person_key` (PK), `person_name`, `primary_role` (`Actor`, `Director`, `Producer`, `Writer`, `Crew`), `total_credits`.
 
@@ -233,10 +234,10 @@ erDiagram
 
 ## 4. Các Bảng Cầu Nối (Bridge Tables)
 
-1. **`bridge_movie_genre` (14,285 dòng):**
+1. **`bridge_movie_genre` (22,209 dòng):**
    - Cầu nối quan hệ Many-to-Many giữa phim và thể loại: `movie_key` $\leftrightarrow$ `genre_key`.
 
-2. **`bridge_movie_person` (239,462 dòng):**
+2. **`bridge_movie_person` (727,072 dòng):**
    - Cầu nối quan hệ Many-to-Many giữa phim và đoàn làm phim: `movie_key` $\leftrightarrow$ `person_key`, `credit_type`, `job`, `character`, `credit_order`.
 
 ---

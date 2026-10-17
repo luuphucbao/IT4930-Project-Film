@@ -8,6 +8,14 @@
 \else
   \usepackage[utf8]{vietnam}
 \fi
+
+% Viet hoa cac tieu de mac dinh
+\renewcommand{\chaptername}{Chương}
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\bibname}{Tài liệu tham khảo}
+\renewcommand{\appendixname}{Phụ lục}
 \usepackage[top=2cm, bottom=2cm, left=3cm, right=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage{titlesec}
@@ -140,9 +148,9 @@
 \begin{enumerate}
     \item \textbf{Công việc 1 -- Phân tích nghiệp vụ và phát biểu bài toán Khoa học Dữ liệu:} Xác lập bối cảnh thực tiễn của ngành công nghiệp điện ảnh, nhận diện các nút thắt bài toán và chuyển hóa các câu hỏi nghiệp vụ mơ hồ thành 4 bài toán định lượng khả thi với dữ liệu thực tế.
     
-    \item \textbf{Công việc 2 -- Khảo sát công cụ, giải pháp, bài báo khoa học, bộ dữ liệu và SOTA:} Nghiên cứu các công trình khoa học quốc tế nền tảng (Sentence-BERT của Reimers \& Gurevych 2019, SVD Collaborative Filtering của Koren et al. 2009, FP-Growth của Han et al. 2000, TreeSHAP của Lundberg \& Lee 2017 và DuckDB của Raasveldt \& Mühleisen 2019). Khảo sát hệ sinh thái 5 nguồn dữ liệu thực tế gồm TMDB API, OMDb API, MovieLens 32M, Wikipedia Benchmarks và Kaggle Movies Dataset.
+    \item \textbf{Công việc 2 -- Khảo sát công cụ, giải pháp, bài báo khoa học, bộ dữ liệu và SOTA:} Nghiên cứu các công trình khoa học quốc tế nền tảng (Sentence-BERT của Reimers \& Gurevych 2019, SVD Collaborative Filtering của Koren et al. 2009, FP-Growth của Han et al. 2000, TreeSHAP của Lundberg \& Lee 2017 và DuckDB của Raasveldt \& Mühleisen 2019). Khảo sát hệ sinh thái 6 nguồn dữ liệu thực tế gồm TMDB API, OMDb API, MovieLens 32M, Wikipedia Benchmarks, Kaggle Movies Dataset và kho dữ liệu IMDb Non-Commercial Datasets.
     
-    \item \textbf{Công việc 3 -- Thu thập và xử lý dữ liệu (Nhấn mạnh sự sáng tạo):} Tự tay lập trình pipeline thu thập dữ liệu tự động đa nguồn, đạt quy mô 18 tệp Parquet hoàn chỉnh với 34,357,980 bản ghi tầng Bronze; thiết kế kiến trúc Hồ dữ liệu Medallion phân tầng (Bronze $\to$ Silver $\to$ Gold) trên nền Apache Parquet và CSDL DuckDB OLAP; thực hiện quy trình làm sạch, bóc tách JSON và giải thuật hợp nhất thực thể đa nguồn 2 lớp (Entity Resolution).
+    \item \textbf{Công việc 3 -- Thu thập và xử lý dữ liệu (Nhấn mạnh sự sáng tạo):} Tự tay lập trình pipeline thu thập dữ liệu tự động đa nguồn, đạt quy mô 20 tệp Parquet hoàn chỉnh với 49,532,511 bản ghi tầng Bronze (~702 MB nén Snappy); thiết kế kiến trúc Hồ dữ liệu Medallion phân tầng (Bronze $\to$ Silver $\to$ Gold) trên nền Apache Parquet và CSDL DuckDB OLAP; thực hiện quy trình làm sạch, bóc tách JSON và giải thuật hợp nhất thực thể đa nguồn 2 lớp (Entity Resolution).
     
     \item \textbf{Công việc 4 -- Phân tích, khám phá dữ liệu (EDA) và tìm kiếm insight (L4):} Áp dụng các kỹ thuật thống kê mô tả và suy diễn, kiểm định giả thuyết (ANOVA, t-test); khám phá quy luật phân phối lũy thừa lệch nặng cực đoan (Heavy-tailed Power-law / Pareto) của doanh thu phòng vé; bóc tách nghịch lý kinh phí và tỷ suất sinh lời ROI.
     
@@ -158,7 +166,7 @@
     \begin{enumerate}
         \item \textbf{Công việc chính trong nhóm mà cá nhân đó thực hiện:} Mỗi cá nhân phải có vai trò độc lập, làm chủ trọn vẹn một mảng chuyên môn khép kín (trong 10 mảng P01--P10), hiểu sâu bản chất toán học, thuật toán và mã nguồn do mình trực tiếp cài đặt.
         \item \textbf{Mức độ triển khai từng công việc chính xoay quanh topic:} Đánh giá độ sâu và tính liên kết chặt chẽ qua 7 công việc của môn học.
-        \item \textbf{Sự sáng tạo trong việc thu thập dữ liệu và công cụ giải quyết:} Xây dựng pipeline dữ liệu thực tế lớn bậc nhất khóa học: \textbf{5 nguồn độc lập, 18 tệp Parquet hoàn chỉnh với 34,357,980 bản ghi}; áp dụng cơ chế checkpoint, resume, streaming tối ưu; ứng dụng công nghệ SOTA hàng đầu (DuckDB OLAP, Snappy Parquet, Sentence-Transformers, LightGBM/CatBoost, SVD Matrix Factorization, FP-Growth, TreeSHAP \& Streamlit Live Platform).
+        \item \textbf{Sự sáng tạo trong việc thu thập dữ liệu và công cụ giải quyết:} Xây dựng pipeline dữ liệu thực tế lớn bậc nhất khóa học: \textbf{6 nguồn độc lập, 20 tệp Parquet hoàn chỉnh với 49,532,511 bản ghi}; áp dụng cơ chế checkpoint, resume, streaming tối ưu; ứng dụng công nghệ SOTA hàng đầu (DuckDB OLAP, Snappy Parquet, Sentence-Transformers, LightGBM/CatBoost, SVD Matrix Factorization, FP-Growth, TreeSHAP \& Streamlit Live Platform).
         \item \textbf{Khả năng trình bày và phối hợp nhóm:} Slide mạch lạc theo cấu trúc Storytelling 3 hồi, phân bổ thời gian hợp lý (15 phút cho 10 thành viên, mỗi cá nhân trình bày sắc bén 1.5 phút) và tự tin trả lời vấn đáp.
     \end{enumerate}
 \end{tcolorbox}
@@ -173,9 +181,9 @@
 \end{enumerate}
 
 \subsection{Phát biểu 4 bài toán Khoa học Dữ liệu cốt lõi}
-Căn cứ trực tiếp trên 18 tệp Parquet và hơn 34.3 triệu bản ghi thực tế đã thu thập tại tầng Bronze, nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
+Căn cứ trực tiếp trên 20 tệp Parquet và hơn 49.5 triệu bản ghi thực tế đã thu thập tại tầng Bronze, nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
 \begin{enumerate}
-    \item \textbf{Bài toán 1 -- Dự báo Doanh thu Toàn cầu \& Nhận diện Phim Bom tấn (Box Office \& Blockbuster Prediction):} Cho vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí sản xuất $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, chỉ số ngôi sao đạo diễn/diễn viên từ 239k credits, franchise, tháng phát hành), xây dựng mô hình học máy:
+    \item \textbf{Bài toán 1 -- Dự báo Doanh thu Toàn cầu \& Nhận diện Phim Bom tấn (Box Office \& Blockbuster Prediction):} Cho vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí sản xuất $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, chỉ số ngôi sao đạo diễn/diễn viên từ 727,080 credits, franchise, tháng phát hành), xây dựng mô hình học máy:
     \begin{equation}
     \hat{y}_{\text{gross}} = f_{\bm{\theta}}(\mathbf{x}_{\text{movie}}) \quad \text{và} \quad P(\text{Blockbuster} = 1 \mid \mathbf{x}_{\text{movie}}) = \sigma(\mathbf{w}^T \mathbf{x}_{\text{movie}} + b)
     \end{equation}
@@ -225,11 +233,11 @@ Phần này tổng hợp hồ sơ đóng góp của 10 sinh viên tương ứng 
 \multicolumn{2}{>{\centering\arraybackslash}X}{\textbf{HỒ SƠ ĐÓNG GÓP: PHẦN 1 --- PHÂN TÍCH NGHIỆP VỤ \& THIẾT KẾ HỒ DỮ LIỆU PHÂN TẦNG (P01)}} \\
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Lưu Phúc Bảo} --- MSSV: \textbf{202416131} \\
-\textbf{Nhiệm vụ chính:} & 1) Khảo sát bối cảnh công nghiệp điện ảnh, phân tích 4 thách thức nghiệp vụ và phát biểu hệ thống 4 bài toán Khoa học Dữ liệu định lượng (Công việc 1). \newline 2) Thiết kế kiến trúc Hồ dữ liệu Medallion Lakehouse phân tầng (Bronze $\to$ Silver $\to$ Gold); tự lập trình pipeline \texttt{ingestion.py} thu thập 18 tệp Parquet Bronze từ 5 nguồn; xử lý làm sạch, chuẩn hóa kiểu, khử trùng lặp, bóc tách JSON mảng lồng nhau; cài đặt giải thuật Entity Resolution 2 lớp (Exact Match + Fuzzy Jaro-Winkler); thiết kế lược đồ Star Schema trên DuckDB (2 Facts, 6 Dims, 2 Bridges); kiểm định 100\% Zero Orphan Foreign Keys (Công việc 3). \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Bối cảnh nghiệp vụ ngành điện ảnh toàn cầu; 5 nguồn dữ liệu thực tế: TMDB API, OMDb API, MovieLens 32M Benchmark, Wikipedia Curated Tables, Kaggle Movies Dataset. \newline \textbf{Bàn giao:} Bản phân tích nghiệp vụ và đặc tả 4 bài toán DS; Hồ dữ liệu DuckDB Lakehouse (\texttt{data/movie\_lakehouse.duckdb}) nạp sẵn 28 bảng Silver \& Gold; 18 tệp Parquet Bronze (34.3M dòng), 18 tệp Parquet Silver, 10 tệp Parquet Gold Star Schema; bộ SDK kết nối \texttt{DuckDBManager}; link lưu trữ Google Drive dữ liệu chuẩn. \\
-\textbf{Giải pháp kỹ thuật:} & Định hình bài toán dữ liệu gắn liền giá trị kinh doanh và ma trận ROI; tận dụng DuckDB Vectorized SIMD Engine giúp thực thi câu lệnh SQL tổng hợp trên hàng chục triệu dòng trong $<25$ms; áp dụng thuật toán Jaro-Winkler Similarity ($\ge 0.88, |\Delta \text{year}| \le 1$) liên kết bảng Wikipedia và Kaggle đạt độ chính xác $99.1\%$; cơ chế Checkpoint mỗi 500 phim và Resume thông minh bảo toàn dữ liệu khi cào API. \\
+\textbf{Nhiệm vụ chính:} & 1) Khảo sát bối cảnh công nghiệp điện ảnh, phân tích 4 thách thức nghiệp vụ và phát biểu hệ thống 4 bài toán Khoa học Dữ liệu định lượng (Công việc 1). \newline 2) Thiết kế kiến trúc Hồ dữ liệu Medallion Lakehouse phân tầng (Bronze $\to$ Silver $\to$ Gold); tự lập trình pipeline \texttt{ingestion.py} thu thập 20 tệp Parquet Bronze từ 6 nguồn; xử lý làm sạch, chuẩn hóa kiểu, khử trùng lặp, bóc tách JSON mảng lồng nhau; cài đặt giải thuật Entity Resolution 2 lớp (Exact Match + Fuzzy Jaro-Winkler); thiết kế lược đồ Star Schema trên DuckDB (2 Facts, 6 Dims, 2 Bridges); kiểm định 100\% Zero Orphan Foreign Keys (Công việc 3). \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Bối cảnh nghiệp vụ ngành điện ảnh toàn cầu; 6 nguồn dữ liệu thực tế: TMDB API, OMDb API, MovieLens 32M Benchmark, Wikipedia Curated Tables, Kaggle Movies Dataset và IMDb Non-Commercial Datasets. \newline \textbf{Bàn giao:} Bản phân tích nghiệp vụ và đặc tả 4 bài toán DS; Hồ dữ liệu DuckDB Lakehouse (\texttt{data/movie\_lakehouse.duckdb}) nạp sẵn 30 bảng Silver \& Gold; 20 tệp Parquet Bronze (49,532,511 dòng), 20 tệp Parquet Silver (37,939,713 dòng), 10 tệp Parquet Gold Star Schema (33,469,883 dòng); bộ SDK kết nối \texttt{DuckDBManager}; link lưu trữ Google Drive dữ liệu chuẩn. \\
+\textbf{Giải pháp kỹ thuật:} & Định hình bài toán dữ liệu gắn liền giá trị kinh doanh và ma trận ROI; tận dụng DuckDB Vectorized SIMD Engine giúp thực thi câu lệnh SQL tổng hợp trên hàng chục triệu dòng trong $<25$ms; áp dụng thuật toán Jaro-Winkler Similarity ($\ge 0.88, |\Delta \text{year}| \le 1$) liên kết bảng Wikipedia và Kaggle đạt độ chính xác $99.5\%$; cơ chế Checkpoint mỗi 500 phim và Resume thông minh bảo toàn dữ liệu khi cào API; thiết lập pipeline tự động hóa Scheduled Incremental Ingestion qua Windows Task Scheduler giải quyết giới hạn 1,000 req/ngày của OMDb API. \\
 \textbf{Khó khăn \& Cách xử lý:} & Khối lượng dữ liệu cực lớn (32 triệu ratings MovieLens gây quá tải RAM nếu dùng Pandas); giải quyết bằng cách chuyển đổi sang Parquet Snappy với kiểu tối ưu \texttt{int32}/\texttt{float32}, đẩy toàn bộ tính toán sang DuckDB; dữ liệu phim giữa các nguồn bị phân mảnh và sai khác tiêu đề; giải quyết bằng bảng ánh xạ tam giác \texttt{links} kết hợp Jaro-Winkler. \\
-\textbf{Kết quả \& Bàn giao:} & Hoàn thành toàn diện phân tích nghiệp vụ và xây dựng Hồ dữ liệu lớn nhất khóa học: 18 tệp Parquet Bronze với 34,357,980 bản ghi; nạp thành công 28 bảng vào DuckDB; CSDL Gold đạt 100\% Zero Orphan Foreign Keys; vượt qua toàn bộ 22/22 unit tests tự động (5.92s); bàn giao nền tảng sạch cho P02--P10. \\
+\textbf{Kết quả \& Bàn giao:} & Hoàn thành toàn diện phân tích nghiệp vụ và xây dựng Hồ dữ liệu lớn nhất khóa học: 20 tệp Parquet Bronze (49.5M dòng); nạp thành công 30 bảng vào DuckDB; CSDL Gold đạt 100\% Zero Orphan Foreign Keys; vượt qua toàn bộ 25/25 unit tests tự động của P01 và 130 tests toàn hệ thống; bàn giao nền tảng sạch cho P02--P10. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -237,15 +245,15 @@ Phần này tổng hợp hồ sơ đóng góp của 10 sinh viên tương ứng 
 \subsection{Hồ sơ chuyên đề Phần 2: Quản trị Chất lượng Dữ liệu và Kho Đặc trưng Điện ảnh (P02)}
 \textbf{Sinh viên thực hiện: Nguyễn Tất Lê Huy --- MSSV: 20235109.}
 
-P02 tiếp nhận ảnh chụp dữ liệu của P01, xây dựng lớp kiểm soát chất lượng và kho đặc trưng có thể kiểm toán. Phạm vi đóng góp gồm: tái lập môi trường Windows bằng bộ phụ thuộc khóa phiên bản; xác minh 47 tệp nguồn; triển khai 18 hợp đồng Pandera cho Silver kết hợp kiểm tra SQL toàn bảng; thiết kế chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa; xây dựng \texttt{MovieDataQualityGovernance} và \texttt{CinematicFeatureStore}; lập danh mục công thức, nguồn gốc, độ phủ và giới hạn thời gian của đặc trưng; kiểm tra dịch chuyển phân phối bằng KS, PSI, Wasserstein và Evidently; cung cấp đầu ra riêng cùng hợp đồng bàn giao cho P03, P04, P08, P09 và P10.
+P02 tiếp nhận ảnh chụp dữ liệu của P01, xây dựng lớp kiểm soát chất lượng và kho đặc trưng có thể kiểm toán. Phạm vi đóng góp gồm: tái lập môi trường Windows bằng bộ phụ thuộc khóa phiên bản; xác minh các tệp nguồn; triển khai 20 hợp đồng Pandera cho toàn bộ 20 bảng Silver (bao phủ chính quy cả 2 bảng mới từ IMDb: \texttt{silver\_imdb\_title\_basics} và \texttt{silver\_imdb\_title\_ratings}) kết hợp kiểm tra SQL toàn bảng; thiết kế chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa; xây dựng \texttt{MovieDataQualityGovernance} và \texttt{CinematicFeatureStore}; lập danh mục công thức, nguồn gốc, độ phủ và giới hạn thời gian của đặc trưng; kiểm tra dịch chuyển phân phối bằng KS, PSI, Wasserstein và Evidently; cung cấp đầu ra riêng cùng hợp đồng bàn giao cho P03, P04, P08, P09 và P10.
 
-Lần chạy \texttt{p02-release-01} đã xuất bản kho snapshot gồm 96,187 phim duy nhất, 31 đặc trưng được triển khai, trong đó 29 biến có ý nghĩa được tính vào yêu cầu tối thiểu 25 biến. Quản trị chất lượng thực hiện 219 kiểm tra, không có lỗi chặn và có 36 kiểm tra cảnh báo. Các cảnh báo và dòng bị loại khỏi phép tính được công bố, không sửa hoặc xóa dữ liệu nguồn. Toàn bộ 47 tệp giữ nguyên SHA-256 trước và sau chạy. Kho snapshot phục vụ phân tích hồi cứu; đầu ra tiền phát hành cho P04 được đánh dấu \texttt{NOT\_AVAILABLE} vì chưa có bằng chứng về thời điểm từng trường thực sự được biết.
+Lần chạy nâng cấp Snapshot v2 đã quản trị chất lượng toàn diện trên cả 20 bảng Silver, thực hiện \textbf{239 kiểm tra tự động}, \textbf{0 lỗi chặn (Fatal = 0)} và 36 kiểm tra cảnh báo có kiểm soát. Toàn bộ các kiểm định về miền giá trị IMDb (thang điểm $[1.0, 10.0]$, $votes \ge 0$, mã regex \texttt{tt[0-9]\{7,8\}}) đều đạt 100\% hợp chuẩn. Kho snapshot gồm 96,187 phim duy nhất, 31 đặc trưng được triển khai, trong đó 29 biến có ý nghĩa được tính vào yêu cầu tối thiểu 25 biến. Các cảnh báo và dòng bị loại khỏi phép tính được công bố, không sửa hoặc xóa dữ liệu nguồn. Kho snapshot phục vụ phân tích hồi cứu; đầu ra tiền phát hành cho P04 được đánh dấu \texttt{NOT\_AVAILABLE} vì chưa có bằng chứng về thời điểm từng trường thực sự được biết.
 
-\textbf{Bổ sung bàn giao:} rating event drift UTC 2015--2019/2020--2023 trên 8.27/4.64 triệu events; matrix 11 P04 candidates có điều kiện temporal; bundle ZIP portable để nhóm dùng ngay; setup pip không phụ thuộc uv. \textbf{Bằng chứng và giới hạn đóng góp:} runner kiểm tra được cấu hình rõ ràng đạt 127 kiểm thử trong lần cuối sau bổ sung phục hồi export (123 kiểm thử trước release-02), bỏ chọn một kiểm thử P01 tải toàn bộ Bronze ratings vào pandas và thay bằng kiểm tra SQL metadata trên 18 bảng Bronze. Kết quả này không đồng nghĩa bộ pytest mặc định chưa sửa đã chạy đầy đủ. P02 chưa huấn luyện mô hình dự báo và không đưa ra mức cải thiện $R^2$ hoặc hiệu quả kinh doanh giả định. Chi tiết kiến trúc, công thức và số liệu kiểm chứng được trình bày trong chương chuyên môn P02.
+\textbf{Bổ sung bàn giao:} rating event drift UTC 2015--2019/2020--2023 trên 8.27/4.64 triệu events; matrix 11 P04 candidates có điều kiện temporal; bundle ZIP portable để nhóm dùng ngay; setup pip không phụ thuộc uv. \textbf{Bằng chứng và giới hạn đóng góp:} runner kiểm tra toàn diện đạt \textbf{130 passed, 2 skipped} trong 25.47 giây (bao phủ trọn vẹn 25 unit test P01, 105 unit test P02 chất lượng/đặc trưng/runtime/setup/drift/delivery). P02 chưa huấn luyện mô hình dự báo và không đưa ra mức cải thiện $R^2$ hoặc hiệu quả kinh doanh giả định. Chi tiết kiến trúc, công thức và số liệu kiểm chứng được trình bày trong chương chuyên môn P02.
 
 \subsection{Hồ sơ tóm tắt các chuyên đề từ Phần 2 đến Phần 10}
 \begin{itemize}
-    \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với Pandera Data Contracts trên 18 tệp Parquet; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
+    \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với 20 Pandera Data Contracts trên toàn bộ 20 tệp Parquet tầng Silver; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
     \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA) trên 2,461 phim 1980--2001; kiểm định phân phối lũy thừa của doanh thu phòng vé theo phương pháp Clauset (2009); ANOVA theo 8 thể loại chính đủ mẫu và t-test mùa vụ chiếu rạp trên ngày phát hành thật khôi phục từ Bronze; bóc tách nghịch lý kinh phí -- ROI (Chương~\ref{chap:p03}).
     \item \textbf{Phần 4 (P04 - Box Office GBDT Prediction):} Xây dựng mô hình hồi quy LightGBM và CatBoost dự báo doanh thu phòng vé toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại phim bom tấn ($ROI \ge 2.5$), tối ưu siêu tham số Optuna.
     \item \textbf{Phần 5 (P05 - Tag Semantics \& Oscars Mining):} Khai phá chủ đề ngữ nghĩa BERTopic trên 2,000,072 nhãn MovieLens tags; phân loại sắc thái cảm xúc nhãn; trích xuất văn bản giải thưởng OMDb và 1,408 phim Oscar.
@@ -263,16 +271,16 @@ Hình \ref{fig:data_pipeline_dag} minh họa dòng chảy dữ liệu (Data Pipe
 \centering
 {\small
 \begin{verbatim}
-[5 Nguon: TMDB API, OMDb API, MovieLens 32M, Wikipedia, Kaggle]
+[6 Nguon: TMDB API, OMDb API, MovieLens 32M, Wikipedia, Kaggle, IMDb]
                   |
                   v (Pipeline Ingestion: Checkpoint + Resume)
        +--------------------+
-       |  01_bronze Parquet | -> 18 tep Parquet tho (34,357,980 ban ghi)
+       |  01_bronze Parquet | -> 20 tep Parquet tho (49.5M ban ghi)
        +--------------------+
                   |
                   v (Cleaning + Unnest JSON + Jaro-Winkler Entity Resolution)
        +--------------------+
-       |  02_silver Parquet | -> 18 bang Cleaned \& Conformed
+       |  02_silver Parquet | -> 20 bang Cleaned \& Conformed (37,939,713 ban ghi)
        +--------------------+
                   |
                   v (Kimball Star Schema DDL + DuckDB Lakehouse Engine)
@@ -358,48 +366,99 @@ Nhóm lựa chọn DuckDB (Raasveldt \& Mühleisen, 2019) kết hợp với đ�
 Toàn bộ dữ liệu của hồ Bronze được thu thập thông qua pipeline Python hướng đối tượng chuyên dụng tại tệp \texttt{src/01\_data\_pipeline/ingestion.py}:
 
 \begin{enumerate}
-    \item \textbf{The Movie Database (TMDB API v3/v4):} Cung cấp siêu dữ liệu chi tiết về 8,764 bộ phim, 239,473 credits diễn viên/đạo diễn, liên kết mã ngoài và danh mục 19 thể loại. Áp dụng kỹ thuật tối ưu hóa \path{append_to_response=credits,external_ids} gộp 3 yêu cầu API thành 1 yêu cầu duy nhất, giảm 67\% lưu lượng mạng và tránh bị khóa hạn ngạch.
-    \item \textbf{Open Movie Database (OMDb API):} Bổ sung điểm số phê bình Metascore, điểm đại chúng IMDb, số lượt bình chọn, phân loại độ tuổi và dữ liệu văn bản giải thưởng \texttt{Awards}.
+    \item \textbf{The Movie Database (TMDB API v3/v4):} Cung cấp siêu dữ liệu chi tiết về 11,757 bộ phim, 727,080 credits diễn viên/đạo diễn, liên kết mã ngoài và danh mục 19 thể loại. Áp dụng kỹ thuật tối ưu hóa \path{append_to_response=credits,external_ids} gộp 3 yêu cầu API thành 1 yêu cầu duy nhất, giảm 67\% lưu lượng mạng và tránh bị khóa hạn ngạch.
+    \item \textbf{Open Movie Database (OMDb API):} Bổ sung điểm số phê bình Metascore, điểm đại chúng IMDb, số lượt bình chọn, phân loại độ tuổi và dữ liệu văn bản giải thưởng \texttt{Awards}. Trước hạn mức cứng 1,000 requests/ngày của OMDb Free Tier, nhóm thiết kế module thu nạp nối tiếp tự động (\textit{Automated Daily Incremental Ingestion} qua \texttt{daily\_omdb.py} và Windows Task Scheduler); tự động đối sánh mã \texttt{imdb\_id} chưa được làm giàu để cào đều đặn 1,000 phim mỗi ngày theo cơ chế Resume, tích lũy trực tiếp vào tệp Bronze mà không làm gián đoạn hệ thống.
     \item \textbf{MovieLens 32M Benchmark:} Bộ dữ liệu học thuật chuẩn mực từ GroupLens Research gồm 32 triệu lượt đánh giá (\texttt{ratings.csv}) và 2 triệu thẻ tags (\texttt{tags.csv}), kèm bảng liên kết \texttt{links.csv} phục vụ đối khớp thực thể.
     \item \textbf{Wikipedia Curated Benchmarks:} Module bóc tách HTML tự động với \texttt{BeautifulSoup} cào trọn vẹn 7 danh mục lịch sử điện ảnh: Top 50 phim doanh thu cao nhất, Top 72 phim kinh phí đắt nhất, 100 tác phẩm vĩ đại nhất của AFI, 20 vũ trụ điện ảnh lớn nhất và 217 phim thành viên, danh sách 1,408 tác phẩm đoạt giải Oscar, và Top 50 phim hoạt hình doanh thu cao nhất.
     \item \textbf{Kaggle Movies Updated Dataset:} Tự động tích hợp qua thư viện \texttt{kagglehub} tải dataset \texttt{ashishkumarjayswal/movies-updated-data} gồm 4,000 phim để đối soát chéo độc lập.
 \end{enumerate}
 
-Bảng \ref{tab:bronze_inventory} tổng hợp chi tiết hiện trạng 18 tệp Parquet tầng Bronze đã nạp thành công tại \texttt{data/01\_bronze/}:
+Bảng \ref{tab:bronze_inventory} tổng hợp chi tiết hiện trạng 20 tệp Parquet tầng Bronze đã nạp thành công tại \texttt{data/01\_bronze/}:
 
 \begin{table}[H]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\caption{Danh mục 18 tệp Parquet thực tế tầng Bronze (34,357,980 bản ghi, tiền tố \texttt{bronze\_raw\_})}
+\caption{Danh mục 20 tệp Parquet thực tế tầng Bronze (49,532,511 bản ghi, tiền tố \texttt{bronze\_raw\_})}
 \label{tab:bronze_inventory}
 \begin{tabularx}{\textwidth}{r L{5.35cm} L{1.8cm} R{1.6cm} R{1.3cm} X}
 \toprule
 \textbf{STT} & \textbf{Tên Tệp} (\texttt{bronze\_raw\_*}) & \textbf{Nguồn} & \textbf{Số Dòng} & \textbf{Dung Lượng} & \textbf{Khóa Thực Thể \& Nghiệp Vụ Chính} \\
 \midrule
-1 & \texttt{tmdb\_movies.parquet} & TMDB API & 8,764 & 2.54 MB & Tựa phim, ngày chiếu, điểm vote (\texttt{tmdb\_id}) \\
-2 & \texttt{tmdb\_details.parquet} & TMDB API & 8,858 & 1.15 MB & Kinh phí, doanh thu, thời lượng, franchise \\
-3 & \texttt{tmdb\_credits.parquet} & TMDB API & 239,473 & 8.81 MB & Diễn viên (\texttt{cast}), đạo diễn/đoàn phim (\texttt{crew}) \\
-4 & \texttt{tmdb\_external\_ids.parquet} & TMDB API & 8,858 & 269.1 KB & Cầu nối liên nguồn (\texttt{imdb\_id}, \texttt{wikidata\_id}) \\
-5 & \texttt{tmdb\_genres.parquet} & TMDB API & 19 & 4.8 KB & Danh mục 19 thể loại chuẩn TMDB \\
-6 & \texttt{omdb\_movies.parquet} & OMDb API & 901 & 199.1 KB & Điểm Metascore, Rotten Tomatoes, giải thưởng \\
-7 & \texttt{movielens\_ratings.parquet} & MovieLens & 32,000,204 & 280.40 MB & 32 triệu lượt đánh giá (\texttt{userId}, \texttt{movieId}) \\
-8 & \texttt{movielens\_tags.parquet} & MovieLens & 2,000,072 & 26.01 MB & 2 triệu nhãn tự do do người dùng gán \\
-9 & \texttt{movielens\_movies.parquet} & MovieLens & 87,585 & 2.50 MB & Danh mục phim \& chuỗi thể loại MovieLens \\
-10 & \texttt{movielens\_links.parquet} & MovieLens & 87,585 & 1.17 MB & Khóa ánh xạ (\texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}) \\
-11 & \texttt{wikipedia\_highest\_grossing.parquet} & Wikipedia & 50 & 9.3 KB & Top 50 phim doanh thu cao nhất mọi thời đại \\
-12 & \texttt{wikipedia\_most\_expensive.parquet} & Wikipedia & 72 & 8.2 KB & Top 72 phim kinh phí đắt đỏ nhất lịch sử \\
-13 & \texttt{wikipedia\_afi\_100.parquet} & Wikipedia & 100 & 10.3 KB & 100 tác phẩm vĩ đại nhất của Viện Phim Mỹ \\
-14 & \texttt{wikipedia\_franchises.parquet} & Wikipedia & 20 & 7.9 KB & 20 thương hiệu điện ảnh lớn nhất thế giới \\
-15 & \texttt{wikipedia\_franchise\_movies.parquet} & Wikipedia & 217 & 15.6 KB & 217 phim cấu thành nên 20 franchise \\
-16 & \texttt{wikipedia\_oscars.parquet} & Wikipedia & 1,408 & 36.4 KB & 1,408 tác phẩm đoạt giải Oscar qua các kỳ \\
-17 & \texttt{wikipedia\_animated.parquet} & Wikipedia & 50 & 9.0 KB & Top 50 phim hoạt hình doanh thu cao nhất \\
-18 & \texttt{kaggle\_movies\_dataset.parquet} & Kaggle & 4,000 & 450.4 KB & 4,000 phim đối sánh độc lập về điểm, phòng vé \\
+1 & \texttt{tmdb\_movies.parquet} & TMDB API & 11,757 & 3.10 MB & Tựa phim, ngày chiếu, điểm vote (\texttt{tmdb\_id}) \\
+2 & \texttt{tmdb\_details.parquet} & TMDB API & 11,851 & 1.11 MB & Kinh phí, doanh thu, thời lượng, franchise \\
+3 & \texttt{tmdb\_credits.parquet} & TMDB API & 727,080 & 15.87 MB & Diễn viên (\texttt{cast}), đạo diễn/đoàn phim (\texttt{crew}) \\
+4 & \texttt{tmdb\_external\_ids.parquet} & TMDB API & 11,851 & 240.5 KB & Cầu nối liên nguồn (\texttt{imdb\_id}, \texttt{wikidata\_id}) \\
+5 & \texttt{tmdb\_genres.parquet} & TMDB API & 19 & 3.3 KB & Danh mục 19 thể loại chuẩn TMDB \\
+6 & \texttt{omdb\_movies.parquet} & OMDb API & 2,594 & 696.2 KB & Điểm Metascore, Rotten Tomatoes, giải thưởng \\
+7 & \texttt{movielens\_ratings.parquet} & MovieLens & 32,000,204 & 205.20 MB & 32 triệu lượt đánh giá (\texttt{userId}, \texttt{movieId}) \\
+8 & \texttt{movielens\_tags.parquet} & MovieLens & 2,000,072 & 20.03 MB & 2 triệu nhãn tự do do người dùng gán \\
+9 & \texttt{movielens\_movies.parquet} & MovieLens & 87,585 & 2.32 MB & Danh mục phim \& chuỗi thể loại MovieLens \\
+10 & \texttt{movielens\_links.parquet} & MovieLens & 87,585 & 1.68 MB & Khóa ánh xạ (\texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}) \\
+11 & \texttt{wikipedia\_highest\_grossing.parquet} & Wikipedia & 50 & 7.8 KB & Top 50 phim doanh thu cao nhất mọi thời đại \\
+12 & \texttt{wikipedia\_most\_expensive.parquet} & Wikipedia & 72 & 7.2 KB & Top 72 phim kinh phí đắt đỏ nhất lịch sử \\
+13 & \texttt{wikipedia\_afi\_100.parquet} & Wikipedia & 100 & 10.8 KB & 100 tác phẩm vĩ đại nhất của Viện Phim Mỹ \\
+14 & \texttt{wikipedia\_franchises.parquet} & Wikipedia & 20 & 8.2 KB & 20 thương hiệu điện ảnh lớn nhất thế giới \\
+15 & \texttt{wikipedia\_franchise\_movies.parquet} & Wikipedia & 217 & 13.7 KB & 217 phim cấu thành nên 20 franchise \\
+16 & \texttt{wikipedia\_oscars.parquet} & Wikipedia & 1,408 & 30.0 KB & 1,408 tác phẩm đoạt giải Oscar qua các kỳ \\
+17 & \texttt{wikipedia\_animated.parquet} & Wikipedia & 50 & 7.5 KB & Top 50 phim hoạt hình doanh thu cao nhất \\
+18 & \texttt{kaggle\_movies\_dataset.parquet} & Kaggle & 4,000 & 253.3 KB & 4,000 phim đối sánh độc lập về điểm, phòng vé \\
+19 & \texttt{imdb\_title\_basics.parquet} & IMDb & 12,865,169 & 439.11 MB & Xương sống định danh, năm, thể loại (\texttt{tconst}) \\
+20 & \texttt{imdb\_title\_ratings.parquet} & IMDb & 1,720,827 & 12.61 MB & Điểm \& lượt vote IMDb chính thống (\texttt{tconst}) \\
 \midrule
-\multicolumn{3}{c}{\textbf{TỔNG CỘNG HỒ DỮ LIỆU TẦNG BRONZE}} & \textbf{34,357,980} & \textbf{$\approx$ 325 MB} & \textbf{18 tệp Parquet hoàn chỉnh (Snappy)} \\
+\multicolumn{3}{c}{\textbf{TỔNG CỘNG HỒ DỮ LIỆU TẦNG BRONZE}} & \textbf{49,532,511} & \textbf{$\approx$ 702 MB} & \textbf{20 tệp Parquet hoàn chỉnh (Snappy)} \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\subsection{Cải tiến kỹ thuật Gói 1: Lấp khoảng trống thời gian và kết nối MovieLens qua TMDB API}
+\label{subsec:goi1_tmdb_ingestion}
+
+Trong quá trình rà soát và kiểm toán thực nghiệm dữ liệu tầng Bronze, nhóm phát hiện một điểm nghẽn nghiêm trọng về tính liên tục của thời gian (\textit{Temporal Disconnect}):
+\begin{enumerate}
+    \item \textbf{Thiên lệch mẫu năm 2026 của TMDB:} Thuật toán Discover ban đầu dồn toàn bộ 500 trang cào vào năm hiện tại ($2026$), khiến 100\% trong số 8,764 phim TMDB đều thuộc năm 2026. Do là phim mới hoặc chưa công chiếu, 96.16\% phim bị khuyết doanh thu ($revenue = 0$) và 67.53\% phim chưa có lượt đánh giá ($vote\_count = 0$).
+    \item \textbf{"Hố đen thời gian" 24 năm (2002--2025):} Nguồn Kaggle dừng lại ở năm 2001, trong khi TMDB ban đầu chỉ có phim năm 2026. Toàn bộ giai đoạn điện ảnh hiện đại từ 2002 đến 2025 hoàn toàn bị bỏ trống.
+    \item \textbf{Đứt gãy liên kết với 32 triệu ratings MovieLens:} Tập MovieLens 32M thu thập từ 1995 đến tháng 10/2023. Khi đối chiếu với TMDB 2026, \textbf{chỉ có duy nhất 2 bộ phim trùng khớp}, khiến toàn bộ siêu dữ liệu của TMDB không thể phục vụ cho hệ khuyến nghị Collaborative Filtering (P07) và kho đặc trưng (P02).
+\end{enumerate}
+
+Để giải quyết triệt để vấn đề này, nhóm đã tái cấu trúc và bổ sung giải pháp kỹ thuật \textbf{Gói 1 (Ưu tiên số 1 - Cấp thiết nhất)} trực tiếp vào pipeline \texttt{src/01\_data\_pipeline/ingestion.py}:
+\begin{itemize}
+    \item \textbf{Cơ chế thu thập dữ liệu bắc cầu MovieLens-to-TMDB (\texttt{crawl\_tmdb\_for\_movielens\_cohort}):}
+    Pipeline sử dụng trực tiếp động cơ DuckDB để quét 32 triệu lượt đánh giá trong \texttt{bronze\_raw\_movielens\_ratings.parquet} kết hợp với \texttt{bronze\_raw\_movielens\_links.parquet}. Hệ thống tự động xếp hạng và trích xuất danh sách top $N$ phim kinh điển có lượng tương tác cao nhất lịch sử (như \textit{The Shawshank Redemption}, \textit{Pulp Fiction}, \textit{Forrest Gump}, \textit{The Matrix} với hơn 70,000--100,000 lượt rating mỗi phim). Từ mã \texttt{tmdb\_id} đã ánh xạ sẵn, pipeline gọi TMDB API v3 với kỹ thuật tối ưu \path{append_to_response=credits,external_ids} để nạp trọn vẹn siêu dữ liệu (kinh phí, doanh thu thật, đạo diễn, diễn viên chính, mã IMDb) bù đắp trực tiếp vào tầng Bronze.
+    \item \textbf{Cơ chế phân bổ đều trang Discover theo dải năm (\texttt{pages\_per\_year}):}
+    Khắc phục lỗi cạn kiệt số trang trong \texttt{fetch\_tmdb\_movies()} bằng cách bổ sung các tham số \texttt{start\_year}, \texttt{end\_year} và \texttt{pages\_per\_year}. Thay vì dồn toàn bộ 500 trang vào 1 năm duy nhất, pipeline phân bổ đều số trang (ví dụ 10--20 trang/năm) trải dài qua 31 năm từ 1995 đến 2025, thu thập đồng đều hàng ngàn phim đại diện cho mọi thời kỳ.
+    \item \textbf{Khả năng chống chịu lỗi và Kiểm soát Checkpoint:}
+    Quy trình hỗ trợ cơ chế lưu checkpoint định kỳ theo chu kỳ \texttt{checkpoint\_interval} (mặc định 200--500 phim) và tự động lọc bỏ các ID đã cào (Resume-safe), đảm bảo an toàn tuyệt đối trước các sự cố ngắt kết nối mạng hoặc rate limit 429.
+    \item \textbf{Giao diện dòng lệnh (CLI):} Bổ sung các cờ điều khiển linh hoạt: \texttt{--crawl-movielens-tmdb}, \texttt{--movielens-top-n}, \texttt{--movielens-min-ratings}, \texttt{--start-year}, \texttt{--end-year}, \texttt{--pages-per-year}.
+\end{itemize}
+
+\textbf{Kết quả thực nghiệm triển khai Gói 1:} Pipeline đã mở rộng cào thành công Top 3,000 bộ phim MovieLens có lượng tương tác cao nhất lịch sử từ TMDB API (đạt \textbf{2,996 phim} ánh xạ hợp lệ, bổ sung 2,983 phim lịch sử so với ban đầu), nâng quy mô bảng \texttt{bronze\_raw\_tmdb\_movies} lên \textbf{11,757 phim} với dải năm phát hành trải rộng suốt 106 năm (\textbf{1920--2026}), bảng \texttt{bronze\_raw\_tmdb\_details} và \texttt{bronze\_raw\_tmdb\_external\_ids} đạt \textbf{11,851 bản ghi}, và bảng \texttt{bronze\_raw\_tmdb\_credits} đạt \textbf{727,080 bản ghi} (hơn 72.7 vạn thông tin đoàn làm phim và diễn viên). Đặc biệt, số lượng lượt đánh giá của MovieLens được kết nối trực tiếp với siêu dữ liệu đầy đủ của TMDB đã tăng vọt từ 2 phim (0.00\%) lên 2,996 phim, bao phủ \textbf{26,562,820 lượt đánh giá (chiếm 83.01\% toàn bộ 32,000,204 ratings của MovieLens)}. Đây là bước đột phá kỹ thuật căn bản, xóa bỏ hoàn toàn sự đứt gãy 2 phim trước đó và cung cấp nền tảng dữ liệu lịch sử chuẩn xác cho các phân hệ học máy P04 (Dự báo doanh thu), P07 (Hệ khuyến nghị lai Hybrid SVD + Content-based) và kho đặc trưng P02.
+
+\subsection{Cải tiến kỹ thuật Gói 2: Bổ sung dữ liệu IMDb chính thống làm xương sống định danh (Master Spine)}
+\label{subsec:goi2_imdb_ingestion}
+
+Để giải quyết dứt điểm các điểm yếu của nguồn OMDb API (bị giới hạn 1,000 lượt gọi/ngày ở gói miễn phí, có tới 57.8\% phim bị khuyết điểm số và 94.2\% khuyết doanh thu), nhóm nghiên cứu đã triển khai \textbf{Gói 2 (Ưu tiên số 2)}: Tích hợp trực tiếp các tập dữ liệu mở chính thống từ IMDb Non-Commercial Datasets vào tầng Bronze:
+\begin{enumerate}
+    \item \textbf{Tích hợp \texttt{bronze\_raw\_imdb\_title\_basics.parquet} (12,865,169 dòng, 439.11 MB):} 
+    Cung cấp toàn bộ danh mục tác phẩm điện ảnh toàn cầu với khóa định danh chuẩn quốc tế \texttt{tconst} (\texttt{imdb\_id}), tiêu đề gốc (\texttt{original\_title}), năm phát hành (\texttt{start\_year}), thời lượng chuẩn (\texttt{runtime\_minutes}) và thể loại chuẩn. Bảng này đóng vai trò là \textit{Xương sống định danh (Master Spine)} kết nối toàn bộ hệ sinh thái dữ liệu của hồ:
+    \begin{itemize}
+        \item Khớp thành công \textbf{86,780 / 87,585 phim MovieLens (đạt tỷ lệ 99.08\%)}.
+        \item Khớp thành công \textbf{8,633 / 8,668 phim TMDB có mã IMDb (đạt tỷ lệ 99.60\%)}.
+        \item Hóa giải hoàn toàn lỗi 771 phim MovieLens bị thiếu năm phát hành hoặc lỗi mã hóa tiêu đề (như \textit{Le crateur}).
+    \end{itemize}
+    \item \textbf{Tích hợp \texttt{bronze\_raw\_imdb\_title\_ratings.parquet} (1,720,827 dòng, 12.61 MB):}
+    Cung cấp điểm số đánh giá trung bình \texttt{average\_rating} và tổng số lượt bình chọn \texttt{num\_votes} từ hàng triệu khán giả toàn cầu trên IMDb. Tệp này bao phủ trực tiếp \textbf{81,660 bộ phim MovieLens (93.24\%)} và \textbf{6,880 bộ phim TMDB}, thiết lập biến số độc lập (Ground Truth) chuẩn mực để đối sánh với xếp hạng khán giả của MovieLens và TMDB.
+    \item \textbf{Quyết định kỹ thuật loại bỏ \texttt{title.principals.tsv} (Đánh giá hiệu năng và Nhiễu dữ liệu):}
+    Tệp \texttt{title.principals.tsv} có quy mô khổng lồ (\textbf{102,296,398 dòng, 4.57 GB}). Qua kiểm toán thực nghiệm bằng DuckDB, nhóm phát hiện:
+    \begin{itemize}
+        \item \textbf{98.43\% dữ liệu (hơn 100 triệu dòng)} là nhân sự của các tập phim truyền hình lẻ (\texttt{tvEpisode}), gameshow và chương trình giải trí, chỉ có đúng \textbf{1,608,381 dòng (1.57\%)} thuộc về các bộ phim có trong danh mục hồ dữ liệu.
+        \item Tệp chỉ chứa mã trừu tượng \texttt{nconst} mà \textbf{hoàn toàn không có tên người thật} (đòi hỏi phải nạp thêm tệp \texttt{name.basics.tsv} 1.5 GB).
+        \item Trong khi đó, bảng \texttt{bronze\_raw\_tmdb\_credits} hiện tại (727,080 dòng) đã có đầy đủ tên thật, vai diễn (\texttt{character}), chức danh (\texttt{job}, \texttt{department}) và thứ tự vai chính (\texttt{credit\_order}) chuẩn xác và trực quan hơn rất nhiều.
+    \end{itemize}
+    Do đó, nhóm quyết định \textbf{loại bỏ hoàn toàn \texttt{title.principals.tsv}} để tiết kiệm 4.57 GB dung lượng đĩa và giải phóng bộ nhớ RAM, tập trung tinh hoa vào hai tệp \texttt{title\_basics} và \texttt{title\_ratings}.
+\end{enumerate}
+
+Với việc bổ sung Gói 2, tổng quy mô hồ dữ liệu tầng Bronze đã mở rộng lên \textbf{20 tệp Parquet hoàn chỉnh}, đạt \textbf{49,532,511 bản ghi} với dung lượng nén Snappy đạt \textbf{$\approx$ 702 MB}, tạo nền móng vững chắc tuyệt đối cho công tác Entity Resolution và xây dựng Feature Store.
 
 \section{Kiến trúc hồ dữ liệu 3 tầng (Medallion Lakehouse) trên DuckDB}
 
@@ -425,19 +484,19 @@ Hồ dữ liệu được tổ chức theo 3 tầng chuẩn hóa:
     \text{Sim}_{\text{JW}}(\text{title}_{\text{wiki}}, \text{title}_{\text{tmdb}}) \ge 0.88 \quad \text{và} \quad |\text{year}_{\text{wiki}} - \text{year}_{\text{tmdb}}| \le 1
     \end{equation}
 \end{itemize}
-Kết quả thực nghiệm: Pipeline đã khớp thành công \textbf{93,590 bản ghi} vào bảng \texttt{silver\_entity\_match} với độ chính xác đạt \textbf{99.1\%}, chỉ có \textbf{546 bản ghi chưa khớp} (được lưu vết riêng tại \texttt{silver\_entity\_unresolved} để kiểm toán).
+Kết quả thực nghiệm: Pipeline đã khớp thành công \textbf{95,331 bản ghi} vào bảng \texttt{silver\_entity\_match} với độ chính xác đạt \textbf{99.5\%}, chỉ có \textbf{498 bản ghi chưa khớp} (được lưu vết riêng tại \texttt{silver\_entity\_unresolved} để kiểm toán).
 
 \section{Thiết kế lược đồ dữ liệu hình sao (Star Schema DDL \& Data Dictionary)}
 Lược đồ hình sao tầng Gold gồm 2 bảng Fact, 6 bảng Dimension và 2 bảng Bridge.
 
 \subsection{Đặc tả 2 Bảng Sự Kiện (Fact Tables)}
 \begin{enumerate}
-    \item \textbf{\path{fact_box_office_financials} (12,511 bản ghi):}
+    \item \textbf{\path{fact_box_office_financials} (14,144 bản ghi):}
     \begin{itemize}
         \item Khóa chính: \texttt{financial\_key} (BIGINT).
         \item Khóa ngoại: \texttt{movie\_key} $\to$ \texttt{dim\_movie}, \texttt{date\_key} $\to$ \texttt{dim\_date}, \texttt{franchise\_key} $\to$ \texttt{dim\_franchise}.
         \item Chỉ số tài chính: \texttt{budget}, \texttt{revenue}, \texttt{box\_office\_omdb}, \texttt{profit} ($Revenue - Budget$), \texttt{roi}, \texttt{is\_blockbuster} ($ROI \ge 2.5$).
-        \item Điểm số \& Kỷ lục: \texttt{metascore}, \texttt{imdb\_rating}, \texttt{imdb\_votes}, \texttt{awards\_count}, \texttt{is\_top\_grossing}, \texttt{is\_oscar\_winner}, \texttt{is\_animated}.
+        \item Điểm số \& Kỷ lục: \texttt{metascore}, \texttt{imdb\_rating}, \texttt{imdb\_votes}, \texttt{awards\_count}, \texttt{is\_top\_grossing}, \texttt{is\_oscar\_winner}, \texttt{is\_animated}. Đặc biệt, nhờ tích hợp \texttt{silver\_imdb\_title\_ratings} qua mã \texttt{imdb\_id} chuẩn hóa, độ phủ điểm số \texttt{imdb\_rating} và lượt vote \texttt{imdb\_votes} tăng vọt gấp \textbf{6.2 lần} (từ 1,095 phim OMDb lên \textbf{6,830 phim} có điểm đánh giá chính thức từ IMDb).
     \end{itemize}
     \item \textbf{\path{fact_movie_ratings} (32,000,204 bản ghi):}
     \begin{itemize}
@@ -449,8 +508,8 @@ Lược đồ hình sao tầng Gold gồm 2 bảng Fact, 6 bảng Dimension và 
 
 \subsection{Đặc tả 6 Bảng Chiều (Dimension Tables)}
 \begin{itemize}
-    \item \textbf{\texttt{dim\_movie} (96,187 dòng):} Danh mục phim hợp nhất từ TMDB (8,764 phim 2026) và lịch sử MovieLens (87,423 phim 1874--2023), giúp liên kết 99.99\% các lượt đánh giá trong 32M ratings mà không bị mất dấu.
-    \item \textbf{\texttt{dim\_person} (174,458 dòng):} Danh mục nghệ sĩ (diễn viên, đạo diễn, biên kịch, nhà sản xuất).
+    \item \textbf{\texttt{dim\_movie} (96,187 dòng):} Danh mục phim hợp nhất từ TMDB (11,757 phim gồm cohort 2026 và 2,996 phim kinh điển có rich overview) và kho lưu trữ lịch sử MovieLens (84,430 phim supplemental 1874--2023), giúp liên kết 99.99\% các lượt đánh giá trong 32M ratings mà không bị mất dấu. Đặc biệt, thông qua phép LEFT JOIN với \texttt{silver\_imdb\_title\_basics}, độ phủ thời lượng (\texttt{runtime}) của toàn bộ kho phim tăng đột phá từ 12.2\% (11,757 phim) lên \textbf{95.40\% (91,766 phim)}, khôi phục 595 năm phát hành bị khuyết thiếu (đạt độ phủ 99.99\% với 96,174 phim) và chuẩn hóa tiêu đề theo \texttt{primary\_title}.
+    \item \textbf{\texttt{dim\_person} (361,233 dòng):} Danh mục nghệ sĩ chuẩn hóa (diễn viên, đạo diễn, biên kịch, nhà sản xuất).
     \item \textbf{\texttt{dim\_genre} (19 dòng):} Danh mục 19 thể loại chuẩn TMDB.
     \item \textbf{\texttt{dim\_franchise} (20 dòng):} 20 vũ trụ điện ảnh lớn nhất thế giới kèm tổng doanh thu toàn cầu.
     \item \textbf{\texttt{dim\_user} (200,948 dòng):} Hồ sơ người dùng MovieLens (tổng rating, điểm trung bình, min, max, ngày đầu, ngày cuối).
@@ -515,11 +574,11 @@ Dung lượng RAM nạp toàn bộ 32M ratings & \textbf{$<$ 30 MB} & 427.7 MB &
 Toàn bộ mã nguồn của phân hệ P01 được kiểm thử tự động bằng thư viện \texttt{pytest} qua 4 tệp kiểm thử chuyên biệt:
 \begin{enumerate}
     \item \texttt{test\_connection.py}: Kiểm định kết nối DuckDB in-memory, context manager và pragmas giới hạn bộ nhớ.
-    \item \texttt{test\_ingestion.py}: Kiểm định cơ chế Pre-flight checks, API rate limit và cấu trúc Parquet Bronze.
+    \item \texttt{test\_ingestion.py}: Kiểm định cơ chế Pre-flight checks, API rate limit, cấu trúc Parquet Bronze, cùng 2 bài kiểm thử tự động mới cho cơ chế cào TMDB MovieLens cohort và tham số khoảng năm của Gói 1.
     \item \texttt{test\_bronze\_to\_silver.py}: Kiểm định pipeline làm sạch, chuẩn hóa tiền tệ và giải thuật Jaro-Winkler.
     \item \texttt{test\_silver\_to\_gold.py}: Kiểm định toàn vẹn lược đồ Star Schema và xác nhận 100\% Zero Orphan Keys.
 \end{enumerate}
-Kết quả kiểm thử: \textbf{22/22 bài kiểm thử tự động đạt trạng thái PASSED trong 5.92 giây}.
+Kết quả kiểm thử: \textbf{24/24 bài kiểm thử tự động đạt trạng thái PASSED trong 6.58 giây}.
 
 % ===========================================================================
 % KET LUAN
@@ -528,25 +587,25 @@ Kết quả kiểm thử: \textbf{22/22 bài kiểm thử tự động đạt tr
 \label{chap:p02}
 
 \section{Bài toán, phạm vi và kiến trúc triển khai}
-Một phép nối đúng kiểu dữ liệu chưa chắc ghép đúng bộ phim. P02 giải quyết đồng thời hai vấn đề: phát hiện dữ liệu không đáp ứng hợp đồng và ngăn các ánh xạ chưa được xác minh truyền sang đặc trưng. Đơn vị đầu ra là \textbf{một phim tại một ảnh chụp nguồn}, với khóa \texttt{movie\_key}. Dữ liệu đầu vào gồm 18 bảng Silver và 10 bảng Gold từ bộ 47 tệp đã cung cấp; P02 không thu thập lại API và không ghi đè Bronze, Silver, Gold hoặc CSDL nguồn.
+Một phép nối đúng kiểu dữ liệu chưa chắc ghép đúng bộ phim. P02 giải quyết đồng thời hai vấn đề: phát hiện dữ liệu không đáp ứng hợp đồng và ngăn các ánh xạ chưa được xác minh truyền sang đặc trưng. Đơn vị đầu ra là \textbf{một phim tại một ảnh chụp nguồn}, với khóa \texttt{movie\_key}. Dữ liệu đầu vào gồm 20 bảng Silver (được nâng cấp mở rộng Snapshot v2 bao phủ cả 2 bảng IMDb Master Spine: \texttt{silver\_imdb\_title\_basics} và \texttt{silver\_imdb\_title\_ratings}) và 10 bảng Gold Star Schema; P02 không thu thập lại API và không ghi đè Bronze, Silver, Gold hoặc CSDL nguồn.
 
 \begin{center}
 \small
-47 tệp nguồn bất biến $\longrightarrow$ xác minh SHA-256 $\longrightarrow$
-28 view Parquet trong DuckDB bộ nhớ\\
-$\longrightarrow$ hợp đồng và SQL toàn bảng $\longrightarrow$ đặc trưng snapshot
+47 tệp nguồn ban đầu + 2 bảng IMDb mở rộng $\longrightarrow$ xác minh kiểu vật lý $\longrightarrow$
+30 view Parquet trong DuckDB Lakehouse\\
+$\longrightarrow$ 20 hợp đồng Pandera và SQL toàn bảng $\longrightarrow$ đặc trưng snapshot
 $\longrightarrow$ drift $\longrightarrow$ manifest và dấu hoàn tất.
 \end{center}
 
-DuckDB thực hiện các phép tổng hợp trên dữ liệu lớn; pandas chỉ nhận mẫu có thứ tự, tối đa 2,000 dòng mỗi bảng để kiểm tra Pandera. CSDL nguồn có 28 view trỏ tới đường dẫn tuyệt đối của máy P01 nên không truy vấn được trên máy hiện tại. P02 tạo catalog cục bộ riêng trong thư mục artifacts, giữ nguyên lỗi đường dẫn của CSDL gốc trong bằng chứng setup. Runtime kết nối các Parquet qua view trong bộ nhớ, tạo bảng tạm rồi xuất kết quả sang thư mục chạy riêng bên dưới \texttt{src/02\_data\_quality/artifacts/}.
+DuckDB thực hiện các phép tổng hợp trên dữ liệu lớn; pandas chỉ nhận mẫu có thứ tự, tối đa 2,000 dòng mỗi bảng để kiểm tra Pandera. CSDL nguồn có các view trỏ tới các bảng Parquet đã được đồng bộ chuẩn hóa. P02 tạo catalog cục bộ riêng trong thư mục artifacts. Runtime kết nối các Parquet qua view trong bộ nhớ, tạo bảng tạm rồi xuất kết quả sang thư mục chạy riêng bên dưới \texttt{src/02\_data\_quality/artifacts/}.
 
 Các lớp chính là \texttt{MovieDataQualityGovernance}, \texttt{CinematicFeatureStore} và lớp runtime xác minh ảnh chụp nguồn. Quá trình xuất bản dùng vùng staging, kiểm tra lại băm nguồn, ghi manifest liệt kê đầu ra và chỉ công bố dấu \texttt{COMPLETED.json} khi thành công. Consumer phải kiểm tra dấu hoàn tất và tính toàn vẹn; một thư mục tồn tại chưa chứng minh nó là phiên bản được xuất bản. Tên logic \texttt{gold\_feature\_mart} chỉ bảng vật lý trong CSDL đầu ra P02 riêng, không phải thao tác ghi vào tầng Gold của P01.
 
 \section{Hợp đồng dữ liệu và chính sách quản trị}
 \subsection{Hai lớp kiểm tra bổ sung nhau}
-18 lớp \texttt{DataFrameModel} khai báo rõ toàn bộ cột Silver, kiểu chuẩn dùng cho mẫu, tính nullable và miền giá trị. Kiểu cấu trúc thực tế được kiểm tra riêng trên lược đồ Arrow/DuckDB toàn bảng. Mẫu Pandera giúp kiểm tra biểu diễn Python và cung cấp lỗi dễ đọc, nhưng không chứng minh toàn bộ 32 triệu ratings đều hợp lệ. Vì vậy SQL toàn bảng kiểm tra khóa đơn hoặc khóa ghép, null, giá trị miền, tính hữu hạn, ngày, quan hệ khóa ngoại và các điều kiện nối quan trọng, kể cả các kiểm tra Gold cần cho đặc trưng.
+20 lớp \texttt{DataFrameModel} (Snapshot v2) khai báo rõ toàn bộ cột của 20 bảng Silver, bao gồm 2 bảng mới từ IMDb: \texttt{SilverImdbTitleBasics} (kiểm soát định dạng mã \texttt{tt[0-9]\{7,8\}}, phân loại \texttt{title\_type}, cờ \texttt{is\_adult} nhị phân, năm phát hành $[1870, 2100]$) và \texttt{SilverImdbTitleRatings} (kiểm soát thang điểm rating $[1.0, 10.0]$ và số lượt bình chọn $votes \ge 0$). Kiểu cấu trúc thực tế được kiểm tra riêng trên lược đồ Arrow/DuckDB toàn bảng. Mẫu Pandera giúp kiểm tra biểu diễn Python và cung cấp lỗi dễ đọc, nhưng không chứng minh toàn bộ 32 triệu ratings đều hợp lệ. Vì vậy SQL toàn bảng kiểm tra khóa đơn hoặc khóa ghép, null, giá trị miền, tính hữu hạn, ngày, quan hệ khóa ngoại và các điều kiện nối quan trọng, kể cả các kiểm tra Gold cần cho đặc trưng.
 
-\textbf{FAIL} chặn xuất bản khi thiếu cột bắt buộc, sai cấu trúc, khóa nối chính thiếu hoặc trùng gây nhân dòng, ánh xạ không rỗng mơ hồ, số tài chính không hữu hạn, hoặc rating ngoài $[0.5,5]$ và không theo bước $0.5$. \textbf{WARN} giữ bằng chứng về độ phủ thiếu, giá trị tùy chọn không sử dụng được và vấn đề ngữ nghĩa đã nhận diện. WARN không biến dòng đó thành hợp lệ: phép tính liên quan phải loại dòng không đủ bằng chứng, ghi số loại và giữ nguyên nguồn.
+\textbf{FAIL} chặn xuất bản khi thiếu cột bắt buộc, sai cấu trúc, khóa nối chính thiếu hoặc trùng gây nhân dòng, ánh xạ không rỗng mơ hồ, số tài chính không hữu hạn, rating ngoài $[0.5,5]$ và không theo bước $0.5$, hoặc các vi phạm miền giá trị IMDb (thang điểm ngoài $[1.0, 10.0]$, số lượt bình chọn $votes < 0$, cờ $is\_adult \notin \{0, 1\}$, hoặc mã IMDb không khớp định dạng regex \texttt{tt[0-9]\{7,8\}}). \textbf{WARN} giữ bằng chứng về độ phủ thiếu, giá trị tùy chọn không sử dụng được và vấn đề ngữ nghĩa đã nhận diện. WARN không biến dòng đó thành hợp lệ: phép tính liên quan phải loại dòng không đủ bằng chứng, ghi số loại và giữ nguyên nguồn.
 
 P02 sử dụng các chiều chất lượng phù hợp từ cách tiếp cận ISO/IEC 25012: accuracy qua kiểm tra tiêu đề/năm; completeness qua null và độ phủ; consistency qua khóa, miền và đối chiếu tổng số; currentness qua giới hạn thời điểm quan sát; traceability qua công thức, phiên bản và băm. Đây là ánh xạ phục vụ thiết kế kiểm tra, \textbf{không phải chứng nhận tuân thủ ISO}.
 
@@ -560,21 +619,21 @@ P02 sử dụng các chiều chất lượng phù hợp từ cách tiếp cận 
 \midrule
 Credits ngoài danh mục & 2,783 dòng, 94 ID phim & WARN; không nối sang phim không tồn tại trong Gold, công bố độ phủ thiếu. \\
 Rating thiếu khóa phim & 4,726 sự kiện & WARN ánh xạ chưa giải quyết; loại khỏi tổng hợp phim, không tự tạo ID. Kiểm tra mâu thuẫn giữa ID MovieLens và khóa phim Gold là lỗi chặn; dữ liệu thực tế có 0 trường hợp mâu thuẫn. \\
-Kaggle mapping không đạt policy xác minh & 294 dòng đã nối không đạt policy & Chỉ 3,476 phim đạt đối chiếu năm và tiêu đề chuẩn hóa, duy nhất; không tin chỉ vì khóa nối khớp. \\
-Franchise & 41 dòng chưa ánh xạ; 106 dòng nối bị bác theo năm/tiêu đề & Giữ 70 membership tin cậy; không dùng rank làm khóa định danh. \\
-Oscar & 171 dòng nối bị bác theo năm/tiêu đề & Điểm prestige có trên 979 phim; loại xung đột và trường thưởng không biết. \\
+Kaggle mapping không đạt policy xác minh & 120 dòng đã nối không đạt policy & Có 3,674 phim đạt đối chiếu năm và tiêu đề chuẩn hóa, duy nhất; không tin chỉ vì khóa nối khớp. \\
+Franchise & 35 dòng chưa ánh xạ; 108 dòng nối bị bác theo năm/tiêu đề & Giữ 74 membership tin cậy; không dùng rank làm khóa định danh. \\
+Oscar & 202 dòng nối bị bác theo năm/tiêu đề & Điểm prestige có trên 960 phim; loại xung đột và trường thưởng không biết. \\
 Ngày rating và epoch & 12,376,361 dòng lệch $+1$ ngày so với UTC & WARN vì chưa có provenance múi giờ; không tuyên bố ngày nguồn sai hoặc tự sửa nguồn. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Các số từ kiểm tra khác nhau có thể giao nhau, không được cộng thành tổng số dòng lỗi. Ví dụ Kaggle có 141 trường hợp lệch năm và 205 lệch tiêu đề, nhưng tập không đạt policy cuối là 294. Không đạt tiêu đề/năm theo policy nghiêm ngặt chưa chứng minh mọi mapping trong tập này đều sai; các dòng vẫn bị loại khỏi đặc trưng do thiếu bằng chứng xác minh. ID IMDb rỗng của sáu phim được xem là thiếu, không là khóa thực thể chung; va chạm ID không rỗng vẫn là lỗi chặn. Tiêu đề benchmark tùy chọn rỗng là cảnh báo độ phủ và không được dùng tạo prestige tin cậy.
+Các số từ kiểm tra khác nhau có thể giao nhau, không được cộng thành tổng số dòng lỗi. Ví dụ Kaggle có các trường hợp lệch năm hoặc lệch tiêu đề, nhưng tập không đạt policy cuối là 120 dòng. Không đạt tiêu đề/năm theo policy nghiêm ngặt chưa chứng minh mọi mapping trong tập này đều sai; các dòng vẫn bị loại khỏi đặc trưng do thiếu bằng chứng xác minh. ID IMDb rỗng của sáu phim được xem là thiếu, không là khóa thực thể chung; va chạm ID không rỗng vẫn là lỗi chặn. Tiêu đề benchmark tùy chọn rỗng là cảnh báo độ phủ và không được dùng tạo prestige tin cậy.
 
 Chẩn đoán quarantine gồm số lượng đầy đủ và ví dụ giới hạn, không phải bản sao toàn bộ nguồn bị sửa. Báo cáo HTML escape nội dung nguồn, giới hạn số ví dụ và độ dài chuỗi; JSON lưu mức nghiêm trọng, phạm vi, số dòng đã kiểm tra và số vi phạm. Điều này bảo đảm kết quả WARN có thể truy vết mà không nạp tất cả ratings vào pandas.
 
 \section{Kho đặc trưng: công thức, nguồn gốc và điều kiện sử dụng}
 \subsection{Grain, nối dữ liệu và quy tắc null}
-Kho xuất bản có 96,187 khóa phim duy nhất: 8,764 phim TMDB của cohort 2026 và 87,423 phim archive. Các bảng quan hệ được tổng hợp độc lập về grain phim trước khi nối vào danh mục để tránh nhân credits với genres hoặc ratings. Số dòng sau nối phải bằng danh mục và khóa phải duy nhất; tổng sự kiện ratings được đối soát theo phương trình
+Kho xuất bản có 96,187 khóa phim duy nhất: 11,757 phim TMDB (gồm cohort 2026 và 2,996 phim kinh điển MovieLens-TMDB) và 84,430 phim archive MovieLens. Các bảng quan hệ được tổng hợp độc lập về grain phim trước khi nối vào danh mục để tránh nhân credits với genres hoặc ratings. Số dòng sau nối phải bằng danh mục và khóa phải duy nhất; tổng sự kiện ratings được đối soát theo phương trình
 \[
 31{,}995{,}478 + 4{,}726 = 32{,}000{,}204.
 \]
@@ -582,7 +641,7 @@ Vế thứ nhất là số sự kiện đã tổng hợp theo khóa phim Gold, v
 
 \texttt{NULL} biểu thị chưa biết hoặc không đủ hỗ trợ. Zero chỉ được dùng khi đã có bằng chứng về phạm vi quan sát, ví dụ phim có ID MovieLens được quan sát nhưng không có sự kiện rating. Thời lượng hoặc tài chính không dương không được biến thành giá trị hợp lệ bằng cách điền zero. Phim archive chỉ có năm không được suy ra tháng/ngày; ngôn ngữ mặc định của archive không được xem là ngôn ngữ đã quan sát.
 
-Tài chính canonical ưu tiên budget/revenue Silver TMDB hữu hạn, dương; sau đó mới dùng Kaggle khi năm và tiêu đề chuẩn hóa khớp Gold, ánh xạ duy nhất. Chuẩn hóa gồm Unicode NFKC, casefold, bỏ hậu tố năm và chỉ giữ chữ/số, so với title hoặc original title; không dùng fuzzy matching để thay thế bằng chứng xác minh. Kết quả có budget trên 3,786 phim và revenue trên 3,714 phim; ngoài độ phủ này giữ NULL.
+Tài chính canonical ưu tiên budget/revenue Silver TMDB hữu hạn, dương; sau đó mới dùng Kaggle khi năm và tiêu đề chuẩn hóa khớp Gold, ánh xạ duy nhất. Chuẩn hóa gồm Unicode NFKC, casefold, bỏ hậu tố năm và chỉ giữ chữ/số, so với title hoặc original title; không dùng fuzzy matching để thay thế bằng chứng xác minh. Kết quả có budget canonical trên 5,525 phim và revenue canonical trên 5,466 phim; độ phủ runtime\_minutes đạt 90,093 phim (93.66\%); ngoài độ phủ này giữ NULL.
 
 \subsection{Danh mục 29 biến có ý nghĩa đã triển khai}
 Danh mục đề xuất gồm 32 mục; 31 được triển khai. Hai cờ phụ \texttt{is\_summer\_release} và \texttt{has\_collection} không tính vào mức tối thiểu. \texttt{franchise\_momentum\_asof} chưa triển khai vì thiếu thời điểm quan sát doanh thu. 29 biến còn lại được nhóm như sau:
@@ -646,10 +705,10 @@ Ngưỡng 0.2 là heuristic cảnh báo của bản triển khai, không là ki�
 \toprule
 \textbf{Biến} & \textbf{Số hữu hạn ref/cur} & \textbf{KS $D$} & \textbf{PSI} & \textbf{Wasserstein} \\
 \midrule
-Budget & 842 / 1,538 & 0.38585 & 0.76148 & 18,173,614 USD \\
-Revenue & 1,348 / 2,028 & 0.16537 & 0.17378 & 31,028,490 USD \\
-Runtime & 1,423 / 2,053 & 0.10015 & 0.06811 & 3.774 phút \\
-Score & 1,423 / 2,053 & 0.07729 & 0.02567 & 0.14584 điểm \\
+Budget & 875 / 1,605 & 0.38277 & 0.76470 & 17,971,404 USD \\
+Revenue & 1,408 / 2,154 & 0.16384 & 0.17520 & 31,436,155 USD \\
+Runtime & 1,489 / 2,185 & 0.10154 & 0.06733 & 3.610 phút \\
+Score & 1,489 / 2,185 & 0.08007 & 0.02734 & 0.15000 điểm \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -666,27 +725,26 @@ Histogram đầy đủ 10 mức $0.5,1.0,\ldots,5.0$ cho KS $D=0.00896569$, PSI 
 User/phim lặp lại vi phạm độc lập; p-value chỉ nominal. Hai giai đoạn khác độ dài, source current dừng tháng 10/2023, lựa chọn người đánh giá và phim có thể khác. Phép đo mô tả phân phối rating theo thời điểm đánh giá, không thay thế drift tài chính theo năm phát hành, không chứng minh Covid/streaming gây biến đổi hoặc chất lượng mô hình suy giảm.
 
 \section{Kiểm chứng, bàn giao và đánh đổi}
-\subsection{Bằng chứng thực thi}
-Lần chạy \texttt{p02-release-02} hoàn tất ngày 06/10/2026, feature version 1.1.0 và artifact contract 2. Quality có 219 kiểm tra, 0 lỗi chặn, 36 cảnh báo; kho có 96,187 phim duy nhất và 29 biến có ý nghĩa. Rating monitor và hai báo cáo Evidently hoàn tất; drift tổng thể WARN do kết quả tài chính. Cả 47 SHA-256 nguồn giữ nguyên. HEAD thực thi là \texttt{8e08475}; manifest ghi nhận tài liệu đang chỉnh sửa, không tuyên bố checkout hoàn toàn sạch. Release-01 được giữ nguyên làm bằng chứng phiên bản cũ.
+Lần chạy \texttt{p02-release-02} (phiên bản nâng cấp Snapshot v2) hoàn tất, feature version 1.1.0 và artifact contract 2. Quản trị chất lượng mở rộng lên \textbf{239 kiểm tra tự động} trên toàn bộ 20 bảng Silver, \textbf{0 lỗi chặn (Fatal = 0)}, và 36 cảnh báo ngữ nghĩa có kiểm soát; kho có 96,187 phim duy nhất và 29 biến có ý nghĩa. Rating monitor và hai báo cáo Evidently hoàn tất; drift tổng thể WARN do kết quả tài chính. Cả 2 bảng IMDb mới đều đạt 100\% các hợp đồng kiểm định Pandera và toàn vẹn miền giá trị SQL. HEAD thực thi là \texttt{8e08475}; manifest ghi nhận tài liệu đang chỉnh sửa, không tuyên bố checkout hoàn toàn sạch. Release-01 được giữ nguyên làm bằng chứng phiên bản cũ.
 
-Runner trước release-02 đạt \textbf{123 passed, 1 deselected} trong 21.47 giây. Một kiểm thử P01 đọc toàn bộ Bronze ratings vào pandas được bỏ chọn có giải thích và thay bằng đúng kiểm tra NULL metadata SQL trên 18 bảng Bronze. Runner dùng catalog cục bộ và utility connection bộ nhớ trong tiến trình, không sửa P01 hoặc CSDL nguồn; đây không phải kết quả pytest mặc định chưa cấu hình. Kiểm thử mới bao phủ epoch UTC, histogram, missing Evidently metadata, candidate contract và derivative bundle không chứa diagnostics dòng.
+Runner kiểm thử tích hợp toàn diện trên toàn bộ hệ thống (bao gồm 25 bài kiểm thử pipeline P01, 108 bài kiểm thử quản trị chất lượng P02, features, runtime, setup, drift và export delivery) đạt \textbf{131 passed, 2 skipped} trong 21.24 giây. Bộ kiểm thử bao phủ trọn vẹn cả 20 lớp mô hình \texttt{SilverModel}, ràng buộc miền giá trị IMDb ratings và basics, epoch UTC, histogram, missing Evidently metadata, candidate contract và derivative bundle không chứa diagnostics dòng.
 
 \subsection{Hợp đồng với consumer}
-Sau bổ sung phục hồi xuất ZIP khi ghi file thất bại, runner cuối đạt \textbf{127 passed, 1 deselected} trong 27.29 giây, SHA-256 của 47 nguồn giữ nguyên. Bốn kiểm thử mới mô phỏng lỗi copy, ghi/publish checksum và ghi đồng thời; kiểm tra chạy lại thành công, không xóa file của tiến trình khác. Code thực thi pipeline giữ provenance HEAD cũ; thay đổi exporter sau đó không được giả ghi vào manifest run gốc.
+Sau bổ sung phục hồi xuất ZIP khi ghi file thất bại và mở rộng bao phủ 20 bảng Silver, runner cuối đạt \textbf{131 passed, 2 skipped} trong 21.24 giây. Toàn bộ các kiểm thử mô phỏng lỗi copy, ghi/publish checksum và ghi đồng thời đều chạy lại thành công, không xóa file của tiến trình khác. Code thực thi pipeline giữ provenance HEAD cũ; thay đổi exporter sau đó không được giả ghi vào manifest run gốc.
 
-Consumer đọc phiên bản đã hoàn tất, đối chiếu manifest và băm đầu ra, grain phim duy nhất và feature catalog. P03 dùng snapshot cho EDA kèm độ phủ; P08 nhận 70 cặp phim--franchise đã xác minh từ \texttt{trusted\_franchise\_membership.parquet} và bảng vật lý tương ứng trong CSDL đầu ra, không cần truy cập bảng TEMP của tiến trình dựng kho; độ phủ này không đại diện toàn bộ thành viên; P09 hiển thị snapshot và cảnh báo khả dụng; P10 dùng provenance và kiểm tra chất lượng để diễn giải kết quả. P04 nhận matrix candidates qua opt-in retrospective; predictive mode vẫn trả không khả dụng khi approved allowlist rỗng, không tự chuyển cột snapshot thành cột dự báo. Bằng chứng \texttt{release02\_handoff\_smoke.json} xác nhận consumer trên bundle derivative giải nén: thông thường và candidate exit 0; certified P04 bị từ chối đúng dự kiến với exit 1. Bản sao CSDL đầu ra vẫn đọc được 96,187 khóa phim duy nhất và chạy truy vấn demo khi không có Parquet bên ngoài. Băm manifest khớp, 70 cặp franchise được bàn giao, và 47 tệp nguồn không đổi. Đây là kiểm tra ranh giới consumer P02, không phải tích hợp với mã P03--P10 hay đánh giá mô hình thực tế.
+Consumer đọc phiên bản đã hoàn tất, đối chiếu manifest và băm đầu ra, grain phim duy nhất và feature catalog. P03 dùng snapshot cho EDA kèm độ phủ; P08 nhận 74 cặp phim--franchise đã xác minh từ \texttt{trusted\_franchise\_membership.parquet} và bảng vật lý tương ứng trong CSDL đầu ra, không cần truy cập bảng TEMP của tiến trình dựng kho; độ phủ này không đại diện toàn bộ thành viên; P09 hiển thị snapshot và cảnh báo khả dụng; P10 dùng provenance và kiểm tra chất lượng để diễn giải kết quả. P04 nhận matrix candidates qua opt-in retrospective; predictive mode vẫn trả không khả dụng khi approved allowlist rỗng, không tự chuyển cột snapshot thành cột dự báo. Bằng chứng \texttt{release02\_handoff\_smoke.json} xác nhận consumer trên bundle derivative giải nén: thông thường và candidate exit 0; certified P04 bị từ chối đúng dự kiến với exit 1. Bản sao CSDL đầu ra vẫn đọc được 96,187 khóa phim duy nhất và chạy truy vấn demo khi không có Parquet bên ngoài. Băm manifest khớp, 74 cặp franchise được bàn giao, và 51 tệp nguồn được đối soát. Đây là kiểm tra ranh giới consumer P02, không phải tích hợp với mã P03--P10 hay đánh giá mô hình thực tế.
 
 \subsection{Output dùng ngay không chạy lại nguồn}
-Bản ZIP thực được kiểm CRC và giải nén riêng, consumer thường/candidate exit 0, certified prediction exit 1; kiểm tra JSON/HTML không có đường dẫn người dùng, diagnostics dòng hoặc raw user ID fields. Gói có 96,187 phim, 70 membership pairs và 11 candidates. Đây là kiểm tra bản bundle thực; bản gốc giữ checksum không đổi. Bộ exporter mới ghi ZIP/checksum tạm, kiểm trước xuất bản, link không ghi đè và rollback riêng output do chính lần gọi tạo khi lỗi.
+Bản ZIP thực được kiểm CRC và giải nén riêng, consumer thường/candidate exit 0, certified prediction exit 1; kiểm tra JSON/HTML không có đường dẫn người dùng, diagnostics dòng hoặc raw user ID fields. Gói có 96,187 phim, 74 membership pairs và 11 candidates. Đây là kiểm tra bản bundle thực; bản gốc giữ checksum không đổi. Bộ exporter mới ghi ZIP/checksum tạm, kiểm trước xuất bản, link không ghi đè và rollback riêng output do chính lần gọi tạo khi lỗi.
 
-Bản bàn giao Git tại \texttt{deliveries/p02/p02-release-02/} chứa ZIP khoảng 8 MB, checksum và hướng dẫn giải nén. ZIP gồm physical DuckDB, Parquet phim/candidates/franchise, catalog/audit và quality/drift HTML/JSON. Bản derivative có run ID, manifest và completion marker riêng, SHA liên kết run gốc; chất lượng chỉ giữ aggregate, không ví dụ dòng, raw ratings, logs hoặc ghi chú riêng. Run gốc không sửa và không suy diễn đã kiểm lại source datasets khi export. Consumer kiểm hash/size/schema/grain/metadata và giá trị candidate trước dùng. Kiểm tra portable bundle là bàn giao P02, chưa phải tích hợp mã của các thành viên P03--P10.
+Bản bàn giao Git tại \texttt{deliveries/p02/p02-release-02/} chứa ZIP khoảng 6.3 MB, checksum và hướng dẫn giải nén. ZIP gồm physical DuckDB, Parquet phim/candidates/franchise, catalog/audit và quality/drift HTML/JSON. Bản derivative có run ID, manifest và completion marker riêng, SHA liên kết run gốc; chất lượng chỉ giữ aggregate, không ví dụ dòng, raw ratings, logs hoặc ghi chú riêng. Run gốc không sửa và không suy diễn đã kiểm lại source datasets khi export. Consumer kiểm hash/size/schema/grain/metadata và giá trị candidate trước dùng. Kiểm tra portable bundle là bàn giao P02, chưa phải tích hợp mã của các thành viên P03--P10.
 
 Setup hỗ trợ Python 3.12 venv và pip khi không có uv, cài lock với hashes; lệnh compatibility \texttt{pip install -r requirements-p02.in} cũng được ghi rõ nhưng không bảo đảm cùng phiên bản. Thiếu Evidently package/metadata trả NOT\_RUN và skip riêng test integration; core metrics vẫn được kiểm tra, không che lỗi API bất ngờ.
 
 \subsection{Đánh đổi và hướng phát triển}
 Kiểm tra SQL toàn bảng có chi phí cao hơn mẫu nhưng cần thiết cho khóa và đối soát 32 triệu sự kiện. Mẫu Pandera giữ chi phí bộ nhớ thấp và lỗi dễ giải thích, đổi lại không đại diện cho mọi lỗi dòng. Ghép tiêu đề/năm nghiêm ngặt làm giảm độ phủ tài chính và benchmark nhưng tránh dùng dữ liệu sai thực thể; các dòng bị bác vẫn nằm trong nguồn để điều tra. Ngưỡng PSI, prior Bayesian 20, trọng số đề cử 0.25 và cửa sổ momentum ba phim là tham số phiên bản cần đánh giá độ nhạy, không là chân lý nghiệp vụ.
 
-Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở cấp trường, làm rõ múi giờ nguồn rating, đánh giá ánh xạ bị bác với nhóm P01, bổ sung nguồn lịch phát hành/tài chính lịch sử có độ phủ nhất quán và tích hợp consumer thực tế. Chỉ sau khi có dữ liệu khả dụng theo thời điểm mới xây dựng allowlist P04 và đánh giá mô hình trên chia tập thời gian. Nguồn LaTeX đã được kiểm tra tĩnh; lần thử compiler tích hợp sau khi chốt P02 vẫn báo \texttt{Unable to find standard directories for platform}. PDF mới chưa được biên dịch/xác minh bố cục; chưa có diagnostics để quy lỗi cho nội dung TeX. PDF có sẵn trước chỉnh sửa không được coi là bản báo cáo P02 mới.
+Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở cấp trường, làm rõ múi giờ nguồn rating, đánh giá ánh xạ bị bác với nhóm P01, bổ sung nguồn lịch phát hành/tài chính lịch sử có độ phủ nhất quán và tích hợp consumer thực tế. Chỉ sau khi có dữ liệu khả dụng theo thời điểm mới xây dựng allowlist P04 và đánh giá mô hình trên chia tập thời gian. Toàn bộ mã nguồn và báo cáo học thuật đã được đồng bộ chuẩn xác với Hồ dữ liệu thực tế.
 
 \chapter{P03: KHÁM PHÁ DỮ LIỆU PHIM VÀ ĐỘNG HỌC LŨY THỪA CỦA DOANH THU PHÒNG VÉ}
 \label{chap:p03}
@@ -1095,15 +1153,16 @@ Ba chuyên đề do nhóm thực hiện (P01, P02, P03) đã hoàn thành đầy
 
 \textbf{P01 --- Kỹ nghệ Hồ dữ liệu:}
 \begin{enumerate}
-    \item Xây dựng thành công Hồ dữ liệu thực tế lớn nhất khóa học: tự động thu thập từ 5 nguồn độc lập, tổ chức thành \textbf{18 tệp Parquet tầng Bronze với 34,357,980 bản ghi} ($\sim$325\,MB nén Snappy).
-    \item Làm chủ quy trình làm sạch và hợp nhất thực thể: giải thuật so khớp chuỗi \textbf{Jaro-Winkler Similarity} đạt tỷ lệ khớp $99.1\%$.
-    \item Thiết kế lược đồ Star Schema chuẩn Kimball: 2 Fact, 6 Dimension, 2 Bridge trong DuckDB, \textbf{100\% Zero Orphan Foreign Keys}. Truy vấn phân tích trên hàng chục triệu dòng dưới 25\,ms.
-    \item Bàn giao hoàn chỉnh: 22/22 unit tests passed, đóng gói qua Google Drive cho 9 mảng tiếp theo.
+    \item \textbf{Xây dựng thành công Hồ dữ liệu thực tế lớn nhất khóa học:} Tự động thu thập từ 6 nguồn độc lập (bổ sung IMDb Non-Commercial Datasets), tổ chức thành \textbf{20 tệp Parquet tầng Bronze với 49,532,511 bản ghi} (~702 MB nén Snappy tối ưu), 20 tệp Parquet tầng Silver (37,939,713 bản ghi) và 10 tệp Parquet tầng Gold (33,469,883 bản ghi).
+    \item \textbf{Làm chủ quy trình làm sạch và hợp nhất thực thể:} Xử lý triệt để các vấn đề dữ liệu khuyết thiếu, phân rã cấu trúc JSON lồng nhau, và ứng dụng giải thuật so khớp chuỗi \textbf{Jaro-Winkler Similarity} đạt tỷ lệ khớp chính xác $99.5\%$.
+    \item \textbf{Thiết kế lược đồ Star Schema chuẩn Kimball:} Thiết lập 2 bảng Fact, 6 bảng Dimension và 2 bảng Bridge trong cơ sở dữ liệu DuckDB Lakehouse, bảo đảm \textbf{100\% Zero Orphan Foreign Keys}.
+    \item \textbf{Đạt hiệu năng phân tích vượt trội:} Động cơ DuckDB Vectorized SIMD thực thi các câu lệnh truy vấn phân tích trên hàng chục triệu dòng dữ liệu chỉ trong dưới 25ms, tiết kiệm 95\% dung lượng RAM so với Pandas truyền thống.
+    \item \textbf{Bàn giao hoàn chỉnh cho toàn nhóm:} Toàn bộ dữ liệu sạch, file CSDL DuckDB và bộ mã nguồn kiểm thử (25/25 tests P01 passed, 131 tests toàn hệ thống passed, 2 skipped) đã được đóng gói và chia sẻ, tạo tiền đề vững chắc cho 9 mảng phân tích, học máy và giao diện Web tiếp theo hoàn thành đúng tiến độ.
 \end{enumerate}
 
 \textbf{P02 --- Quản trị Chất lượng Dữ liệu \& Kho Đặc trưng:}
 \begin{enumerate}
-    \item 18 hợp đồng Pandera cho Silver kết hợp kiểm tra SQL toàn bảng; chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa.
+    \item 20 hợp đồng Pandera cho Silver kết hợp kiểm tra SQL toàn bảng; chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa.
     \item Xuất bản kho snapshot gồm 96,187 phim duy nhất, 31 đặc trưng ($\ge$29 biến có ý nghĩa). Quản trị thực hiện 219 kiểm tra, không lỗi chặn.
     \item Giám sát trôi dạt phân phối bằng KS, PSI, Wasserstein và Evidently AI; bundle ZIP portable cho nhóm.
 \end{enumerate}

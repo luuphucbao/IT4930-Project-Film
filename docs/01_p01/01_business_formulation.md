@@ -20,11 +20,11 @@ Trong kỷ nguyên dữ liệu lớn (Big Data), ngành công nghiệp điện �
 
 ## 2. Phát Biểu 4 Bài Toán Khoa Học Dữ Liệu Cốt Lõi (Căn Cứ 100% Dữ Liệu Tầng Bronze)
 
-Căn cứ trực tiếp trên 18 tệp Parquet và hơn 34.3 triệu bản ghi thực tế đã thu thập tại tầng Bronze, nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
+Căn cứ trực tiếp trên 20 tệp Parquet và hơn 49.5 triệu bản ghi thực tế đã thu thập tại tầng Bronze (tích hợp 6 nguồn dữ liệu), nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
 
 1. **Bài toán 1 – Dự Báo Doanh Thu Toàn Cầu & Nhận Diện Phim Bom Tấn (Worldwide Box Office & Blockbuster Prediction):**
    - Dữ liệu tài chính: `bronze_raw_tmdb_details.parquet`, `bronze_raw_kaggle_movies_dataset.parquet`, `bronze_raw_wikipedia_most_expensive.parquet`.
-   - Vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, chỉ số ngôi sao đạo diễn/diễn viên từ `credits`, franchise, tháng phát hành).
+   - Vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, chỉ số ngôi sao đạo diễn/diễn viên từ `credits` với 727k bản ghi, franchise, tháng phát hành).
    - Xây dựng mô hình học máy:
      $$\hat{y}_{\text{gross}} = f_{\bm{\theta}}(\mathbf{x}_{\text{movie}}) \quad \text{và} \quad P(\text{Blockbuster} = 1 \mid \mathbf{x}_{\text{movie}}) = \sigma(\mathbf{w}^T \mathbf{x}_{\text{movie}} + b)$$
      dự báo log-doanh thu $\ln(1 + \text{Worldwide Gross})$ và phân loại xác suất bom tấn ($ROI \ge 2.5$).
