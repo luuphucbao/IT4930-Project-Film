@@ -371,12 +371,16 @@ class MovieDataIngestionPipeline:
         region: Optional[str] = None,
         sort_by: str = "popularity.desc",
         target_movies: Optional[int] = None,
+        start_year: Optional[int] = None,
+        end_year: Optional[int] = None,
+        pages_per_year: Optional[int] = None,
     ) -> pd.DataFrame:
         """
         Lay danh sach phim tu /discover/movie.
 
         1 page TMDB tra ve toi da 20 ket qua.
         Tu dong phan doan (segments) theo nam phat hanh de thu thap tap du lieu lon.
+        Ho tro phan bo deu so trang theo cac nam [start_year, end_year] de lap khoang trong du lieu (Goi 1).
         """
         if max_pages < 1:
             raise ValueError("max_pages phai >= 1")
@@ -398,7 +402,21 @@ class MovieDataIngestionPipeline:
                 print(f"[TMDB Discover] Khong doc duoc file cu: {exc}")
 
         current_year = datetime.now().year
-        years = list(range(current_year, 1920, -1))
+        if start_year is not None and end_year is not None:
+            years = list(range(max(start_year, end_year), min(start_year, end_year) - 1, -1))
+        elif start_year is not None:
+            years = list(range(start_year, 1920, -1))
+        elif end_year is not None:
+            years = list(range(current_year, end_year - 1, -1))
+        else:
+            years = list(range(current_year, 1920, -1))
+
+        if pages_per_year is not None and pages_per_year > 0:
+            effective_limit_per_year = pages_per_year
+        elif len(years) > 1 and max_pages > 0 and (start_year is not None or end_year is not None):
+            effective_limit_per_year = max(1, min(segment_page_limit, max_pages // len(years)))
+        else:
+            effective_limit_per_year = segment_page_limit
 
         pages_left = max_pages
         total_requested_pages = 0
@@ -409,7 +427,7 @@ class MovieDataIngestionPipeline:
             if target_movies and len(rows) >= target_movies:
                 break
 
-            pages_this_year = min(pages_left, segment_page_limit)
+            pages_this_year = min(pages_left, effective_limit_per_year)
             pages_fetched_this_year = 0
 
             for page in range(1, pages_this_year + 1):
@@ -676,6 +694,304 @@ class MovieDataIngestionPipeline:
         _save_checkpoint()
 
         return {
+            "bronze_raw_tmdb_details": pd.DataFrame(detail_rows),
+            "bronze_raw_tmdb_credits": pd.DataFrame(credit_rows),
+            "bronze_raw_tmdb_external_ids": pd.DataFrame(external_rows),
+        }
+
+    # ------------------------------------------------------------------
+    # Gói 1: Thu thập metadata TMDB cho MovieLens Cohort (Lấp hố đen 1995-2023)
+    # ------------------------------------------------------------------
+
+    def crawl_tmdb_for_movielens_cohort(
+        self,
+        top_n: int = 5000,
+        min_ratings: int = 50,
+        start_year: Optional[int] = None,
+        end_year: Optional[int] = None,
+    ) -> Dict[str, pd.DataFrame]:
+        """
+        [GOI 1 - UU TIEN SO 1] Thu thap du lieu TMDB cho danh muc phim MovieLens.
+        Lap khoang trong thoi gian 1995-2023, cuu van 32 trieu ratings MovieLens
+        bang cach cao chi tiet metadata (details, credits, external_ids, movies)
+        cho cac phim co luot danh gia cao trong MovieLens thong qua movielens_links.
+        """
+        import duckdb
+
+        links_file = self.bronze_dir / "bronze_raw_movielens_links.parquet"
+        ratings_file = self.bronze_dir / "bronze_raw_movielens_ratings.parquet"
+
+        if not links_file.exists():
+            raise FileNotFoundError(
+                f"Khong tim thay tep links: {links_file}. Vui long kiem tra hoac tai MovieLens truoc."
+            )
+
+        print("\n" + "=" * 78)
+        print("[GOI 1] BAT DAU CAO TMDB CHO MOVIELENS COHORT (LAP HO DEN 1995-2023)")
+        print("=" * 78)
+
+        # 1. Truy van cac ung vien tiem nang nhat tu MovieLens bang DuckDB
+        con = duckdb.connect()
+        links_p = links_file.as_posix()
+        ratings_p = ratings_file.as_posix() if ratings_file.exists() else None
+
+        if ratings_p:
+            print(f"[Goi 1] Quet 32M ratings tim top {top_n:,} phim MovieLens co >= {min_ratings} ratings...")
+            query = f"""
+                SELECT 
+                    l.movielens_movie_id,
+                    CAST(l.tmdb_id AS BIGINT) as tmdb_id,
+                    l.imdb_id,
+                    count(r.rating) as num_ratings
+                FROM read_parquet('{links_p}') l
+                JOIN read_parquet('{ratings_p}') r ON l.movielens_movie_id = r.movielens_movie_id
+                WHERE l.tmdb_id IS NOT NULL AND l.tmdb_id > 0
+                GROUP BY l.movielens_movie_id, l.tmdb_id, l.imdb_id
+                HAVING count(r.rating) >= {min_ratings}
+                ORDER BY num_ratings DESC
+                LIMIT {top_n}
+            """
+        else:
+            print(f"[Goi 1] Khong thay file ratings, lay top {top_n:,} phim tu links...")
+            query = f"""
+                SELECT 
+                    movielens_movie_id,
+                    CAST(tmdb_id AS BIGINT) as tmdb_id,
+                    imdb_id,
+                    100 as num_ratings
+                FROM read_parquet('{links_p}')
+                WHERE tmdb_id IS NOT NULL AND tmdb_id > 0
+                LIMIT {top_n}
+            """
+
+        df_candidates = con.execute(query).df()
+        con.close()
+
+        total_candidates = len(df_candidates)
+        print(f"[Goi 1] Tim thay {total_candidates:,} phim MovieLens hop le co tmdb_id.")
+
+        # 2. Kiem tra Resume: loc cac tmdb_id da co trong Bronze TMDB
+        existing_ids: Set[int] = set()
+        details_file = self.bronze_dir / "bronze_raw_tmdb_details.parquet"
+        movies_file_p = self.bronze_dir / "bronze_raw_tmdb_movies.parquet"
+        credits_file = self.bronze_dir / "bronze_raw_tmdb_credits.parquet"
+        external_file = self.bronze_dir / "bronze_raw_tmdb_external_ids.parquet"
+
+        if self.resume and details_file.exists():
+            try:
+                prev_details = pd.read_parquet(details_file, columns=["tmdb_id"])
+                existing_ids = set(prev_details["tmdb_id"].dropna().astype(int).tolist())
+                print(f"[Goi 1 RESUME] Da co san {len(existing_ids):,} phim trong bronze_raw_tmdb_details.")
+            except Exception as e:
+                print(f"[WARN] Khong the doc details cu: {e}")
+
+        pending_df = df_candidates[~df_candidates["tmdb_id"].isin(existing_ids)]
+        total_pending = len(pending_df)
+        print(f"[Goi 1] So phim can cao moi tu TMDB API: {total_pending:,} (Da co: {len(existing_ids):,})")
+
+        if total_pending == 0:
+            print("[Goi 1] Toan bo ung vien da duoc nap day du trong Bronze. Hoan tat!")
+            return {}
+
+        # 3. Bat dau cao tung phim qua TMDB API
+        movie_rows: List[dict] = []
+        detail_rows: List[dict] = []
+        credit_rows: List[dict] = []
+        external_rows: List[dict] = []
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        def _flush_checkpoint():
+            """Ghi tich luy du lieu cao duoc vao Bronze Parquet."""
+            if not detail_rows:
+                return
+            try:
+                # 1. movies
+                if movie_rows:
+                    df_m_new = pd.DataFrame(movie_rows)
+                    df_m_new["_ingested_at"] = now_iso
+                    df_m_new["_source_file"] = "bronze_raw_tmdb_movies.parquet"
+                    if movies_file_p.exists():
+                        df_m_old = pd.read_parquet(movies_file_p)
+                        new_m_ids = set(df_m_new["tmdb_id"].unique())
+                        df_m_old = df_m_old[~df_m_old["tmdb_id"].isin(new_m_ids)]
+                        df_m_all = pd.concat([df_m_old, df_m_new], ignore_index=True)
+                    else:
+                        df_m_all = df_m_new
+                    df_m_all = df_m_all.drop_duplicates(subset=["tmdb_id"], keep="last")
+                    df_m_all.to_parquet(movies_file_p, engine="pyarrow", compression="snappy", index=False)
+
+                # 2. details
+                if detail_rows:
+                    df_d_new = pd.DataFrame(detail_rows)
+                    df_d_new["_ingested_at"] = now_iso
+                    df_d_new["_source_file"] = "bronze_raw_tmdb_details.parquet"
+                    if details_file.exists():
+                        df_d_old = pd.read_parquet(details_file)
+                        new_d_ids = set(df_d_new["tmdb_id"].unique())
+                        df_d_old = df_d_old[~df_d_old["tmdb_id"].isin(new_d_ids)]
+                        df_d_all = pd.concat([df_d_old, df_d_new], ignore_index=True)
+                    else:
+                        df_d_all = df_d_new
+                    df_d_all = df_d_all.drop_duplicates(subset=["tmdb_id"], keep="last")
+                    df_d_all.to_parquet(details_file, engine="pyarrow", compression="snappy", index=False)
+
+                # 3. credits
+                if credit_rows:
+                    df_c_new = pd.DataFrame(credit_rows)
+                    df_c_new["_ingested_at"] = now_iso
+                    df_c_new["_source_file"] = "bronze_raw_tmdb_credits.parquet"
+                    if credits_file.exists():
+                        df_c_old = pd.read_parquet(credits_file)
+                        new_c_ids = set(df_c_new["tmdb_id"].unique())
+                        df_c_old = df_c_old[~df_c_old["tmdb_id"].isin(new_c_ids)]
+                        df_c_all = pd.concat([df_c_old, df_c_new], ignore_index=True)
+                    else:
+                        df_c_all = df_c_new
+                    df_c_all = df_c_all.drop_duplicates(
+                        subset=["tmdb_id", "person_id", "credit_type", "department", "job", "character"],
+                        keep="last"
+                    )
+                    df_c_all.to_parquet(credits_file, engine="pyarrow", compression="snappy", index=False)
+
+                # 4. external_ids
+                if external_rows:
+                    df_e_new = pd.DataFrame(external_rows)
+                    df_e_new["_ingested_at"] = now_iso
+                    df_e_new["_source_file"] = "bronze_raw_tmdb_external_ids.parquet"
+                    if external_file.exists():
+                        df_e_old = pd.read_parquet(external_file)
+                        new_e_ids = set(df_e_new["tmdb_id"].unique())
+                        df_e_old = df_e_old[~df_e_old["tmdb_id"].isin(new_e_ids)]
+                        df_e_all = pd.concat([df_e_old, df_e_new], ignore_index=True)
+                    else:
+                        df_e_all = df_e_new
+                    df_e_all = df_e_all.drop_duplicates(subset=["tmdb_id"], keep="last")
+                    df_e_all.to_parquet(external_file, engine="pyarrow", compression="snappy", index=False)
+
+                print(f"[Goi 1 CHECKPOINT] Da luu thanh cong {len(detail_rows):,} phim vao Bronze Parquet!")
+            except Exception as e_chk:
+                print(f"[WARN] Loi ghi checkpoint Goi 1: {e_chk}")
+
+        try:
+            for idx, row in enumerate(pending_df.itertuples(index=False), start=1):
+                tmdb_id = int(row.tmdb_id)
+                try:
+                    data = self._tmdb_get(
+                        f"/movie/{tmdb_id}",
+                        {
+                            "language": "en-US",
+                            "append_to_response": "credits,external_ids",
+                        },
+                    )
+                    if not data:
+                        continue
+
+                    # Parse release year
+                    rel_date = data.get("release_date") or ""
+                    query_year = int(rel_date[:4]) if len(rel_date) >= 4 and rel_date[:4].isdigit() else None
+
+                    # Filter year if specified
+                    if start_year and end_year and query_year:
+                        min_y = min(start_year, end_year)
+                        max_y = max(start_year, end_year)
+                        if not (min_y <= query_year <= max_y):
+                            continue
+
+                    # genres
+                    genre_ids = [g.get("id") for g in data.get("genres", []) if g.get("id") is not None]
+
+                    # Movie row
+                    movie_rows.append({
+                        "tmdb_id": tmdb_id,
+                        "title": data.get("title"),
+                        "original_title": data.get("original_title"),
+                        "overview": data.get("overview"),
+                        "release_date": rel_date or None,
+                        "popularity": data.get("popularity"),
+                        "vote_average": data.get("vote_average"),
+                        "vote_count": data.get("vote_count"),
+                        "adult": data.get("adult", False),
+                        "video": data.get("video", False),
+                        "original_language": data.get("original_language"),
+                        "genre_ids": genre_ids,
+                        "poster_path": data.get("poster_path"),
+                        "backdrop_path": data.get("backdrop_path"),
+                        "_query_release_year": query_year,
+                    })
+
+                    # Details row
+                    detail_rows.append({
+                        "tmdb_id": tmdb_id,
+                        "status": data.get("status"),
+                        "runtime": data.get("runtime"),
+                        "budget": data.get("budget"),
+                        "revenue": data.get("revenue"),
+                        "homepage": data.get("homepage"),
+                        "tagline": data.get("tagline"),
+                        "imdb_id": data.get("imdb_id"),
+                        "original_language": data.get("original_language"),
+                        "production_countries": data.get("production_countries"),
+                        "production_companies": data.get("production_companies"),
+                        "spoken_languages": data.get("spoken_languages"),
+                        "belongs_to_collection": data.get("belongs_to_collection"),
+                    })
+
+                    # Credits
+                    credits_data = data.get("credits") or {}
+                    for c in credits_data.get("cast", []):
+                        credit_rows.append({
+                            "tmdb_id": tmdb_id,
+                            "person_id": c.get("id"),
+                            "person_name": c.get("name"),
+                            "credit_type": "cast",
+                            "character": c.get("character"),
+                            "job": None,
+                            "department": "Acting",
+                            "credit_order": c.get("order"),
+                        })
+                    for c in credits_data.get("crew", []):
+                        credit_rows.append({
+                            "tmdb_id": tmdb_id,
+                            "person_id": c.get("id"),
+                            "person_name": c.get("name"),
+                            "credit_type": "crew",
+                            "character": None,
+                            "job": c.get("job"),
+                            "department": c.get("department"),
+                            "credit_order": None,
+                        })
+
+                    # External IDs
+                    ext_data = data.get("external_ids") or {}
+                    external_rows.append({
+                        "tmdb_id": tmdb_id,
+                        "imdb_id": ext_data.get("imdb_id") or data.get("imdb_id"),
+                        "wikidata_id": ext_data.get("wikidata_id"),
+                        "facebook_id": ext_data.get("facebook_id"),
+                        "instagram_id": ext_data.get("instagram_id"),
+                        "twitter_id": ext_data.get("twitter_id"),
+                    })
+
+                except Exception as e_movie:
+                    print(f"[WARN] Loi cao tmdb_id={tmdb_id}: {e_movie}")
+
+                if idx % self.checkpoint_interval == 0:
+                    print(f"[Goi 1 Tien do] Da xu ly {idx:,}/{total_pending:,} phim MovieLens...")
+                    _flush_checkpoint()
+
+        except KeyboardInterrupt:
+            print("\n[INTERRUPT] Nhan tin hieu dung tu ban phim (Ctrl+C)!")
+            print("[INTERRUPT] Dang luu checkpoint an toan truoc khi thoat...")
+            _flush_checkpoint()
+            print("[INTERRUPT] Da luu checkpoint thanh cong.")
+            sys.exit(0)
+
+        # Final flush
+        _flush_checkpoint()
+        print(f"[OK] Hoan tat cao Goi 1: Da lam giau them {len(detail_rows):,} phim lich su vao Bronze!")
+        return {
+            "bronze_raw_tmdb_movies": pd.DataFrame(movie_rows),
             "bronze_raw_tmdb_details": pd.DataFrame(detail_rows),
             "bronze_raw_tmdb_credits": pd.DataFrame(credit_rows),
             "bronze_raw_tmdb_external_ids": pd.DataFrame(external_rows),
@@ -1453,6 +1769,9 @@ class MovieDataIngestionPipeline:
         target_movies: Optional[int] = None,
         skip_movielens_if_exists: bool = False,
         skip_kaggle_if_exists: bool = False,
+        start_year: Optional[int] = None,
+        end_year: Optional[int] = None,
+        pages_per_year: Optional[int] = None,
     ) -> Dict[str, pd.DataFrame]:
 
         # Chay Pre-flight check
@@ -1479,6 +1798,9 @@ class MovieDataIngestionPipeline:
         movies = self.fetch_tmdb_movies(
             max_pages=max_pages,
             target_movies=target_movies or details_limit,
+            start_year=start_year,
+            end_year=end_year,
+            pages_per_year=pages_per_year,
         )
         print(f"[TMDB] Tong so phim thu thap duoc: {len(movies):,}")
 
@@ -1650,6 +1972,47 @@ def parse_args():
     )
 
     parser.add_argument(
+        "--crawl-movielens-tmdb",
+        action="store_true",
+        help="Thuc hien Goi 1: Cao metadata TMDB cho MovieLens cohort de lap khoang trong 1995-2023.",
+    )
+
+    parser.add_argument(
+        "--movielens-top-n",
+        type=int,
+        default=5000,
+        help="So luong phim MovieLens uu tien cao metadata TMDB (mac dinh: 5000).",
+    )
+
+    parser.add_argument(
+        "--movielens-min-ratings",
+        type=int,
+        default=50,
+        help="So luong ratings toi thieu de lay phim MovieLens (mac dinh: 50).",
+    )
+
+    parser.add_argument(
+        "--start-year",
+        type=int,
+        default=None,
+        help="Nam bat dau cho Discover TMDB (vi du: 2025).",
+    )
+
+    parser.add_argument(
+        "--end-year",
+        type=int,
+        default=None,
+        help="Nam ket thuc cho Discover TMDB (vi du: 1995).",
+    )
+
+    parser.add_argument(
+        "--pages-per-year",
+        type=int,
+        default=None,
+        help="So trang Discover toi da cho moi nam (phan bo deu, tranh don vao 1 nam).",
+    )
+
+    parser.add_argument(
         "--no-resume",
         action="store_true",
         help="Khong resume, cao lai toan bo tu dau.",
@@ -1698,6 +2061,16 @@ def main():
         )
         sys.exit(0 if ready else 1)
 
+    if args.crawl_movielens_tmdb:
+        print(f"[Gói 1] Chay che do cao metadata TMDB cho MovieLens cohort (top_n={args.movielens_top_n})...")
+        pipeline.crawl_tmdb_for_movielens_cohort(
+            top_n=args.movielens_top_n,
+            min_ratings=args.movielens_min_ratings,
+            start_year=args.start_year,
+            end_year=args.end_year,
+        )
+        sys.exit(0)
+
     if args.only_kaggle:
         print("[Kaggle] Chay che do chi thu thap Kaggle Movies Dataset...")
         df_kaggle = pipeline.fetch_kaggle_movies_dataset(
@@ -1733,6 +2106,9 @@ def main():
         use_kaggle=not args.no_kaggle,
         skip_movielens_if_exists=args.skip_movielens_if_exists,
         skip_kaggle_if_exists=args.skip_kaggle_if_exists,
+        start_year=args.start_year,
+        end_year=args.end_year,
+        pages_per_year=args.pages_per_year,
     )
 
 

@@ -2,7 +2,7 @@
 
 > **Học phần:** Nhập môn Khoa học Dữ liệu (IT4930) — Học kỳ 2024.1 — SOICT, Đại học Bách khoa Hà Nội  
 > **Giảng viên hướng dẫn:** TS. Nguyễn Văn Sơn  
-> **Kiến trúc dữ liệu:** DuckDB Medallion Lakehouse đa nguồn (Bronze $\to$ Silver $\to$ Gold Star Schema) với **34,357,980 bản ghi**
+> **Kiến trúc dữ liệu:** DuckDB Medallion Lakehouse đa nguồn (Bronze $\to$ Silver $\to$ Gold Star Schema) với **49,532,511 bản ghi** tầng Bronze (~702 MB)
 
 ---
 
@@ -10,9 +10,9 @@
 
 Dự án xây dựng một nền tảng trí tuệ dữ liệu điện ảnh toàn diện giải quyết 4 bài toán khoa học dữ liệu cốt lõi: **Dự báo doanh thu phòng vé & phát hiện phim bom tấn**, **Khai phá ngữ nghĩa 2M nhãn tags & sắc thái phê bình**, **Hệ thống gợi ý phim lai ghép hai tầng (Sentence-BERT + SVD)**, và **Khai phá luật kết hợp xem phim (FP-Growth) cùng động học 20 vũ trụ điện ảnh (Franchise)**.
 
-- **5 Nguồn dữ liệu thực tế:** TMDB API (8,764 phim, 239k credits), OMDb API (ratings, Metascore, giải thưởng), MovieLens 32M (32M ratings, 2M tags), 7 bảng Wikipedia Curated Benchmarks (Top doanh thu, kinh phí, AFI 100, Franchise, Oscars, Animated), và Kaggle Movies Dataset.
+- **6 Nguồn dữ liệu thực tế:** TMDB API (11,757 phim, 727k credits), OMDb API (ratings, Metascore, giải thưởng), MovieLens 32M (32M ratings, 2M tags), IMDb Non-Commercial Datasets (title.basics, title.ratings), 7 bảng Wikipedia Curated Benchmarks (Top doanh thu, kinh phí, AFI 100, Franchise, Oscars, Animated), và Kaggle Movies Dataset.
 - **Hồ dữ liệu DuckDB Lakehouse:** Lưu trữ cột Snappy Parquet 3 tầng Medallion, truy vấn phân tích OLAP dưới 25ms, tiết kiệm 95% RAM so với Pandas truyền thống.
-- **Quản trị chất lượng & Kho đặc trưng:** 18 Pandera Contracts, kiểm tra trôi dạt phân phối (Data Drift via KS-test, PSI, Wasserstein) và Feature Mart 96,187 phim với 29+ đặc trưng chuyên sâu.
+- **Quản trị chất lượng & Kho đặc trưng:** 20 Pandera Contracts (239 checks), kiểm tra trôi dạt phân phối (Data Drift via KS-test, PSI, Wasserstein) và Feature Mart 96,187 phim với 29 đặc trưng chuyên sâu.
 - **Phân tích động học lũy thừa (Power-Law):** Kiểm định chặt chẽ quy luật đuôi nặng Pareto theo chuẩn Clauset (2009) và hiệu chỉnh Benjamini-Hochberg (FDR).
 - **Hệ thống 10 chuyên đề kỹ thuật khép kín (P01 $\to$ P10):** Mỗi thành viên phụ trách độc lập một mắt xích kỹ thuật theo chuẩn Agile/Monorepo.
 
@@ -26,10 +26,10 @@ Tải toàn bộ dữ liệu đã được nhóm trích xuất và chuẩn hóa 
 Giải nén trực tiếp vào thư mục `data/` ở gốc repository:
 ```text
 data/
-├── 01_bronze/                  # Dữ liệu thô 5 nguồn (18 tệp Parquet)
-├── 02_silver/                  # Dữ liệu đã làm sạch & chuẩn hóa
-├── 03_gold/                    # Bảng Fact / Dim mô hình Star Schema
-└── movie_lakehouse.duckdb       # CSDL DuckDB chứa sẵn toàn bộ bảng Silver & Gold
+├── 01_bronze/                  # Dữ liệu thô 6 nguồn (20 tệp Parquet - 49.5M dòng)
+├── 02_silver/                  # Dữ liệu đã làm sạch & chuẩn hóa (20 tệp Parquet)
+├── 03_gold/                    # Bảng Fact / Dim mô hình Star Schema (10 tệp Parquet)
+└── movie_lakehouse.duckdb       # CSDL DuckDB chứa sẵn toàn bộ 30 views Silver & Gold
 ```
 
 ### Bước 2: Cài đặt môi trường
@@ -42,7 +42,7 @@ pip install -r requirements.txt
 ```bash
 pytest tests/test_01_pipeline
 ```
-*(Nếu báo `22 passed` là hệ thống dữ liệu DuckDB Lakehouse đã sẵn sàng 100%).*
+*(Báo `25 passed` cho tầng pipeline, hoặc chạy `pytest` toàn bộ đạt `131 passed, 2 skipped`).*
 
 ### Bước 4: Thu thập OMDb nối tiếp tự động hàng ngày (Daily Automation)
 Để bổ sung tối đa 1,000 phim OMDb mới mỗi ngày (tự động bỏ qua phim không tồn tại qua `.omdb_not_found.json`), nhấp đúp tệp launcher tại thư mục gốc:
@@ -85,12 +85,12 @@ import pandas as pd
 
 # P03 (EDA) / P10 (Web): Đọc 29 đặc trưng của 96,187 phim
 df_features = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/movie_features_snapshot.parquet"
+    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/movie_features_snapshot.parquet"
 )
 
 # P04 (Dự báo phòng vé): Đọc 11 đặc trưng an toàn tiền phát hành
 df_candidates = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-74fb086ac1ec4ce2ab47/features/p04_candidate_features.parquet"
+    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/p04_candidate_features.parquet"
 )
 ```
 
@@ -101,8 +101,8 @@ Mỗi mảng chuyên môn được chuẩn hóa với **01 tệp `README.md`** t
 
 | Mảng | Tên Chuyên Đề & Sinh Viên Phụ Trách | Mã Nguồn (`src/`) | Hướng Dẫn Bàn Giao & Tiêu Thụ (`docs/`) | Sản Phẩm Bàn Giao (`deliveries/` hoặc `outputs/`) |
 | :---: | :--- | :--- | :--- | :--- |
-| **P01** | **Multi-Source Ingestion & Medallion Lakehouse Engine**<br>👤 *Lưu Phúc Bảo (MSSV: 202416131) — Leader* | [`src/01_data_pipeline/`](src/01_data_pipeline/) | 📖 **[`docs/01_p01/README.md`](docs/01_p01/README.md)**<br>*(Kèm [Phát biểu bài toán](docs/01_p01/01_business_formulation.md), [Star Schema](docs/01_p01/01_star_schema_spec.md))* | Lakehouse 18 Parquet & `movie_lakehouse.duckdb` |
-| **P02** | **Data Quality Governance, Pandera & Feature Store**<br>👤 *Nguyễn Tất Lê Huy (MSSV: 20235109)* | [`src/02_data_quality/`](src/02_data_quality/) | 📖 **[`docs/02_p02/README.md`](docs/02_p02/README.md)**<br>*(Kèm [Hợp đồng Handoff](docs/02_p02/03_handoff_contract.md), [Setup env](docs/02_p02/00_setup.md))* | 📦 [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/) (Zip ~8MB) |
+| **P01** | **Multi-Source Ingestion & Medallion Lakehouse Engine**<br>👤 *Lưu Phúc Bảo (MSSV: 202416131) — Leader* | [`src/01_data_pipeline/`](src/01_data_pipeline/) | 📖 **[`docs/01_p01/README.md`](docs/01_p01/README.md)**<br>*(Kèm [Phát biểu bài toán](docs/01_p01/01_business_formulation.md), [Star Schema](docs/01_p01/01_star_schema_spec.md))* | Lakehouse 50 Parquet & `movie_lakehouse.duckdb` |
+| **P02** | **Data Quality Governance, Pandera & Feature Store**<br>👤 *Nguyễn Tất Lê Huy (MSSV: 20235109)* | [`src/02_data_quality/`](src/02_data_quality/) | 📖 **[`docs/02_p02/README.md`](docs/02_p02/README.md)**<br>*(Kèm [Hợp đồng Handoff](docs/02_p02/03_handoff_contract.md), [Setup env](docs/02_p02/00_setup.md))* | 📦 [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/) (Zip ~6.3MB) |
 | **P03** | **Movie EDA & Box Office Power-Law Dynamics**<br>👤 *Thái Phú* | [`src/03_eda_analytics/`](src/03_eda_analytics/) | 📖 **[`docs/03_p03/README.md`](docs/03_p03/README.md)**<br>*(Kèm [14 Insights](docs/03_p03/P03_insights.md), [Audit](docs/03_p03/P03_AUDIT_REPORT.md), [Data Issues](docs/03_p03/P03_DATA_ISSUES.md))* | `p03_analysis_table.parquet`, `key_findings.json` |
 | **P04** | **Box Office Prediction & Blockbuster Modeling**<br>👤 *[Thành viên 4]* | `src/04_box_office_prediction/` | 📖 *[`docs/04_p04/README.md`](docs/)* *(Đang cập nhật)* | Model GBDT, Baseline OLS, Evaluation Metrics |
 | **P05** | **Movie Tag Semantics, User Sentiment & Awards**<br>👤 *[Thành viên 5]* | `src/05_nlp_movie_tags/` | 📖 *[`docs/05_p05/README.md`](docs/)* *(Đang cập nhật)* | Topic Embeddings, Sentiment Scores, Oscar Prestige |
@@ -119,17 +119,17 @@ Mỗi mảng chuyên môn được chuẩn hóa với **01 tệp `README.md`** t
 ```text
 IT4930-Project-Film/
 ├── data/                               # Dữ liệu phân tầng Lakehouse (git ignored)
-│   ├── 01_bronze/                      # 18 tệp Parquet thô (34.3M bản ghi)
-│   ├── 02_silver/                      # Bảng quan hệ đã làm sạch & Entity Resolution
-│   ├── 03_gold/                        # Fact / Dimension chuẩn Star Schema
-│   └── movie_lakehouse.duckdb          # File CSDL DuckDB
+│   ├── 01_bronze/                      # 20 tệp Parquet thô (49.5M bản ghi)
+│   ├── 02_silver/                      # Bảng quan hệ đã làm sạch & Entity Resolution (20 tệp)
+│   ├── 03_gold/                        # Fact / Dimension chuẩn Star Schema (10 tệp)
+│   └── movie_lakehouse.duckdb          # File CSDL DuckDB (30 views)
 ├── docs/                               # CẨM NANG TÀI LIỆU CHI TIẾT TỪNG MẢNG
 │   ├── 01_p01/                         # README.md (bàn giao Lakehouse), Star Schema, Bài toán DS
 │   ├── 02_p02/                         # README.md (bàn giao Feature Store), Pandera, Drift, Setup
 │   ├── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
 │   └── 07_p07/                         # README.md hướng dẫn dùng pipeline, model API và bàn giao P09
 ├── deliveries/                         # CÁC GÓI BÀN GIAO ARTIFACTS ĐÓNG GÓI
-│   └── p02/p02-release-02/             # Bundle zip Feature Store ~8MB + checksums
+│   └── p02/p02-release-02/             # Bundle zip Feature Store ~6.3MB + checksums
 ├── src/                                # MÃ NGUỒN CÁC PHÂN HỆ CHUYÊN MÔN
 │   ├── 01_data_pipeline/               # Ingestion, Cleaning, Entity Resolution, Lakehouse
 │   ├── 02_data_quality/                # Pandera Contracts, Drift Monitoring, Feature Store

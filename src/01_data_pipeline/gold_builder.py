@@ -109,29 +109,31 @@ class GoldLayerBuilder:
                         'tt' || lpad(CAST(l.imdb_id AS VARCHAR), 7, '0') AS imdb_id,
                         NULL::VARCHAR AS wikidata_id,
                         l.movielens_movie_id,
-                        trim(regexp_replace(
+                        COALESCE(ib.primary_title, trim(regexp_replace(
                             regexp_replace(trim(m.movielens_title), '\\s*\\(\\d{{4}}\\).*$', ''),
                             '^(.*?),\\s*(The|A|An)$',
                             '\\2 \\1',
                             'i'
-                        )) AS title,
-                        m.movielens_title AS original_title,
+                        ))) AS title,
+                        COALESCE(ib.original_title, m.movielens_title) AS original_title,
                         NULL::VARCHAR AS overview,
-                        TRY_CAST(regexp_extract(trim(m.movielens_title), '\\((\\d{{4}})\\)', 1) || '-01-01' AS DATE) AS release_date,
-                        TRY_CAST(regexp_extract(trim(m.movielens_title), '\\((\\d{{4}})\\)', 1) AS INT) AS release_year,
+                        TRY_CAST(COALESCE(ib.start_year, TRY_CAST(regexp_extract(trim(m.movielens_title), '\\((\\d{{4}})\\)', 1) AS INT)) || '-01-01' AS DATE) AS release_date,
+                        COALESCE(ib.start_year, TRY_CAST(regexp_extract(trim(m.movielens_title), '\\((\\d{{4}})\\)', 1) AS INT)) AS release_year,
                         'en' AS original_language,
-                        NULL::INT AS runtime,
+                        ib.runtime_minutes AS runtime,
                         'Released' AS status,
                         NULL::VARCHAR AS tagline,
                         NULL::BIGINT AS collection_id,
                         NULL::VARCHAR AS collection_name,
                         NULL::VARCHAR AS poster_path,
                         NULL::VARCHAR AS backdrop_path,
-                        FALSE AS is_adult,
+                        COALESCE(ib.is_adult = 1, FALSE) AS is_adult,
                         'movielens_archive' AS catalog_source
                     FROM '{self.bronze_dir.as_posix()}/bronze_raw_movielens_movies.parquet' m
                     JOIN '{self.bronze_dir.as_posix()}/bronze_raw_movielens_links.parquet' l 
                       ON m.movielens_movie_id = l.movielens_movie_id
+                    LEFT JOIN '{self.silver_dir.as_posix()}/silver_imdb_title_basics.parquet' ib
+                      ON ('tt' || lpad(CAST(l.imdb_id AS VARCHAR), 7, '0')) = ib.imdb_id
                     WHERE l.tmdb_id IS NOT NULL 
                       AND CAST(l.tmdb_id AS BIGINT) NOT IN (SELECT movie_key FROM tmdb_movies WHERE movie_key IS NOT NULL)
                     QUALIFY row_number() OVER (PARTITION BY CAST(l.tmdb_id AS BIGINT) ORDER BY l.movielens_movie_id ASC) = 1
@@ -304,8 +306,8 @@ class GoldLayerBuilder:
                         COALESCE(m.vote_average, k.score) AS vote_average,
                         COALESCE(m.vote_count, k.votes) AS vote_count,
                         e.metascore,
-                        e.imdb_rating,
-                        e.imdb_votes,
+                        COALESCE(ir.average_rating, e.imdb_rating) AS imdb_rating,
+                        COALESCE(ir.num_votes, e.imdb_votes) AS imdb_votes,
                         COALESCE(e.awards_count, bf.oscar_awards, 0) AS awards_count,
                         COALESCE(e.nominations_count, bf.oscar_nominations, 0) AS nominations_count,
                         COALESCE(bf.is_top_grossing, FALSE) AS is_top_grossing,
@@ -314,6 +316,10 @@ class GoldLayerBuilder:
                         COALESCE(bf.is_oscar_winner, FALSE) AS is_oscar_winner,
                         COALESCE(bf.is_animated, FALSE) AS is_animated
                     FROM '{self.silver_dir.as_posix()}/silver_movie.parquet' m
+                    LEFT JOIN '{self.silver_dir.as_posix()}/silver_movie_ids.parquet' ids 
+                      ON m.tmdb_id = ids.tmdb_id
+                    LEFT JOIN '{self.silver_dir.as_posix()}/silver_imdb_title_ratings.parquet' ir 
+                      ON COALESCE(m.imdb_id, ids.imdb_id) = ir.imdb_id
                     LEFT JOIN kaggle_unique k ON m.tmdb_id = k.tmdb_id
                     LEFT JOIN '{self.silver_dir.as_posix()}/silver_movie_enrichment.parquet' e 
                       ON m.tmdb_id = e.tmdb_id
@@ -336,8 +342,8 @@ class GoldLayerBuilder:
                         k.score AS vote_average,
                         k.votes AS vote_count,
                         NULL::DOUBLE AS metascore,
-                        NULL::DOUBLE AS imdb_rating,
-                        NULL::BIGINT AS imdb_votes,
+                        ir.average_rating AS imdb_rating,
+                        ir.num_votes AS imdb_votes,
                         COALESCE(bf.oscar_awards, 0) AS awards_count,
                         COALESCE(bf.oscar_nominations, 0) AS nominations_count,
                         COALESCE(bf.is_top_grossing, FALSE) AS is_top_grossing,
@@ -346,6 +352,10 @@ class GoldLayerBuilder:
                         COALESCE(bf.is_oscar_winner, FALSE) AS is_oscar_winner,
                         COALESCE(bf.is_animated, FALSE) AS is_animated
                     FROM kaggle_unique k
+                    LEFT JOIN '{self.silver_dir.as_posix()}/silver_movie_ids.parquet' ids 
+                      ON k.tmdb_id = ids.tmdb_id
+                    LEFT JOIN '{self.silver_dir.as_posix()}/silver_imdb_title_ratings.parquet' ir 
+                      ON ids.imdb_id = ir.imdb_id
                     LEFT JOIN franchise_map fr ON k.tmdb_id = fr.tmdb_id
                     LEFT JOIN bench_flags bf ON k.tmdb_id = bf.tmdb_id
                     WHERE k.tmdb_id NOT IN (
