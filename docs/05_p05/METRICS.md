@@ -55,11 +55,11 @@ Spearman gần 1 và overlap cao mô tả ít thay đổi dưới biến thể �
 
 ## Tìm số liệu
 
-| Study | Artifact chính |
+| Study | Đầu ra chính |
 | --- | --- |
 | Semantic | `topic_metrics.json`, `comparison.csv`, `seed_summary.csv`, `seed_stability.csv` khi chạy nhiều seed |
 | Ablation | `results.csv`, `summary.csv`, `stability.csv` |
 | Sentiment | `metrics.csv`, `summary.csv`, `classification_reports.json` |
 | Prestige | `prestige_metrics.json`, `rating_correlations.csv`, `weight_sensitivity.csv` |
 
-Đường dẫn tính từ thư mục run tương ứng. Số dòng/topic/độ phủ và điểm số luôn lấy từ artifacts của run cần báo cáo.
+Đường dẫn tính từ thư mục run tương ứng. Số dòng/topic/độ phủ và điểm số luôn lấy từ đầu ra của run cần báo cáo.

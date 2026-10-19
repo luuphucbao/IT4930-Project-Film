@@ -2,7 +2,7 @@
 
 Các study chạy độc lập. Chỉ cần chuyển hệ ID khi bên nhận nối dữ liệu cấp phim bằng hệ khóa khác; không cần tạo mapping mới để hoàn thành từng study.
 
-| Artifact | Grain / khóa |
+| Đầu ra | Grain / khóa |
 | --- | --- |
 | Canonical tags / sentiment tag labels | `tag_key` |
 | Movie-tag counts | MovieLens movie ID và `tag_key` |
@@ -32,4 +32,4 @@ Script đọc các file local Gold/Silver/Bronze và corpus/prestige ở output 
 
 ## Bàn giao
 
-Chốt trước grain/khóa, schema và ý nghĩa null/status với bên nhận. Kèm manifest, phiên bản policy/encoder, thứ tự corpus/embeddings và ví dụ join có kiểm tra cardinality. Chỉ copy đường dẫn máy cục bộ không tạo thành gói bàn giao; chọn artifacts cần thiết và dùng đường dẫn tương đối trong gói.
+Chốt trước grain/khóa, schema và ý nghĩa null/status với bên nhận. Kèm manifest, phiên bản policy/encoder, thứ tự corpus/embeddings và ví dụ join có kiểm tra cardinality. Chỉ copy đường dẫn máy cục bộ không tạo thành gói bàn giao; chọn đầu ra cần thiết và dùng đường dẫn tương đối trong gói.

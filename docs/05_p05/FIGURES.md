@@ -1,6 +1,6 @@
 # Tạo hình từ kết quả đã lưu
 
-`build_figures.py` chỉ đọc artifacts để vẽ lại; không train model, không đọc lại Bronze hoặc tính lại metrics. Mỗi study có module `figures.py` với `build_from_saved(input_dir, output_dir)`; pipelines cũng dùng các hàm vẽ trong module đó khi tạo run.
+`build_figures.py` chỉ đọc đầu ra để vẽ lại; không train model, không đọc lại Bronze hoặc tính lại metrics. Mỗi study có module `figures.py` với `build_from_saved(input_dir, output_dir)`; pipelines cũng dùng các hàm vẽ trong module đó khi tạo run.
 
 ## Chọn run
 
@@ -30,7 +30,7 @@ Nếu root có ablation tương ứng, thêm `ablations_pilot`. Không truyền 
 
 Với sentiment, giữ seed 42 trong cấu hình chạy vì renderer confusion hiện chọn seed này.
 
-Không giả định số hình luôn cố định: tùy mô hình/seed và artifacts có sẵn. Projection 2D là minh họa, không thay metric trong không gian gốc. Error bars theo seed là sample SD, không phải confidence interval.
+Không giả định số hình luôn cố định: tùy mô hình/seed và đầu ra có sẵn. Projection 2D là minh họa, không thay metric trong không gian gốc. Error bars theo seed là sample SD, không phải confidence interval.
 
 ## Trạng thái và publish
 

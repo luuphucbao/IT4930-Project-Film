@@ -1,6 +1,6 @@
 # Outputs, manifest và vòng đời thí nghiệm
 
-Output là artifacts sinh bởi một lần chạy: corpus, topics, predictions, checkpoints, metrics, figures và báo cáo. Tài liệu này mô tả contract; số file/kích thước/điểm đo phải đọc từ run thực tế.
+Đầu ra của một lần chạy gồm: corpus, topics, predictions, checkpoints, metrics, figures và báo cáo. Tài liệu này mô tả contract; số file/kích thước/điểm đo phải đọc từ run thực tế.
 
 ## Bố cục
 
@@ -34,7 +34,7 @@ Output là artifacts sinh bởi một lần chạy: corpus, topics, predictions,
 
 Các directory audit/filter độc lập không nhất thiết có study manifest. Đọc contract riêng của công cụ tạo chúng. Không suy ra đây là run topic hoàn chỉnh chỉ vì có canonical tags hoặc một file validation PASS.
 
-`audits/`, `reviews/` và `environment/` là các mục bổ trợ; runner không mặc định tạo đủ cả ba. Bộ kết quả hiện hành được đặt trực tiếp tại `src/05_nlp_movie_absa/outputs/`; xem `README.md` bên trong để tìm artifacts. Toàn bộ thư mục này bị Git bỏ qua. Không đặt annotation nguồn hoặc policy chỉ trong outputs, vì chúng cần được giữ riêng để tái lập.
+`audits/`, `reviews/` và `environment/` là các mục bổ trợ; runner không mặc định tạo đủ cả ba. Bộ kết quả hiện hành được đặt trực tiếp tại `src/05_nlp_movie_absa/outputs/`; xem `README.md` bên trong để tìm đầu ra. Toàn bộ thư mục này bị Git bỏ qua. Không đặt annotation nguồn hoặc policy chỉ trong outputs, vì chúng cần được giữ riêng để tái lập.
 
 ## Manifest và SHA-256
 
@@ -71,13 +71,13 @@ Công cụ kiểm tra inventories, hash child manifests, tính lại sentiment m
 
 ## Chạy lại khi dữ liệu hoặc policy đổi
 
-1. Chọn output root mới, không trộn artifacts giữa các cấu hình.
+1. Chọn output root mới, không trộn đầu ra giữa các cấu hình.
 2. Ghi rõ phiên bản input/policy/model; chạy study và audit cần thiết.
 3. Kiểm tra trạng thái, hash, counts, support và hành vi dự đoán khi lưu/tải.
 4. Cập nhật bảng/hình trong báo cáo từ run được chọn.
 5. Khi run mới được chấp nhận, archive hoặc dọn run không còn sử dụng theo nhu cầu tái lập.
 
-Đừng sửa manifest COMPLETE để làm một run trông như vừa train với policy mới. Figure builder chỉ vẽ lại từ artifacts; không cập nhật kết quả nghiên cứu khi code/nguồn đổi.
+Đừng sửa manifest COMPLETE để làm một run trông như vừa train với policy mới. Figure builder chỉ vẽ lại từ đầu ra; không cập nhật kết quả nghiên cứu khi code/nguồn đổi.
 
 ## Giữ gì trước khi dọn outputs?
 

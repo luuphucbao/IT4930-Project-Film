@@ -5,7 +5,7 @@
 ```text
 run_baseline.py                   Điều phối ba study độc lập
 run_ablation.py                   Điều phối ablation semantic
-build_figures.py                  Vẽ lại từ artifacts
+build_figures.py                  Vẽ lại từ đầu ra
 review_run.py                     Nghiệm thu inventory/metrics/checkpoints đã lưu
 audit_movie_mapping.py           Audit mapping local theo nhu cầu tích hợp
 shared/
@@ -23,7 +23,7 @@ studies/
     topic_models.py               Vectorizer, LDA/NMF, BERTopic
     evaluation.py                 Metrics topic trên reference test
     seed_study.py                 Tổng hợp model seeds trên dữ liệu cố định
-    reporting.py                  Xuất artifacts và manifest
+    reporting.py                  Xuất đầu ra và manifest
     figures.py                    Hình semantic
     ablations/
       config.py                   Tham số và validation
@@ -33,7 +33,7 @@ studies/
       metrics.py                  Coherence/geometry/stability
       reporting.py, figures.py    Báo cáo và hình ablation
   sentiment/
-    pipeline.py                   Annotation → split → model → metrics/artifacts
+    pipeline.py                   Annotation → split → model → metrics và đầu ra
     models.py                     Validation, baselines, fitted heads
     figures.py                    Hình sentiment
   prestige/
@@ -52,7 +52,7 @@ studies/
 - Runner xử lý CLI, chọn study, output root và trạng thái tổng hợp; không chứa thuật toán mô hình.
 - Pipeline điều phối quy trình và lifecycle của một study. Thuật toán/metrics ở module chuyên trách.
 - Shared modules chứa quy tắc/hàm dùng chung; tag policy ngoại lệ nằm riêng trong semantic filter.
-- Reporting lưu artifacts; figures chỉ vẽ từ dữ liệu được truyền vào hoặc đọc từ run đã lưu.
+- Reporting lưu đầu ra; figures chỉ vẽ từ dữ liệu được truyền vào hoặc đọc từ run đã lưu.
 
 `build_figures.py` gọi `build_from_saved(input_dir, output_dir)` của module figures tương ứng, kiểm tra COMPLETE và cập nhật manifests sau publish. Nó không gọi lại pipelines hoặc fit models.
 

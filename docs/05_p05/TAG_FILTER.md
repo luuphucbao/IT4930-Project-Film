@@ -28,7 +28,7 @@ FilmAffinity được chuẩn hóa theo thang 1–10: nhận dấu phẩy/chấm
 
 Ngoại lệ sửa display không sửa `tag_soft`, nên vẫn đếm support từ variants nguồn. `tag_selected_by_support` và `representative_policy` giúp phân biệt lựa chọn theo support với display ghi đè. Nếu display không tồn tại nguyên dạng trong nguồn thì các dòng `is_representative` của nhóm có thể đều false.
 
-## Chạy và artifacts
+## Chạy và đầu ra
 
 ```bash
 python src/05_nlp_movie_absa/studies/semantic/tag_filter.py \
@@ -36,7 +36,7 @@ python src/05_nlp_movie_absa/studies/semantic/tag_filter.py \
   --output-dir src/05_nlp_movie_absa/outputs/runs/filter_example
 ```
 
-| Artifact | Nội dung |
+| Đầu ra | Nội dung |
 | --- | --- |
 | `canonical_tags.parquet` | Một dòng/key, tag đại diện và support |
 | `tag_variants.parquet` | Các soft variants, support, key trước policy và đại diện |

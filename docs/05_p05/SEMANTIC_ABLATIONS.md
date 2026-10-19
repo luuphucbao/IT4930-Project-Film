@@ -61,7 +61,7 @@ python src/05_nlp_movie_absa/run_ablation.py \
 
 Các giá trị trên là ví dụ tường minh, không phải toàn bộ mặc định CLI. Dùng `--help` để đọc mặc định hiện hành. `--max-movies 0` hoặc `--max-tags 0` bỏ giới hạn tương ứng. Cần ít nhất hai seed khác nhau; output đích phải rỗng. Tên `ablations_pilot` trong ví dụ tương thích với lựa chọn run của figure builder.
 
-## Đánh giá và artifacts
+## Đánh giá và đầu ra
 
 Báo coherence c_v/c_npmi trên reference tag và phim, support, diversity, assigned coverage, silhouette gốc, trustworthiness, ARI và thời gian. Đọc [METRICS.md](METRICS.md). Không so trực tiếp điểm intrinsic này với held-out semantic.
 
