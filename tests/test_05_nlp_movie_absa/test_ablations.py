@@ -131,7 +131,7 @@ def test_multiseed_orchestration_match_k_and_fixed_labels(tmp_path, fixture_data
     reporting.save_report(tmp_path)
     assert (tmp_path / "figures/model.png").stat().st_size > 0
     assert (tmp_path / "figures/model.pdf").read_bytes().startswith(b"%PDF")
-    assert "A3 — giới hạn đánh giá" in (tmp_path / "REPORT.md").read_text()
+    assert "A3 — giới hạn đánh giá" in (tmp_path / "REPORT.md").read_text(encoding="utf-8")
 
 
 def test_sampling_reproducible_and_movie_reference_uses_selected_tags():
