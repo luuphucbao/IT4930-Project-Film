@@ -24,6 +24,7 @@ data/*
 *.parquet
 *.duckdb
 *.duckdb.wal
+data/**/.omdb_not_found.json
 
 # OS
 .DS_Store
@@ -51,5 +52,20 @@ src/06_semantic_search/artifacts/
 # Personal learning notes and local recovery backups (never publish)
 /private_notes/
 
+# P05 generated data, trained models and figures
+src/05_nlp_movie_absa/outputs/
+
 # Reviewed P02 team delivery only (raw runs remain ignored)
 !/deliveries/p02/p02-release-02/p02-release-02-team.zip
+
+src/07_collaborative_svd/artifacts/svd_model.npz
+
+# P05 consumption bundle for P09/P10; generated outputs remain ignored
+!/deliveries/p05/p05-release-01-team.zip
+
+# P05 reviewed sentiment annotations and review provenance
+!data/p05_sentiment_annotation/
+data/p05_sentiment_annotation/*
+!data/p05_sentiment_annotation/.gitkeep
+!data/p05_sentiment_annotation/*.csv
+!data/p05_sentiment_annotation/annotation_review.json

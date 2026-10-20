@@ -74,6 +74,8 @@ class BronzeToSilverPipeline:
         "bronze_raw_wikipedia_oscars.parquet",
         "bronze_raw_wikipedia_animated.parquet",
         "bronze_raw_kaggle_movies_dataset.parquet",
+        "bronze_raw_imdb_title_basics.parquet",
+        "bronze_raw_imdb_title_ratings.parquet",
     ]
 
     SILVER_TABLES = [
@@ -95,6 +97,8 @@ class BronzeToSilverPipeline:
         "silver_kaggle_movie",
         "silver_entity_match",
         "silver_entity_unresolved",
+        "silver_imdb_title_basics",
+        "silver_imdb_title_ratings",
     ]
 
     def __init__(self, skip_large_ratings: bool = False):
@@ -106,9 +110,9 @@ class BronzeToSilverPipeline:
         self.stats: Dict[str, Any] = {}
 
     def pre_flight_checks(self) -> bool:
-        """Kiem tra truoc khi chay: 18 tep Bronze da ton tai va san sang."""
+        """Kiem tra truoc khi chay: 20 tep Bronze da ton tai va san sang."""
         print("=" * 70)
-        print(" [1/5] PRE-FLIGHT CHECKS: KIEM TRA NGUON DU LIEU BRONZE (18 TEP)")
+        print(" [1/5] PRE-FLIGHT CHECKS: KIEM TRA NGUON DU LIEU BRONZE (20 TEP)")
         print("=" * 70)
         missing_files = []
         for fname in self.EXPECTED_BRONZE_FILES:
@@ -126,7 +130,7 @@ class BronzeToSilverPipeline:
             print("Vui long chay 'python src/01_data_pipeline/ingestion.py' truoc de thu thap day du.")
             return False
 
-        print(f"\n[OK] Tat ca 18/18 tep Bronze deu san sang trong '{self.bronze_dir}'.")
+        print(f"\n[OK] Tat ca 20/20 tep Bronze deu san sang trong '{self.bronze_dir}'.")
         return True
 
     def run_entity_resolution(self):

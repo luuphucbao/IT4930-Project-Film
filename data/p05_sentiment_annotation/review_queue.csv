@@ -1,0 +1,79 @@
+tag,label,label_raw,annotation_source,review_status,label_rationale,tag_key,review_reason
+stylish cinematography,neutral, neutral,user_existing,user_reviewed,Preserved user label,stylishcinematography,Existing user label may differ from film-appraisal guideline
+face turns red,negative, negative,user_existing,user_reviewed,Preserved user label,faceturnsred,Existing user label may differ from film-appraisal guideline
+compromising picture,positive, positive,user_existing,user_reviewed,Preserved user label,compromisingpicture,Existing user label may differ from film-appraisal guideline
+feel good romance,neutral, neutral,user_existing,user_reviewed,Preserved user label,feelgoodromance,Existing user label may differ from film-appraisal guideline
+great director,neutral, neutral,user_existing,user_reviewed,Preserved user label,greatdirector,Existing user label may differ from film-appraisal guideline
+hurried ending,neutral, neutral,user_existing,user_reviewed,Preserved user label,hurriedending,Existing user label may differ from film-appraisal guideline
+tragic end,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,tragicend,assistant-filled label
+queen victoria,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,queenvictoria,assistant-filled label
+bomb planting,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,bombplanting,assistant-filled label
+blink the marvel comics character,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,blinkthemarvelcomicscharacter,assistant-filled label
+reference to luther vandross,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,referencetoluthervandross,assistant-filled label
+retirement party,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,retirementparty,assistant-filled label
+bitten in the arm,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,bitteninthearm,assistant-filled label
+back door,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,backdoor,assistant-filled label
+gender,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,gender,assistant-filled label
+eating bacon,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,eatingbacon,assistant-filled label
+tough guy,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,toughguy,assistant-filled label
+stepping in dog feces,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,steppingindogfeces,assistant-filled label
+chinese chef,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,chinesechef,assistant-filled label
+youtube video,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,youtubevideo,assistant-filled label
+reference to tony stark,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,referencetotonystark,assistant-filled label
+pizza slice,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,pizzaslice,assistant-filled label
+notebook,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,notebook,assistant-filled label
+lizard in bathtub,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,lizardinbathtub,assistant-filled label
+breaking off engagement,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,breakingoffengagement,assistant-filled label
+propeller planes,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,propellerplanes,assistant-filled label
+steven wright,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,stevenwright,assistant-filled label
+captain beefheart album,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,captainbeefheartalbum,assistant-filled label
+drive in theatre fodder,negative,,assistant_manual_provisional,user_reviewed,Explicit criticism,driveintheatrefodder,assistant-filled label
+gilbert and sullivan,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,gilbertandsullivan,assistant-filled label
+blood spray,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,bloodspray,assistant-filled label
+flavio briatore,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,flaviobriatore,assistant-filled label
+you know it,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,youknowit,assistant-filled label
+remake of russian film,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,remakeofrussianfilm,assistant-filled label
+fetus,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,fetus,assistant-filled label
+writing on a fogged mirror,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,writingonafoggedmirror,assistant-filled label
+land dispute,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,landdispute,assistant-filled label
+raped by neighbor,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,rapedbyneighbor,assistant-filled label
+prosthesis,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,prosthesis,assistant-filled label
+cameo painting,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,cameopainting,assistant-filled label
+tenement,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,tenement,assistant-filled label
+gitanes france,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,gitanesfrance,assistant-filled label
+nwave 3-d,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,nwave3d,assistant-filled label
+dictature,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,dictature,assistant-filled label
+brittany murphy,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,brittanymurphy,assistant-filled label
+storm,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,storm,assistant-filled label
+reference to miles davis,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,referencetomilesdavis,assistant-filled label
+head torn off,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,headtornoff,assistant-filled label
+homosexual kiss,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,homosexualkiss,assistant-filled label
+test,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,test,assistant-filled label
+orange hair dye,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,orangehairdye,assistant-filled label
+dog urinating on floor,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,dogurinatingonfloor,assistant-filled label
+post-apocalytic setting,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,postapocalyticsetting,assistant-filled label
+silly voiceovers,negative,,assistant_manual_provisional,user_reviewed,Explicit criticism,sillyvoiceovers,assistant-filled label
+maturity,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,maturity,assistant-filled label
+underground cavern,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,undergroundcavern,assistant-filled label
+cillian murphy,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,cillianmurphy,assistant-filled label
+mortal,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,mortal,assistant-filled label
+woman washes a man's back,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,womanwashesamansback,assistant-filled label
+shopkeeper,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,shopkeeper,assistant-filled label
+george armstrong custer character,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,georgearmstrongcustercharacter,assistant-filled label
+sweet talking,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,sweettalking,assistant-filled label
+hand cut,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,handcut,assistant-filled label
+mudhole,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,mudhole,assistant-filled label
+twink,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,twink,assistant-filled label
+awful sex scene,negative,,assistant_manual_provisional,user_reviewed,Explicit criticism,awfulsexscene,assistant-filled label
+aching,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,aching,assistant-filled label
+killed by a monkey,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,killedbyamonkey,assistant-filled label
+texting wrong person,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,textingwrongperson,assistant-filled label
+yugo,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,yugo,assistant-filled label
+conduit,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,conduit,assistant-filled label
+vaginal exam,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,vaginalexam,assistant-filled label
+rough landing,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,roughlanding,assistant-filled label
+adolf hitler impersonation,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,adolfhitlerimpersonation,assistant-filled label
+innocent victim,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,innocentvictim,assistant-filled label
+remote control,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,remotecontrol,assistant-filled label
+bag of golf clubs,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,bagofgolfclubs,assistant-filled label
+deceased,neutral,,assistant_manual_provisional,user_reviewed,Descriptive event/entity/mood without explicit praise or criticism,deceased,assistant-filled label

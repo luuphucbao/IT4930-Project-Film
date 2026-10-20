@@ -88,7 +88,73 @@ class TestBronzeLakehouseIngestion(unittest.TestCase):
         self.assertEqual(pipeline.KAGGLE_BRONZE_TABLE, "bronze_raw_kaggle_movies_dataset")
         self.assertTrue(hasattr(pipeline, "WIKI_OSCARS_URL"))
         self.assertTrue(hasattr(pipeline, "WIKI_ANIMATED_URL"))
+        self.assertTrue(hasattr(pipeline, "crawl_tmdb_for_movielens_cohort"))
+
+    def test_fetch_tmdb_movies_params(self):
+        """Kiem tra fetch_tmdb_movies nhan cac tham so start_year, end_year, pages_per_year (Goi 1)."""
+        import inspect
+        pipeline = MovieDataIngestionPipeline(bronze_dir=BRONZE_DIR)
+        sig = inspect.signature(pipeline.fetch_tmdb_movies)
+        self.assertIn("start_year", sig.parameters)
+        self.assertIn("end_year", sig.parameters)
+        self.assertIn("pages_per_year", sig.parameters)
+
+    def test_crawl_movielens_cohort_mock(self):
+        """Kiem tra phuong thuc crawl_tmdb_for_movielens_cohort xu ly hop le voi mocked API (Goi 1)."""
+        from unittest.mock import MagicMock
+        pipeline = MovieDataIngestionPipeline(bronze_dir=BRONZE_DIR, resume=False)
+        pipeline._tmdb_get = MagicMock(return_value={
+            "id": 278,
+            "title": "The Shawshank Redemption",
+            "original_title": "The Shawshank Redemption",
+            "overview": "Imprisoned in the 1940s...",
+            "release_date": "1994-09-23",
+            "popularity": 140.5,
+            "vote_average": 8.7,
+            "vote_count": 26000,
+            "adult": False,
+            "video": False,
+            "original_language": "en",
+            "genres": [{"id": 18, "name": "Drama"}, {"id": 80, "name": "Crime"}],
+            "status": "Released",
+            "runtime": 142,
+            "budget": 25000000,
+            "revenue": 28341469,
+            "imdb_id": "tt0111161",
+            "credits": {
+                "cast": [{"id": 504, "name": "Tim Robbins", "character": "Andy Dufresne", "order": 0}],
+                "crew": [{"id": 4027, "name": "Frank Darabont", "job": "Director", "department": "Directing"}]
+            },
+            "external_ids": {"imdb_id": "tt0111161", "wikidata_id": "Q172241"}
+        })
+
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            # Tao gia lap links
+            links_df = pd.DataFrame([
+                {"movielens_movie_id": 318, "imdb_id": 111161, "tmdb_id": 278.0, "_ingested_at": "2026-01-01", "_source_file": "links.parquet"}
+            ])
+            links_df.to_parquet(tmp_path / "bronze_raw_movielens_links.parquet", index=False)
+
+            test_pipe = MovieDataIngestionPipeline(bronze_dir=tmp_path, resume=False)
+            test_pipe._tmdb_get = pipeline._tmdb_get
+
+            res = test_pipe.crawl_tmdb_for_movielens_cohort(top_n=1)
+            self.assertIn("bronze_raw_tmdb_movies", res)
+            self.assertIn("bronze_raw_tmdb_details", res)
+            self.assertIn("bronze_raw_tmdb_credits", res)
+            self.assertIn("bronze_raw_tmdb_external_ids", res)
+
+            # Kiem tra file Parquet sinh ra trong Bronze
+            self.assertTrue((tmp_path / "bronze_raw_tmdb_movies.parquet").exists())
+            self.assertTrue((tmp_path / "bronze_raw_tmdb_details.parquet").exists())
+            df_m = pd.read_parquet(tmp_path / "bronze_raw_tmdb_movies.parquet")
+            self.assertEqual(len(df_m), 1)
+            self.assertEqual(df_m.iloc[0]["tmdb_id"], 278)
+            self.assertEqual(df_m.iloc[0]["_source_file"], "bronze_raw_tmdb_movies.parquet")
 
 
 if __name__ == "__main__":
     unittest.main()
+

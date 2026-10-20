@@ -99,3 +99,9 @@ def test_exists_detects_a_missing_index(tmp_path):
     assert not index_module.SemanticIndex.exists(tmp_path)
     index_module.SemanticIndex(corpus=make_corpus(["A"]), embeddings=np.zeros((1, DIM))).save(tmp_path)
     assert index_module.SemanticIndex.exists(tmp_path)
+
+
+def test_load_without_artifacts_says_how_to_build(tmp_path):
+    # A fresh clone has no artifacts/ because the directory is gitignored.
+    with pytest.raises(FileNotFoundError, match="run --rebuild"):
+        index_module.SemanticIndex.load(tmp_path)

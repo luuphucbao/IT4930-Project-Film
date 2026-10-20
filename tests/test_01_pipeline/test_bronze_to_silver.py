@@ -93,9 +93,11 @@ class TestSilverLakehouseArtifacts:
         "silver_kaggle_movie.parquet",
         "silver_entity_match.parquet",
         "silver_entity_unresolved.parquet",
+        "silver_imdb_title_basics.parquet",
+        "silver_imdb_title_ratings.parquet",
     ]
 
-    def test_all_18_silver_parquet_files_exist(self):
+    def test_all_silver_parquet_files_exist(self):
         silver_dir = Path(SILVER_DIR)
         for fname in self.EXPECTED_SILVER_FILES:
             fpath = silver_dir / fname
@@ -107,9 +109,9 @@ class TestSilverLakehouseArtifacts:
         assert db_path.exists(), "Chua tao file movie_lakehouse.duckdb"
 
         with DuckDBManager(db_path, read_only=True) as conn:
-            # Kiem tra silver_movie co dung 8,764 dong
+            # Kiem tra silver_movie co dung 11,757 dong (TMDB batch 2026 + Top 3000 MovieLens cohort)
             movie_count = conn.execute("SELECT count(*) FROM silver_movie").fetchone()[0]
-            assert movie_count == 8764
+            assert movie_count == 11757
 
             # Kiem tra silver_genre co 19 the loai chuan
             genre_count = conn.execute("SELECT count(*) FROM silver_genre").fetchone()[0]
@@ -124,3 +126,11 @@ class TestSilverLakehouseArtifacts:
                 "SELECT count(*) FROM silver_movie WHERE budget <= 0"
             ).fetchone()[0]
             assert zero_budget_count == 0
+
+            # Kiem tra silver_imdb_title_basics va silver_imdb_title_ratings da duoc tao va loc tap am
+            imdb_basics_count = conn.execute("SELECT count(*) FROM silver_imdb_title_basics").fetchone()[0]
+            assert imdb_basics_count > 900000
+
+            imdb_ratings_count = conn.execute("SELECT count(*) FROM silver_imdb_title_ratings").fetchone()[0]
+            assert imdb_ratings_count > 1700000
+

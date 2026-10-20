@@ -1,0 +1,272 @@
+
+% ===========================================================================
+% CHUONG CHUYEN MON P07 - Collaborative Filtering Funk-SVD
+% File nay duoc nap tu BaoCao_TongKet_IT4930.tex bang lenh \input.
+% Luu y: so lieu RMSE/MAE/baseline ben duoi lay tu lan chay da ghi nhan truoc;
+% doi chieu lai voi cac JSON cua LAN CHAY CUOI truoc khi nop.
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 7: LỌC CỘNG TÁC SVD TRÊN MOVIELENS 32M (P07)}
+
+\section{Bài toán, phạm vi và kiến trúc triển khai}
+
+\subsection{Bối cảnh và mục tiêu}
+
+Trong một nền tảng có danh mục phim lớn, người dùng cần được hỗ trợ tìm ra các tác phẩm phù hợp với sở thích cá nhân. Phương pháp lọc cộng tác (\textit{Collaborative Filtering}) khai thác các tương tác giữa người dùng và phim, thay vì chỉ dựa trên nội dung như thể loại hoặc tóm tắt cốt truyện. P07 xây dựng mô hình lọc cộng tác dựa trên phân rã nhân tử tiềm ẩn Funk-SVD trên dữ liệu điểm đánh giá MovieLens 32M.
+
+Mục tiêu trực tiếp của P07 là dự đoán điểm đánh giá chưa quan sát được của một cặp người dùng--phim. Điểm dự đoán cũng có thể được dùng để xếp hạng các phim ứng viên và cung cấp tín hiệu cộng tác cho hệ gợi ý lai ghép do P09 tích hợp. P07 không tự đảm nhiệm toàn bộ chức năng truy xuất ứng viên theo nội dung hoặc giao diện người dùng cuối.
+
+\subsection{Phạm vi công việc}
+
+Phạm vi triển khai bao gồm: (i) kiểm tra dữ liệu ratings và ánh xạ MovieLens movie ID sang khóa phim chuẩn \texttt{movie\_key}; (ii) xây dựng mô hình có độ lệch người dùng, độ lệch phim và các vector nhân tố tiềm ẩn; (iii) huấn luyện theo batch để hạn chế bộ nhớ; (iv) đánh giá dự đoán điểm và xếp hạng bằng các giao thức được mô tả rõ; và (v) đóng gói mã nguồn, kiểm thử, mô hình, chỉ số đánh giá và biểu đồ để có thể tái chạy và bàn giao.
+
+\subsection{Vị trí của P07 trong hệ thống}
+
+Theo kiến trúc tổng thể của nhóm, P06 đảm nhiệm truy xuất phim ứng viên dựa trên ngữ nghĩa nội dung; P07 cung cấp tín hiệu dự đoán/xếp hạng dựa trên lịch sử rating; P09 là phân hệ gợi ý lai ghép hai tầng. Đầu ra của P07 chỉ nên được tích hợp khi các thành viên tiếp theo tuân thủ API thật của mô hình, quy ước ID người dùng/phim và quy tắc loại những phim người dùng đã tương tác.
+
+\section{Cơ sở lý thuyết Funk-SVD}
+
+\subsection{Ma trận tương tác thưa và nhân tố tiềm ẩn}
+
+Gọi $u$ là người dùng, $i$ là phim, $r_{ui}$ là điểm đánh giá được quan sát, và $\Omega$ là tập các cặp người dùng--phim có rating trong tập huấn luyện. Ma trận tương tác rất thưa vì mỗi người dùng chỉ đánh giá một phần nhỏ của danh mục phim. Các ô không quan sát được không được xem là rating bằng 0; mô hình chỉ tối ưu trên các tương tác có trong $\Omega$.
+
+Funk-SVD học vector tiềm ẩn cho người dùng và phim trực tiếp từ các ratings quan sát được. Cách tối ưu này khác với việc tạo một ma trận dày hoàn chỉnh rồi thực hiện phân rã ma trận cổ điển.
+
+\subsection{Công thức dự đoán}
+
+Mô hình bias-aware Funk-SVD có dạng dự đoán:
+\begin{equation}
+    \hat{r}_{ui}=\mu+b_u+b_i+\mathbf{p}_u^{\mathsf T}\mathbf{q}_i,
+    \label{eq:p07-prediction}
+\end{equation}
+Trong đó $\hat{r}_{ui}$ là rating dự đoán; $\mu$ là trung bình rating toàn cục của tập huấn luyện; $b_u$ và $b_i$ lần lượt là bias của người dùng và phim; $\mathbf{p}_u\in\mathbb{R}^k$ là vector tiềm ẩn của người dùng; $\mathbf{q}_i\in\mathbb{R}^k$ là vector tiềm ẩn của phim; và $k$ là số chiều tiềm ẩn. Cấu hình P07 sử dụng $k=64$.
+
+Các bias tách biệt xu hướng cho điểm của người dùng và mức điểm mà phim thường nhận được so với mức nền. Tích vô hướng $\mathbf{p}_u^{\mathsf T}\mathbf{q}_i$ biểu diễn mức tương thích tiềm ẩn giữa người dùng và phim. Các chiều tiềm ẩn được học từ dữ liệu, không nhất thiết tương ứng trực tiếp với một thuộc tính có tên rõ ràng như thể loại hoặc năm phát hành.
+
+\subsection{Sai số và điều chuẩn}
+
+Với một quan sát $(u,i)\in\Omega$, sai số dự đoán được viết là:
+\begin{equation}
+    e_{ui}=r_{ui}-\hat{r}_{ui}.
+    \label{eq:p07-error}
+\end{equation}
+Một hàm mục tiêu thường dùng để huấn luyện mô hình bias-aware matrix factorization là tổng sai số bình phương có điều chuẩn L2:
+\begin{align}
+    \mathcal{L} ={}& \frac{1}{2}\sum_{(u,i)\in\Omega}
+    \left(r_{ui}-\mu-b_u-b_i-\mathbf{p}_u^{\mathsf T}\mathbf{q}_i\right)^2 \nonumber\\
+    &+\frac{\lambda}{2}\left(\sum_u\|\mathbf{p}_u\|_2^2+
+    \sum_i\|\mathbf{q}_i\|_2^2+\sum_u b_u^2+\sum_i b_i^2\right),
+    \label{eq:p07-loss}
+\end{align}
+trong đó $\lambda\geq 0$ kiểm soát mức phạt đối với các tham số có độ lớn lớn. Thành phần sai số đo mức phù hợp với ratings quan sát; thành phần điều chuẩn giúp hạn chế quá khớp. Trong triển khai P07, hệ số điều chuẩn được áp dụng cho cả bias người dùng, bias phim và các vector tiềm ẩn trong bước cập nhật SGD.
+
+\subsection{Tối ưu hóa bằng SGD}
+
+P07 sử dụng tối ưu hóa theo độ dốc ngẫu nhiên (\textit{Stochastic Gradient Descent -- SGD}). Ở mỗi lượt đánh giá, mô hình tính $\hat{r}_{ui}$ và sai số $e_{ui}$, sau đó cập nhật các tham số liên quan đến người dùng $u$ và phim $i$. Với cách điều chuẩn L2 tiêu biểu, các cập nhật có dạng:
+\begin{align}
+    b_u &\leftarrow b_u+\eta(e_{ui}-\lambda b_u),\\
+    b_i &\leftarrow b_i+\eta(e_{ui}-\lambda b_i),\\
+    \mathbf{p}_u &\leftarrow \mathbf{p}_u+\eta(e_{ui}\mathbf{q}_i-\lambda\mathbf{p}_u),\\
+    \mathbf{q}_i &\leftarrow \mathbf{q}_i+\eta(e_{ui}\mathbf{p}_u-\lambda\mathbf{q}_i),
+\end{align}
+trong đó $\eta$ là learning rate và $\lambda$ là hệ số điều chuẩn. Triển khai sử dụng các vector tiềm ẩn trước cập nhật để tính nhất quán bước cập nhật cho vector người dùng và vector phim.
+
+\subsection{Chỉ số đánh giá dự đoán điểm}
+
+Với $N$ quan sát trong tập kiểm thử, RMSE và MAE được định nghĩa như sau:
+\begin{equation}
+    \operatorname{RMSE}=\sqrt{\frac{1}{N}\sum_{j=1}^{N}(r_j-\hat{r}_j)^2},
+    \label{eq:p07-rmse}
+\end{equation}
+\begin{equation}
+    \operatorname{MAE}=\frac{1}{N}\sum_{j=1}^{N}|r_j-\hat{r}_j|.
+    \label{eq:p07-mae}
+\end{equation}
+RMSE phạt mạnh hơn các sai số lớn vì bình phương sai số; MAE biểu diễn sai số tuyệt đối trung bình. Hai chỉ số chỉ nên so sánh khi cùng tập đánh giá và cùng giao thức chia train/test. Chúng đo dự đoán điểm, không trực tiếp đo chất lượng xếp hạng Top-K.
+
+\section{Dữ liệu và tiền xử lý}
+
+\subsection{Nguồn dữ liệu và ánh xạ ID phim}
+
+Nguồn ratings chính là \texttt{data/01\_bronze/bronze\_raw\_movielens\_ratings.parquet}. Các sự kiện Bronze được giữ nguyên. Bảng Gold \texttt{fact\_movie\_ratings} được dùng làm cầu nối từ MovieLens movie ID sang \texttt{movie\_key} chuẩn; những sự kiện chưa có khóa phim được ghi nhận, không tự gán khóa thay thế.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả audit dữ liệu dùng trong P07}
+    \label{tab:p07-data-audit}
+    \begin{tabularx}{\textwidth}{Xr}
+        \toprule
+        \textbf{Hạng mục kiểm tra} & \textbf{Số lượng}\\
+        \midrule
+        Số dòng ratings Bronze & 32,000,204\\
+        Số dòng Bronze hợp lệ về rating & 32,000,204\\
+        Số dòng trong \texttt{dim\_movie} & 96,187\\
+        MovieLens ID phân biệt trong \texttt{dim\_movie} & 87,425\\
+        Dòng \texttt{dim\_movie} không có MovieLens ID & 8,762\\
+        Nhóm MovieLens ID trùng lặp trong \texttt{dim\_movie} & 0\\
+        Số dòng trong Gold \texttt{fact\_movie\_ratings} & 32,000,204\\
+        Số dòng Gold hợp lệ có \texttt{movie\_key} & 31,995,478\\
+        Số dòng Gold hợp lệ không có \texttt{movie\_key} & 4,726\\
+        ID MovieLens xung đột nhiều \texttt{movie\_key} & 0\\
+        Dòng Bronze ánh xạ thành công qua cầu nối Gold & 31,995,478\\
+        Dòng Bronze không có ánh xạ qua cầu nối Gold & 4,726\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Kết quả audit xác nhận số dòng Bronze được ánh xạ qua cầu nối Gold bằng số dòng Gold có khóa phim. Không có nhóm ID MovieLens bị ánh xạ xung đột sang nhiều khóa phim chuẩn. Tuy nhiên, 4,726 sự kiện chưa có \texttt{movie\_key}; các sự kiện này được ghi nhận rõ ràng thay vì gán khóa không có căn cứ. Kết quả audit được lưu tại \path{src/07_collaborative_svd/artifacts/source_audit.json}.
+
+\subsection{Xử lý dữ liệu quy mô lớn}
+
+P07 xử lý dữ liệu theo batch để tránh nạp toàn bộ 32 triệu sự kiện vào một DataFrame Pandas. DuckDB được dùng để truy vấn và phân đoạn dữ liệu, còn mô hình làm việc với các tương tác đã ánh xạ theo logic của mã nguồn. Khi đọc dữ liệu từ cơ sở dữ liệu DuckDB của nhóm, kết nối phải tuân thủ quy định chỉ đọc \texttt{read\_only=True}; P07 không được tự ý sửa dữ liệu nguồn.
+
+\section{Thiết kế thực nghiệm}
+
+\subsection{Cấu hình huấn luyện}
+
+Bảng~\ref{tab:p07-config} tổng hợp cấu hình của lần chạy pipeline P07 được dùng để tạo các kết quả trình bày trong chương này.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Cấu hình huấn luyện P07}
+    \label{tab:p07-config}
+    \begin{tabularx}{\textwidth}{Xl}
+        \toprule
+        \textbf{Tham số} & \textbf{Giá trị cấu hình}\\
+        \midrule
+        Số latent factors ($k$) & 64\\
+        Số epoch & 5\\
+        Learning rate ($\eta$) & 0.005\\
+        Regularization ($\lambda$) & 0.01\\
+        Tỷ lệ kiểm thử gần đúng & 10\%\\
+        Chiến lược chia dữ liệu & \texttt{temporal\_timestamp}\\
+        Random seed & 42\\
+        Batch size & 250,000 dòng\\
+        DuckDB memory limit & 2 GB\\
+        Số luồng DuckDB & 2\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Tập kiểm thử được tách theo thời gian (\textit{temporal split}) để đánh giá trên các sự kiện ở giai đoạn sau so với dữ liệu huấn luyện. Phương pháp này phù hợp hơn với tình huống dự đoán trong tương lai so với việc trộn ngẫu nhiên các sự kiện theo thời gian, nhưng kết quả vẫn phụ thuộc vào ngưỡng chia tập và cấu hình mô hình.
+
+\subsection{Đánh giá ranking với sampled negatives}
+
+Ngoài dự đoán điểm, P07 đánh giá khả năng đưa phim liên quan lên các vị trí đầu danh sách. Giao thức ranking sử dụng chia tập theo thời gian; một rating trong tập giữ lại được coi là liên quan khi điểm lớn hơn hoặc bằng 4.0. Người dùng được chọn theo điều kiện $\operatorname{hash}(\text{user\_id})\bmod 20=0$ và phải có mặt trong dữ liệu huấn luyện.
+
+Với mỗi người dùng được chọn, thí nghiệm sử dụng một phim liên quan: phim có rating giữ lại mới nhất thỏa ngưỡng và chưa được quan sát trong train. Sau đó, 100 phim âm được lấy mẫu ngẫu nhiên từ danh mục phim của mô hình và chưa xuất hiện trong tập train; mọi phim thuộc tập giữ lại đều bị loại khỏi bước lấy mẫu phim âm. Seed lấy mẫu là 42. Do đó, mỗi người dùng có trung bình 101 ứng viên trong thí nghiệm.
+
+Các chỉ số Hit Rate@10, NDCG@10 và Precision@10 được tính trên tập ứng viên đã lấy mẫu, không phải trên toàn bộ danh mục phim. Kết quả chỉ có ý nghĩa so sánh trực tiếp với các thí nghiệm dùng cùng giao thức, cùng ngưỡng liên quan và cùng số lượng phim âm.
+
+\section{Kết quả thực nghiệm và phân tích}
+
+\subsection{Đánh giá chất lượng dự đoán điểm}
+
+Bảng~\ref{tab:p07-rating-metrics} tổng hợp kết quả dự đoán điểm của Funk-SVD và global-mean baseline trên cùng tập kiểm thử của lần chạy bàn giao.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả dự đoán điểm và baseline}
+    \label{tab:p07-rating-metrics}
+    \begin{tabularx}{\textwidth}{Xrr}
+        \toprule
+        \textbf{Chỉ số} & \textbf{Funk-SVD} & \textbf{Global-mean baseline}\\
+        \midrule
+        RMSE & 0.9581 & 1.0497\\
+        MAE & 0.7215 & 0.8160\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Trong lần chạy đã ghi nhận, Funk-SVD có RMSE và MAE thấp hơn baseline dự đoán bằng trung bình toàn cục (cải thiện $8.73\%$ RMSE). Điều này cho thấy việc học bias người dùng/phim và latent factors cung cấp thông tin hữu ích hơn việc chỉ dùng một điểm trung bình chung. Kết quả này không có nghĩa mô hình dự đoán chính xác mọi trường hợp; chất lượng cần được diễn giải cùng cách chia tập, phân bố ratings và các hạn chế của dữ liệu.
+
+\subsection{Đánh giá chất lượng xếp hạng phim}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả đánh giá ranking bằng sampled negatives}
+    \label{tab:p07-ranking}
+    \begin{tabularx}{\textwidth}{Xr}
+        \toprule
+        \textbf{Chỉ số} & \textbf{Kết quả}\\
+        \midrule
+        Số người dùng được đánh giá & 390\\
+        Số người dùng có ít nhất một phim liên quan trong tập giữ lại & 390\\
+        Số phim âm được yêu cầu mỗi người dùng & 100\\
+        Số ứng viên trung bình mỗi người dùng & 101\\
+        Hit Rate@10 & 0.6846\\
+        NDCG@10 & 0.4094\\
+        Precision@10 & 0.0685\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Hit Rate@10 đạt 0.6846 trong giao thức này, nghĩa là phim liên quan được đưa vào mười vị trí đầu đối với 68.46\% người dùng trong mẫu. NDCG@10 bằng 0.4094 phản ánh chất lượng vị trí xếp hạng của phim liên quan. Precision@10 bằng 0.0685 phù hợp với giao thức chỉ có một phim liên quan trong tập ứng viên của mỗi người dùng (khi phim đó xuất hiện trong Top-10, độ chính xác của danh sách là $1/10 = 0.1$ đối với từng người dùng có hit và trung bình 0.0685 trên toàn bộ 390 người dùng).
+
+Các kết quả ranking trên phụ thuộc vào số lượng phim âm, quy tắc chọn người dùng, ngưỡng rating và cách chọn phim liên quan. Vì vậy, không diễn giải Hit Rate@10 là tỷ lệ thành công trên toàn bộ danh mục phim hoặc so sánh trực tiếp với kết quả sử dụng giao thức khác.
+
+\subsection{Trực quan hóa và chẩn đoán}
+
+Ba hình chẩn đoán dưới đây được pipeline P07 sinh tự động và lưu trong thư mục \texttt{outputs/figures/}.
+
+\begin{figure}[htbp]
+    \centering
+    \IfFileExists{outputs/figures/online_training_rmse.png}{%
+        \includegraphics[width=0.88\textwidth]{outputs/figures/online_training_rmse.png}%
+    }{%
+        \fbox{\parbox{0.8\textwidth}{Chưa tìm thấy \texttt{outputs/figures/online\_training\_rmse.png}. Hãy kiểm tra file biểu đồ sau khi chạy pipeline.}}%
+    }
+    \caption{Diễn biến RMSE trực tuyến trong quá trình huấn luyện. Đây là đường huấn luyện trực tuyến, không được đồng nhất với RMSE trên tập kiểm thử.}
+    \label{fig:p07-online-rmse}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \IfFileExists{outputs/figures/bias_distributions.png}{%
+        \includegraphics[width=0.88\textwidth]{outputs/figures/bias_distributions.png}%
+    }{%
+        \fbox{\parbox{0.8\textwidth}{Chưa tìm thấy \texttt{outputs/figures/bias\_distributions.png}. Hãy kiểm tra file biểu đồ sau khi chạy pipeline.}}%
+    }
+    \caption{Phân phối bias của người dùng và phim trong mô hình.}
+    \label{fig:p07-bias}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \IfFileExists{outputs/figures/movie_latent_factors_heatmap.png}{%
+        \includegraphics[width=0.88\textwidth]{outputs/figures/movie_latent_factors_heatmap.png}%
+    }{%
+        \fbox{\parbox{0.8\textwidth}{Chưa tìm thấy \texttt{outputs/figures/movie\_latent\_factors\_heatmap.png}. Hãy kiểm tra file biểu đồ sau khi chạy pipeline.}}%
+    }
+    \caption{Biểu diễn heatmap của một phần các latent factors của phim. Các chiều tiềm ẩn không nhất thiết có diễn giải ngữ nghĩa trực tiếp.}
+    \label{fig:p07-latent-factors}
+\end{figure}
+
+Các biểu đồ giúp kiểm tra hành vi huấn luyện, mức phân tán của bias và cấu trúc các vector tiềm ẩn. Chúng bổ sung cho các chỉ số định lượng, nhưng không thay thế đánh giá độc lập trên tập kiểm thử.
+
+\section{Bàn giao cho P09, hạn chế và hướng phát triển}
+
+\subsection{Sản phẩm và cách tái chạy}
+
+Mã nguồn P07 nằm trong \path{src/07_collaborative_svd/}; pipeline điều phối nằm tại \path{src/07_collaborative_svd/run_all.py}; bộ kiểm thử nằm trong \path{tests/test_07_collaborative_svd/}. Có thể chạy pipeline từ thư mục gốc của repository bằng:
+\begin{lstlisting}[language=bash,caption={Chạy pipeline P07}]
+.\.venv\Scripts\python.exe -m src.07_collaborative_svd.run_all
+\end{lstlisting}
+
+Mô hình đã huấn luyện và các JSON kết quả được lưu trong \path{src/07_collaborative_svd/artifacts/}; biểu đồ được lưu trong \path{outputs/figures/}. Vì một số artifact hoặc dữ liệu lớn có thể bị Git bỏ qua, nhóm phải bàn giao chúng qua kênh lưu trữ đã thống nhất thay vì giả định chúng có sẵn sau khi clone repository.
+
+\subsection{Hợp đồng tích hợp}
+
+Trước khi P09 sử dụng mô hình, cần xác minh API thực tế trong \texttt{model.py}, bao gồm cách nạp file mô hình, kiểu ID đầu vào, phương thức dự đoán và kiểu dữ liệu đầu ra. P09 cũng cần kiểm soát việc loại những phim người dùng đã đánh giá khỏi danh sách đề xuất. Không nên tự suy ra tên phương thức hoặc biến đổi khóa ID khi chưa có hợp đồng rõ ràng.
+
+\subsection{Hạn chế và hướng phát triển}
+
+Thứ nhất, các sự kiện rating không ánh xạ được sang \texttt{movie\_key} cần được giữ lại trong bằng chứng audit và xử lý theo quy tắc rõ ràng. Thứ hai, mô hình nhân tử tiềm ẩn gặp hạn chế cold-start đối với người dùng hoặc phim chưa xuất hiện trong tập huấn luyện. Thứ ba, ranking evaluation hiện dùng một phim liên quan cùng 100 phim âm lấy mẫu cho mỗi người dùng trong mẫu kiểm thử; kết quả có thể khác đáng kể nếu xếp hạng trên toàn bộ danh mục hoặc thay đổi giao thức lấy mẫu.
+
+Các hướng mở rộng gồm đánh giá xếp hạng trên một tập ứng viên rộng hơn khi tài nguyên cho phép, phân tích sai số theo nhóm người dùng/phim, kiểm tra độ nhạy theo hyperparameter và phối hợp với P06/P09 trong quy trình gợi ý lai ghép. Mọi cải thiện cần được xác minh bằng thí nghiệm tái lập và không chỉ dựa trên một chỉ số đơn lẻ.
+
+\section{Tài liệu tham khảo}
+\begin{enumerate}
+    \item Koren, Y., Bell, R., and Volinsky, C. (2009). Matrix Factorization Techniques for Recommender Systems. \textit{Computer}, 42(8), 30--37.
+    \item Herlocker, J. L., Konstan, J. A., Terveen, L. G., and Riedl, J. T. (2004). Evaluating Collaborative Filtering Recommender Systems. \textit{ACM Transactions on Information Systems}, 22(1), 5--53.
+\end{enumerate}

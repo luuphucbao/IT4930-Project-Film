@@ -107,7 +107,14 @@ class SemanticIndex:
     @classmethod
     def load(cls, directory=None) -> "SemanticIndex":
         directory = ensure_artifact_dir() if directory is None else directory
-        manifest = json.loads((directory / INDEX_META_FILE.name).read_text(encoding="utf-8"))
+        meta_path = directory / INDEX_META_FILE.name
+        if not meta_path.exists():
+            # Artifacts are gitignored, so a fresh clone always lands here first.
+            raise FileNotFoundError(
+                f"No P06 index in {directory}. Build it once with:\n"
+                "  .venv/Scripts/python.exe -m src.06_semantic_search.run --rebuild"
+            )
+        manifest = json.loads(meta_path.read_text(encoding="utf-8"))
         corpus = pd.read_parquet(directory / manifest["corpus_file"])
         embeddings = np.load(directory / manifest["embeddings_file"])
         return cls(

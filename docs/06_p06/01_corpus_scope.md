@@ -7,7 +7,7 @@
 
 ## 1. Vì sao phải chốt phạm vi
 
-Spec P06 và `docs/01_business_formulation.md` mô tả corpus là `dim_movie` (96.187 phim).
+Spec P06 và `docs/01_p01/01_business_formulation.md` mô tả corpus là `dim_movie` (96.187 phim).
 Số liệu thực tế trong `data/03_gold/dim_movie.parquet` không như vậy: cột văn bản
 chỉ tồn tại ở một nửa bảng.
 
@@ -49,7 +49,7 @@ Văn bản đưa vào Sentence-BERT (`compose_text`):
 1. **Toàn bộ corpus là phim năm 2026.** `release_date` chỉ nằm trong
    2026-01-01..2026-12-31; `release_year` = 2026 cho cả 7.758 dòng. Trong đó
    8.203 phim `Released`, còn lại `Post Production` / `In Production` / `Planned`.
-2. **Không demo được kịch bản Persona 1** trong `docs/01_business_formulation.md`
+2. **Không demo được kịch bản Persona 1** trong `docs/01_p01/01_business_formulation.md`
    ("nhập *Interstellar* → nhận *Arrival*, *Contact*"): cả ba phim đều thuộc nhóm
    archive, `overview` NULL, không nằm trong corpus.
 3. **Không có phim kinh điển để đối chiếu chất lượng.** Mọi truy vấn đều trả về

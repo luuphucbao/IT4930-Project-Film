@@ -1,4 +1,4 @@
-"""Explicit contracts for the supplied 18 Silver schemas (snapshot version 1).
+"""Explicit contracts for the 20 Silver schemas (snapshot version 2 with IMDb master spine).
 
 Physical DuckDB types are checked separately from canonical bounded samples.
 Nullable extension integers/strings prevent NULL values becoming zero or text.
@@ -208,6 +208,28 @@ class SilverEntityUnresolved(SilverModel):
     unresolved_reason: Series[pd.StringDtype] = pa.Field(nullable=True)
 
 
+class SilverImdbTitleBasics(SilverModel):
+    imdb_id: Series[pd.StringDtype] = pa.Field(nullable=True)
+    title_type: Series[pd.StringDtype] = pa.Field(nullable=True)
+    primary_title: Series[pd.StringDtype] = pa.Field(nullable=True)
+    original_title: Series[pd.StringDtype] = pa.Field(nullable=True)
+    is_adult: Series[pd.Int64Dtype] = pa.Field(nullable=True)
+    start_year: Series[pd.Int64Dtype] = pa.Field(nullable=True)
+    end_year: Series[pd.Int64Dtype] = pa.Field(nullable=True)
+    runtime_minutes: Series[pd.Int64Dtype] = pa.Field(nullable=True)
+    genres: Series[pd.StringDtype] = pa.Field(nullable=True)
+    ingested_at: Series[pd.StringDtype] = pa.Field(alias="_ingested_at", nullable=True)
+    source_file: Series[pd.StringDtype] = pa.Field(alias="_source_file", nullable=True)
+
+
+class SilverImdbTitleRatings(SilverModel):
+    imdb_id: Series[pd.StringDtype] = pa.Field(nullable=True)
+    average_rating: Series[float] = pa.Field(nullable=True, ge=1.0, le=10.0)
+    num_votes: Series[pd.Int64Dtype] = pa.Field(nullable=True, ge=0)
+    ingested_at: Series[pd.StringDtype] = pa.Field(alias="_ingested_at", nullable=True)
+    source_file: Series[pd.StringDtype] = pa.Field(alias="_source_file", nullable=True)
+
+
 @dataclass(frozen=True)
 class TableContract:
     model: type[SilverModel]
@@ -241,6 +263,8 @@ CONTRACTS = {
     "silver_kaggle_movie": contract(SilverKaggleMovie, "kaggle_key:V tmdb_id:B name:V year:I score:D votes:B budget:D gross:D runtime:I genre:V rating:V director:V writer:V star:V country:V company:V", "kaggle_key"),
     "silver_entity_match": contract(SilverEntityMatch, "source_name:V source_record_id:V source_title:V source_year:I tmdb_id:B matched_title:V matched_year:I match_method:V similarity_score:D year_diff:I match_status:V", "source_name source_record_id"),
     "silver_entity_unresolved": contract(SilverEntityUnresolved, "source_name:V source_record_id:V source_title:V source_year:I best_candidate_tmdb_id:B best_candidate_title:V similarity_score:D year_diff:I unresolved_reason:V", "source_name source_record_id source_title source_year"),
+    "silver_imdb_title_basics": contract(SilverImdbTitleBasics, "imdb_id:V title_type:V primary_title:V original_title:V is_adult:B start_year:I end_year:I runtime_minutes:I genres:V _ingested_at:V _source_file:V", "imdb_id"),
+    "silver_imdb_title_ratings": contract(SilverImdbTitleRatings, "imdb_id:V average_rating:D num_votes:B _ingested_at:V _source_file:V", "imdb_id"),
 }
 
 

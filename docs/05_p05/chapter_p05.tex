@@ -1,0 +1,370 @@
+% P05 methods and measured snapshot results. Compile from repository root.
+% Requires graphicx, tabularx, array, booktabs, float, amsmath and Vietnamese-capable fonts.
+% Quantitative tables below were populated from the verified saved run; refresh when the run changes.
+% Quantitative source SHA-256 (paths relative to src/05_nlp_movie_absa/outputs/):
+% semantic_study/topic_metrics.json a6e7bbf9f30d834765a30e732a4b0db508678431bc84206d4bc9dd3892ecdf9b
+% sentiment_study/summary.csv e51e6f7e9859cb43a1727eaef51d675a245a88ebac35ede3bb6cce4558dae308
+% prestige_study/prestige_metrics.json 51701d780d21a1bf688b6792ef5523a4dbec32530e037488af09e4ab8d74be55
+% semantic_study/seed_summary.csv 66f48bd0bdaea802e8c55ceb8ac4989a0bfc0fc1d3a678c9d7962215c657267a
+% prestige_study/rating_correlations.csv e72cd4b0c3b60852bf1ed8303ff32835bd04ded882518730918335f74e2390ca
+% semantic_study/corpus.parquet 3e6273d6c16ab889159fbf243e1a932ee3adaeb21e39d221762870341e69fba8
+% semantic_study/figures/bertopic_projection.pdf d73df4eebe6568d8729d1823419bcfdb711c5b38a42834db4ed6e630c35481fc
+% sentiment_study/figures/curated_balanced_confusion_seed42.pdf 2d895f476adc5a9c1d411dcb019a2f2144dc92987e6a507de0e575008083bda3
+% prestige_study/figures/prestige_distribution.pdf 4c5068977a53f61232c6a56f272b191002cd33f474815f214e3bb20dcc863942
+% prestige_study/figures/prestige_ratings.pdf be5f6d9015eed8c8502fd53e1504df7e6eeeb958f760a1e01dc54113b70fa9db
+\chapter{Hồ sơ chuyên đề Phần 5: Ngữ nghĩa nhãn phim, sentiment và tri thức giải thưởng}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hồ sơ đóng góp chuyên đề P05.}
+\label{tab:p05-profile}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P05}} \\
+\midrule
+\textbf{Sinh viên thực hiện} & \textbf{Hồ Đoàn Bảo Châu} --- MSSV: \textbf{202400032}. \\
+\textbf{Nhiệm vụ chính} & Chuẩn hóa tags và review collisions; so sánh BERTopic/LDA/NMF; thiết kế ablation A1--A3; đánh giá sentiment; đối soát nguồn giải thưởng và xây dựng điểm Cinematic Prestige Index (CPI) - Chỉ số uy tín điện ảnh. \\
+\textbf{Đầu vào \& Bàn giao} & Đầu vào: MovieLens tags, OMDb, TMDB, Wikipedia Oscar và annotation sentiment đã review. Bàn giao: embeddings, topic assignments/keywords, labels và predictions kiểm thử, CPI kèm status, metrics và figures cho P09/P10. \\
+\textbf{Giải pháp kỹ thuật} & Pipeline tham số hóa theo study; normalization theo support người dùng và policy ngoại lệ; frozen model MiniLM dùng để embed, UMAP/HDBSCAN, c-TF-IDF; LDA/NMF; bốn phương pháp sentiment; scoring giải thưởng theo evidence với CPI nullable. \\
+\textbf{Khó khăn \& Cách xử lý} & Tags nhiễu/collision: Xử lý bằng cách giữ variants qua đánh dấu tay. Mất cân bằng nhãn: báo Macro-F1 và support theo tập. Thiếu/xung đột Awards: giữ null, truy vết dữ liệu để phát hiện bất đồng; không ghép một cách ép buộc hoặc cộng trùng counts. \\
+\textbf{Kết quả đạt được} & Hoàn tất ba study và pilot ablation, có đánh giá nhiều seed và gói bàn giao. Các bảng định lượng và hình trong chương lấy từ lần chạy đã kiểm inventory. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Phạm vi và cấu trúc xử lý}
+P05 gồm ba study độc lập. Semantic tìm chủ đề từ các nhãn người dùng theo phim; sentiment phân loại sắc thái đánh giá của từng tag; prestige trích xuất bằng chứng giải thưởng và tính điểm CPI. Một runner chọn các study cần chạy, mỗi study có đầu vào, đầu ra và manifest riêng. Ablation dùng entry point riêng để khảo sát thành phần của semantic.
+
+Mọi số lượng bản ghi, topic, độ phủ và điểm đánh giá được lấy từ run đã chạy trên nguồn dữ liệu đương thời.
+
+\section{Chuẩn hóa tags và đại diện theo người dùng}
+Soft normalization gồm Unicode NFKC, casefold, strip và gộp khoảng trắng; giữ dấu câu trong văn bản soft. Hard key nền giữ chữ/số Unicode, bỏ các ký hiệu và khoảng trắng. Các ngoại lệ được duyệt có thể đổi grouping key hoặc display để tránh mất nghĩa do xóa ký hiệu.
+
+Với $U_v$ là tập người dùng phân biệt đã gán biến thể $v$, đại diện mặc định của key $k$ là:
+\[
+v_k=\operatorname*{arg\,max}_{v:h(v)=k}|U_v|.
+\]
+Khi bằng support, ưu tiên event count lớn hơn rồi thứ tự chữ cái. Support của key là hợp các tập người dùng, không phải tổng số user của từng biến thể. Policy sửa display được ghi riêng với lựa chọn theo support; văn bản soft nguồn không bị thay để làm mất audit.
+
+Policy tách các ký hiệu có ý nghĩa, chuẩn hóa cách viết được duyệt và biểu diễn điểm FilmAffinity theo thang 1--10. Các chuỗi encoding hỏng chỉ thay khi có quy tắc rõ; các ứng viên chưa có quyết định cụ thể giữ xử lý mặc định. Khi policy thay đổi, cần tạo run mới để đo tác động, không sửa metadata của kết quả đã chạy.
+
+Dictionary đại diện được chọn từ toàn bộ snapshot trước khi chia phim train/test. Topic models vẫn chỉ fit train. Phạm vi dictionary này không tự xác định comparison là transductive; kết quả test đánh giá mô hình dưới dictionary chung. Đánh giá toàn pipeline trên nguồn tương lai cần thiết kế riêng phạm vi fit dictionary và công bố protocol tương ứng.
+
+\section{Semantic study}
+\subsection{So sánh BERTopic, LDA và NMF}
+Mỗi phim là một document ghép các unique canonical tags. Giới hạn số documents được áp dụng trước train/test split; cùng corpus, split và coherence reference được dùng cho tất cả mô hình.
+
+\begin{center}
+\small
+\begin{tabular}{p{0.17\textwidth}p{0.49\textwidth}p{0.24\textwidth}}
+\hline
+Mô hình & Biểu diễn và cách học & Số chủ đề \\
+\hline
+LDA & Word counts, batch variational inference & K cấu hình \\
+NMF & TF-IDF, coordinate descent, Frobenius loss & K cấu hình \\
+BERTopic & Frozen embeddings, UMAP, HDBSCAN, c-TF-IDF & K non-noise tự tìm \\
+\hline
+\end{tabular}
+\end{center}
+
+LDA/NMF mặc định K=25; BERTopic giữ số cụm tự nhiên, không gộp về K này. Vocabulary/IDF của LDA/NMF chỉ fit train. BERTopic chỉ fit reducer, clustering và representation trên train. Encoder frozen tạo vector cho toàn bộ token chunks, mean pooling có trọng số số token rồi chuẩn hóa L2; không fine-tune bằng nhãn test.
+
+Tham số BERTopic mặc định: UMAP 5 chiều, 15 neighbors, min\_dist=0, cosine; HDBSCAN min\_cluster\_size=30, min\_samples=5, Euclidean, selection method eom. Các giá trị có thể điều chỉnh và phải được ghi trong manifest. Số topic thực tế phụ thuộc dữ liệu/cấu hình, không phải kết quả được hứa trước. Nhãn $-1$ biểu thị không được gán topic; noise HDBSCAN khác vector rỗng hoặc không kích hoạt của mô hình cổ điển.
+
+Có thể chạy nhiều model seeds trên cùng corpus seed để đo độ ổn định. Giữ nguyên phim, split, reference và vocabulary; dùng chung frozen embeddings. Báo mean, sample SD, số giá trị hợp lệ và ARI; không chọn seed theo test score hoặc coi các seed là các test độc lập.
+
+\subsubsection{Kết quả định lượng trên corpus phim}
+Lần chạy với 5000 phim: 4000 train và 1000 test. Bảng~\ref{tab:p05-semantic-results} dùng seed tham chiếu 42.
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{So sánh semantic ở seed 42 trên cùng corpus/split/reference. Coverage từ là tỷ lệ keywords được reference hỗ trợ; tỷ lệ chưa gán tính trên test.}
+\label{tab:p05-semantic-results}
+\begin{tabular}{lrrrrr}
+\toprule
+Mô hình & $K$ & $c_v$ & Diversity & Coverage từ & Chưa gán \\
+\midrule
+BERTopic & 34 & 0.3795 & 0.9618 & 78.53\% & 38.40\% \\
+LDA & 25 & 0.3522 & 0.6520 & 100.00\% & 1.40\% \\
+NMF & 25 & 0.3732 & 0.8120 & 98.00\% & 1.40\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+BERTopic có $c_v$ cao nhất trong seed tham chiếu nhưng tỷ lệ test chưa gán là 38.40\%; không diễn giải đây là accuracy hoặc kết luận BERTopic tốt hơn trên mọi tiêu chí. Coherence chỉ dùng supported words: 34 topics BERTopic và 25 topics của mỗi mô hình còn lại được đánh giá. LDA/NMF có thể không gán topic khi vector không có đặc trưng phù hợp; cơ chế này khác noise HDBSCAN. Perplexity test của LDA là 30916.73; không dùng perplexity này để so trực tiếp với BERTopic/NMF.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Độ biến thiên theo model seeds 11, 42, 73: trung bình và sample SD trên cùng corpus/split/reference.}
+\label{tab:p05-semantic-seeds}
+\begin{tabular}{lrr}
+\toprule
+Mô hình & $K$ (mean $\pm$ SD) & $c_v$ (mean $\pm$ SD) \\
+\midrule
+BERTopic & $32.667 \pm 1.528$ & $0.374 \pm 0.016$ \\
+LDA & $25.000 \pm 0.000$ & $0.363 \pm 0.013$ \\
+NMF & $25.000 \pm 0.000$ & $0.391 \pm 0.018$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+Tổng hợp nhiều seed cho thấy NMF có $c_v$ trung bình cao nhất trong các cấu hình được thử; điều này khác thứ tự ở seed 42. Các seed đo độ ổn định có điều kiện trên một split, không phải ba tập kiểm thử độc lập và không phải kiểm định ý nghĩa thống kê.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{outputs/figures/bertopic_projection.pdf}
+\caption{BERTopic ở seed 42 trên các phim train: hiển thị hai tọa độ đầu của UMAP 5 chiều dùng cho clustering, tô màu theo topic. Đây không phải một lần fit UMAP-2d riêng; các điểm noise không được tự động gán lại.}
+\label{fig:p05-bertopic-projection}
+\end{figure}
+
+\subsection{Ablation study A1--A3}
+Ablation dùng từng unique canonical tag làm document. Danh sách tags và thứ tự key được cố định qua biến thể và seeds. Pipeline cơ sở là embedding frozen, UMAP-5d, HDBSCAN và c-TF-IDF sqrt; đây là cách ghép các thành phần, không phải chạy lại toàn bộ API BERTopic chính.
+
+\begin{center}
+\small
+\begin{tabular}{p{0.12\textwidth}p{0.43\textwidth}p{0.35\textwidth}}
+\hline
+Nhóm & Thành phần thay đổi & Điều kiện giữ cố định \\
+\hline
+A1 & UMAP-5d, UMAP-2d, t-SNE-2d, PCA-5d & Embeddings, HDBSCAN config, weighting \\
+A2 & TF, cluster TF-IDF, c-TF-IDF, sqrt, BM25-inspired & Labels, raw class counts, vocabulary \\
+A3 & BERTopic-tag, LDA-tag, LDA-movie & Tập tag đánh giá, reference, match\_k \\
+\hline
+\end{tabular}
+\end{center}
+
+\subsubsection{A1: Giảm chiều}
+UMAP-2d kiểm soát khác biệt số chiều khi so với t-SNE-2d.
+
+\subsubsection{A2: Trọng số từ khóa}
+A2 chỉ tính lại representation; labels và geometry không thay đổi.
+
+\subsubsection{A3: Mô hình và đơn vị document}
+A3 cho hai LDA dùng K non-noise mà BERTopic-tag tìm được ở từng seed; LDA-movie fit trên document phim nhưng vẫn transform cùng danh sách tag để đánh giá labels.
+
+\subsubsection{Protocol đánh giá và giới hạn}
+
+Reducer/clustering fit và được đo nội tại trên cùng tập tag, tức protocol transductive intrinsic. Không so trực tiếp điểm này với test của semantic chính. LDA-movie có lợi thế với movie reference cùng loại corpus đã học; LDA-tag có lợi thế tương tự với tag reference. Hai reference không tạo kiểm định độc lập. Các nhánh dùng lại kết quả không phải các lần fit độc lập.
+
+\section{Sentiment study}
+Nhãn negative, neutral và positive mô tả đánh giá tác phẩm; nội dung hoặc mood tiêu cực không tự đồng nghĩa negative. Dữ liệu annotation gồm mẫu ngẫu nhiên và mẫu tuyển chọn cân bằng, có provenance và trạng thái review; tập ghép có phần giao với các tập thành phần.
+
+Mặc định mỗi dataset chia stratified 75/25 theo hard key cho từng seed; nếu annotation khai báo split hợp lệ thì dùng split được cung cấp. Bốn phương pháp gồm VADER, most-frequent, TF-IDF cộng logistic regression và frozen MiniLM cộng logistic regression. Head/vectorizer có học chỉ fit train. VADER dùng compound từ $-1$ đến $1$, ngưỡng positive $0.05$ và negative $-0.05$.
+
+Đọc metrics cùng class support và confusion matrix. Mẫu tuyển với hỗ trợ model/keywords có selection bias; không dùng prediction làm gold và không gộp các tập có phần giao thành test độc lập. Nhãn đã được review không tự chứng minh đồng thuận nhiều annotators hoặc generalization.
+
+\subsection{Kết quả thực nghiệm sentiment}
+Bảng~\ref{tab:p05-sentiment-results} đọc từ \path{sentiment_study/summary.csv}: mean và sample SD qua seeds 11, 42, 73. Mẫu ngẫu nhiên có 300 tags; tập tuyển cân bằng có 180 tags; tập ghép có 480 tags. Tập ghép là hợp hai tập thành phần, không phải test độc lập.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Sentiment: mean $\pm$ sample SD của ba seed trên từng dataset; các thước đo dùng thang 0--1, riêng MCC có miền $[-1,1]$.}
+\label{tab:p05-sentiment-results}
+\begin{tabular}{llrrrr}
+\toprule
+Dataset & Mô hình & Accuracy & Macro-F1 & Balanced acc. & MCC \\
+\midrule
+Ngẫu nhiên & Most-frequent & $0.947 \pm 0.000$ & $0.324 \pm 0.000$ & $0.333 \pm 0.000$ & $0.000 \pm 0.000$ \\
+Ngẫu nhiên & VADER & $0.809 \pm 0.038$ & $0.382 \pm 0.075$ & $0.539 \pm 0.231$ & $0.124 \pm 0.111$ \\
+Ngẫu nhiên & TF-IDF + LR & $0.947 \pm 0.000$ & $0.380 \pm 0.096$ & $0.369 \pm 0.061$ & $0.112 \pm 0.194$ \\
+Ngẫu nhiên & MiniLM + LR & $0.933 \pm 0.013$ & $0.354 \pm 0.053$ & $0.364 \pm 0.057$ & $0.066 \pm 0.129$ \\
+Tuyển cân bằng & Most-frequent & $0.333 \pm 0.000$ & $0.167 \pm 0.000$ & $0.333 \pm 0.000$ & $0.000 \pm 0.000$ \\
+Tuyển cân bằng & VADER & $0.978 \pm 0.022$ & $0.977 \pm 0.023$ & $0.978 \pm 0.022$ & $0.968 \pm 0.032$ \\
+Tuyển cân bằng & TF-IDF + LR & $0.859 \pm 0.013$ & $0.860 \pm 0.012$ & $0.859 \pm 0.013$ & $0.792 \pm 0.018$ \\
+Tuyển cân bằng & MiniLM + LR & $0.941 \pm 0.026$ & $0.941 \pm 0.025$ & $0.941 \pm 0.026$ & $0.912 \pm 0.038$ \\
+Tập ghép & Most-frequent & $0.717 \pm 0.000$ & $0.278 \pm 0.000$ & $0.333 \pm 0.000$ & $0.000 \pm 0.000$ \\
+Tập ghép & VADER & $0.853 \pm 0.017$ & $0.817 \pm 0.019$ & $0.881 \pm 0.010$ & $0.718 \pm 0.023$ \\
+Tập ghép & TF-IDF + LR & $0.894 \pm 0.021$ & $0.833 \pm 0.032$ & $0.816 \pm 0.024$ & $0.759 \pm 0.046$ \\
+Tập ghép & MiniLM + LR & $0.944 \pm 0.013$ & $0.917 \pm 0.025$ & $0.913 \pm 0.020$ & $0.875 \pm 0.028$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+Ở mẫu ngẫu nhiên, most-frequent có accuracy cao do lớp neutral chiếm ưu thế, nhưng Macro-F1 chỉ khoảng 0.324. VADER đạt Macro-F1 trung bình khoảng 0.977 trên tập tuyển cân bằng; kết quả này cần đọc cùng selection bias vì VADER/keywords đã hỗ trợ tìm ứng viên. MiniLM + LR đạt Macro-F1 khoảng 0.917 trên tập ghép, không chứng minh cùng chất lượng trên nguồn tag tự nhiên hoặc phim mới.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=1.0\textwidth]{outputs/figures/curated_balanced_confusion_seed42.pdf}
+\caption{Confusion matrices của bốn phương pháp trên test của tập tuyển cân bằng, seed 42. Mỗi lớp có 15 tags test; đây là một seed cụ thể, không phải confusion matrix cộng gộp ba seed.}
+\label{fig:p05-sentiment-confusion}
+\end{figure}
+
+\section{Prestige study và đối soát nguồn}
+CPI là điểm heuristic từ evidence đã khai báo. Đặt $E_m=1$ khi có ít nhất một số đếm giải thưởng sử dụng được từ nguồn được chấp nhận (số đếm bằng 0 được nêu rõ vẫn là evidence); $E_m=0$ khi không có số đếm sử dụng được. Quy tắc xuất điểm là:
+\[
+\mathrm{CPI}(m)=
+\begin{cases}
+b+\displaystyle\sum_a w_a\left[\ln(1+W_{ma})+\eta\ln(1+N_{ma})\right], & E_m=1,\\
+\mathrm{NA}, & E_m=0.
+\end{cases}
+\]
+$W$ là số thắng, $N$ là đề cử không thắng. Cấu hình mặc định: $b=10$, $\eta=0.25$; Oscar 10, Palme d'Or/Golden Lion/Golden Bear 8, BAFTA 7, Golden Globe 6, Emmy 4 và giải chưa xác định danh tính 1. Trọng số không phải xếp hạng chính thức hoặc đã được hiệu chuẩn bằng gold ranking.
+
+Đối soát dùng normalized title/year và TMDB aliases cùng năm. Ambiguity/conflict được audit; không cộng counts Oscar từ hai nguồn. Generic inclusive totals được trừ các counts đã biết, còn Another được coi là additional. Unknown counts giữ null. Phim không có evidence sử dụng được có CPI null/NaN và không được tự gán 0, -1 hoặc điểm nền 10.
+
+\subsection{Phân biệt thiếu evidence với điểm uy tín thấp}
+\textbf{Điểm nền 10 chỉ tham gia công thức khi có evidence sử dụng được; không được dùng làm giá trị thay thế dữ liệu thiếu.} Hai trường hợp có thể cùng thiếu thông tin đầy đủ nhưng cần biểu diễn khác nhau:
+\begin{itemize}
+\item Không có số đếm dùng được, kể cả Awards rỗng, N/A hoặc văn bản chưa parse được: \texttt{prestige\_index} là null/NaN; \path{has_award_evidence=False}; trạng thái thông thường là \path{missing_award_evidence}.
+\item Có evidence một phần: tính CPI và giữ \path{observed_evidence_partial}. Nếu evidence được dùng còn xung đột, giữ điểm tính từ phần được chấp nhận và trạng thái \path{needs_review_partial_evidence}; không gộp với nhóm thiếu hoàn toàn. Trường hợp cần review nhưng không còn số đếm dùng được vẫn có CPI thiếu.
+\end{itemize}
+Số đếm bằng 0 được nguồn nêu rõ khác với số đếm chưa biết: nó có thể cho điểm đúng bằng base, nhưng chỉ trong phạm vi các trường đã có evidence, không chứng minh toàn bộ lịch sử giải thưởng bằng 0. Pipeline không tự tạo evidence số 0 từ null.
+
+Ranking và phân phối điểm chỉ dùng CPI có evidence và không thiếu. Correlation dùng các cặp CPI--rating cùng có giá trị và báo lại số cặp hợp lệ; không đưa phim thiếu CPI vào phép đo bằng cách điền 10. Dashboard nên hiển thị ``Chưa có dữ liệu giải thưởng'' thay cho một số điểm. Nếu mô hình downstream cần imputation, thực hiện riêng trên train, kèm missing indicator và provenance; không sửa giá trị CPI gốc. CSV biểu diễn missing score bằng ô trống, Parquet giữ missing numeric value. Phiên bản scoring được ghi để phân biệt quy tắc nullable này với các đầu ra được tạo trước khi đổi cách biểu diễn.
+
+Review nguồn phải kiểm tra thời điểm, độ phủ năm, title aliases và ý nghĩa số đếm. Kết luận gắn với snapshot; dữ liệu đổi thì audit lại. Không hard-code phim/ID để cưỡng chế quyết định tương lai. Nguồn công khai dùng để review cần có trích dẫn và provenance riêng nếu đưa vào scoring. Correlation với rating và sensitivity trọng số là phân tích mô tả, không phải accuracy hay quan hệ nhân quả.
+
+\subsection{Kết quả định lượng CPI và độ phủ evidence}
+Bảng~\ref{tab:p05-prestige-results} lấy trực tiếp từ \path{prestige_metrics.json}. Các nhóm score status loại trừ nhau; conflict nguồn được báo riêng, không cộng thành một nhóm record mới.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Độ phủ và trạng thái CPI trên snapshot OMDb được kiểm tra. Tỷ lệ tính trên toàn bộ record OMDb.}
+\label{tab:p05-prestige-results}
+\begin{tabular}{p{0.67\textwidth}rr}
+\toprule
+Nhóm & Số record & Tỷ lệ \\
+\midrule
+Tổng record OMDb & 2594 & 100.00\% \\
+Có CPI từ evidence được chấp nhận & 444 & 17.12\% \\
+Thiếu evidence, CPI null & 2150 & 82.88\% \\
+Evidence một phần, không có cờ cần review & 443 & 17.08\% \\
+Evidence một phần, có cờ cần review & 1 & 0.04\% \\
+Conflict số đếm Oscar (đã nằm trong các nhóm trên) & 1 & 0.04\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+Phần lớn record thiếu bằng chứng nên điểm chỉ mô tả tập có evidence, không đại diện toàn bộ danh mục. Conflict nguồn không được giải quyết bằng cách cộng hai số đếm; giữ provenance và trạng thái review.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{outputs/figures/prestige_distribution.pdf}
+\caption{Coverage và phân phối CPI trên snapshot OMDb. Phần phân phối điểm chỉ sử dụng CPI có evidence; các record thiếu không được thay bằng base score 10.}
+\label{fig:p05-prestige-distribution}
+\end{figure}
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Tương quan mô tả CPI--rating trên các cặp có đủ dữ liệu, lấy từ rating\_correlations.csv; không gộp bản ghi all\_rows và observed\_awards\_only như hai mẫu độc lập.}
+\label{tab:p05-prestige-correlations}
+\begin{tabular}{lrr}
+\toprule
+Rating & Số cặp hợp lệ & Spearman $\rho$ \\
+\midrule
+IMDb rating & 296 & 0.1456 \\
+Metascore & 136 & 0.3570 \\
+\bottomrule
+\end{tabular}
+\end{table}
+CPI có tương quan dương với rating trên các cặp quan sát được, nhưng đây không phải accuracy của CPI, bằng chứng nhân quả hoặc phép xác nhận gold ranking nghệ thuật. Số cặp hợp lệ khác nhau giữa IMDb và Metascore do missingness.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{outputs/figures/prestige_ratings.pdf}
+\caption{CPI và ratings trên các cặp cùng có dữ liệu. Đọc hệ số Spearman cùng số cặp hợp lệ ở Bảng~\ref{tab:p05-prestige-correlations}; không nội suy CPI cho nhóm thiếu evidence.}
+\label{fig:p05-prestige-ratings}
+\end{figure}
+
+\section{Tổng hợp metrics theo study}
+\begin{center}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.42\textwidth}}
+\hline
+Metric & Study & Ý nghĩa chính \\
+\hline
+$c_v$ & Semantic, A1--A3 & Liên quan keywords theo reference \\
+$c_{\mathrm{npmi}}$ & A1--A3 & Đồng xuất hiện chuẩn hóa; tag/movie riêng \\
+Diversity & Semantic, A1--A3 & Mức ít trùng keywords \\
+Keyword coverage, topic support & Semantic, A1--A3 & Support của coherence, không phải assigned coverage \\
+Noise / assigned coverage & Semantic, A1--A3 & Tỷ lệ không gán / có gán topic \\
+Perplexity & Semantic LDA & Likelihood trên counts test, cùng vocabulary \\
+Silhouette, trustworthiness & Ablation & Geometry gốc và bảo toàn lân cận; trustworthiness LDA là NA \\
+ARI giữa seeds & Semantic nhiều seed, ablation & Độ ổn định phân hoạch, kèm support non-noise \\
+Thời gian & Semantic, ablation & Chi phí encoder, fit, representation và evaluation theo contract \\
+Accuracy, Macro-F1, balanced accuracy, MCC & Sentiment & Độ đúng và cân bằng giữa các lớp \\
+Precision, recall, F1, support, confusion & Sentiment & Lỗi và quy mô từng lớp \\
+Spearman và top-list overlap & Prestige & Liên hệ rating và độ nhạy ranking \\
+Status counts & Prestige & Coverage, missing và conflicts \\
+\hline
+\end{tabular}
+\end{center}
+
+Coherence chỉ tổng hợp topic có ít nhất hai supported words và điểm hữu hạn; báo số topics bị loại. ARI tính cả noise có thể bằng 1 khi mọi điểm đều noise; ARI trên giao non-noise phải đi cùng tỷ lệ giao. NA không thay bằng 0; sample SD không phải confidence interval. CPI và VADER compound là đầu ra mô hình/đặc trưng, không phải metric đối chiếu gold.
+
+\section{Các vấn đề liên quan đến dữ liệu}
+\label{sec:p05-data-issues}
+Các vấn đề dưới đây được nhận diện khi xây dựng và kiểm tra pipeline. Cần phân biệt lỗi dữ liệu quan sát được, bất đồng cần xác minh và giới hạn thiết kế; không coi mọi trường hợp thiếu liên kết hoặc khác metadata là ID sai. Số lượng và mức độ ảnh hưởng phải lấy từ audit của phiên bản nguồn đang báo cáo, không cố định theo một snapshot.
+
+\subsection{Giới hạn của Oscar reconciliation audit}
+Wikipedia trong pipeline cung cấp title, năm phim và counts giải thưởng; khóa dùng để đối soát là cặp title đã chuẩn hóa và năm. OMDb cung cấp metadata cùng IMDb/TMDB ID. IMDb ID ở đầu ra là định danh của record OMDb; phép đối soát này không phải kiểm chứng record đó với một nguồn IMDb độc lập. Do đó, audit không chứng minh rằng khóa Wikipedia, OMDb và IMDb đều sai.
+
+\begin{center}
+\small
+\begin{tabular}{p{0.26\textwidth}p{0.31\textwidth}p{0.33\textwidth}}
+\hline
+Hiện tượng & Điều được audit xác nhận & Điều chưa thể kết luận \\
+\hline
+Unmatched & Không có liên kết theo quy tắc title/year và aliases hiện có & ID sai hoặc phim không có giải \\
+Exact entity, count conflict & Metadata ghép được nhưng evidence số thắng/đề cử bất đồng & Entity key chắc chắn sai hoặc một nguồn luôn đúng \\
+Khác title/year & Hai record có metadata khác nhau & Hai record nhất định là phim khác \\
+Trùng IMDb ID ở nhiều dòng Gold & ID không duy nhất trong bảng đang kiểm tra & Có thể tùy ý xóa dòng hoặc tự chọn record đúng \\
+\hline
+\end{tabular}
+\end{center}
+
+Title/year là khóa đối soát thực dụng, không phải định danh toàn cục đáng tin cậy như một ID nguồn đã xác minh. Phim trùng tên, remake, tên dịch, tên phát hành khác và khác năm giữa festival/theatrical/streaming có thể làm exact matching bỏ sót hoặc gây ambiguity. Năm phim và năm ceremony là hai khái niệm riêng. Không sửa year chỉ để ép match.
+
+\subsection{Bất đồng và thiếu dữ liệu giải thưởng}
+Trong dữ liệu đã kiểm tra, có record ghép được theo title/year nhưng OMDb còn ghi nominated trong khi bảng Oscar ghi win. Thời điểm ingest mới hơn không bảo đảm từng trường đã cập nhật. Xử lý là giữ provenance, cờ conflict và quyết định review theo snapshot; không cộng hai nguồn hoặc cưỡng chế một phim luôn theo một nguồn trong code.
+
+Trường Awards còn có missing values và chuỗi văn bản không xác định đầy đủ danh tính giải. Counts chưa biết và CPI không có evidence giữ null; không dùng base score để lấp missing. Thiếu thông tin không chứng minh phim không đoạt giải. Generic totals có thể bao gồm các giải đã nêu tên, còn Another thường chỉ phần bổ sung. Các cách hiểu totals cần được khai báo và audit để tránh đếm trùng; số đếm từ nguồn không phải gold artistic ranking.
+
+\subsection{Phạm vi nguồn và chất lượng bảng Oscar}
+Các nguồn có thể tập trung vào các thời kỳ/phân khúc khác nhau. Khi OMDb chứa nhiều phim ngoài các năm có trong bảng Oscar, tỷ lệ match thấp phản ánh thiếu giao phạm vi, chưa chứng minh lỗi resolver. Ngay trong phần năm giao nhau, chưa có exact title/alias chỉ cho biết không ghép được theo dữ liệu sẵn có, không chứng minh toàn bộ là lỗi hoặc toàn bộ là thiếu coverage.
+
+Đã quan sát dòng Wikipedia trống title/year; chúng không dùng được để match và cần được audit riêng. Các constraints như counts không âm hoặc nominations không nhỏ hơn wins chỉ kiểm tra tính hợp lệ nội bộ, không chứng nhận đúng lịch sử giải thưởng.
+
+\subsection{Tags nhiễu, mất thông tin và lỗi biểu diễn}
+Tags có nhiều cách viết, khoảng trắng, dấu gạch nối, lỗi gõ và encoding hỏng. Hard normalization xóa ký hiệu có thể gộp khác nghĩa: số 3 với biểu tượng \texttt{:3}/\texttt{<3}, số thập phân với số nguyên, ký hiệu dịch vụ có dấu cộng với tên không dấu, hoặc \texttt{s-word} với \texttt{sword}. User support lớn nhất chỉ xác định biến thể phổ biến, không chứng minh các biến thể cùng nghĩa.
+
+Policy dùng key ngoại lệ và display được duyệt để bảo toàn các khác biệt đã biết. Điểm FilmAffinity cần cách biểu diễn nhất quán theo thang 1--10. Lỗi encoding chưa có căn cứ sửa thì giữ đại diện đã khai báo thay vì đoán tên đích. Phân biệt alternating timelines với alternative timeline khi chuẩn hóa cách viết; không coi mọi từ gần nhau là synonym. Các policy này không thay cho review toàn bộ tags tương lai.
+
+Tags chỉ gồm ký hiệu có thể thành key rỗng và bị loại theo quy tắc nền; ý nghĩa biểu cảm có thể bị mất nếu chưa có ngoại lệ. Tag ghi chép cá nhân, platform, mã riêng hoặc chủ đề phim vẫn có thể tồn tại sau normalization. Pipeline chuẩn hóa cách viết không đồng nghĩa đã lọc sạch nội dung hoặc giải quyết đa nghĩa của cùng một chuỗi tag.
+
+\subsection{ID và metadata đa nguồn}
+Đã gặp thiếu MovieLens-to-TMDB mapping, IMDb ID rỗng, IMDb ID trùng ở nhiều dòng Gold và metadata title/year khác nhau giữa các nguồn. Cần kiểm tra uniqueness/cardinality trước join; thiếu mapping khác với có mapping nhưng không có phim trong bảng đích. Không điền CPI base score để thay cho một record prestige không tồn tại.
+
+Các tập có tag MovieLens và tập OMDb có thể không giao ID ở một snapshot. Khi đó không thể ghép CPI vào corpus semantic bằng dữ liệu hiện có; đây không phải điều kiện bắt buộc để mỗi study chạy độc lập. Gold và Silver có chung upstream nên khớp ID giữa hai tầng chỉ là nhất quán nội bộ, không phải xác minh độc lập danh tính phim. Thiếu links/tên phim gốc làm hạn chế khả năng kiểm tra chéo.
+
+\subsection{Khác biệt grain và quy tắc key}
+Semantic dùng movie documents, sentiment dùng tags, prestige dùng record phim theo nguồn khác. Cần thống nhất đơn vị trước khi nối hoặc tổng hợp. Sentiment hiện tính lại tag key bằng hard normalization nền, còn semantic có thể dùng key ngoại lệ theo policy; các cột cùng tên không bảo đảm tương đương. Dùng variants/policy để kiểm tra quan hệ và ambiguity thay vì join mù theo tag key. Sentiment cấp phim cần quy tắc tổng hợp riêng.
+
+\subsection{Annotation và thiên lệch đánh giá sentiment}
+Annotation có thể có nhãn thiếu, typo và định nghĩa khen/chê chưa nhất quán; cần giữ nhãn gốc/provenance khi sửa và xác nhận review ở phiên bản dùng để đánh giá. Mood hoặc nội dung tiêu cực không tự là ý kiến chê tác phẩm. User review không thay cho phép đo đồng thuận nhiều annotators.
+
+Mẫu tuyển chọn bằng VADER/keywords dễ chứa từ vựng phân cực rõ, nên có thể thuận lợi cho chính phương pháp hỗ trợ chọn mẫu. Mẫu tự nhiên có thể lệch mạnh về neutral; lớp ít mẫu khiến F1 rất nhạy với từng lỗi. Tập ghép có giao với các tập con và các seed dùng cùng dữ liệu, nên không được xem là nhiều test độc lập. Tách theo hard key chưa loại hết quan hệ synonym hoặc semantic-family leakage.
+
+\subsection{Reference thưa và giới hạn suy luận}
+Tags ngắn, từ hiếm hoặc keywords ngoài reference làm coherence thiếu support hoặc không hữu hạn. Báo số từ/topic được hỗ trợ và NA cùng điểm trung bình; không chọn lọc bỏ các trường hợp khó mà không báo support. Assigned coverage khác keyword reference coverage và không phải accuracy. Noise clustering khác OOV của mô hình cổ điển.
+
+Ablation đánh giá nội tại trên tập cố định; LDA-movie và LDA-tag có lợi thế với reference cùng loại corpus đã fit. Coherence, geometry và seed stability đo các khía cạnh khác nhau; điểm cao không tự xác nhận các nhóm phong cách nghệ thuật. CPI ít thay đổi khi đổi một trọng số trên dữ liệu ít evidence thuộc giải đó cũng không chứng minh trọng số ấy luôn không quan trọng.
+
+\subsection{Tính di động và phiên bản dữ liệu}
+Một số view Lakehouse có thể lưu đường dẫn tuyệt đối từ môi trường khác; schema còn tồn tại nhưng dữ liệu đích không đọc được. Cần cấu hình nguồn theo môi trường triển khai hoặc đọc Parquet được cung cấp, không suy ra database hỏng chỉ từ lỗi đường dẫn.
+
+Thay nguồn, policy hoặc encoder không tự cập nhật các đầu ra đã COMPLETE. Phải ghi provenance và chạy/audit lại phần bị ảnh hưởng; ghi chú review của snapshot trước chỉ là lịch sử. Dữ liệu sentiment/giải thưởng còn có yếu tố hậu phát hành; dùng cho bài toán tiền phát hành cần kiểm tra thời điểm khả dụng để tránh leakage theo thời gian.
+
+\noindent\textbf{Bằng chứng và cập nhật:} đối chiếu Oscar bằng reconciliation audit và source-audit summary; đối chiếu ID/metadata bằng mapping audit; đối chiếu tag policy bằng variants, rejected variants và policy audit; đối chiếu sentiment bằng annotation provenance, splits, predictions và error review. Các đầu ra thuộc run đang xét là nguồn định lượng, không coi các hiện tượng trên là số lượng lỗi cố định cho mọi bộ dữ liệu.
+
+\section{Tái lập và báo cáo kết quả}
+Mỗi run dùng thư mục đích riêng, lưu nguồn hash, policy/model version, cấu hình và đầu ra. COMPLETE xác nhận lần chạy hoàn tất, không tự xác nhận đúng dữ liệu hoặc dùng code mới nhất. Kiểm tra inventory và các metadata liên quan trước khi dùng kết quả.
+
+Khi viết phần kết quả, đọc bảng/hình từ cùng run đã nghiệm thu; nêu đơn vị dữ liệu, sampling/split, seeds, support, missingness và giới hạn. Không điền mục tiêu trong kế hoạch như điểm đã đo. Figure builder vẽ lại từ đầu ra mà không train hoặc cập nhật metrics. Thay nguồn/policy cần thí nghiệm mới nếu muốn đánh giá tác động.
+
+Nguồn/annotation/policy và ghi chú review cần được quản lý tách khỏi đầu ra có thể sinh lại. Tích hợp theo phim chỉ cần mapping khi bên nhận dùng hệ khóa khác; sentiment cấp phim còn cần quy tắc tổng hợp tag riêng. Các biến hậu phát hành không được dùng làm đặc trưng tiền phát hành nếu không kiểm tra thời điểm khả dụng.

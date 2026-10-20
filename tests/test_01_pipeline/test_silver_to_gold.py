@@ -122,3 +122,19 @@ class TestGoldStarSchema:
             match_pct = (matched_r / total_r) * 100.0
             assert total_r == 32000204
             assert match_pct >= 99.9, f"Ty le khop ratings qua thap: {match_pct:.2f}%"
+
+    def test_imdb_enrichment_coverage(self):
+        """Kiem tra muc do lam giau du lieu thanh cong tu 2 bang IMDb vao tang Gold."""
+        with DuckDBManager(DUCKDB_PATH, read_only=True) as conn:
+            # 1. Do phu runtime trong dim_movie phai >= 90,000 (thuc te ~91,766)
+            runtime_count = conn.execute("SELECT count(runtime) FROM dim_movie").fetchone()[0]
+            assert runtime_count >= 90000, f"Do phu runtime chua dat ky vong: {runtime_count}"
+
+            # 2. Do phu release_year trong dim_movie phai >= 96,000 (thuc te 96,174)
+            year_count = conn.execute("SELECT count(release_year) FROM dim_movie").fetchone()[0]
+            assert year_count >= 96000, f"Do phu release_year chua dat: {year_count}"
+
+            # 3. Do phu imdb_rating trong fact_box_office_financials phai >= 6,500 (thuc te 6,830)
+            imdb_ratings = conn.execute("SELECT count(imdb_rating) FROM fact_box_office_financials").fetchone()[0]
+            assert imdb_ratings >= 6500, f"Do phu imdb_rating chua dat: {imdb_ratings}"
+
