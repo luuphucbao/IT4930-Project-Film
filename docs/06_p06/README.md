@@ -1,9 +1,9 @@
 # 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — P06
 
 > **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT)
-> **Phụ trách:** *Thành viên 6 — cập nhật tên và MSSV*
-> **Trạng thái:** Đã triển khai release-01 và chạy được demo. Corpus hiện chỉ phủ
-> phim TMDB 2026 — đọc kỹ Mục 3 trước khi tích hợp vào P09.
+> **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155)
+> **Trạng thái:** ✅ Đã kiểm thử tự động (28/28 pytest passed) và chạy được demo.
+> Corpus hiện chỉ phủ phim TMDB 2026 — đọc kỹ Mục 3 trước khi tích hợp vào P09.
 
 ---
 
@@ -24,9 +24,9 @@ Artifact gồm 3 file do `SemanticIndex.save()` ghi ra:
 
 | File | Nội dung |
 |---|---|
-| `movie_corpus.parquet` | 7.758 dòng metadata + cột `text` đã nhúng |
-| `movie_embeddings.npy` | Ma trận `float32` kích thước 7.758 × 384, đã chuẩn hóa L2 |
-| `index_meta.json` | Tên model, số chiều, số phim, thống kê corpus |
+| `movie_corpus.parquet` | 7.758 dòng metadata + cột `text` đã nhúng (~3,5 MB) |
+| `movie_embeddings.npy` | Ma trận `float32` 7.758 × 384, đã chuẩn hóa L2 (~12 MB) |
+| `index_meta.json` | Tên model, số chiều, số phim, thống kê corpus (~0,4 KB) |
 
 ## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
 

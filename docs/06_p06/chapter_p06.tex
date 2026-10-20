@@ -1,0 +1,265 @@
+% ===========================================================================
+% CHUONG CHUYEN MON P06 - Content-Based Semantic Movie Retrieval
+% File nay duoc nap tu BaoCao_TongKet_IT4930.tex bang lenh \input.
+% Can graphicx, tabularx, array, booktabs, float, amsmath va font tieng Viet.
+%
+% Nguon so lieu: do truc tiep tren may ca nhan ngay 2026-10-20, tren artifact
+% dung tu snapshot du lieu data/ 2026-09-26 (7.758 phim TMDB 2026).
+% Cac con so ve do tre phu thuoc phan cung; ghi ro moi truong do de tai lap.
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 6: TRUY XUẤT PHIM THEO NGỮ NGHĨA NỘI DUNG (P06)}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hồ sơ đóng góp chuyên đề P06.}
+\label{tab:p06-profile}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P06}} \\
+\midrule
+\textbf{Sinh viên thực hiện} & \textbf{Phạm Đức Mạnh} --- MSSV: \textbf{20235155}. \\
+\textbf{Nhiệm vụ chính} & Xây dựng tầng truy hồi ứng viên theo ngữ nghĩa nội dung: thiết kế corpus từ Star Schema tầng Gold, nhúng văn bản mô tả phim bằng mô hình bi-encoder Sentence-BERT, xây dựng chỉ mục Cosine Similarity, thiết kế API bàn giao cho phân hệ gợi ý lai ghép P09 và ứng dụng P10. \\
+\textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} \path{data/03_gold/dim_movie.parquet}, \path{bridge_movie_genre.parquet}, \path{dim_genre.parquet} của P01. \newline \textbf{Bàn giao:} mã nguồn tại \path{src/06_semantic_search/}; ba tệp artifact (corpus, ma trận nhúng 7.758 nhân 384, metadata); API \texttt{SemanticSearchEngine} trả về 7 cột chuẩn \texttt{rank, movie\_key, title, release\_year, genres, score, overview}; bộ 28 kiểm thử tự động; tài liệu bàn giao \path{docs/06_p06/README.md}. \\
+\textbf{Giải pháp kỹ thuật} & Corpus giới hạn ở phân mảnh có văn bản mô tả thực (\texttt{catalog\_source = 'tmdb\_2026'} và độ dài overview $\ge 30$ ký tự); ghép tiêu đề, thể loại, tagline và cốt truyện thành một chuỗi duy nhất; nhúng bằng \texttt{all-MiniLM-L6-v2} với L2 normalization để Cosine Similarity quy về tích vô hướng; truy hồi đầy đủ bằng tích ma trận và chọn Top-$k$ bằng \texttt{argpartition}; lọc ứng viên bị loại hoặc dưới ngưỡng khỏi tập kết quả thay vì đẩy xuống cuối bảng. \\
+\textbf{Khó khăn \& Cách xử lý} & (i) 87.423 dòng \texttt{movielens\_archive} không có overview và tagline nên không thể nhúng --- giới hạn corpus và công bố rõ thay vì đệm văn bản giả; (ii) 160 tựa phim trùng tên trong corpus --- dùng \texttt{movie\_key} làm định danh thay cho \texttt{title}; (iii) tệp DuckDB bàn giao có 28 view trỏ đường dẫn tuyệt đối của máy upstream --- đọc thẳng Parquet bằng \texttt{read\_parquet}; (iv) artifact lớn (12 MB) không được commit --- cung cấp lệnh dựng lại một lần và thông báo lỗi có hướng dẫn khi thiếu tệp. \\
+\textbf{Kết quả đạt được} & Chỉ mục 7.758 phim hoạt động đúng; 28/28 kiểm thử tự động đạt; độ trễ truy vấn đầu cuối khoảng 21 ms trên CPU, trong đó 20,6 ms là mã hóa truy vấn và 0,43 ms là phép nhân ma trận; độ đồng thuận thể loại ở Top-10 đạt 0,530 so với 0,293 của mẫu ngẫu nhiên (gấp 1,81 lần). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Bài toán, phạm vi và vị trí trong hệ thống}
+
+\subsection{Bối cảnh và mục tiêu}
+
+Trong một nền tảng có danh mục phim lớn, người dùng thường mô tả nhu cầu bằng ngôn ngữ tự nhiên hơn là bằng mã thể loại. Một truy vấn như \emph{``một bộ phim ly kỳ tâm lý về ký ức và bản sắc''} không có khóa ngoại tương ứng trong bất kỳ bảng Star Schema nào; nó chỉ so khớp được khi biểu diễn phim và biểu diễn truy vấn nằm chung một không gian vector ngữ nghĩa.
+
+P06 giải quyết đúng bài toán đó: nhận một truy vấn văn bản hoặc một bộ phim gốc, trả về danh sách phim ứng viên xếp theo độ tương đồng ngữ nghĩa. Trọng tâm của P06 là \textbf{truy hồi} (retrieval) --- trả về một tập ứng viên vừa đủ và đủ đa dạng, chứ không phải xếp hạng cuối cùng theo sở thích người dùng. Việc xếp hạng lại bằng tín hiệu cộng tác là nhiệm vụ của P07 và P09.
+
+\subsection{Phạm vi công việc}
+
+Phạm vi triển khai gồm: (i) xây dựng corpus từ tầng Gold và định nghĩa phép ghép văn bản để nhúng; (ii) bọc mô hình bi-encoder, chuẩn hóa L2 và kiểm tra ràng buộc số chiều; (iii) cài đặt chỉ mục tương đồng cosine với Top-$k$, loại trừ phim gốc và ngưỡng điểm tối thiểu; (iv) lưu và nạp artifact; (v) cung cấp API ổn định cho P09/P10; (vi) kiểm thử tự động và công bố giới hạn của corpus.
+
+P06 không huấn luyện lại mô hình ngôn ngữ. Mô hình được dùng ở trạng thái đóng băng (frozen), đây là lựa chọn có chủ đích: corpus 7.758 phim không đủ lớn để fine-tune một bi-encoder mà không gây quá khớp, và mô hình đã được huấn luyện trước trên kho cặp câu lớn.
+
+\subsection{Vị trí của P06 trong kiến trúc gợi ý hai tầng}
+
+P06 đóng vai trò \textbf{tầng truy hồi ứng viên}. Với mỗi truy vấn, P06 thu hẹp không gian từ toàn bộ danh mục xuống còn $k$ ứng viên; P07 cung cấp tín hiệu dự đoán từ lịch sử đánh giá; P09 tổng hợp hai tín hiệu để xếp hạng lại và giải thích kết quả bằng TreeSHAP. Với $k = 50$, tập ứng viên chỉ chiếm $50/7758 \approx 0{,}64\%$ danh mục, nên chi phí xếp hạng phía sau giảm tương ứng.
+
+\begin{figure}[H]
+\centering
+{\small
+\begin{verbatim}
+Truy van van ban / phim goc
+              |
+              v
+   [P06] Sentence-BERT encoder (all-MiniLM-L6-v2, 384 chieu)
+              |
+              v  L2 normalization
+   vector q  (384,)
+              |
+              v  tich ma tran  E(7758 x 384) @ q     ~0.43 ms
+   diem cosine cho toan bo danh muc
+              |
+              v  loc (exclude movie_key, min_score) + argpartition Top-50
+   [P06] 50 ung vien  ->  rank, movie_key, title, year, genres, score
+              |
+              v
+   [P09] xep hang lai bang tin hieu cong tac (P07) + TreeSHAP
+\end{verbatim}
+}
+\caption{Đường đi của một truy vấn qua tầng truy hồi P06.}
+\label{fig:p06-flow}
+\end{figure}
+
+\section{Cơ sở lý thuyết}
+
+\subsection{Kiến trúc bi-encoder và không gian nhúng dùng chung}
+
+Sentence-BERT (Reimers \& Gurevych, 2019) dùng kiến trúc \emph{bi-encoder}: một bộ mã hóa $f_\theta$ duy nhất, chia sẻ trọng số, ánh xạ cả câu truy vấn và câu tài liệu vào cùng một không gian:
+\begin{equation}
+\mathbf{e}(q) = f_\theta(q), \qquad \mathbf{e}(d) = f_\theta(d), \qquad \mathbf{e}(q), \mathbf{e}(d) \in \mathbb{R}^{384}.
+\label{eq:p06-bi-encoder}
+\end{equation}
+
+Điểm khác biệt cốt lõi so với kiến trúc cross-encoder là tính \emph{độc lập khi suy luận}: vector của tài liệu được tính một lần khi dựng chỉ mục và lưu lại, nên truy vấn chỉ phải mã hóa một câu. Cross-encoder cho điểm chính xác hơn nhưng phải chạy mô hình cho từng cặp (truy vấn, tài liệu), tức 7.758 lượt suy luận cho mỗi truy vấn --- không khả thi trong ngân sách độ trễ của ứng dụng.
+
+\subsection{Mean pooling và chuẩn hóa L2}
+
+Gọi $h_1, \dots, h_T$ là các vector ẩn của $T$ token đầu ra của bộ mã hóa và $a_t \in \{0,1\}$ là mặt nạ chú ý. Vector câu là trung bình có mặt nạ, sau đó được chuẩn hóa về mặt cầu đơn vị:
+\begin{equation}
+\mathbf{v} = \frac{1}{\sum_{t=1}^{T} a_t} \sum_{t=1}^{T} a_t \, \mathbf{h}_t,
+\qquad
+\hat{\mathbf{v}} = \frac{\mathbf{v}}{\lVert \mathbf{v} \rVert_2}.
+\label{eq:p06-pooling}
+\end{equation}
+
+Phép chuẩn hóa này không chỉ là chi tiết kỹ thuật. Nó biến độ tương đồng cosine thành một tích vô hướng thuần túy ở bước truy hồi, đúng như phân tích dưới đây.
+
+\subsection{Cosine similarity là tích vô hướng}
+
+Độ tương đồng cosine giữa truy vấn và tài liệu được định nghĩa:
+\begin{equation}
+\cos(\mathbf{e}(q), \mathbf{e}(d)) = \frac{\mathbf{e}(q) \cdot \mathbf{e}(d)}{\lVert \mathbf{e}(q) \rVert_2 \, \lVert \mathbf{e}(d) \rVert_2}
+= \hat{\mathbf{e}}(q) \cdot \hat{\mathbf{e}}(d).
+\label{eq:p06-cosine}
+\end{equation}
+
+Nhờ đẳng thức cuối, toàn bộ điểm số của danh mục thu được bằng một phép nhân ma trận duy nhất $E \hat{\mathbf{q}}$, với $E \in \mathbb{R}^{N \times 384}$ là ma trận nhúng của $N$ phim. Đây là lý do ràng buộc \texttt{normalize\_embeddings=True} được kiểm tra chặt trong mã nguồn: nếu thay mô hình mà bỏ chuẩn hóa, điểm trả về sẽ không còn là cosine và ngưỡng \texttt{min\_score} mất ý nghĩa.
+
+\subsection{Mục tiêu huấn luyện contrastive}
+
+Mô hình được dùng ở trạng thái đóng băng, nhưng cơ chế học của nó quyết định ý nghĩa của không gian nhúng. Mục tiêu phổ biến cho bi-encoder là InfoNCE trên các cặp dương tính:
+\begin{equation}
+\mathcal{L} = -\frac{1}{N} \sum_{i=1}^{N}
+\log \frac{\exp\!\big(\cos(\mathbf{e}(q_i), \mathbf{e}(d_i^+)) / \tau\big)}
+{\sum_{j=1}^{N} \exp\!\big(\cos(\mathbf{e}(q_i), \mathbf{e}(d_j)) / \tau\big)},
+\label{eq:p06-infonce}
+\end{equation}
+trong đó $d_i^+$ là tài liệu khớp với truy vấn $q_i$ và $\tau$ là nhiệt độ. Tử số kéo các cặp khớp lại gần nhau, mẫu số đẩy các cặp không khớp ra xa trong cùng một batch. Hệ quả thực tiễn: khoảng cách cosine phản ánh \emph{mức liên quan ngữ nghĩa} chứ không phải trùng lặp từ vựng, nên truy vấn ``ký ức và bản sắc'' vẫn tìm được phim có cốt truyện về mất trí nhớ dù không chung từ nào với phần mô tả.
+
+\subsection{Truy hồi đầy đủ và lựa chọn không dùng ANN}
+
+Bài toán Top-$k$ phát biểu là:
+\begin{equation}
+\mathcal{T}_k(q) = \operatorname*{arg\,top\text{-}k}_{d \in \mathcal{D} \setminus \{d_0\}}
+\; \hat{\mathbf{e}}(q) \cdot \hat{\mathbf{e}}(d)
+\quad \text{sao cho} \quad \hat{\mathbf{e}}(q) \cdot \hat{\mathbf{e}}(d) \ge \tau_{\text{score}},
+\label{eq:p06-topk}
+\end{equation}
+với $d_0$ là phim gốc cần loại khỏi kết quả khi truy vấn theo phim.
+
+Chi phí của phép nhân ma trận là $O(ND) = 7.758 \times 384 \approx 2{,}98 \times 10^{6}$ phép nhân--cộng cho mỗi truy vấn. Toàn bộ ma trận nhúng chiếm $7.758 \times 384 \times 4$ byte $\approx 11{,}9$ MB bộ nhớ. Ở quy mô này, cấu trúc chỉ mục xấp xỉ (FAISS/HNSW) không mang lại lợi ích: chi phí dựng chỉ mục và tổn thất recall lớn hơn phần thời gian tiết kiệm được, trong khi phép nhân ma trận đầy đủ cho kết quả chính xác tuyệt đối. Chỉ mục xấp xỉ chỉ trở nên cần thiết khi $N$ vượt khoảng $10^{5}$--$10^{6}$ tài liệu.
+
+Việc chọn $k$ phần tử lớn nhất được cài đặt bằng \texttt{argpartition} với độ phức tạp trung bình $O(N)$, thay vì sắp xếp toàn bộ $O(N \log N)$. Với $N = 7.758$ khác biệt không lớn, nhưng cách cài đặt này giữ nguyên hành vi khi danh mục tăng thêm.
+
+\section{Thiết kế thực nghiệm}
+
+\subsection{Phạm vi corpus và biểu diễn văn bản}
+
+Corpus được trích từ \texttt{dim\_movie} với hai điều kiện: \texttt{catalog\_source = 'tmdb\_2026'} và \texttt{length(trim(overview)) >= 30}. Điều kiện thứ nhất là hệ quả trực tiếp của chất lượng dữ liệu nguồn: trong 96.187 dòng của \texttt{dim\_movie}, có 87.423 dòng thuộc \texttt{movielens\_archive} với cột \texttt{overview} và \texttt{tagline} rỗng 100\%. Nhúng một chuỗi chỉ gồm tiêu đề sẽ tạo ra vector gần như vô nghĩa và làm nhiễu toàn bộ không gian tìm kiếm, nên các dòng này bị loại khỏi corpus thay vì được đệm văn bản giả. Sau khi áp dụng điều kiện thứ hai, corpus còn 7.758 phim.
+
+Mỗi phim được biểu diễn thành một chuỗi duy nhất theo thứ tự ưu tiên ngữ nghĩa:
+\begin{equation}
+\text{text}(d) = \underbrace{\text{title (year)}}_{\text{identity}}
+\; \Vert \; \underbrace{\text{Genres: } g_1, \dots, g_m}_{\text{genre}}
+\; \Vert \; \underbrace{\text{tagline}}_{\text{tagline}}
+\; \Vert \; \underbrace{\text{overview}}_{\text{plot}} .
+\label{eq:p06-compose}
+\end{equation}
+
+Trong công thức~\eqref{eq:p06-compose}, $g_1, \dots, g_m$ là $m$ thể loại của phim và $\Vert$ là phép nối chuỗi. Tiêu đề và thể loại được đặt lên đầu để một truy vấn ngắn vẫn bám được vào tín hiệu mạnh; tagline và overview mang phần ngữ nghĩa cốt truyện.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Thống kê corpus P06 đo trên artifact dựng từ snapshot dữ liệu 2026-09-26.}
+\label{tab:p06-corpus}
+\begin{tabular}{lr}
+\toprule
+\textbf{Chỉ số} & \textbf{Giá trị} \\
+\midrule
+Tổng số dòng \texttt{dim\_movie} & 96.187 \\
+\quad trong đó \texttt{tmdb\_2026} & 8.764 \\
+\quad trong đó \texttt{movielens\_archive} (không có overview, tagline) & 87.423 \\
+Số phim đưa vào corpus & 7.758 \\
+Số phim có thể loại & 7.107 (91,6\%) \\
+Số phim có tagline & 2.477 (31,9\%) \\
+Số thể loại phân biệt & 19 \\
+Độ dài văn bản trung bình & 318,3 ký tự \\
+Độ dài overview trung bình & 261,1 ký tự \\
+Số chiều vector nhúng & 384 \\
+Kích thước ma trận nhúng & 11,9 MB (\texttt{float32}) \\
+Số tựa phim trùng nhau & 160 \\
+Khoảng năm phát hành & 2026 (toàn bộ) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hai con số trong Bảng~\ref{tab:p06-corpus} cần được đọc cùng nhau. Thứ nhất, 160 tựa phim trùng nhau là lý do \texttt{movie\_key} được chọn làm định danh trong toàn bộ API; tìm theo \texttt{title} chỉ trả về dòng đầu tiên khớp và không đảm bảo duy nhất. Thứ hai, toàn bộ corpus thuộc năm 2026 --- đây là giới hạn phải công bố, không phải đặc điểm của thuật toán.
+
+\subsection{Cấu hình mô hình và môi trường đo}
+
+Mô hình \texttt{sentence-transformers/all-MiniLM-L6-v2} có 6 lớp Transformer và đầu ra 384 chiều, độ dài chuỗi tối đa 256 token. Với độ dài văn bản trung bình 318 ký tự (khoảng 70--80 token tiếng Anh), corpus hiện tại không bị cắt cụt. Mã nguồn kiểm tra số chiều đầu ra và ném \texttt{ValueError} nếu khác 384, nhằm ngăn việc âm thầm ghi đè một chỉ mục cũ bằng vector không tương thích.
+
+Các phép đo độ trễ thực hiện trên CPU (không GPU), Python 3.11.9, mô hình đã nằm trong bộ nhớ đệm; mỗi phép đo lấy trung bình trên 200 lượt sau khi khởi động nóng. Số liệu tuyệt đối phụ thuộc phần cứng và chỉ dùng để đánh giá bậc độ lớn.
+
+\subsection{Giao kèo dữ liệu với P09/P10}
+
+API trả về DataFrame với đúng bảy cột theo thứ tự \texttt{rank, movie\_key, title, release\_year, genres, score, overview}; cột \texttt{overview} bị cắt còn 160 ký tự để giảm tải hiển thị. Các bộ lọc được áp dụng \emph{trước} khi chọn Top-$k$, nên khi mọi ứng viên bị loại, kết quả là bảng rỗng có đủ cột thay vì bảng bị đệm bằng các dòng mà bên gọi đã từ chối.
+
+\section{Kết quả thực nghiệm và phân tích định lượng}
+
+\subsection{Độ trễ và chi phí lưu trữ}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Độ trễ từng công đoạn của một truy vấn (CPU, trung bình sau khởi động nóng).}
+\label{tab:p06-latency}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Công đoạn} & \textbf{Đo được} & \textbf{Ghi chú} \\
+\midrule
+Mã hóa truy vấn (Sentence-BERT) & 20,6 ms & chi phối toàn bộ độ trễ \\
+Tích ma trận $E\hat{\mathbf{q}}$ & 0,43 ms & $7.758 \times 384$ \\
+Chọn Top-$k$ + lọc + dựng bảng & $< 1$ ms & \texttt{argpartition} \\
+\midrule
+\textbf{Tổng đầu cuối (ước tính)} & \textbf{$\approx 21$ ms} & $\approx 47$ truy vấn/giây, một luồng \\
+\midrule
+Dựng chỉ mục lần đầu (nhúng toàn bộ corpus) & $25{,}0$ ms/phim & $\approx 194$ s cho 7.758 phim \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:p06-latency} cho thấy nút thắt cổ chai không nằm ở phép tìm kiếm mà ở khâu mã hóa truy vấn: tích ma trận chỉ chiếm khoảng 2\% tổng độ trễ. Hệ quả thiết kế là mọi tối ưu hóa chỉ mục (ANN, giảm số chiều, lượng tử hóa) đều không cải thiện đáng kể trải nghiệm, trong khi việc giữ mô hình nóng trong bộ nhớ và mã hóa theo batch cho nhiều truy vấn lại có tác dụng rõ rệt.
+
+\subsection{Đánh giá định lượng: độ đồng thuận thể loại}
+
+Do không có tập nhãn liên quan (relevance judgments) thủ công, P06 đánh giá bằng một chỉ số thay thế có thể tính tự động trên toàn corpus. Với mỗi phim gốc $d_0$ lấy ngẫu nhiên, dùng chính vector của nó làm truy vấn, lấy Top-10 (đã loại $d_0$) và đo tỉ lệ kết quả có ít nhất một thể loại chung với $d_0$:
+\begin{equation}
+\mathrm{Agreement@}10 = \frac{1}{10} \sum_{d \in \mathcal{T}_{10}(d_0)} \mathbb{1}\big[G(d_0) \cap G(d) \neq \varnothing\big],
+\label{eq:p06-agreement}
+\end{equation}
+với $G(\cdot)$ là tập thể loại của phim. Đường cơ sở là cùng phép đo trên 10 phim lấy ngẫu nhiên từ danh mục.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Độ đồng thuận thể loại ở Top-10 trên 500 phim gốc ngẫu nhiên (seed 42).}
+\label{tab:p06-eval}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Phương pháp} & \textbf{Agreement@10} & \textbf{Jaccard trung bình} & \textbf{Hệ số so với ngẫu nhiên} \\
+\midrule
+P06 (Sentence-BERT, cosine) & 0,530 & 0,286 & $\times 1{,}81$ \\
+Lấy ngẫu nhiên từ danh mục & 0,293 & 0,139 & $\times 1{,}00$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả ở Bảng~\ref{tab:p06-eval} cho thấy chỉ mục ngữ nghĩa tăng độ đồng thuận thể loại ở Top-10 từ 0,293 lên 0,530, tức gấp 1,81 lần đường cơ sở; độ tương đồng Jaccard trung bình tăng từ 0,139 lên 0,286. Điểm quan trọng là chỉ số này \emph{đánh giá thấp} chất lượng thực tế của mô hình: một bộ phim kinh dị tâm lý hoàn toàn có thể là ứng viên tốt cho một bộ phim chính kịch về mất trí nhớ, và mô hình ngữ nghĩa được thiết kế đúng để vượt qua ranh giới thể loại. Ngược lại, chỉ số này cũng cho thấy 47\% kết quả ở Top-10 không chia sẻ thể loại nào với phim gốc --- P09 không nên coi danh sách ứng viên là đã được xếp hạng cuối cùng.
+
+\subsection{Ví dụ truy vấn}
+
+Với truy vấn \emph{``a heist gone wrong in Tokyo''}, ba kết quả đầu tiên là \emph{Haunted Heist} (0,455), \emph{No Ordinary Heist} (0,432) và \emph{HOA Heist} (0,385). Điểm số tuyệt đối thấp hơn 1 một khoảng lớn là đặc trưng của cosine trên văn bản dài: hai câu khác chủ đề vẫn chia sẻ nhiều token chức năng. Đo trên 50 phim gốc nhân với toàn bộ danh mục, điểm giữa hai phim có trung bình 0,243 và phân vị 99 chỉ đạt 0,454; truy vấn văn bản tự do đạt Top-1 khoảng 0,45. Vì vậy \texttt{score} là \textbf{thước đo thứ hạng tương đối}, không phải xác suất; ngưỡng hiển thị phải được hiệu chỉnh trên phân bố thực tế thay vì đặt theo cảm tính.
+
+\section{Đánh giá, hạn chế và ý nghĩa nghiệp vụ}
+
+\subsection{Hạn chế}
+
+\begin{enumerate}
+    \item \textbf{Phạm vi corpus là 7.758 phim TMDB 2026, không phải 96.187 phim.} Hệ quả trực tiếp: bộ truy hồi không phục vụ được phim trước 2026, nên kịch bản nghiệp vụ Persona 1 (\emph{Interstellar} $\rightarrow$ \emph{Arrival}, \emph{Contact}) chưa thể trình diễn trên dữ liệu hiện tại. Đây là giới hạn của dữ liệu nguồn, không phải của thuật toán; khắc phục cần bổ sung nguồn mô tả cốt truyện cho kho MovieLens ở tầng P01.
+    \item \textbf{Một mô hình đóng băng cho toàn bộ miền phim.} Mô hình đa dụng không được tinh chỉnh cho ngôn ngữ mô tả phim, nên các sắc thái như ``kinh dị tâm lý'' và ``ly kỳ'' có thể bị gộp chung.
+    \item \textbf{Chỉ số đánh giá là thay thế.} Agreement@10 dựa trên thể loại, trong khi người dùng quan tâm đến cốt truyện và không khí phim. Một đánh giá đầy đủ cần tập relevance judgments thủ công.
+    \item \textbf{Điểm số không hiệu chỉnh.} Cosine không phải xác suất và phân bố phụ thuộc mô hình; thay mô hình đòi hỏi hiệu chỉnh lại ngưỡng.
+\end{enumerate}
+
+\subsection{Ý nghĩa nghiệp vụ}
+
+P06 biến truy vấn ngôn ngữ tự nhiên thành một danh sách ứng viên có thể xếp hạng, với chi phí khoảng 21 ms mỗi truy vấn --- đủ nhanh để đặt trong luồng xử lý tương tác của ứng dụng P10 mà không cần hạ tầng GPU hay chỉ mục xấp xỉ. Việc thu hẹp danh mục từ 7.758 xuống 50 ứng viên (0,64\%) giảm chi phí cho tầng xếp hạng của P09 theo cùng tỉ lệ. Quan trọng hơn, mọi ràng buộc dữ liệu --- định danh bằng \texttt{movie\_key}, ý nghĩa của \texttt{score}, việc loại phim gốc khỏi kết quả, và giới hạn corpus --- đã được công bố trong tài liệu bàn giao, để các mảng sau tích hợp mà không phải suy đoán.
+
+\subsection{Hướng phát triển}
+
+Hướng ưu tiên là mở rộng corpus bằng nguồn mô tả cốt truyện bổ sung cho kho MovieLens, sau đó đo lại Agreement@10 và xây dựng tập relevance judgments thủ công để đánh giá đúng. Hai hướng kỹ thuật đáng thử là fine-tune nhẹ bi-encoder trên các cặp (truy vấn mô tả, phim) và thêm bộ lọc thể loại tường minh ở đầu ra để P09 kiểm soát được tính đa dạng của ứng viên.

@@ -1,6 +1,6 @@
 """P06 configuration: corpus scope, embedding model and artifact locations.
 
-The Gold DuckDB file shipped in ``data/`` holds 75 VIEWs pointing at the
+The Gold DuckDB file shipped in ``data/`` holds 28 user VIEWs pointing at the
 upstream author's absolute D: drive, so every table is read straight from
 Parquet here instead of through ``movie_lakehouse.duckdb``.
 """
