@@ -251,6 +251,29 @@ Lần chạy nâng cấp Snapshot v2 đã quản trị chất lượng toàn di�
 
 \textbf{Bổ sung bàn giao:} rating event drift UTC 2015--2019/2020--2023 trên 8.27/4.64 triệu events; matrix 11 P04 candidates có điều kiện temporal; bundle ZIP portable để nhóm dùng ngay; setup pip không phụ thuộc uv. \textbf{Bằng chứng và giới hạn đóng góp:} runner kiểm tra toàn diện đạt \textbf{130 passed, 2 skipped} trong 25.47 giây (bao phủ trọn vẹn 25 unit test P01, 105 unit test P02 chất lượng/đặc trưng/runtime/setup/drift/delivery). P02 chưa huấn luyện mô hình dự báo và không đưa ra mức cải thiện $R^2$ hoặc hiệu quả kinh doanh giả định. Chi tiết kiến trúc, công thức và số liệu kiểm chứng được trình bày trong chương chuyên môn P02.
 
+
+\subsection{Hồ sơ chuyên đề Phần 7: Lọc cộng tác SVD trên MovieLens 32M (P07)}
+
+\textbf{Sinh viên thực hiện:} Nguyễn Hoàng Anh -- MSSV: 202416121.
+
+\textbf{Nhiệm vụ chính:}
+Xây dựng hệ gợi ý phim dựa trên Collaborative Filtering bằng thuật toán Funk-SVD trên dữ liệu MovieLens 32M. Phạm vi bao gồm kiểm tra dữ liệu đầu vào, xử lý tương tác người dùng--phim theo batch, huấn luyện mô hình có bias người dùng và bias phim, đánh giá chất lượng dự đoán và chuẩn bị đầu ra cho hệ gợi ý lai ghép P09.
+
+\textbf{Đầu vào \& Bàn giao:}
+Đầu vào chính là các sự kiện đánh giá tại \path{data/01_bronze/bronze_raw_movielens_ratings.parquet}. Bảng \path{fact_movie_ratings} ở tầng Gold được dùng làm cầu nối từ MovieLens movie ID sang khóa phim chuẩn \path{movie_key}. Kết quả audit ghi nhận 32,000,204 sự kiện đánh giá hợp lệ, trong đó 31,995,478 sự kiện có khóa phim ánh xạ được và 4,726 sự kiện chưa có \path{movie_key}.
+
+Sản phẩm bàn giao gồm mã nguồn tại \path{src/07_collaborative_svd/}, pipeline \path{run_all.py}, mô hình đã huấn luyện, các tệp JSON đánh giá, biểu đồ chẩn đoán và bộ kiểm thử tự động. Các đầu ra cần được bàn giao theo quy trình lưu trữ của nhóm.
+
+\textbf{Giải pháp kỹ thuật:}
+Triển khai Funk-SVD với 64 latent factors, user bias, item bias và regularization L2; sử dụng SGD để tối ưu tham số. Pipeline hỗ trợ chia tập theo thời gian, xử lý dữ liệu theo batch và tự động hóa các bước audit, huấn luyện, so sánh baseline, đánh giá ranking và tạo biểu đồ. Cấu hình và kết quả thực nghiệm được lưu thành các tệp riêng để có thể kiểm tra và tái chạy.
+
+\textbf{Khó khăn \& Cách xử lý:}
+Khối lượng 32 triệu lượt đánh giá khiến việc nạp toàn bộ dữ liệu vào Pandas không phù hợp. P07 sử dụng quy trình đọc theo batch và giới hạn tài nguyên DuckDB. Vấn đề ánh xạ mã phim được kiểm tra bằng bảng Fact Gold thay vì tự gán khóa cho các sự kiện chưa ánh xạ. Pipeline kiểm tra đầu vào và dừng khi có bước thất bại.
+
+\textbf{Kết quả \& Bàn giao:}
+Pipeline P07 đã chạy thành công sau khi hoàn thiện môi trường phụ thuộc; bộ kiểm thử P07 đã đạt 7/7 bài trong lần kiểm tra trước đó. Các chỉ số RMSE, MAE, kết quả baseline và ranking được trình bày trong chương chuyên môn P07 dựa trên các tệp kết quả của lần chạy bàn giao cuối cùng.
+
+
 \subsection{Hồ sơ tóm tắt các chuyên đề từ Phần 2 đến Phần 10}
 \begin{itemize}
     \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với 20 Pandera Data Contracts trên toàn bộ 20 tệp Parquet tầng Silver; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
@@ -1145,6 +1168,8 @@ Top 10\% lợi nhuận & 76\% & --- & [72.5; 79.6] \\
 
 \textbf{Giới hạn.} Tập con 2,461 phim (96\% có ngày phát hành Mỹ); budget không gồm marketing; CPI Mỹ xấp xỉ cho doanh thu toàn cầu; mọi kết quả là quan sát, không nhân quả. Với $\sim$30 kiểm định, các kết luận chính ($p < 10^{-4}$) vững dưới Bonferroni; kết quả $p \in [0.002, 0.05]$ (Horror, mùa lễ đa biến, MPAA Kruskal--Wallis) chỉ nên xem là gợi ý.
 
+\input{docs/05_p05/chapter_p05.tex}
+\input{docs/07_p07_report_section.tex}
 
 \chapter*{KẾT LUẬN}
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
