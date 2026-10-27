@@ -937,5 +937,13 @@
     "recent_late_release_mw_p": 0.08645949679500971,
     "recent_n_late": 28,
     "vote_average_semantics": "archive: Kaggle IMDb score; recent_2026: TMDB vote_average (same column, different source)"
+  },
+  "14_plotly_interactive": {
+    "n_charts": 3,
+    "charts": [
+      "14_plotly_budget_revenue.html",
+      "14_plotly_genre_season_sunburst.html",
+      "14_plotly_genre_roi_box.html"
+    ]
   }
 }

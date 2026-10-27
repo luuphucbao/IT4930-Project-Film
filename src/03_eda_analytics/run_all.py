@@ -17,6 +17,7 @@ SCRIPTS = [
     "01_distribution", "02_roi_analysis", "03_time_trend", "04_group_compare", "05_relationships",
     "06_hypothesis", "07_genre_analysis", "08_pareto_summary", "09_season_analysis",
     "10_budget_paradox", "11_powerlaw", "12_revenue_drivers", "13_cross_source",
+    "14_plotly_interactive",
 ]
 
 

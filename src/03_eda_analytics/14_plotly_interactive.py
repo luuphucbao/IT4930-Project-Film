@@ -1,0 +1,209 @@
+"""
+P03 - Script 14: Biểu đồ tương tác đa chiều bằng Plotly
+Xuất 3 file HTML tương tác vào outputs/figures/
+"""
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+from config import FIGURES_DIR, ANALYSIS_TABLE_PATH, record_findings
+
+import numpy as np
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+
+ARCHIVE_ONLY = True
+
+
+def load_data():
+    df = pd.read_parquet(ANALYSIS_TABLE_PATH)
+    if ARCHIVE_ONLY:
+        df = df[df["cohort"] == "archive"].copy()
+    return df
+
+
+def save_html(fig, filename):
+    path = FIGURES_DIR / filename
+    fig.write_html(str(path), include_plotlyjs="cdn")
+    print(f"[saved] {filename}")
+    return path
+
+
+# ── 1. Scatter tương tác: Budget vs Revenue (log-log, màu theo thể loại) ────
+def plot_budget_revenue_scatter(df):
+    top_genres = df["genre"].value_counts().nlargest(8).index
+    dff = df[df["genre"].isin(top_genres)].copy()
+    dff["budget_M"] = dff["budget"] / 1e6
+    dff["revenue_M"] = dff["revenue"] / 1e6
+    dff["roi_fmt"] = dff["roi"].round(2)
+
+    fig = px.scatter(
+        dff,
+        x="budget_M",
+        y="revenue_M",
+        color="genre",
+        hover_name="title",
+        hover_data={
+            "year": True,
+            "roi_fmt": ":.2f",
+            "budget_M": ":.1f",
+            "revenue_M": ":.1f",
+            "genre": True,
+        },
+        log_x=True,
+        log_y=True,
+        opacity=0.65,
+        title="Budget vs Revenue theo Thể loại (log-log, hover để xem chi tiết)",
+        labels={
+            "budget_M": "Budget (triệu USD)",
+            "revenue_M": "Doanh thu (triệu USD)",
+            "genre": "Thể loại",
+            "roi_fmt": "ROI",
+        },
+    )
+
+    budget_range = np.logspace(
+        np.log10(dff["budget_M"].min()),
+        np.log10(dff["budget_M"].max()),
+        50,
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=budget_range,
+            y=budget_range,
+            mode="lines",
+            line=dict(dash="dot", color="gray", width=1.5),
+            name="Hòa vốn (Revenue = Budget)",
+            hoverinfo="skip",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=budget_range,
+            y=budget_range * 2.5,
+            mode="lines",
+            line=dict(dash="dash", color="rgba(180,40,40,0.5)", width=1.5),
+            name="Blockbuster (2.5× Budget)",
+            hoverinfo="skip",
+        )
+    )
+
+    fig.update_layout(
+        template="plotly_white",
+        height=600,
+        legend=dict(orientation="h", y=-0.15),
+    )
+    return save_html(fig, "14_plotly_budget_revenue.html")
+
+
+# ── 2. Sunburst: Doanh thu theo Thể loại → Mùa phát hành ───────────────────
+def plot_genre_season_sunburst(df):
+    top_genres = df["genre"].value_counts().nlargest(8).index
+    dff = df[df["genre"].isin(top_genres)].copy()
+
+    agg = (
+        dff.groupby(["genre", "season"])
+        .agg(
+            total_revenue=("revenue_real", "sum"),
+            count=("title", "size"),
+            median_roi=("roi", "median"),
+        )
+        .reset_index()
+    )
+    agg["total_revenue_B"] = (agg["total_revenue"] / 1e9).round(2)
+    agg["median_roi_fmt"] = agg["median_roi"].round(2)
+
+    fig = px.sunburst(
+        agg,
+        path=["genre", "season"],
+        values="total_revenue_B",
+        color="median_roi_fmt",
+        color_continuous_scale="RdYlGn",
+        hover_data={"count": True, "median_roi_fmt": ":.2f", "total_revenue_B": ":.2f"},
+        title="Doanh thu theo Thể loại & Mùa phát hành (tỷ USD 2001, màu = ROI trung vị)",
+        labels={
+            "total_revenue_B": "Doanh thu (tỷ USD)",
+            "median_roi_fmt": "ROI trung vị",
+            "count": "Số phim",
+        },
+    )
+    fig.update_layout(height=600)
+    return save_html(fig, "14_plotly_genre_season_sunburst.html")
+
+
+# ── 3. Box plot tương tác: ROI theo thể loại ────────────────────────────────
+def plot_genre_roi_box(df):
+    top_genres = df["genre"].value_counts().nlargest(8).index
+    dff = df[df["genre"].isin(top_genres)].copy()
+    dff["log_roi"] = np.log10(dff["roi"].clip(lower=0.01))
+
+    genre_order = (
+        dff.groupby("genre")["log_roi"]
+        .median()
+        .sort_values(ascending=False)
+        .index.tolist()
+    )
+
+    fig = px.box(
+        dff,
+        x="genre",
+        y="log_roi",
+        color="genre",
+        hover_name="title",
+        hover_data={"year": True, "roi": ":.2f", "budget": ":,.0f"},
+        category_orders={"genre": genre_order},
+        title="Phân phối ROI theo Thể loại (log₁₀, hover để xem từng phim)",
+        labels={
+            "genre": "Thể loại",
+            "log_roi": "log₁₀(ROI)",
+            "roi": "ROI",
+            "budget": "Budget (USD)",
+        },
+    )
+    fig.add_hline(
+        y=np.log10(2.5),
+        line_dash="dash",
+        line_color="red",
+        annotation_text="Blockbuster (ROI ≥ 2.5)",
+        annotation_position="top right",
+    )
+    fig.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="gray",
+        annotation_text="Hòa vốn (ROI = 1)",
+        annotation_position="bottom right",
+    )
+    fig.update_layout(
+        template="plotly_white",
+        height=550,
+        showlegend=False,
+    )
+    return save_html(fig, "14_plotly_genre_roi_box.html")
+
+
+def main():
+    df = load_data()
+    print(f"Loaded {len(df)} archive movies for Plotly interactive charts")
+
+    p1 = plot_budget_revenue_scatter(df)
+    p2 = plot_genre_season_sunburst(df)
+    p3 = plot_genre_roi_box(df)
+
+    record_findings("14_plotly_interactive", {
+        "n_charts": 3,
+        "charts": [
+            "14_plotly_budget_revenue.html",
+            "14_plotly_genre_season_sunburst.html",
+            "14_plotly_genre_roi_box.html",
+        ],
+    })
+
+    print(f"\n3 biểu đồ Plotly tương tác đã xuất vào {FIGURES_DIR}/")
+
+
+if __name__ == "__main__":
+    main()
