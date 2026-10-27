@@ -1,6 +1,6 @@
 """Cosine-similarity index over the P06 corpus.
 
-The corpus is ~8.700 x 384 float32 (~13 MB), so an exhaustive matrix product
+The corpus is ~10,800 x 384 float32 (~16 MB), so an exhaustive matrix product
 beats an approximate-nearest-neighbour library on both latency and dependency
 count. Because every vector is L2-normalised, cosine similarity is a dot product.
 """
@@ -52,6 +52,8 @@ class SemanticIndex:
         top_k: int = 10,
         exclude_movie_key: int | None = None,
         min_score: float | None = None,
+        genres_filter: list[str] | None = None,
+        year_range: tuple[int, int] | None = None,
     ) -> pd.DataFrame:
         """Return the ``top_k`` nearest movies to a normalised query vector.
 
@@ -65,6 +67,16 @@ class SemanticIndex:
             eligible &= self.corpus["movie_key"].to_numpy() != exclude_movie_key
         if min_score is not None:
             eligible &= scores >= min_score
+        if year_range is not None:
+            min_y, max_y = year_range
+            years = pd.to_numeric(self.corpus["release_year"], errors="coerce").to_numpy()
+            eligible &= (years >= min_y) & (years <= max_y)
+        if genres_filter:
+            genre_masks = [
+                self.corpus["genres"].str.contains(g, case=False, regex=False, na=False).to_numpy()
+                for g in genres_filter
+            ]
+            eligible &= np.any(genre_masks, axis=0)
 
         pool = np.flatnonzero(eligible)
         if pool.size == 0:
@@ -82,6 +94,35 @@ class SemanticIndex:
         rows["score"] = scores[candidate_idx].round(6)
         rows["overview"] = rows["overview"].str.slice(0, 160)
         return rows[RESULT_COLUMNS].reset_index(drop=True)
+
+    def score_candidates(
+        self,
+        query_vector: np.ndarray,
+        candidate_movie_keys: list[int] | np.ndarray,
+    ) -> pd.DataFrame:
+        """Compute cosine similarities for a designated list of candidate movie keys."""
+        query_vec = np.asarray(query_vector, dtype=np.float32)
+        candidate_keys = np.asarray(candidate_movie_keys, dtype=np.int64)
+
+        key_to_pos = {int(k): i for i, k in enumerate(self.corpus["movie_key"].to_numpy())}
+        valid_positions = []
+        valid_keys = []
+        for k in candidate_keys:
+            pos = key_to_pos.get(int(k))
+            if pos is not None:
+                valid_positions.append(pos)
+                valid_keys.append(int(k))
+
+        if not valid_positions:
+            return pd.DataFrame(columns=["movie_key", "score"]).astype(
+                {"movie_key": "int64", "score": "float64"}
+            )
+
+        candidate_embeddings = self.embeddings[valid_positions]
+        scores = (candidate_embeddings @ query_vec).round(6)
+
+        result = pd.DataFrame({"movie_key": valid_keys, "score": scores})
+        return result.sort_values("score", ascending=False).reset_index(drop=True)
 
     def save(self, directory=None) -> dict:
         """Persist corpus, embeddings and metadata to the artifact directory."""

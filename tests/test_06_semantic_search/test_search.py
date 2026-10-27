@@ -1,4 +1,4 @@
-"""Query facade behaviour, exercised with a stub encoder (no torch needed)."""
+"""Query facade and evaluation behaviour, exercised with a stub encoder (no torch needed)."""
 
 import importlib
 
@@ -8,6 +8,7 @@ import pytest
 index_module = importlib.import_module("src.06_semantic_search.index")
 search_module = importlib.import_module("src.06_semantic_search.search")
 embedder_module = importlib.import_module("src.06_semantic_search.embedder")
+eval_module = importlib.import_module("src.06_semantic_search.evaluation")
 
 DIM = 384
 
@@ -36,20 +37,27 @@ def engine():
 
     corpus = pd.DataFrame(
         {
-            "movie_key": [1, 2, 3],
-            "title": ["Alpha", "Beta", "Gamma"],
-            "release_year": [2026, 2026, 2026],
-            "genres": ["Drama", "Comedy", "Horror"],
-            "overview": ["a", "b", "c"],
+            "movie_key": [1, 2, 3, 4],
+            "title": ["Alpha", "Beta", "Gamma", "Arrival"],
+            "release_year": [2016, 2026, 2016, 2026],
+            "genres": ["Drama", "Comedy", "Horror", "Sci-Fi"],
+            "overview": ["a", "b", "c", "d"],
+            "text": ["Alpha Drama", "Beta Comedy", "Gamma Horror", "Arrival Sci-Fi alien language"],
         }
     )
-    embeddings = np.vstack([unit(1, 0), unit(0.9, 0.1), unit(0, 1)]).astype(np.float32)
+    embeddings = np.vstack([unit(1, 0), unit(0.9, 0.1), unit(0, 1), unit(0.8, 0.2)]).astype(np.float32)
     index = index_module.SemanticIndex(corpus=corpus, embeddings=embeddings, model_name="stub")
     return search_module.SemanticSearchEngine(index, StubEmbedder({"space": unit(1, 0)}))
 
 
+def test_alias_semantic_movie_retriever_is_exported():
+    pkg = importlib.import_module("src.06_semantic_search")
+    assert hasattr(pkg, "SemanticMovieRetriever")
+    assert pkg.SemanticMovieRetriever is search_module.SemanticSearchEngine
+
+
 def test_search_text_ranks_the_matching_movie_first(engine):
-    assert list(engine.search_text("space", top_k=3)["title"]) == ["Alpha", "Beta", "Gamma"]
+    assert list(engine.search_text("space", top_k=3)["title"]) == ["Alpha", "Beta", "Arrival"]
 
 
 def test_search_similar_to_movie_drops_the_seed(engine):
@@ -81,8 +89,59 @@ def test_resolve_title_prefers_exact_then_substring(engine):
         engine.resolve_title("Nonexistent")
 
 
+def test_resolve_title_disambiguates_by_year_and_parentheses(engine):
+    import pandas as pd
+
+    # Add duplicate title Arrival (2016)
+    dup_corpus = engine.index.corpus.copy()
+    dup_corpus = pd.concat(
+        [
+            dup_corpus,
+            pd.DataFrame(
+                [
+                    {
+                        "movie_key": 329865,
+                        "title": "Arrival",
+                        "release_year": 2016,
+                        "genres": "Sci-Fi, Drama",
+                        "overview": "Denis Villeneuve alien linguist masterpiece",
+                        "text": "Arrival (2016) Sci-Fi alien linguist",
+                    }
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+    dup_emb = np.vstack([engine.index.embeddings, unit(0.95, 0.05)]).astype(np.float32)
+    dup_index = index_module.SemanticIndex(corpus=dup_corpus, embeddings=dup_emb, model_name="stub")
+    engine_with_dup = search_module.SemanticSearchEngine(dup_index, engine.embedder)
+
+    # Disambiguate with release_year parameter
+    assert int(engine_with_dup.resolve_title("Arrival", release_year=2016)["movie_key"]) == 329865
+    assert int(engine_with_dup.resolve_title("Arrival", release_year=2026)["movie_key"]) == 4
+
+    # Disambiguate with title syntax "Arrival (2016)"
+    assert int(engine_with_dup.resolve_title("Arrival (2016)")["movie_key"]) == 329865
+    assert int(engine_with_dup.resolve_title("Arrival (2026)")["movie_key"]) == 4
+
+
 def test_default_top_k_matches_the_reported_retrieval_depth():
     assert search_module.DEFAULT_TOP_K == 50
+
+
+def test_tfidf_baseline_retriever(engine):
+    retriever = eval_module.TfidfBaselineRetriever(engine.index.corpus)
+    res = retriever.search_similar_to_movie(movie_key=1, top_k=2)
+    assert len(res) == 2
+    assert 1 not in set(res["movie_key"])
+    assert list(res.columns) == ["rank", "movie_key", "title", "release_year", "genres", "score", "overview"]
+
+
+def test_evaluation_metric_computations():
+    assert eval_module.genre_agreement("Action, Sci-Fi", ["Sci-Fi", "Drama", "Action, Comedy"]) == 2 / 3
+    assert eval_module.genre_jaccard("Action, Sci-Fi", ["Action, Sci-Fi", "Drama"]) == (1.0 + 0.0) / 2
+    ild = eval_module.intra_list_diversity(["Action", "Sci-Fi", "Comedy"])
+    assert ild == 1.0  # Pairwise disjoint
 
 
 def test_encode_documents_flags_a_wrong_embedding_width():

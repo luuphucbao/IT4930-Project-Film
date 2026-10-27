@@ -1,4 +1,4 @@
-"""Ranking, self-exclusion and persistence for the cosine index."""
+"""Ranking, self-exclusion, candidate scoring and persistence for the cosine index."""
 
 import importlib
 
@@ -23,8 +23,8 @@ def make_corpus(titles: list[str]) -> pd.DataFrame:
         {
             "movie_key": list(range(1, len(titles) + 1)),
             "title": titles,
-            "release_year": [2026] * len(titles),
-            "genres": ["Drama"] * len(titles),
+            "release_year": [2010 + i for i in range(len(titles))],
+            "genres": ["Drama" if i % 2 == 0 else "Sci-Fi" for i in range(len(titles))],
             "overview": [f"Overview of {title}" for title in titles],
         }
     )
@@ -60,6 +60,29 @@ def test_min_score_filters_weak_matches(index):
     # Beta sits at cos = 0.99388, Gamma at 0.0, so only Alpha clears 0.995.
     strict = index.search(unit(1, 0), top_k=3, min_score=0.995)
     assert list(strict["title"]) == ["Alpha"]
+
+
+def test_search_with_genres_filter(index):
+    scifi_only = index.search(unit(1, 0), top_k=3, genres_filter=["Sci-Fi"])
+    assert len(scifi_only) == 1
+    assert scifi_only.iloc[0]["title"] == "Beta"
+
+
+def test_search_with_year_range(index):
+    # Alpha=2010, Beta=2011, Gamma=2012
+    early = index.search(unit(1, 0), top_k=3, year_range=(2010, 2011))
+    assert list(early["title"]) == ["Alpha", "Beta"]
+
+
+def test_score_candidates_for_p09(index):
+    # Pass candidate movie keys [3, 2]
+    scores_df = index.score_candidates(unit(1, 0), [3, 2])
+    assert list(scores_df["movie_key"]) == [2, 3]  # Beta (cos ~0.99) ranked above Gamma (cos ~0.0)
+    assert scores_df.iloc[0]["score"] > scores_df.iloc[1]["score"]
+
+    # Unknown movie key is safely ignored
+    empty_res = index.score_candidates(unit(1, 0), [999])
+    assert empty_res.empty
 
 
 def test_filtering_everything_out_returns_an_empty_frame(index):

@@ -1,146 +1,124 @@
-# 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — P06
+# 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — Mảng P06
 
-> **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT)
-> **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155)
-> **Trạng thái:** ✅ Đã kiểm thử tự động (28/28 pytest passed) và chạy được demo.
-> Corpus hiện chỉ phủ phim TMDB 2026 — đọc kỹ Mục 3 trước khi tích hợp vào P09.
+> **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT Embeddings & Cosine Search)  
+> **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155 — Thành viên 6)  
+> **Trạng thái:** ✅ Sẵn sàng bàn giao cho P09 (Two-Stage Hybrid RecSys) & P10 (Streamlit Web Platform).  
+> **Bộ kiểm thử tự động:** 36/36 tests PASSED (`pytest tests/test_06_semantic_search`).
 
 ---
 
 ## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
 
-| Sản phẩm | Đường dẫn | Chức năng / ghi chú |
+| Sản phẩm | Đường dẫn | Quy mô & Ghi chú |
 |---|---|---|
-| Corpus builder | `src/06_semantic_search/corpus.py` | Lọc `dim_movie`, ghép `title + genres + tagline + overview` |
-| Encoder | `src/06_semantic_search/embedder.py` | Bọc `all-MiniLM-L6-v2`, chuẩn hóa L2, lazy-import torch |
-| Chỉ mục | `src/06_semantic_search/index.py` | Ma trận cosine, Top-K, lưu/đọc artifact |
-| API tiêu thụ | `src/06_semantic_search/search.py` | `SemanticSearchEngine` cho P09/P10 |
-| CLI demo | `src/06_semantic_search/run.py` | Demo mặc định, `--query`, `--like`, `--top-k`, `--rebuild` |
-| Bộ kiểm thử | `tests/test_06_semantic_search/` | 28 test; 21 test chạy được khi chưa cài torch |
-| Phạm vi corpus | `docs/06_p06/01_corpus_scope.md` | Số liệu đo được + 3 phương án mở rộng |
-| Artifact chỉ mục | `src/06_semantic_search/artifacts/` | **Bị gitignore** — xem Mục 2.3 để sinh lại |
+| **Corpus Builder** | `src/06_semantic_search/corpus.py` | Lọc và ghép văn bản làm giàu đa nguồn (**10.795 phim**, 1920–2026) |
+| **Sentence-BERT Encoder** | `src/06_semantic_search/embedder.py` | Bọc mô hình `all-MiniLM-L6-v2`, chuẩn hóa L2, vector 384 chiều |
+| **Chỉ mục Tương đồng Cosine** | `src/06_semantic_search/index.py` | Tích ma trận $E\hat{\mathbf{q}}$, Top-$K$ chọn lọc, lọc thể loại & năm |
+| **API Truy hồi Phim** | `src/06_semantic_search/search.py` | Lớp `SemanticMovieRetriever` (alias `SemanticSearchEngine`) cho P09/P10 |
+| **Module Đối sánh Thực nghiệm** | `src/06_semantic_search/evaluation.py` | Đánh giá đối chứng với `TF-IDF Baseline` & `Random` trên 500 phim |
+| **Module Trực quan hóa 300 DPI** | `src/06_semantic_search/visualize.py` | Xuất 3 cặp biểu đồ PNG 300 DPI + PDF vào `docs/06_p06/figures/` |
+| **Pipeline Tự hành Toàn diện** | `src/06_semantic_search/run.py` | 1-Click build index, evaluate, plot figures & demo kịch bản |
+| **Bộ Kiểm thử Tự động** | `tests/test_06_semantic_search/` | 36 ca kiểm thử bao phủ toàn bộ chức năng, không phụ thuộc cứng vào GPU |
+| **Chỉ số Đánh giá JSON** | `src/06_semantic_search/artifacts/evaluation_metrics.json` | Tự động sinh bởi pipeline: Agreement, Jaccard, HitRate, Latency |
+| **Tài liệu Phân tích Corpus** | `docs/06_p06/01_corpus_scope.md` | Báo cáo chi tiết phạm vi 10.795 phim và giải pháp phân giải trùng tên |
+| **Chương Báo Cáo Học Thuật** | `docs/06_p06/chapter_p06.tex` | Tích hợp vào `BaoCao_TongKet_IT4930.tex` với đầy đủ công thức & biểu đồ |
 
-Artifact gồm 3 file do `SemanticIndex.save()` ghi ra:
+### Các tệp Artifacts sinh bởi `SemanticIndex.save()` (nằm trong `artifacts/`, đã gitignore):
 
-| File | Nội dung |
-|---|---|
-| `movie_corpus.parquet` | 7.758 dòng metadata + cột `text` đã nhúng (~3,5 MB) |
-| `movie_embeddings.npy` | Ma trận `float32` 7.758 × 384, đã chuẩn hóa L2 (~12 MB) |
-| `index_meta.json` | Tên model, số chiều, số phim, thống kê corpus (~0,4 KB) |
+| Tệp artifact | Quy mô bản ghi | Dung lượng | Nội dung |
+|---|---|---|---|
+| `movie_corpus.parquet` | 10.795 dòng × 17 cột | ~4.8 MB | Siêu dữ liệu phim + cột `text` đã ghép làm giàu đa nguồn |
+| `movie_embeddings.npy` | 10.795 × 384 (`float32`) | ~16.5 MB | Ma trận vector nhúng đã chuẩn hóa chuẩn L2 |
+| `index_meta.json` | JSON format | ~0.6 KB | Tên mô hình, số chiều, tổng số phim, thống kê phân phối |
+
+---
 
 ## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
 
-### 2.1. Yêu cầu môi trường
-
-- Python 3.10–3.12.
-- `data/03_gold/dim_movie.parquet`, `bridge_movie_genre.parquet`, `dim_genre.parquet`
-  phải có trong workspace.
-- Lần chạy đầu cần mạng để tải model (~90MB) từ Hugging Face.
-- Chỉ cần CPU; không cần GPU.
-
-### 2.2. Cài đặt môi trường
-
+### 2.1. Yêu cầu môi trường & Cài đặt
 Chạy từ thư mục gốc repository:
-
 ```powershell
-# torch bản CPU trước, tránh tải nhầm wheel CUDA ~2.5GB
-.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# Cài đặt PyTorch CPU và thư viện
+py -3.12 -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+py -3.12 -m pip install -r requirements.txt
 ```
 
-### 2.3. Sinh chỉ mục (bắt buộc một lần)
-
-`src/06_semantic_search/artifacts/` không được commit lên Git, nên sau khi clone
-hoặc pull phải tự sinh lại:
-
+### 2.2. Khởi tạo/Cập nhật toàn bộ Pipeline (1-Click)
 ```powershell
-.\.venv\Scripts\python.exe -m src.06_semantic_search.run --rebuild
+py -3.12 -m src.06_semantic_search.run --rebuild
 ```
+Lệnh này tự động:
+1. Đọc Lakehouse Gold & Silver, trích xuất 10.795 phim và mã hóa bằng Sentence-BERT.
+2. Lưu 3 tệp artifact vào `src/06_semantic_search/artifacts/`.
+3. Chạy thực nghiệm đối sánh với TF-IDF baseline và ghi `evaluation_metrics.json`.
+4. Xuất 3 bộ biểu đồ PNG 300 DPI và vector PDF vào `docs/06_p06/figures/`.
+5. In kết quả demo cho 4 truy vấn ngôn ngữ tự nhiên và 2 kịch bản kinh điển (*Inception*, *Interstellar*).
 
-Lệnh này đọc Gold, nhúng 7.758 phim rồi ghi 3 file artifact. Các lần sau chỉ cần
-`.run` (không có `--rebuild`) là đọc lại chỉ mục đã lưu, không encode lại.
-
-### 2.4. Chạy kiểm thử
-
+### 2.3. Chạy kiểm thử tự động
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests\test_06_semantic_search -q
+py -3.12 -m pytest tests/test_06_semantic_search -v
 ```
+Kỳ vọng: **36 passed** trong ~7 giây.
 
-Kỳ vọng **28 passed**. Nhóm test dùng stub embedder nên không phụ thuộc torch cho
-21/28 test; 7 test còn lại cần Gold thật trong `data/03_gold/`.
-
-### 2.5. Tìm phim theo mô tả tự do
-
+### 2.4. Tìm phim theo mô tả ngôn ngữ tự do (Dành cho P10 Streamlit)
 ```python
 from importlib import import_module
 
-SemanticSearchEngine = import_module(
-    "src.06_semantic_search.search"
-).SemanticSearchEngine
+SemanticMovieRetriever = import_module(
+    "src.06_semantic_search"
+).SemanticMovieRetriever
 
-engine = SemanticSearchEngine.load()          # đọc artifact đã lưu
+retriever = SemanticMovieRetriever.load()
 
-results = engine.search_text(
-    "a psychological thriller where memory and identity start to unravel",
+# Truy vấn ngôn ngữ tự do
+results = retriever.search_text(
+    "a complex psychological thriller with memory loss and mind games",
     top_k=20,
 )
-print(results[["rank", "movie_key", "title", "score"]])
+print(results[["rank", "movie_key", "title", "release_year", "genres", "score"]])
 ```
 
-Nếu chưa có artifact, dùng `SemanticSearchEngine.build()` để vừa nhúng vừa lưu.
-`load()` sẽ báo lỗi rõ ràng nếu thiếu file.
-
-### 2.6. Tìm phim tương tự một phim gốc
-
+### 2.5. Tìm phim tương tự phim gốc (Hỗ trợ phân giải năm phát hành)
 ```python
-results = engine.search_similar_to_movie(title="Hoppers", top_k=20)
+# Phân giải chính xác bản phim kinh điển 2010
+results = retriever.search_similar_to_movie(title="Inception", release_year=2010, top_k=10)
+
+# Hoặc dùng cú pháp có năm trong ngoặc đơn
+results_arrival = retriever.search_similar_to_movie(title="Arrival (2016)", top_k=10)
 ```
+Kết quả trả về tự động loại trừ phim gốc khỏi danh sách ứng viên (`exclude_movie_key`).
 
-`search_similar_to_movie` tự loại phim gốc khỏi kết quả. Nếu tự truyền vector vào
-`index.search(...)`, phải đặt `exclude_movie_key=<movie_key>` — nếu không phim gốc
-sẽ xuất hiện ở hạng 1 với `score` xấp xỉ 1.0.
-
-### 2.7. Truy vấn nâng cao
-
+### 2.6. Chấm điểm ứng viên cho Phân hệ Gợi ý Lai ghép (Dành riêng cho P09)
+P09 có thể truyền một tập ứng viên rút trích sơ bộ (`candidate_movie_keys`) để nhận trực tiếp vector điểm Cosine Similarity phục vụ phối hợp điểm SVD (P07) và giải thích TreeSHAP:
 ```python
-seed_key, seed_vector = engine.seed_vector(movie_key=12345)
+query_vec = retriever.embedder.encode_query("mind bending sci-fi about dreams and reality")
+candidate_keys = [27205, 11324, 77, 1124, 603] # Inception, Shutter Island, Memento, The Prestige, The Matrix
 
-# Chỉ lấy ứng viên đủ mạnh
-engine.index.search(seed_vector, top_k=50, exclude_movie_key=seed_key, min_score=0.45)
+scores_df = retriever.index.score_candidates(query_vec, candidate_keys)
+print(scores_df) # Trả về DataFrame gồm [movie_key, score] sắp xếp giảm dần
 ```
 
-Kết quả luôn có đủ 7 cột theo thứ tự:
-`rank, movie_key, title, release_year, genres, score, overview`.
-Cột `overview` bị cắt còn 160 ký tự cho nhẹ payload hiển thị.
+---
 
 ## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Data Contract & Notes)
 
-- **Nguồn:** `dim_movie` lọc `catalog_source = 'tmdb_2026'` và
-  `length(trim(overview)) >= 30`. Đọc thẳng Parquet qua `read_parquet(...)`.
-- **Không truy vấn `data/movie_lakehouse.duckdb`.** Bản trong workspace hiện tại
-  (snapshot 2026-09-26) có 28 VIEW trỏ path tuyệt đối ổ `D:` của máy upstream, nên
-  mọi truy vấn qua file này đều lỗi trên máy khác.
-- **`movie_key` là định danh chính, không phải `title`.** Có 160 tựa phim bị trùng
-  trong corpus. `resolve_title` khớp chính xác trước, rồi mới khớp chuỗi con, và
-  trả về dòng đầu tiên — không đảm bảo duy nhất.
-- **`score` là Cosine Similarity** trong khoảng [-1, 1], thực tế 0.0–0.8 với corpus
-  này. Không phải xác suất; đừng đặt ngưỡng hiển thị mà chưa đo phân bố.
-- **Vector đã chuẩn hóa L2**, nên `score = embeddings @ query_vector` chính là cosine.
-  Nếu thay model, phải giữ `normalize_embeddings=True`, nếu không điểm sẽ sai.
-- **Số chiều cố định 384.** `embedder.py` raise `ValueError` nếu model trả về số
-  chiều khác, để không âm thầm ghi đè chỉ mục cũ.
-- **Phạm vi corpus là 7.758 phim TMDB 2026**, không phải 96.187. 87.423 dòng
-  `movielens_archive` có `overview` và `tagline` NULL 100%. Hệ quả: không truy hồi
-  được phim trước 2026.
-- **Chỉ mục phải khớp model.** `index_meta.json` ghi `model_name`; nạp chỉ mục được
-  nhúng bằng model khác sẽ cho điểm vô nghĩa mà không báo lỗi.
+- **Quy mô danh mục:** **10.795 tác phẩm (1920–2026)**. Đọc trực tiếp từ `data/03_gold/` và `data/02_silver/` thông qua `read_parquet(...)` hoặc kết nối CSDL `movie_lakehouse.duckdb` chế độ `read_only=True`.
+- **Định danh chính:** Luôn sử dụng `movie_key` (`BIGINT`) làm khóa chính kết nối với các mảng khác. Có 283 tựa phim trùng tên trong lịch sử điện ảnh; khi gọi theo `title`, nên kết hợp `release_year`.
+- **Cấu trúc trường kết quả:** Kết quả trả về luôn đảm bảo đủ 7 cột chuẩn: `rank, movie_key, title, release_year, genres, score, overview`. Cột `overview` được cắt ngắn tối đa 160 ký tự cho nhẹ payload hiển thị giao diện Web.
+- **Ý nghĩa chỉ số `score`:** Là độ tương đồng Cosine Similarity trong đoạn $[-1.0, 1.0]$. Do đặc thù vector văn bản dày, điểm số giữa 2 phim ngẫu nhiên dao động trung bình $\approx 0,24$; điểm các ứng viên tương đồng thực thụ thường $\ge 0,45$. Không coi đây là xác suất.
+- **Tính chuẩn hóa L2:** Vector trong `movie_embeddings.npy` đã được chuẩn hóa $\|v\|_2 = 1.0$. Phép tính tương đồng quy về tích vô hướng $E \hat{\mathbf{q}}$. Khi thay đổi mô hình mã hóa, bắt buộc phải duy trì tham số `normalize_embeddings=True`.
+- **Độc lập bộ nhớ:** Kích thước ma trận nhúng chỉ $\approx 16.5$ MB RAM, cho phép thực thi phép nhân ma trận toàn phần chỉ trong dưới 0,5 ms trên CPU thông thường mà không cần thư viện tìm kiếm lân cận xấp xỉ cồng kềnh (FAISS/ANN).
+
+---
 
 ## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive References)
 
-- `src/06_semantic_search/config.py`: đường dẫn, phạm vi corpus, tên model.
-- `src/06_semantic_search/corpus.py`: câu SQL và `compose_text` ghép văn bản nhúng.
-- `src/06_semantic_search/embedder.py`: bọc Sentence-BERT và kiểm tra số chiều.
-- `src/06_semantic_search/index.py`: `SemanticIndex.search`, lưu/đọc artifact.
-- `src/06_semantic_search/search.py`: facade `SemanticSearchEngine` cho P09/P10.
-- `tests/test_06_semantic_search/`: bộ kiểm thử corpus, index và API.
-- `docs/06_p06/01_corpus_scope.md`: số liệu đo được và 3 phương án mở rộng corpus.
+- `src/06_semantic_search/config.py`: Định nghĩa các hằng số, đường dẫn Parquet và cấu hình mô hình.
+- `src/06_semantic_search/corpus.py`: Logic trích xuất SQL hợp nhất 5 nguồn và hàm tạo văn bản `compose_text`.
+- `src/06_semantic_search/embedder.py`: Lớp bọc mô hình Sentence-BERT và kiểm tra số chiều.
+- `src/06_semantic_search/index.py`: Cài đặt `SemanticIndex`, tính tích ma trận, lưu/nạp artifacts.
+- `src/06_semantic_search/search.py`: Giao diện truy vấn `SemanticMovieRetriever` cho P09/P10.
+- `src/06_semantic_search/evaluation.py`: Thuật toán baseline TF-IDF và hệ thống thước đo định lượng.
+- `src/06_semantic_search/visualize.py`: Mã nguồn vẽ và xuất biểu đồ học thuật PNG (300 DPI) + PDF.
+- `docs/06_p06/01_corpus_scope.md`: Nghiên cứu chuyên sâu về phân bố phân mảnh và kỹ thuật làm giàu văn bản.
+- `docs/06_p06/chapter_p06.tex`: Bản thảo chương báo cáo P06 tích hợp vào `BaoCao_TongKet_IT4930.tex`.
