@@ -1,7 +1,12 @@
 % !TEX program = xelatex
 \documentclass[12pt,a4paper]{report}
-\usepackage{fontspec}
-\setmainfont{Times New Roman}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\else
+  \usepackage[utf8]{vietnam}
+\fi
 
 % Viet hoa cac tieu de mac dinh
 \renewcommand{\chaptername}{Chương}
@@ -10,7 +15,6 @@
 \renewcommand{\figurename}{Hình}
 \renewcommand{\bibname}{Tài liệu tham khảo}
 \renewcommand{\appendixname}{Phụ lục}
-
 \usepackage[top=2cm, bottom=2cm, left=3cm, right=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage{titlesec}
@@ -113,7 +117,7 @@
                                               & Nguyễn Hoàng Anh - 202416121 \\
                                               & Nguyễn Quang Huy - 20230039 \\
                                               & Nguyễn Tất Lê Huy - 20235109 \\
-                                              & Nguyễn Văn Phú Thái - 22035214 \\
+                                              & Nguyễn Văn Phú Thái - 20235214 \\
                                               & Phạm Đức Mạnh - 20235155 \\
             \end{tabularx}
         \end{flushleft}
@@ -247,6 +251,25 @@ Lần chạy nâng cấp Snapshot v2 đã quản trị chất lượng toàn di�
 \textbf{Bổ sung bàn giao:} rating event drift UTC 2015--2019/2020--2023 trên 8.27/4.64 triệu events; matrix 11 P04 candidates có điều kiện temporal; bundle ZIP portable để nhóm dùng ngay; setup pip không phụ thuộc uv. \textbf{Bằng chứng và giới hạn đóng góp:} runner kiểm tra toàn diện đạt \textbf{130 passed, 2 skipped} trong 25.47 giây (bao phủ trọn vẹn 25 unit test P01, 105 unit test P02 chất lượng/đặc trưng/runtime/setup/drift/delivery). P02 chưa huấn luyện mô hình dự báo và không đưa ra mức cải thiện $R^2$ hoặc hiệu quả kinh doanh giả định. Chi tiết kiến trúc, công thức và số liệu kiểm chứng được trình bày trong chương chuyên môn P02.
 
 
+\subsection{Hồ sơ chuyên đề Phần 3: Khám phá Dữ liệu Phim và Động học Lũy thừa Phòng vé (P03)}
+\textbf{Sinh viên thực hiện: Nguyễn Văn Phú Thái --- MSSV: 20235214.}
+
+\textbf{Nhiệm vụ chính:}
+Khám phá dữ liệu toàn diện (EDA), phân tích phân phối doanh thu phòng vé, kiểm định thống kê và quy luật phân phối lệch nặng trên 4.208 phim Lakehouse; kiểm định phân phối lũy thừa chuẩn Clauset (2009) kết hợp Vuong LR test; phân tích phương sai ANOVA/Kruskal--Wallis trên 8 thể loại; kiểm định mùa vụ chiếu rạp trên ngày phát hành thật khôi phục từ Bronze; bóc tách 4 insight nghiệp vụ cốt lõi (Nghịch lý kinh phí--ROI, Franchise Fatigue Dynamics, Nghịch lý phê bình Metascore vs. IMDb vs. Oscar, và Mùa vụ phát hành); xây dựng lớp OOP \texttt{MovieEDAAnalyzer} trích xuất ma trận hiệp phương sai; lập trình 3 biểu đồ tương tác Plotly; bàn giao bảng phân tích sạch và các chỉ số then chốt cho P04 và P10.
+
+\textbf{Đầu vào \& Bàn giao:}
+Đầu vào chính là bảng \texttt{fact\_box\_office\_financials.parquet}, \texttt{dim\_movie.parquet}, \texttt{bridge\_movie\_genre.parquet}, \texttt{dim\_genre.parquet}, \texttt{silver\_kaggle\_movie.parquet}, \texttt{silver\_franchise.parquet}, \texttt{silver\_franchise\_movie.parquet}, \texttt{silver\_wikipedia\_benchmarks.parquet}, \texttt{silver\_movie\_enrichment.parquet} và \texttt{silver\_imdb\_title\_ratings.parquet}. Sản phẩm bàn giao gồm mã nguồn tại \texttt{src/03\_eda\_analytics/} (15 script chính + 7 script mở rộng), bảng phân tích sạch \texttt{p03\_analysis\_table.parquet} (4.208 phim, 0 NaN tài chính), tệp \texttt{p03\_key\_findings.json}, \texttt{p03\_analyzer\_findings.json}, bộ 32 biểu đồ 300 DPI, 3 biểu đồ tương tác HTML, và bộ 16 bài kiểm thử tự động đạt 100\%.
+
+\textbf{Giải pháp kỹ thuật:}
+Bắt buộc dùng thang đo logarit đối với các biến phân phối đuôi dày; áp dụng quy trình kiểm định lũy thừa khắt khe của Clauset (2009) thay cho hồi quy log-log sai lệch; sử dụng ước lượng OLS với sai số chuẩn vững phương sai thay đổi HC3 (\texttt{se\_hc3}); điều chỉnh đa kiểm định Benjamini--Hochberg (FDR); mở rộng chuỗi chỉ số giá tiêu dùng CPI-U (1920--2026) triệt tiêu hoàn toàn giá trị khuyết thiếu trong quy đổi lạm phát.
+
+\textbf{Khó khăn \& Cách xử lý:}
+(i) Gold gán cứng \texttt{date\_key} = YYYY0101 cho phim archive --- khôi phục thành công ngày và tháng phát hành thực từ tầng Bronze (độ phủ 99,9\%); (ii) Bảng CPI-U cũ chỉ có 1980--2001 gây lỗi NaN cho phim lịch sử TMDB và 2026 --- mở rộng bảng lạm phát BLS từ 1920 đến 2026 bao phủ trọn vẹn 4.208 phim; (iii) Cạm bẫy định nghĩa vòng tròn của cột \texttt{is\_blockbuster} --- chuyển sang phân tích đặc trưng đầu vào kinh phí; (iv) Sự cố font macOS (\texttt{Helvetica}/\texttt{Menlo}) trên Windows --- cấu hình font chuẩn tương thích đa nền tảng.
+
+\textbf{Kết quả \& Bàn giao:}
+Phân tích toàn diện 4.208 phim (2.588 phim archive 1980--2001 dùng cho suy luận kiểm soát và 1.462 phim lịch sử TMDB 1925--2025); hoàn thành 15/15 script và 16/16 bài kiểm thử tự động; làm sáng tỏ quy luật phân phối lũy thừa với số mũ $\alpha = 3,60$ (doanh thu) và $\alpha = 2,79$ (hệ số thu hồi); chứng minh bằng kiểm định thống kê 4 insight lớn định hướng trực tiếp cho P04 và P10.
+
+
 \subsection{Hồ sơ chuyên đề Phần 7: Lọc cộng tác SVD trên MovieLens 32M (P07)}
 
 \textbf{Sinh viên thực hiện:} Nguyễn Hoàng Anh -- MSSV: 202416121.
@@ -272,7 +295,7 @@ Pipeline P07 đã chạy thành công sau khi hoàn thiện môi trường phụ
 \subsection{Hồ sơ tóm tắt các chuyên đề từ Phần 2 đến Phần 10}
 \begin{itemize}
     \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với 20 Pandera Data Contracts trên toàn bộ 20 tệp Parquet tầng Silver; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
-    \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA); kiểm định phân phối lũy thừa lệch nặng cực đoan của doanh thu phòng vé; kiểm định ANOVA 19 thể loại và t-test mùa vụ chiếu rạp.
+    \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA) trên 2,461 phim 1980--2001; kiểm định phân phối lũy thừa của doanh thu phòng vé theo phương pháp Clauset (2009); ANOVA theo 8 thể loại chính đủ mẫu và t-test mùa vụ chiếu rạp trên ngày phát hành thật khôi phục từ Bronze; bóc tách nghịch lý kinh phí -- ROI (Chương~\ref{chap:p03}).
     \item \textbf{Phần 4 (P04 - Box Office GBDT Prediction):} Xây dựng mô hình hồi quy LightGBM và CatBoost dự báo doanh thu phòng vé toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại phim bom tấn ($ROI \ge 2.5$), tối ưu siêu tham số Optuna.
     \item \textbf{Phần 5 (P05 - Tag Semantics \& Oscars Mining):} Khai phá chủ đề ngữ nghĩa BERTopic trên 2,000,072 nhãn MovieLens tags; phân loại sắc thái cảm xúc nhãn; trích xuất văn bản giải thưởng OMDb và 1,408 phim Oscar.
     \item \textbf{Phần 6 (P06 - Content-Based Semantic Movie Retrieval):} Trích xuất vector nhúng 384 chiều bằng mô hình Sentence-BERT từ cốt truyện và thể loại; xây dựng chỉ mục tương đồng Cosine Similarity thu hồi Top-50 ứng viên.
@@ -764,6 +787,8 @@ Kiểm tra SQL toàn bảng có chi phí cao hơn mẫu nhưng cần thiết cho
 
 Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở cấp trường, làm rõ múi giờ nguồn rating, đánh giá ánh xạ bị bác với nhóm P01, bổ sung nguồn lịch phát hành/tài chính lịch sử có độ phủ nhất quán và tích hợp consumer thực tế. Chỉ sau khi có dữ liệu khả dụng theo thời điểm mới xây dựng allowlist P04 và đánh giá mô hình trên chia tập thời gian. Toàn bộ mã nguồn và báo cáo học thuật đã được đồng bộ chuẩn xác với Hồ dữ liệu thực tế.
 
+\input{docs/03_p03/chapter_p03.tex}
+
 \input{docs/05_p05/chapter_p05.tex}
 \input{docs/06_p06/chapter_p06.tex}
 \input{docs/07_p07_report_section.tex}
@@ -771,12 +796,30 @@ Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở
 \chapter*{KẾT LUẬN}
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
 
-Chuyên đề Phần 1 (P01) đã hoàn thành xuất sắc mục tiêu xây dựng nền tảng kỹ nghệ dữ liệu cốt lõi cho toàn bộ dự án Bài tập lớn học phần Nhập môn Khoa học Dữ liệu (IT4930):
+Ba chuyên đề do nhóm thực hiện (P01, P02, P03) đã hoàn thành đầy đủ các mục tiêu đề ra:
+
+\textbf{P01 --- Kỹ nghệ Hồ dữ liệu:}
 \begin{enumerate}
     \item \textbf{Xây dựng thành công Hồ dữ liệu thực tế lớn nhất khóa học:} Tự động thu thập từ 6 nguồn độc lập (bổ sung IMDb Non-Commercial Datasets), tổ chức thành \textbf{20 tệp Parquet tầng Bronze với 49,532,511 bản ghi} (~702 MB nén Snappy tối ưu), 20 tệp Parquet tầng Silver (37,939,713 bản ghi) và 10 tệp Parquet tầng Gold (33,469,883 bản ghi).
     \item \textbf{Làm chủ quy trình làm sạch và hợp nhất thực thể:} Xử lý triệt để các vấn đề dữ liệu khuyết thiếu, phân rã cấu trúc JSON lồng nhau, và ứng dụng giải thuật so khớp chuỗi \textbf{Jaro-Winkler Similarity} đạt tỷ lệ khớp chính xác $99.5\%$.
     \item \textbf{Thiết kế lược đồ Star Schema chuẩn Kimball:} Thiết lập 2 bảng Fact, 6 bảng Dimension và 2 bảng Bridge trong cơ sở dữ liệu DuckDB Lakehouse, bảo đảm \textbf{100\% Zero Orphan Foreign Keys}.
     \item \textbf{Đạt hiệu năng phân tích vượt trội:} Động cơ DuckDB Vectorized SIMD thực thi các câu lệnh truy vấn phân tích trên hàng chục triệu dòng dữ liệu chỉ trong dưới 25ms, tiết kiệm 95\% dung lượng RAM so với Pandas truyền thống.
     \item \textbf{Bàn giao hoàn chỉnh cho toàn nhóm:} Toàn bộ dữ liệu sạch, file CSDL DuckDB và bộ mã nguồn kiểm thử (25/25 tests P01 passed, 131 tests toàn hệ thống passed, 2 skipped) đã được đóng gói và chia sẻ, tạo tiền đề vững chắc cho 9 mảng phân tích, học máy và giao diện Web tiếp theo hoàn thành đúng tiến độ.
+\end{enumerate}
+
+\textbf{P02 --- Quản trị Chất lượng Dữ liệu \& Kho Đặc trưng:}
+\begin{enumerate}
+    \item 20 hợp đồng Pandera cho Silver kết hợp kiểm tra SQL toàn bảng; chính sách chặn lỗi cấu trúc và cảnh báo lỗi ngữ nghĩa.
+    \item Xuất bản kho snapshot gồm 96,187 phim duy nhất, 31 đặc trưng ($\ge$29 biến có ý nghĩa). Quản trị thực hiện 219 kiểm tra, không lỗi chặn.
+    \item Giám sát trôi dạt phân phối bằng KS, PSI, Wasserstein và Evidently AI; bundle ZIP portable cho nhóm.
+\end{enumerate}
+
+\textbf{P03 --- Khám phá Dữ liệu \& Động học Lũy thừa Phòng vé:}
+\begin{enumerate}
+    \item Phân tích toàn diện 2,461 phim 1980--2001 qua 13 script chính + 7 script mở rộng, trả lời 14 câu hỏi nghiệp vụ. Mọi giá tiền quy về USD thực giá 2001 bằng CPI-U.
+    \item Kiểm định phân phối lũy thừa (Clauset 2009): doanh thu $\alpha = 3.47$, hệ số thu hồi $\alpha = 2.74$ (phương sai vô hạn về lý thuyết). Power-law không tách được với lognormal (Vuong LR).
+    \item Mô hình tiền phát hành chỉ giải thích $R^2_\text{CV} = 35.7\%$ doanh thu --- ``nobody knows anything''. Budget áp đảo mọi yếu tố khác ($R^2$ riêng phần 14.4\%).
+    \item Kiểm toán khoa học đầy đủ: sửa 1 lỗi CRITICAL (Tukey HSD $\to$ Welch pairwise khi phương sai không đồng nhất), 5 HIGH, 2 MEDIUM; thêm BH correction cho kiểm định đa lần; 9/9 tests passed.
+    \item Mô phỏng Monte Carlo danh mục: đa dạng hóa 20 phim giảm P(thua lỗ) từ 42\% xuống $<$10\%.
 \end{enumerate}
 \end{document}

@@ -30,6 +30,11 @@ data/**/.omdb_not_found.json
 # OS
 .DS_Store
 Thumbs.db
+*.numbers
+.claude/
+
+# P03 analysis table delivery
+!/src/03_eda_analytics/outputs/p03_analysis_table.parquet
 
 # LaTeX build artifacts
 *.aux
