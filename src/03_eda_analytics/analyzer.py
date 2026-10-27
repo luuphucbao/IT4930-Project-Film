@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from config import FINDINGS_PATH, OUTPUT_DIR, apply_style
+from config import FINDINGS_PATH, OUTPUT_DIR, SILVER_DIR, apply_style
 from data_loader import load_all, load_main
 from stats_utils import (compare_groups, compare_two, design_matrix, fit_powerlaw,
                          gini, lorenz, ols, pairwise_welch)
@@ -29,9 +29,9 @@ class MovieEDAAnalyzer:
         self.df_all = load_all(rebuild=self._rebuild)
         self.df = self.df_all[self.df_all["cohort"] == "archive"].reset_index(drop=True)
         self.results["data"] = {
-            "n_all": len(self.df_all),
-            "n_archive": len(self.df),
-            "n_recent": len(self.df_all) - len(self.df),
+            "n_all": int(len(self.df_all)),
+            "n_archive": int(len(self.df)),
+            "n_recent": int(len(self.df_all) - len(self.df)),
             "year_range": [int(self.df["year"].min()), int(self.df["year"].max())],
         }
         return self.results["data"]
@@ -43,24 +43,47 @@ class MovieEDAAnalyzer:
         for col in ["revenue_real", "budget_real", "roi", "profit"]:
             s = fin[col].dropna()
             out[col] = {
-                "mean": s.mean(), "median": s.median(), "std": s.std(),
-                "skew": s.skew(), "kurtosis": s.kurtosis(),
-                "min": s.min(), "max": s.max(), "q25": s.quantile(0.25), "q75": s.quantile(0.75),
+                "mean": float(s.mean()), "median": float(s.median()), "std": float(s.std()),
+                "skew": float(s.skew()), "kurtosis": float(s.kurtosis()),
+                "min": float(s.min()), "max": float(s.max()),
+                "q25": float(s.quantile(0.25)), "q75": float(s.quantile(0.75)),
             }
-        out["gini_revenue"] = gini(fin["revenue_real"].dropna().values)
-        out["pct_loss"] = (fin["roi"] < 0).mean()
-        out["pct_blockbuster"] = fin["is_blockbuster"].mean()
+        out["gini_revenue"] = float(gini(fin["revenue_real"].dropna().values))
+        out["pct_loss"] = float((fin["roi"] < 0).mean())
+        out["pct_blockbuster"] = float(fin["is_blockbuster"].mean())
         self.results["distributions"] = out
         return out
+
+    def compute_correlation_and_covariance(self, cols=None):
+        """
+        Trích xuất ma trận tương quan (Pearson & Spearman) và ma trận hiệp phương sai.
+        Đặc tả dòng 552 KeHoach_BTL_IT4930_Nhom.tex.
+        """
+        if cols is None:
+            cols = ["budget_real", "revenue_real", "log_budget", "log_revenue",
+                    "roi", "runtime_min", "imdb_score", "imdb_votes_k"]
+        sub = self.df[cols].dropna()
+        pearson_mat = sub.corr(method="pearson").to_dict()
+        spearman_mat = sub.corr(method="spearman").to_dict()
+        cov_mat = sub.cov().to_dict()
+        
+        self.results["correlation_covariance"] = {
+            "columns": cols,
+            "n_obs": int(len(sub)),
+            "pearson_correlation": pearson_mat,
+            "spearman_correlation": spearman_mat,
+            "covariance_matrix": cov_mat,
+        }
+        return self.results["correlation_covariance"]
 
     def test_powerlaw(self, col="revenue_real", min_tail=50, grid=400):
         """Kiểm định phân phối lũy thừa (Clauset 2009) trên cột chỉ định."""
         x = self.df[col].dropna().values
         fit = fit_powerlaw(x, min_tail=min_tail, grid=grid)
         self.results["powerlaw"] = {
-            "column": col, "alpha": fit["alpha"], "alpha_se": fit["alpha_se"],
-            "xmin": fit["xmin"], "n_tail": fit["n_tail"],
-            "tail_share": fit["tail_share"], "ks_D": fit["ks_D"],
+            "column": col, "alpha": float(fit["alpha"]), "alpha_se": float(fit["alpha_se"]),
+            "xmin": float(fit["xmin"]), "n_tail": int(fit["n_tail"]),
+            "tail_share": float(fit["tail_share"]), "ks_D": float(fit["ks_D"]),
         }
         return self.results["powerlaw"]
 
@@ -83,7 +106,7 @@ class MovieEDAAnalyzer:
         for i, g1 in enumerate(top_genres):
             for j, g2 in enumerate(top_genres):
                 if i < j and posthoc.iloc[i, j] < 0.05:
-                    sig_pairs.append((g1, g2, posthoc.iloc[i, j]))
+                    sig_pairs.append((g1, g2, float(posthoc.iloc[i, j])))
         self.results["genre_anova"] = {
             **cg, "top_genres": top_genres, "posthoc_method": method,
             "posthoc_significant_pairs": sig_pairs,
@@ -100,14 +123,78 @@ class MovieEDAAnalyzer:
         holiday_vs_other = compare_two(groups["Holiday"], groups["Other"])
         self.results["seasonality"] = {
             **cg,
-            "summer_vs_other": {"diff": summer_vs_other["diff"],
-                                "welch_p": summer_vs_other["welch_p"],
-                                "cohen_d": summer_vs_other["cohen_d"]},
-            "holiday_vs_other": {"diff": holiday_vs_other["diff"],
-                                 "welch_p": holiday_vs_other["welch_p"],
-                                 "cohen_d": holiday_vs_other["cohen_d"]},
+            "summer_vs_other": {"diff": float(summer_vs_other["diff"]),
+                                "welch_p": float(summer_vs_other["welch_p"]),
+                                "cohen_d": float(summer_vs_other["cohen_d"])},
+            "holiday_vs_other": {"diff": float(holiday_vs_other["diff"]),
+                                 "welch_p": float(holiday_vs_other["welch_p"]),
+                                 "cohen_d": float(holiday_vs_other["cohen_d"])},
         }
         return self.results["seasonality"]
+
+    def analyze_budget_paradox(self):
+        """Phân tích nghịch lý kinh phí - ROI (Deciles, tỷ lệ lỗ, U-shape)."""
+        fin = self.df.copy()
+        fin["decile"] = pd.qcut(fin["budget_real"], 10, labels=False)
+        d = fin.groupby("decile").agg(
+            n=("roi", "size"), med_roi=("roi", "median"), mean_roi=("roi", "mean"),
+            p_loss=("is_loss", "mean"), p_hit=("is_hit_5x", "mean")
+        )
+        chi = stats.chi2_contingency(pd.crosstab(fin["decile"], fin["is_loss"]))
+        lev = stats.levene(*[g["log_multiple"] for _, g in fin.groupby("decile")], center="median")
+        
+        self.results["budget_paradox"] = {
+            "deciles_summary": d.to_dict(orient="index"),
+            "chi2_p": float(chi.pvalue),
+            "levene_p": float(lev.pvalue),
+            "low_budget_median_roi": float(d.loc[0, "med_roi"]),
+            "high_budget_median_roi": float(d.loc[9, "med_roi"]),
+            "mid_budget_median_roi": float(d.loc[5, "med_roi"]),
+        }
+        return self.results["budget_paradox"]
+
+    def test_oscar_hypothesis(self):
+        """Kiểm định giả thuyết Oscar: Welch t-test & Mann-Whitney U trên log revenue."""
+        fin = self.df
+        osc = fin[fin["is_oscar_winner"]]
+        non = fin[~fin["is_oscar_winner"]]
+        raw = compare_two(osc["log_revenue"], non["log_revenue"])
+        self.results["hypothesis_oscar"] = {
+            "n_oscar": int(len(osc)),
+            "n_non_oscar": int(len(non)),
+            "welch_p": float(raw["welch_p"]),
+            "mw_p": float(raw["mw_p"]),
+            "cohen_d": float(raw["cohen_d"]),
+            "geometric_mean_ratio": float(np.exp(raw["diff"])),
+        }
+        return self.results["hypothesis_oscar"]
+
+    def analyze_revenue_drivers(self):
+        """Hồi quy OLS đa biến giải thích doanh thu (log_revenue ~ log_budget + runtime + ...)."""
+        model_df = self.df.dropna(subset=["log_budget", "runtime_min", "imdb_score", "imdb_votes_k", "season", "mpaa"]).copy()
+        model_df["genre_grp"] = np.where(model_df.groupby("genre")["genre"].transform("size") >= 30, model_df["genre"], "Other")
+        baselines = {"genre_grp": "Comedy", "season": "Other", "mpaa": "R"}
+        X = design_matrix(model_df, ["log_budget", "runtime_min", "imdb_score", "imdb_votes_k"],
+                          ["genre_grp", "season", "mpaa"], baselines)
+        res = ols(model_df["log_revenue"], X)
+        self.results["revenue_drivers"] = {
+            "r2": float(res["r2"]),
+            "adj_r2": float(res["adj_r2"]),
+            "n_obs": int(res["n"]),
+            "k_vars": int(res["k"]),
+            "budget_elasticity": float(res["table"].loc["log_budget", "coef"]),
+            "budget_elasticity_se": float(res["table"].loc["log_budget", "se_hc3"]),
+        }
+        return self.results["revenue_drivers"]
+
+    def analyze_franchise_and_critics(self):
+        """Động học vũ trụ điện ảnh & bóc trần nghịch lý phê bình."""
+        import importlib
+        _fc = importlib.import_module("15_franchise_and_critics")
+        f1 = _fc.analyze_franchise_dynamics(self.df_all)
+        f2 = _fc.analyze_critics_vs_audience(self.df_all)
+        self.results["franchise_and_critics"] = {**f1, **f2}
+        return self.results["franchise_and_critics"]
 
     def export_findings_report(self, path=None):
         """Xuất toàn bộ kết quả phân tích ra JSON."""
@@ -116,16 +203,45 @@ class MovieEDAAnalyzer:
             json.dumps(self.results, ensure_ascii=False, indent=2, default=_json_default),
             encoding="utf-8",
         )
+        # Đồng thời đồng bộ các alias tiện ích sang p03_key_findings.json
+        self._sync_key_findings_aliases()
         return str(path)
+
+    def _sync_key_findings_aliases(self):
+        """Bổ sung các khóa tắt cấp cao trong p03_key_findings.json cho P04/P10."""
+        if not FINDINGS_PATH.exists():
+            return
+        try:
+            d = json.loads(FINDINGS_PATH.read_text(encoding="utf-8"))
+            if "11_powerlaw" in d:
+                if "revenue_multiple" in d["11_powerlaw"]:
+                    d["11_powerlaw"]["alpha"] = d["11_powerlaw"]["revenue_multiple"]["alpha"]
+                elif "revenue_real" in d["11_powerlaw"]:
+                    d["11_powerlaw"]["alpha"] = d["11_powerlaw"]["revenue_real"]["alpha"]
+            if "09_season" in d and "tests_vs_other" in d["09_season"]:
+                tvo = d["09_season"]["tests_vs_other"]
+                for k, v in tvo.items():
+                    if "Hè" in k and "Revenue" in k and "Budget" not in k:
+                        d["09_season"]["summer_vs_other"] = v
+                    elif "Lễ" in k and "Revenue" in k and "Budget" not in k:
+                        d["09_season"]["holiday_vs_other"] = v
+            FINDINGS_PATH.write_text(json.dumps(d, ensure_ascii=False, indent=2, default=float), encoding="utf-8")
+        except Exception as e:
+            print(f"Warning: could not sync key findings aliases: {e}")
 
     def run_full_pipeline(self):
         """Chạy tuần tự toàn bộ phân tích và xuất báo cáo."""
         apply_style()
         self.load_data()
         self.compute_financial_distributions()
+        self.compute_correlation_and_covariance()
         self.test_powerlaw()
         self.run_genre_anova()
         self.analyze_seasonality()
+        self.analyze_budget_paradox()
+        self.test_oscar_hypothesis()
+        self.analyze_revenue_drivers()
+        self.analyze_franchise_and_critics()
         report_path = self.export_findings_report()
         return report_path
 

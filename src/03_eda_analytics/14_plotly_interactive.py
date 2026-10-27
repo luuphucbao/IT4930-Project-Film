@@ -134,14 +134,16 @@ def plot_genre_season_sunburst(df):
     return save_html(fig, "14_plotly_genre_season_sunburst.html")
 
 
-# ── 3. Box plot tương tác: ROI theo thể loại ────────────────────────────────
+# ── 3. Box plot tương tác: Hệ số thu hồi vốn (Revenue Multiple) theo thể loại ─
 def plot_genre_roi_box(df):
     top_genres = df["genre"].value_counts().nlargest(8).index
     dff = df[df["genre"].isin(top_genres)].copy()
-    dff["log_roi"] = np.log10(dff["roi"].clip(lower=0.01))
+    # Hệ số thu hồi vốn chuẩn toán học: Multiple = Revenue / Budget = 1 + ROI
+    dff["multiple"] = (dff["revenue"] / dff["budget"]).clip(lower=0.01)
+    dff["log_multiple"] = np.log10(dff["multiple"])
 
     genre_order = (
-        dff.groupby("genre")["log_roi"]
+        dff.groupby("genre")["log_multiple"]
         .median()
         .sort_values(ascending=False)
         .index.tolist()
@@ -150,32 +152,44 @@ def plot_genre_roi_box(df):
     fig = px.box(
         dff,
         x="genre",
-        y="log_roi",
+        y="log_multiple",
         color="genre",
         hover_name="title",
-        hover_data={"year": True, "roi": ":.2f", "budget": ":,.0f"},
+        hover_data={"year": True, "roi": ":.2f", "multiple": ":.2f", "budget": ":,.0f", "revenue": ":,.0f"},
         category_orders={"genre": genre_order},
-        title="Phân phối ROI theo Thể loại (log₁₀, hover để xem từng phim)",
+        title="Phân phối Hệ số Thu hồi Vốn theo Thể loại (log₁₀ Multiple = log₁₀(Revenue/Budget), hover xem phim)",
         labels={
             "genre": "Thể loại",
-            "log_roi": "log₁₀(ROI)",
+            "log_multiple": "log₁₀(Revenue / Budget)",
+            "multiple": "Hệ số thu hồi (x)",
             "roi": "ROI",
             "budget": "Budget (USD)",
+            "revenue": "Revenue (USD)",
         },
     )
+    # Ngưỡng Blockbuster: ROI >= 2.5 <=> Multiple >= 3.5
     fig.add_hline(
-        y=np.log10(2.5),
+        y=np.log10(3.5),
         line_dash="dash",
         line_color="red",
-        annotation_text="Blockbuster (ROI ≥ 2.5)",
+        annotation_text="Blockbuster (ROI ≥ 2.5 ⇔ Multiple ≥ 3.5×)",
         annotation_position="top right",
     )
+    # Ngưỡng hòa vốn thực tế (quy tắc 2.5x tính chi phí phát hành/rạp)
+    fig.add_hline(
+        y=np.log10(2.5),
+        line_dash="dashdot",
+        line_color="orange",
+        annotation_text="Hòa vốn thực tế (2.5× Budget)",
+        annotation_position="bottom right",
+    )
+    # Ngưỡng hòa vốn trên giấy: Revenue = Budget <=> Multiple = 1.0 <=> log10 = 0
     fig.add_hline(
         y=0,
         line_dash="dot",
         line_color="gray",
-        annotation_text="Hòa vốn (ROI = 1)",
-        annotation_position="bottom right",
+        annotation_text="Hòa vốn trên giấy (Revenue = Budget, ROI = 0)",
+        annotation_position="bottom left",
     )
     fig.update_layout(
         template="plotly_white",

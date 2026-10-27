@@ -1,12 +1,14 @@
 """
 P03 - Bảng phân tích dùng chung cho mọi script.
 
-Hai cohort KHÔNG được trộn khi suy luận:
-- archive     : 2,461 phim 1980-2001 (Kaggle Movie Industry, movie_key = tmdb_id).
-                Có genre, MPAA, runtime, ngày công chiếu thật, đạo diễn, ngôi sao, hãng.
-- recent_2026 : 158 phim TMDB phát hành 01-09/2026, crawl ngày 26/09/2026
-                -> doanh thu có thể chưa chốt; popularity/metascore/OMDB chỉ có ở cohort này.
+Ba cohort:
+- archive         : 2,588 phim Kaggle 1980-2001 (movie_key = tmdb_id).
+                    Có genre, MPAA, runtime, ngày công chiếu thật, đạo diễn, ngôi sao, hãng.
+- tmdb_historical : 1,462 phim TMDB 1925-2025 (ngoài Kaggle) có budget >= $100K và revenue > 0.
+- recent_2026     : 158 phim TMDB phát hành 01-09/2026, crawl ngày 26/09/2026
+                    -> doanh thu có thể chưa chốt; popularity/metascore/OMDb chỉ có ở cohort này.
 
+Hai cohort archive và recent_2026 KHÔNG được trộn khi suy luận có kiểm soát.
 Gold đặt date_key = YYYY0101 cho phim archive (gold_builder.py), nên tháng phát hành
 được khôi phục từ cột `released` ở Bronze (dòng Bronze = kaggle_key - 1).
 """
@@ -52,16 +54,40 @@ def build_analysis_table():
     dm = pd.read_parquet(GOLD_DIR / "dim_movie.parquet")[
         ["movie_key", "title", "release_year", "release_date", "catalog_source", "runtime"]]
 
-    df = ff[ff["budget"].notna() & ff["revenue"].notna() & (ff["budget"] >= MIN_BUDGET)]
+    df = ff[ff["budget"].notna() & ff["revenue"].notna() & (ff["budget"] >= MIN_BUDGET)].copy()
     df = df.merge(dm, on="movie_key", how="left")
-    df["cohort"] = np.where(df["catalog_source"] == "movielens_archive", "archive", "recent_2026")
-    df = df.merge(_kaggle_metadata(), on="movie_key", how="left")
+
+    # Ghép metadata từ Kaggle
+    km = _kaggle_metadata()
+    df = df.merge(km, on="movie_key", how="left")
+
+    # Phân loại cohort:
+    # archive: Phim thuộc Kaggle 1980-2001 (có kaggle_year)
+    # recent_2026: Phim phát hành năm 2026 (right-censored)
+    # tmdb_historical: Phim lịch sử TMDB 1925-2025 ngoài Kaggle
+    df["cohort"] = np.select(
+        [df["kaggle_year"].notna(), df["release_year"] == 2026],
+        ["archive", "recent_2026"],
+        default="tmdb_historical"
+    )
+
+    # Làm giàu thể loại chính từ bridge_movie_genre + dim_genre cho các phim chưa có genre
+    bmg = pd.read_parquet(GOLD_DIR / "bridge_movie_genre.parquet")
+    dg = pd.read_parquet(GOLD_DIR / "dim_genre.parquet")
+    mg = (bmg.merge(dg, on="genre_key")
+          .drop_duplicates("movie_key", keep="first")
+          .rename(columns={"genre_name": "primary_genre_tmdb"}))
+    df = df.merge(mg[["movie_key", "primary_genre_tmdb"]], on="movie_key", how="left")
+    df["genre"] = df["genre"].fillna(df["primary_genre_tmdb"])
 
     is_arch = df["cohort"] == "archive"
     df["year"] = np.where(is_arch, df["kaggle_year"], df["release_year"]).astype(int)
-    tmdb_month = pd.to_datetime(df["release_date"], errors="coerce").dt.month
+
+    tmdb_date = pd.to_datetime(df["release_date"], errors="coerce")
+    tmdb_month = tmdb_date.dt.month
     df.loc[~is_arch, "release_month"] = tmdb_month[~is_arch]
     df.loc[~is_arch, "runtime_min"] = df.loc[~is_arch, "runtime"]
+    df.loc[~is_arch, "release_date_actual"] = tmdb_date[~is_arch]
 
     df["season"] = np.select(
         [df["release_month"].isin(SUMMER_MONTHS), df["release_month"].isin(HOLIDAY_MONTHS),
@@ -85,7 +111,7 @@ def build_analysis_table():
             "budget_real", "revenue_real", "log_budget", "log_revenue", "log_multiple",
             "is_loss", "is_hit_5x", "is_blockbuster", "is_oscar_winner", "awards_count",
             "nominations_count", "is_afi_100", "is_top_grossing", "franchise_key",
-            "genre", "mpaa", "mpaa_raw", "runtime_min", "imdb_score", "imdb_votes_k",
+            "genre", "primary_genre_tmdb", "mpaa", "mpaa_raw", "runtime_min", "imdb_score", "imdb_votes_k",
             "director", "writer", "star", "country", "company",
             "vote_average", "vote_count", "popularity", "imdb_rating", "imdb_votes",
             "metascore", "box_office_omdb"]
@@ -107,11 +133,23 @@ def load_main():
     return df[df["cohort"] == "archive"].reset_index(drop=True)
 
 
+def load_historical_all():
+    """Tất cả 4.050 phim lịch sử 1925-2025 (archive + tmdb_historical), loại trừ 2026 right-censored."""
+    df = load_all()
+    return df[df["year"] <= 2025].reset_index(drop=True)
+
+
 if __name__ == "__main__":
     t = load_all(rebuild=True)
     print(t["cohort"].value_counts().to_string())
+    print(f"Total rows: {len(t)}")
+    print(f"NaN budget_real: {t['budget_real'].isna().sum()}, NaN revenue_real: {t['revenue_real'].isna().sum()}")
     a = t[t["cohort"] == "archive"]
-    print(f"archive: year {a['year'].min()}-{a['year'].max()} | genre {a['genre'].notna().mean():.1%} | "
+    print(f"archive: {len(a)} movies | year {a['year'].min()}-{a['year'].max()} | genre {a['genre'].notna().mean():.1%} | "
           f"month {a['release_month'].notna().mean():.1%} | mpaa {a['mpaa'].notna().mean():.1%} | "
           f"runtime {a['runtime_min'].notna().mean():.1%}")
+    rec = t[t["cohort"] == "recent_2026"]
+    print(f"recent_2026: {len(rec)} movies | years: {rec['year'].unique()}")
+    hist = load_historical_all()
+    print(f"historical_all (<=2025): {len(hist)} movies | min-max: {hist['year'].min()}-{hist['year'].max()}")
     print(f"[saved] {ANALYSIS_TABLE_PATH.name}")

@@ -1,0 +1,222 @@
+% ===========================================================================
+% CHUONG CHUYEN MON P03 - Comprehensive Movie EDA, Box Office Power-Law Dynamics,
+% Hypothesis Testing & Financial Analytics
+% File nay duoc nap tu BaoCao_TongKet_IT4930.tex bang lenh \input{docs/03_p03/chapter_p03.tex}.
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 3: KHÁM PHÁ DỮ LIỆU PHIM VÀ ĐỘNG HỌC LŨY THỪA CỦA DOANH THU PHÒNG VÉ (P03)}
+\label{chap:p03}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hồ sơ đóng góp chuyên đề P03.}
+\label{tab:p03-profile}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P03}} \\
+\midrule
+\textbf{Sinh viên thực hiện} & \textbf{Nguyễn Văn Phú Thái} --- MSSV: \textbf{20235214}. \\
+\textbf{Nhiệm vụ chính} & Khám phá dữ liệu toàn diện (EDA), phân tích động học doanh thu phòng vé, kiểm định thống kê và quy luật phân phối lệch nặng trên Lakehouse; kiểm định phân phối lũy thừa chuẩn Clauset, Shalizi \& Newman (2009) kết hợp Vuong Likelihood Ratio test; phân tích phương sai ANOVA/Kruskal--Wallis trên 8 thể loại; kiểm định mùa vụ chiếu rạp trên ngày phát hành thực khôi phục từ Bronze; bóc tách 4 insight nghiệp vụ cốt lõi (Nghịch lý kinh phí--ROI, Franchise Fatigue Dynamics, Nghịch lý phê bình Metascore vs. IMDb vs. Oscar, và Mùa vụ phát hành); xây dựng lớp OOP \texttt{MovieEDAAnalyzer} trích xuất ma trận hiệp phương sai; lập trình 3 biểu đồ tương tác Plotly; bàn giao bảng phân tích sạch và các chỉ số then chốt cho P04 và P10. \\
+\textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} \path{data/03_gold/fact_box_office_financials.parquet}, \path{dim_movie.parquet}, \path{bridge_movie_genre.parquet}, \path{dim_genre.parquet}, \path{data/02_silver/silver_kaggle_movie.parquet}, \path{bronze_raw_kaggle_movies_dataset.parquet}, \path{silver_franchise.parquet}, \path{silver_franchise_movie.parquet}, \path{silver_wikipedia_benchmarks.parquet}, \path{silver_movie_enrichment.parquet} và \path{silver_imdb_title_ratings.parquet}. \newline \textbf{Bàn giao:} Mã nguồn tại \path{src/03_eda_analytics/} (15 script chính + 7 script mở rộng tại \texttt{extra/}); bảng dữ liệu sạch \path{p03_analysis_table.parquet} (4.208 phim, 0 NaN tài chính quy đổi CPI-U); tệp \path{p03_key_findings.json} và \path{p03_analyzer_findings.json}; bộ 32 biểu đồ 300 DPI tại \path{outputs/figures/}; 3 biểu đồ tương tác HTML; lớp OOP \texttt{MovieEDAAnalyzer}; bộ 16 kiểm thử tự động đạt 100\%; tài liệu bàn giao \path{docs/03_p03/README.md}. \\
+\textbf{Giải pháp kỹ thuật} & Bắt buộc sử dụng thang đo logarit đối với các biến phân phối đuôi dày; áp dụng quy trình kiểm định lũy thừa khắt khe của Clauset (2009) thay cho hồi quy log-log sai lệch; sử dụng ước lượng OLS với sai số chuẩn vững phương sai thay đổi HC3 (\texttt{se\_hc3}); điều chỉnh đa kiểm định Benjamini--Hochberg (FDR); mở rộng chuỗi chỉ số giá tiêu dùng CPI-U (1920--2026) triệt tiêu hoàn toàn giá trị khuyết thiếu trong quy đổi lạm phát; thiết kế ma trận hiệp phương sai và tương quan đa biến phục vụ mô hình hóa. \\
+\textbf{Khó khăn \& Cách xử lý} & (i) Gold gán cứng \texttt{date\_key} = YYYY0101 cho phim archive --- khôi phục thành công ngày và tháng phát hành thực từ tầng Bronze (độ phủ 99,9\%); (ii) Bảng CPI-U cũ chỉ có 1980--2001 gây lỗi NaN cho phim lịch sử TMDB và 2026 --- mở rộng bảng lạm phát BLS từ 1920 đến 2026 bao phủ trọn vẹn 4.208 phim; (iii) Cạm bẫy định nghĩa vòng tròn của cột \texttt{is\_blockbuster} --- chuyển sang phân tích đặc trưng đầu vào kinh phí; (iv) Sự cố font macOS (\texttt{Helvetica}/\texttt{Menlo}) trên Windows --- cấu hình font chuẩn tương thích đa nền tảng. \\
+\textbf{Kết quả đạt được} & Phân tích toàn diện 4.208 phim có dữ liệu tài chính (trong đó 2.588 phim archive 1980--2001 dùng cho suy luận kiểm soát và 1.462 phim lịch sử TMDB 1925--2025); hoàn thành 15/15 script và 16/16 bài kiểm thử tự động; làm sáng tỏ quy luật phân phối lũy thừa với số mũ $\alpha = 3,60$ (doanh thu) và $\alpha = 2,79$ (hệ số thu hồi); chứng minh bằng kiểm định thống kê 4 insight lớn định hướng trực tiếp cho P04 và P10. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Dữ liệu, Phương pháp luận và Khung Phân tích Ba Cohort}
+
+Chuyên đề P03 giải quyết 3 bài toán lớn:
+\begin{enumerate}
+    \item Doanh thu và lợi nhuận phòng vé phân phối theo quy luật nào? Đuôi phân phối có tuân theo luật lũy thừa (Power-Law) không?
+    \item Các yếu tố tiền phát hành (Kinh phí, Thể loại, Mùa vụ, Thời lượng, Xếp hạng MPAA) giải thích được bao nhiêu phần trăm biến thiên doanh thu?
+    \item Bóc tách các nghịch lý thực nghiệm: Nghịch lý kinh phí--lợi nhuận, hiện tượng ``Mệt mỏi thương hiệu'' (Franchise Fatigue), và sự lệch pha giữa phê bình hàn lâm Metascore với thị hiếu đại chúng IMDb.
+\end{enumerate}
+
+\subsection{Khung phân tích Ba Cohort và Quy chuẩn Làm giàu Dữ liệu}
+Trên Hồ dữ liệu Lakehouse, bảng \texttt{fact\_box\_office\_financials} chứa 4.208 bộ phim có đầy đủ thông tin tài chính ($\text{budget} \ge \$100.000$ và $\text{revenue} > 0$). Nhằm bảo đảm tính nghiêm ngặt về phương pháp luận và tránh sai lệch nguồn đo, dữ liệu được phân định thành 3 cohort rõ ràng:
+\begin{itemize}
+    \item \textbf{archive} (2.588 phim, giai đoạn 1980--2001): Bộ phim chuẩn từ Kaggle Movie Industry, có độ phủ 100\% về thể loại, đạo diễn, ngôi sao, thời lượng, và 99,9\% ngày công chiếu thực. Đây là tập dữ liệu nền tảng phục vụ toàn bộ các suy luận thống kê có kiểm soát.
+    \item \textbf{tmdb\_historical} (1.462 phim, giai đoạn 1925--2025): Phim điện ảnh lịch sử và hiện đại từ TMDB (ngoài tập Kaggle), được làm giàu thể loại chính từ \texttt{bridge\_movie\_genre} và \texttt{dim\_genre}, mở rộng quy mô nghiên cứu đa thời kỳ.
+    \item \textbf{recent\_2026} (158 phim, phát hành năm 2026): Phim mới ra rạp, phục vụ kiểm định hiện tượng cắt cụt doanh thu (right-censoring) và đối chiếu đa nguồn TMDB vs. OMDb.
+\end{itemize}
+
+\textbf{Điều chỉnh lạm phát:} Toàn bộ giá trị kinh phí và doanh thu qua các thập kỷ được quy đổi về giá trị USD thực năm 2001 ($\text{USD}_{2001}$) thông qua chuỗi chỉ số giá tiêu dùng trung bình năm CPI-U (U.S. Bureau of Labor Statistics, 1982--84 = 100) mở rộng liên tục từ 1920 đến 2026. Nhờ đó, loại bỏ hoàn toàn hiện tượng trôi dạt danh nghĩa và triệt tiêu 100\% giá trị khuyết thiếu ($\text{NaN}$) trong tính toán tài chính.
+
+\subsection{Nhận diện và Xử lý Ba Cạm bẫy Phương pháp luận Thường gặp}
+\begin{enumerate}
+    \item \textbf{Cạm bẫy định nghĩa vòng tròn (Circular Definition):} Trong một số phân tích trước đây, cột \texttt{is\_blockbuster} được định nghĩa là phim có $\text{ROI} \ge 2.5$. Do đó, việc so sánh doanh thu hay ROI giữa nhóm blockbuster và non-blockbuster chỉ là xác nhận lại định nghĩa toán học. P03 xử lý bằng cách tập trung kiểm định vào biến đầu vào kinh phí: các phim đạt danh hiệu blockbuster thực chất có kinh phí trung vị thấp hơn (\$13,2M so với \$17,0M, $p = 1,89 \times 10^{-9}$), phản ánh hiện tượng các tác phẩm kinh phí vừa phải có đột phá lợi nhuận lớn.
+    \item \textbf{Cạm bẫy ước lượng Power-law bằng hồi quy tuyến tính log-log:} Hồi quy OLS trên đồ thị log-log của hàm mật độ xác suất thường cho ước lượng số mũ $\alpha$ sai lệch trầm trọng và vi phạm giả định phương sai đồng nhất. P03 chuyển sang quy trình chuẩn Clauset, Shalizi \& Newman (2009) dựa trên MLE và Kolmogorov--Smirnov.
+    \item \textbf{Cạm bẫy trộn lẫn nguồn đo khi tính tương quan:} Việc tính toán ma trận tương quan trên các trường chỉ tồn tại ở một nhóm phim (như Metascore hay OMDb BoxOffice) dễ dẫn đến ma trận không xác định dương. P03 tách riêng phân tích kiểm soát trên tập archive và phân tích mở rộng trên tập đa nguồn.
+\end{enumerate}
+
+\section{Phân phối Tài chính và Động học Lũy thừa Phòng vé}
+\label{sec:p03-powerlaw}
+
+\subsection{Bất bình đẳng Phân phối Doanh thu và Đường cong Lorenz}
+Phân phối doanh thu và lợi nhuận phòng vé thể hiện sự lệch phải cực đoan. Hệ số bất bình đẳng Gini của doanh thu thực đạt \textbf{0,670}, cao hơn đáng kể so với hệ số Gini của kinh phí sản xuất (0,450). Điều này chỉ ra rằng thị trường điện ảnh phân hóa sâu sắc hơn nhiều so với quy mô vốn đầu tư ban đầu.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{src/03_eda_analytics/outputs/figures/08_profit_concentration.png}
+\caption{Đường cong Lorenz và phân bổ lợi nhuận tích lũy phòng vé.}
+\label{fig:p03_profit_lorenz}
+\end{figure}
+
+Số liệu kiểm định cho thấy:
+\begin{itemize}
+    \item \textbf{39,7\%} số phim bị thua lỗ trên giấy ($\text{ROI} < 0$), và \textbf{66,6\%} số phim không đạt ngưỡng hòa vốn thực tế ($\text{Revenue} < 2,5 \times \text{Budget}$).
+    \item Quy luật Pareto áp đảo: Top 20\% phim dẫn đầu chiếm tới \textbf{70,5\%} tổng doanh thu phòng vé toàn ngành.
+    \item Đối với lợi nhuận ròng, độ tập trung còn khắc nghiệt hơn: Top 1\% phim mang lại 18,1\% lợi nhuận, Top 10\% phim chiếm tới \textbf{72,6\%} lợi nhuận ròng, trong khi phần đáy đồ thị (40\% số phim thua lỗ) bào mòn nghiêm trọng dòng tiền tích lũy của toàn ngành.
+\end{itemize}
+
+\subsection{Kiểm định Phân phối Lũy thừa Clauset (2009)}
+Để kiểm định chính xác liệu phần đuôi của phân phối có tuân theo quy luật lũy thừa $p(x) \propto x^{-\alpha}$ hay không, quy trình Clauset (2009) được thực hiện qua 3 bước:
+\begin{enumerate}
+    \item Tìm ngưỡng $x_{\min}$ tối ưu bằng cách cực tiểu hóa khoảng cách Kolmogorov--Smirnov (KS) giữa hàm phân phối thực nghiệm và mô hình lũy thừa.
+    \item Ước lượng hợp lý cực đại (MLE) số mũ $\hat{\alpha}$:
+    \begin{equation}
+    \hat{\alpha} = 1 + n_{\text{tail}} \left[ \sum_{i=1}^{n_{\text{tail}}} \ln \frac{x_i}{x_{\min}} \right]^{-1}, \qquad \sigma_{\hat{\alpha}} = \frac{\hat{\alpha} - 1}{\sqrt{n_{\text{tail}}}}
+    \end{equation}
+    \item Thực hiện semi-parametric bootstrap với $B = 1.000$ lần lặp để tính Goodness-of-Fit (GoF) $p$-value. Nếu $p > 0,10$, giả thuyết phân phối lũy thừa được chấp nhận. Sau đó áp dụng kiểm định tỷ số hợp lý Vuong (Vuong Likelihood Ratio test) để đối sánh với phân phối Lognormal và Exponential.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{src/03_eda_analytics/outputs/figures/11_powerlaw_ccdf.png}
+\caption{Hàm phân phối tích lũy bù (CCDF) trên thang log-log cho Doanh thu thực và Hệ số thu hồi vốn.}
+\label{fig:p03_powerlaw_ccdf}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm định phân phối lũy thừa theo phương pháp Clauset (2009).}
+\label{tab:p03_powerlaw_results}
+\small
+\begin{tabularx}{\textwidth}{L{2.6cm}C{1.6cm}C{1.6cm}C{1.4cm}C{1.2cm}C{2.0cm}X}
+\toprule
+\textbf{Biến phân tích} & $\bm{\hat{\alpha}}$ & $\bm{x_{\min}}$ & $\bm{n_{\text{tail}}}$ & \textbf{GoF} $\bm{p}$ & \textbf{Vuong LR} & \textbf{Kết luận} \\
+\midrule
+\textbf{Doanh thu thực} & $3,60 \pm 0,23$ & \$305,4M & 133 & 0,237 & $R = -0,82$ & Chấp nhận Power-law; tương đương Lognormal \\
+\textbf{Hệ số thu hồi (x)} & $2,79 \pm 0,12$ & 7,71$\times$ & 222 & 0,459 & $R = -1,19$ & Chấp nhận Power-law; tốt hơn Exponential ($p=0,026$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Ý nghĩa thống kê cốt lõi:} Số mũ của hệ số thu hồi vốn ($\hat{\alpha} = 2,79 < 3$) ngụ ý rằng về mặt lý thuyết, phương sai của phân phối là vô hạn. Đây là lời giải thích toán học cho việc các giá trị trung bình mẫu của ROI biến động cực kỳ bất ổn và dễ bị kéo lệch bởi các hiện tượng ngoại lai, khẳng định khuyến nghị bắt buộc cho P04 phải dự báo trên thang logarit hoặc áp dụng hồi quy phân vị (Quantile Regression).
+
+\section{Bốn Khám phá Nghiệp vụ Cốt lõi (4 Core Insights)}
+
+\subsection{Insight 1: Nghịch lý Kinh phí -- Lợi nhuận và Vùng chết Tầm trung}
+Phân tích tương quan Spearman giữa kinh phí sản xuất và ROI cho kết quả $\rho = -0,038$ ($p = 0,06$), cho thấy việc tăng ngân sách không hề bảo đảm gia tăng tỷ suất sinh lời. Khi chia kinh phí thành 10 thập phân vị (deciles), mối quan hệ giữa kinh phí và tỷ lệ thua lỗ bộc lộ hình chữ U ngược rõ rệt:
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{src/03_eda_analytics/outputs/figures/10_budget_deciles.png}
+\caption{Nghịch lý kinh phí: Phân tích ROI trung vị và rủi ro thua lỗ theo thập phân vị ngân sách.}
+\label{fig:p03_budget_deciles}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Phim kinh phí thấp} ($< \$4,9M$, Decile 0): ROI trung vị đạt cao nhất ($1,38\times$), tỷ lệ phim siêu lãi ($\ge 5\times$) đạt 28,2\%, và tỷ lệ thua lỗ chỉ 30,9\%.
+    \item \textbf{Phim bom tấn kinh phí lớn} ($> \$63,9M$, Decile 9): ROI trung vị đạt $0,88\times$, tỷ lệ lỗ thấp nhất ($29,8\%$) do có sự hậu thuẫn của mạng lưới phát hành toàn cầu và marketing diện rộng.
+    \item \textbf{``Vùng chết kinh phí tầm trung''} (\$22M -- \$33M, Deciles 5--7): Tỷ lệ thua lỗ tăng vọt lên tới \textbf{46\% -- 47\%}, và ROI trung vị sụt giảm nghiêm trọng xuống chỉ còn $0,11\times - 0,20\times$. Các tác phẩm trong phân khúc này không đủ kinh phí tạo hiệu ứng kỹ xảo bom tấn, nhưng lại quá đắt đỏ để có thể thu hồi vốn tại các phòng chiếu nghệ thuật độc lập. Kiểm định Fisher exact xác nhận sự khác biệt rủi ro có ý nghĩa thống kê vượt trội ($p = 4,3 \times 10^{-9}$).
+\end{itemize}
+
+\subsection{Insight 2: Động học Vũ trụ Điện ảnh và Hiện tượng Mệt mỏi Thương hiệu}
+Sử dụng dữ liệu liên kết giữa 20 vũ trụ điện ảnh lớn nhất (\texttt{silver\_franchise.parquet}), 217 phim thuộc thương hiệu (\texttt{silver\_franchise\_movie.parquet}) và 50 phim hoạt hình kỷ lục (\texttt{silver\_wikipedia\_benchmarks.parquet}), nghiên cứu tiến hành đo lường lợi thế quy mô và quỹ đạo phần tiếp theo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{src/03_eda_analytics/outputs/figures/15_franchise_dynamics.png}
+\caption{Động học Franchise: So sánh doanh thu/rủi ro với phim độc lập và quỹ đạo Franchise Fatigue.}
+\label{fig:p03_franchise_dynamics}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Lợi thế thương hiệu vượt trội:} Phim thuộc Franchise đạt doanh thu trung vị \textbf{\$536,3M} (USD 2001), gấp hơn \textbf{12 lần} so với phim độc lập (\$43,8M). Kiểm định Mann--Whitney $U$ bác bỏ giả thiết đồng nhất với $p = 3,62 \times 10^{-35}$ ($d = 2,31$). Đáng chú ý, tỷ lệ thua lỗ của nhóm phim thương hiệu trong mẫu là \textbf{0,0\%} so với \textbf{29,2\%} ở nhóm phim độc lập. Top 50 phim hoạt hình cũng ghi nhận sức mạnh tài chính tương đương với doanh thu trung vị \$613,6M và ROI trung vị $4,15\times$.
+    \item \textbf{Hiện tượng Mệt mỏi Thương hiệu (Franchise Fatigue):} Khi theo dõi quỹ đạo theo thứ tự phát hành ($k = 1, 2, 3, 4, 5+$):
+    \begin{itemize}
+        \item Phần 1 (tác phẩm gốc) đạt ROI trung vị đỉnh cao ($4,59\times$).
+        \item Phần 2 ghi nhận doanh thu tăng nhẹ nhưng ROI giảm về $3,17\times$ do chi phí sản xuất và thù lao diễn viên leo thang.
+        \item Từ Phần 3--4 trở đi, chi phí trung bình tiếp tục tăng trong khi doanh thu phòng vé bắt đầu phân hóa sâu sắc; các thương hiệu không duy trì được chiều sâu kịch bản bước vào giai đoạn suy thoái rõ rệt.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Insight 3: Bóc trần Nghịch lý Phê bình (Metascore vs. IMDb vs. Doanh thu vs. Oscar)}
+Bằng việc khai thác 242 phim có điểm Metascore từ OMDb, 6.830 phim có điểm đánh giá đại chúng IMDb và 1.408 bản ghi giải thưởng Oscar, chuyên đề kiểm định mối quan hệ giữa đánh giá hàn lâm, phản hồi đại chúng và thành công thương mại.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{src/03_eda_analytics/outputs/figures/15_critic_vs_audience_paradox.png}
+\caption{Nghịch lý phê bình: Điểm Metascore hàn lâm không tương quan với doanh thu phòng vé.}
+\label{fig:p03_critic_paradox}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Nghịch lý Metascore:} Điểm số của giới phê bình hàn lâm (Metascore) hầu như không có mối liên hệ nào với doanh thu phòng vé thực tế (hệ số tương quan thứ hạng Spearman $\rho = +0,050$, $p = 0,624$, không có ý nghĩa thống kê; đường hồi quy OLS gần như nằm ngang). Các bộ phim được giới hàn lâm đánh giá xuất sắc ($>80$) vẫn có thể thất bại nặng nề về doanh thu nếu thiếu yếu tố thị hiếu đại chúng.
+    \item \textbf{Quyền lực của sự gắn kết đại chúng (IMDb Votes):} Ngược lại, số lượng lượt bình chọn trên IMDb (\texttt{imdb\_votes}) tương quan đặc biệt mạnh mẽ với doanh thu phòng vé ($\rho = +0,590$, $p < 10^{-200}$; tương quan tuyến tính log-log $r = 0,589$). Lượng bình chọn phản ánh chân thực độ phủ truyền thông, hiệu ứng truyền miệng và quy mô khán giả tới rạp.
+    \item \textbf{Chất lượng nghệ thuật vs. Thành công thương mại:} Nhóm phim đoạt giải Oscar đạt điểm IMDb trung vị là 7,7 (so với 6,9 ở phim thường, $p = 9,63 \times 10^{-128}$), với doanh thu trung vị \$155,0M (gấp 4,2 lần phim thường). Tuy nhiên, nhóm phim thuộc Top doanh thu kỷ lục (\texttt{is\_top\_grossing}) cũng đạt điểm IMDb rất cao (trung vị 7,5), đồng thời tạo ra doanh thu kỷ lục trung vị lên tới \$924,1M.
+\end{itemize}
+
+\subsection{Insight 4: Động học Mùa vụ Chiếu rạp (Summer \& Holiday Multipliers)}
+Dữ liệu ngày công chiếu thực tế khôi phục từ tầng Bronze giúp bóc tách hiệu ứng phát hành theo mùa. Phân tích phương sai ANOVA một chiều trên 12 tháng phát hành cho thấy sự khác biệt có ý nghĩa thống kê cực kỳ mạnh ($F = 17,11, p = 3,09 \times 10^{-29}$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{src/03_eda_analytics/outputs/figures/09_month_profile.png}
+\caption{Hồ sơ doanh thu trung bình hình học và tỷ lệ thua lỗ theo 12 tháng phát hành.}
+\label{fig:p03_season_profile}
+\end{figure}
+
+\begin{itemize}
+    \item Các tháng cao điểm (Mùa Hè: Tháng 5--7 và Mùa Lễ Tết: Tháng 11--12) mang lại doanh thu thô gấp \textbf{2,17 lần} so với các tháng thông thường (Welch $t = 10,72, p = 3,6 \times 10^{-26}, d = 0,44$).
+    \item Khi kiểm soát chặt chẽ quy mô kinh phí sản xuất và yếu tố trượt giá theo năm trong mô hình OLS đa biến:
+    \begin{itemize}
+        \item Phim phát hành vào \textbf{Mùa Hè} vẫn đạt doanh thu thực gấp \textbf{1,66 lần} ($\text{CI}_{95\%}: [1,44; 1,91]$, $p = 4,2 \times 10^{-12}$).
+        \item Phim phát hành vào \textbf{Mùa Lễ} đạt doanh thu thực gấp \textbf{1,30 lần} ($\text{CI}_{95\%}: [1,11; 1,53]$, $p = 1,5 \times 10^{-3}$).
+    \end{itemize}
+    \item Tháng 1 và Tháng 9 là hai ``tháng trũng'' phòng vé với tỷ lệ thua lỗ cao nhất ($>48\%$), là vùng rủi ro cần tránh khi lập lịch phát hành.
+\end{itemize}
+
+\section{Mô hình Hồi quy Giải thích Động lực Doanh thu \& Kiểm định Rò rỉ}
+
+Chuyên đề xây dựng mô hình hồi quy OLS đa biến với sai số chuẩn vững HC3 nhằm lượng hóa mức độ giải thích của từng nhóm đặc trưng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{src/03_eda_analytics/outputs/figures/12_driver_importance.png}
+\caption{Độ quan trọng và phương sai giải thích riêng phần ($R^2$ độc lập) của các biến tiền phát hành.}
+\label{fig:p03_driver_importance}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Mô hình tiền phát hành (Pre-release Baseline):} Sử dụng các biến đã biết chắc chắn trước khi chiếu rạp (Kinh phí, Năm, Mùa, Thể loại, Thời lượng, MPAA) chỉ giải thích được \textbf{35,4\%} biến thiên của $\log(\text{revenue})$ ($R^2_{\text{CV}} = 0,343$). Kinh phí sản xuất chiếm ưu thế tuyệt đối với phương sai riêng phần 14,3\% và độ co giãn doanh thu theo kinh phí là $\beta_{\text{budget}} = 0,800 \pm 0,033$.
+    \item \textbf{Cảnh báo rò rỉ thông tin hậu phát hành (Data Leakage Audit):} Khi đưa thêm các biến hậu phát hành (IMDb votes, IMDb rating, tượng vàng Oscar), $R^2$ nhảy vọt lên \textbf{61,6\%} ($R^2_{\text{CV}} = 0,607$). P03 đưa ra cảnh báo chính thức cho nhóm P04: nếu mô hình học máy GBDT dự báo trước phát hành đạt $R^2 > 0,40$, cần rà soát nghiêm ngặt nguy cơ rò rỉ các đặc trưng đánh giá khán giả sau công chiếu.
+\end{itemize}
+
+\section{Đối chiếu Nguồn, Công cụ Tương tác Plotly \& Hợp đồng Bàn giao}
+
+\subsection{Đối chiếu Nguồn Độc lập và Phát hiện Dữ liệu Bất thường}
+Trên cohort recent\_2026 với 158 bộ phim, phép đo song song giữa TMDB và OMDb làm sáng tỏ:
+\begin{itemize}
+    \item Doanh thu nội địa OMDb chiếm trung vị 54\% doanh thu toàn cầu TMDB. Đáng chú ý, phát hiện \textbf{6 bộ phim} có số liệu doanh thu nội địa lớn hơn toàn cầu (ví dụ \textit{Her Private Hell}, \textit{Super Troopers 3}) --- đây là các bản ghi lỗi nguồn được cảnh báo cho P02.
+    \item Phân tích Bland--Altman giữa điểm TMDB và IMDb chỉ ra độ lệch hệ thống $+0,70$ điểm ($p = 8,0 \times 10^{-20}$), với khoảng giới hạn đồng thuận 95\% rộng từ $-0,91$ đến $+2,31$. Do đó, hai nguồn điểm không thể hoán đổi trực tiếp cho nhau.
+\end{itemize}
+
+\subsection{Công cụ Khám phá Trực quan Tương tác}
+P03 xuất bản 3 biểu đồ Plotly tương tác hoàn chỉnh tại thư mục \path{outputs/figures/}:
+\begin{enumerate}
+    \item \path{14_plotly_budget_revenue.html}: Đồ thị tán xạ log-log kinh phí vs. doanh thu, tô màu theo thể loại, hỗ trợ zoom và kiểm tra chi tiết từng bộ phim cùng các đường tham chiếu hòa vốn và blockbuster.
+    \item \path{14_plotly_genre_season_sunburst.html}: Biểu đồ phân cấp Sunburst thể hiện luồng doanh thu từ Thể loại $\to$ Mùa phát hành, tô màu theo ROI trung vị.
+    \item \path{14_plotly_genre_roi_box.html}: Biểu đồ hộp tương tác phân phối hệ số thu hồi vốn $\log_{10}(\text{Revenue}/\text{Budget})$ chuẩn hóa toán học, trực quan hóa chính xác các mốc hòa vốn trên giấy ($1,0\times$), hòa vốn thực tế ($2,5\times$) và blockbuster ($3,5\times$).
+\end{enumerate}
+
+\subsection{Hợp đồng Bàn giao Kỹ thuật cho Toàn nhóm}
+\begin{itemize}
+    \item \textbf{Bàn giao cho P04 (GBDT Box Office Prediction):} Bảng dữ liệu sạch \path{p03_analysis_table.parquet} (4.208 phim, độ phủ thể loại 100\%, 0 NaN tài chính); baseline OLS tiền phát hành $R^2 = 0,354$; khuyến nghị bắt buộc về biến đổi logarit hoặc mô hình hóa phân vị.
+    \item \textbf{Bàn giao cho P10 (Streamlit Web Dashboard):} Tệp JSON \path{p03_key_findings.json} và \path{p03_analyzer_findings.json} với đầy đủ các khóa truy cập trực tiếp; 32 biểu đồ tĩnh 300 DPI và 3 biểu đồ Plotly nhúng Web.
+    \item \textbf{Bàn giao cho P01/P02 (Lakehouse Governance):} Báo cáo 7 vấn đề chất lượng dữ liệu bao gồm ngày phát hành giả lập, định nghĩa vòng tròn, và danh sách 6 phim sai lệch doanh thu nội địa.
+\end{itemize}
