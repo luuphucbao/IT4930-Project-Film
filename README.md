@@ -106,7 +106,7 @@ Mỗi mảng chuyên môn được chuẩn hóa với **01 tệp `README.md`** t
 | **P03** | **Movie EDA & Box Office Power-Law Dynamics**<br>👤 *Thái Phú* | [`src/03_eda_analytics/`](src/03_eda_analytics/) | 📖 **[`docs/03_p03/README.md`](docs/03_p03/README.md)**<br>*(Kèm [14 Insights](docs/03_p03/P03_insights.md), [Audit](docs/03_p03/P03_AUDIT_REPORT.md), [Data Issues](docs/03_p03/P03_DATA_ISSUES.md))* | `p03_analysis_table.parquet`, `key_findings.json` |
 | **P04** | **Box Office Prediction & Blockbuster Modeling**<br>👤 *[Thành viên 4]* | `src/04_box_office_prediction/` | 📖 *[`docs/04_p04/README.md`](docs/)* *(Đang cập nhật)* | Model GBDT, Baseline OLS, Evaluation Metrics |
 | **P05** | **Movie Tag Semantics, User Sentiment & Awards**<br>👤 *Hồ Đoàn Bảo Châu (MSSV: 202400032)* | [`src/05_nlp_movie_absa/`](src/05_nlp_movie_absa/) | 📖 [`Hướng dẫn P05`](docs/05_p05/README.md), [`Checklist`](docs/05_p05/CHECKLIST.md) | Canonical tag filter, BERTopic/LDA/NMF; sentiment và CPI giải thưởng |
-| **P06** | **Content-Based Semantic Movie Retrieval**<br>👤 *[Thành viên 6]* | `src/06_semantic_search/` | 📖 *[`docs/06_p06/README.md`](docs/)* *(Đang cập nhật)* | Sentence-BERT 384-d Embeddings & Cosine Matrix |
+| **P06** | **Content-Based Semantic Movie Retrieval**<br>👤 *Phạm Đức Mạnh (MSSV: 20235155)* | [`src/06_semantic_search/`](src/06_semantic_search/) | 📖 **[`docs/06_p06/README.md`](docs/06_p06/README.md)**<br>*(Kèm [Phạm vi corpus](docs/06_p06/01_corpus_scope.md))* | Sentence-BERT 384-d Embeddings & Cosine Matrix |
 | **P07** | **Collaborative Filtering SVD on MovieLens 32M**<br>👤 *Nguyễn Hoàng Anh (MSSV: 202416121)* | [`src/07_collaborative_svd/`](src/07_collaborative_svd/) | 📖 **[`docs/07_p07/README.md`](docs/07_p07/README.md)**<br>*(Kèm hướng dẫn chạy pipeline, API và bàn giao cho P09)* | Funk-SVD, metrics JSON, đánh giá xếp hạng và biểu đồ chẩn đoán |
 | **P08** | **Co-Watching Mining, Animated Trends & Franchises**<br>👤 *[Thành viên 8]* | `src/08_association_franchise/` | 📖 *[`docs/08_p08/README.md`](docs/)* *(Đang cập nhật)* | FP-Tree Association Rules ($X \Rightarrow Y$) & Sequel Decay |
 | **P09** | **Two-Stage Hybrid RecSys & Explainable AI (TreeSHAP)**<br>👤 *[Thành viên 9]* | `src/09_hybrid_recommender/` | 📖 *[`docs/09_p09/README.md`](docs/)* *(Đang cập nhật)* | Pipeline Hybrid Recommender & SHAP Explainer |
@@ -127,6 +127,7 @@ IT4930-Project-Film/
 │   ├── 01_p01/                         # README.md (bàn giao Lakehouse), Star Schema, Bài toán DS
 │   ├── 02_p02/                         # README.md (bàn giao Feature Store), Pandera, Drift, Setup
 │   ├── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
+│   ├── 06_p06/                         # README.md (bàn giao Semantic Retrieval) + phạm vi corpus
 │   └── 07_p07/                         # README.md hướng dẫn dùng pipeline, model API và bàn giao P09
 ├── deliveries/                         # CÁC GÓI BÀN GIAO ARTIFACTS ĐÓNG GÓI
 │   └── p02/p02-release-02/             # Bundle zip Feature Store ~6.3MB + checksums
@@ -134,11 +135,13 @@ IT4930-Project-Film/
 │   ├── 01_data_pipeline/               # Ingestion, Cleaning, Entity Resolution, Lakehouse
 │   ├── 02_data_quality/                # Pandera Contracts, Drift Monitoring, Feature Store
 │   ├── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
+│   ├── 06_semantic_search/             # Sentence-BERT 384-d, cosine index, API cho P09/P10
 │   └── 07_collaborative_svd/          # Funk-SVD, DuckDB batch I/O, đánh giá và artifacts P07
 ├── tests/                              # KIỂM THỬ TỰ ĐỘNG PYTEST
 │   ├── test_01_pipeline/               # Unit test tầng Bronze, Silver, Gold, DuckDB
 │   ├── test_02_*/                      # Unit test hợp đồng Pandera, Feature store, Drift
 │   ├── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
+│   ├── test_06_semantic_search/        # 36 test corpus, index, tfidf và API (100% passed)
 │   └── test_07_collaborative_svd/     # Test ánh xạ Bronze/Gold, mô hình và SciPy Sparse
 ├── run_daily_omdb.bat                  # Launcher nạp OMDb tự động hàng ngày 1-Click
 ├── requirements.txt                    # Thư viện dùng chung toàn dự án
@@ -159,3 +162,73 @@ Toàn bộ cơ sở lý thuyết toán học, các bước chứng minh thuật 
 - **Chương 3:** Quản trị chất lượng dữ liệu, hợp đồng Pandera và kho đặc trưng điện ảnh (P02)
 - **Chương 4:** Khám phá dữ liệu phim và động học lũy thừa của doanh thu phòng vé (P03)
 - *(Các chương tiếp theo tương ứng từ P04 đến P10)*.
+
+---
+
+## 🎯 7. P06 — Content-Based Semantic Movie Retrieval
+
+**Tầng 1 của hệ gợi ý lai ghép.** Nhúng cốt truyện phim bằng Sentence-BERT
+(`all-MiniLM-L6-v2`, 384 chiều, chuẩn hóa L2), truy hồi Top-K ứng viên bằng
+Cosine Similarity. P09 tiêu thụ danh sách ứng viên này trước khi xếp hạng lại.
+
+Với ~7.8k × 384 `float32`, tích ma trận đã đủ nhanh nên không dùng FAISS/ANN.
+Toàn bộ vector chỉ chiếm ~12MB RAM.
+
+### Sản phẩm bàn giao
+
+| Sản phẩm | Đường dẫn | Chức năng |
+| --- | --- | --- |
+| Corpus builder | `src/06_semantic_search/corpus.py` | Lọc và ghép văn bản nhúng từ Gold |
+| Encoder | `src/06_semantic_search/embedder.py` | Bọc Sentence-BERT, chuẩn hóa L2 |
+| Chỉ mục | `src/06_semantic_search/index.py` | Ma trận cosine, Top-K, lưu/đọc artifact |
+| API tiêu thụ | `src/06_semantic_search/search.py` | `SemanticSearchEngine` cho P09/P10 |
+| CLI demo | `src/06_semantic_search/run.py` | Demo, `--query`, `--like`, `--top-k`, `--rebuild` |
+| Bộ kiểm thử | `tests/test_06_semantic_search/` | 28 test; 21 test chạy được khi chưa cài torch |
+| Phạm vi corpus | `docs/06_p06/01_corpus_scope.md` | Số liệu đo được + 3 phương án mở rộng |
+
+### Cài đặt và chạy demo
+
+```powershell
+# torch bản CPU trước, tránh tải nhầm wheel CUDA ~2.5GB
+.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Lần đầu: tải model (~90MB), nhúng 7.758 phim, lưu index
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run
+
+# Các lần sau đọc index đã lưu trong artifacts/
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run --query "a heist gone wrong in Tokyo"
+.\.venv\Scripts\python.exe -m src.06_semantic_search.run --like "Hoppers" --top-k 20
+```
+
+Index lưu ở `src/06_semantic_search/artifacts/` (đã gitignore), sinh lại bằng `--rebuild`.
+Kiểm thử: `python -m pytest tests/test_06_semantic_search -q` → **28 passed**.
+
+### API cho P09 / P10
+
+```python
+from importlib import import_module
+
+engine = import_module("src.06_semantic_search.search").SemanticSearchEngine.load()
+
+engine.search_text("a lonely astronaut stranded far from home", top_k=50)
+engine.search_similar_to_movie(title="Hoppers", top_k=50)
+```
+
+Kết quả trả về DataFrame cột `rank, movie_key, title, release_year, genres, score, overview`.
+Dùng `movie_key` làm định danh — có 160 tựa phim trùng tên trong corpus.
+`search_similar_to_movie` tự loại phim gốc khỏi kết quả.
+
+### ⚠️ Giới hạn phải đọc trước khi báo cáo
+
+Corpus hiện tại là **7.758 phim TMDB 2026**, không phải 96.187 phim: 87.423 dòng
+`movielens_archive` trong `dim_movie` có `overview` và `tagline` NULL 100%, không có
+gì để nhúng. Hệ quả là retriever **chưa phục vụ được phim trước 2026**, nên kịch bản
+Persona 1 (*Interstellar* → *Arrival*, *Contact*) chưa demo được.
+
+Ngoài ra bản `data/movie_lakehouse.duckdb` đang có trong workspace (snapshot
+2026-09-26) chứa 28 VIEW trỏ path tuyệt đối ổ `D:` của máy upstream, nên P06
+**đọc thẳng Parquet**, không truy vấn qua file DuckDB.
+
+Chi tiết số liệu và 3 phương án mở rộng corpus (chờ chốt với nhóm):
+[`docs/06_p06/01_corpus_scope.md`](docs/06_p06/01_corpus_scope.md).
