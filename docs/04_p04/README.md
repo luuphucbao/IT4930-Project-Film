@@ -1,7 +1,7 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
-**Trạng thái:** Đang chuẩn bị dữ liệu cho thực nghiệm hồi quy; chưa huấn luyện hoặc bàn giao mô hình.
+**Trạng thái:** Đã chuẩn bị dữ liệu và đánh giá baseline hồi quy trên validation; chưa bàn giao mô hình.
 
 ## 1. Sản phẩm hiện có
 
@@ -11,6 +11,7 @@
 | `src/04_box_office_prediction/data.py` | Chọn phim lịch sử, tách đặc trưng và mục tiêu, chia tập. |
 | `src/04_box_office_prediction/data_checks.py` | Báo cáo chất lượng, độ thiếu và cảnh báo định danh. |
 | `src/04_box_office_prediction/preprocessing.py` | Tạo bộ điền trung vị và cột đánh dấu giá trị thiếu. |
+| `src/04_box_office_prediction/baseline.py` | Huấn luyện Dummy và Ridge, đánh giá trên validation. |
 | `src/04_box_office_prediction/inspect_data.py` | Chạy các bước kiểm tra và xem kết quả chuẩn bị dữ liệu. |
 
 ## 2. Chạy kiểm tra dữ liệu
@@ -23,7 +24,9 @@ Git Bash trên Windows:
 ./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.inspect_data
 ```
 
-Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu định danh, chia dữ liệu và thử xử lý thiếu. Các bảng trung gian nằm trong bộ nhớ; lệnh chưa lưu mô hình hoặc huấn luyện. Đường dẫn P02 và mốc năm mặc định nằm trong `config.py`.
+Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu định danh, chia dữ liệu, xử lý thiếu và huấn luyện hai baseline để đánh giá trên validation. Các bảng và mô hình nằm trong bộ nhớ; lệnh chưa lưu mô hình. Đường dẫn P02 và mốc năm mặc định nằm trong `config.py`.
+
+Trên snapshot đã kiểm tra, Ridge đạt MAE log 0,6878, RMSE log 0,9000 và R² log 0,4753 trên 646 phim validation; Dummy đạt lần lượt 1,8909, 2,1286 và -1,9348. Đây là kết quả thực nghiệm hồi cứu, không phải đánh giá trên test; chạy lại để lấy số liệu theo dữ liệu hiện tại.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -40,4 +43,4 @@ Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu đ�
 - [Bàn giao P02](../02_p02/README.md), [hợp đồng P02](../02_p02/03_handoff_contract.md): candidate features, nguồn và temporal audit.
 - [Bàn giao P03](../03_p03/README.md), [các vấn đề dữ liệu P03](../03_p03/P03_DATA_ISSUES.md): bảng phân tích và cảnh báo định danh.
 
-Các mục cần bổ sung: mô hình hồi quy và phân loại, baseline và đánh giá, đặc trưng được kiểm tra theo thời gian, API bàn giao P09/P10, kiểm thử, biểu đồ và báo cáo. Cập nhật mục 1–3 khi các sản phẩm này được hoàn thành.
+Các mục cần bổ sung: phân tích sai số, mô hình hồi quy nâng cao và phân loại, đặc trưng được kiểm tra theo thời gian, API bàn giao P09/P10, kiểm thử, biểu đồ và báo cáo. Cập nhật mục 1–3 khi các sản phẩm này được hoàn thành.

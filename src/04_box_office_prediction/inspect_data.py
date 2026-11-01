@@ -158,5 +158,19 @@ def main():
 
     print("\nCac cot sau tien xu ly:")
     print(imputer.get_feature_names_out().tolist())
+    
+    baseline = importlib.import_module(
+        "src.04_box_office_prediction.baseline"
+    )
+
+    baseline_results = baseline.evaluate_baselines(
+        X_train,
+        y_train,
+        X_valid,
+        y_valid,
+    )
+
+    print("\n--- KET QUA BASELINE TREN VALIDATION ---")
+    print(baseline_results.round(4).to_string(index=False))
 if __name__ == "__main__":
     main()
