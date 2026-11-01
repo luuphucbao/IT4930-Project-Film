@@ -1,0 +1,43 @@
+# Hướng dẫn bàn giao và sử dụng — P04
+
+**Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
+**Trạng thái:** Đang chuẩn bị dữ liệu cho thực nghiệm hồi quy; chưa huấn luyện hoặc bàn giao mô hình.
+
+## 1. Sản phẩm hiện có
+
+| File | Chức năng |
+| --- | --- |
+| `src/04_box_office_prediction/config.py` | Đường dẫn đầu vào và mốc chia theo năm. |
+| `src/04_box_office_prediction/data.py` | Chọn phim lịch sử, tách đặc trưng và mục tiêu, chia tập. |
+| `src/04_box_office_prediction/data_checks.py` | Báo cáo chất lượng, độ thiếu và cảnh báo định danh. |
+| `src/04_box_office_prediction/preprocessing.py` | Tạo bộ điền trung vị và cột đánh dấu giá trị thiếu. |
+| `src/04_box_office_prediction/inspect_data.py` | Chạy các bước kiểm tra và xem kết quả chuẩn bị dữ liệu. |
+
+## 2. Chạy kiểm tra dữ liệu
+
+Từ thư mục gốc, với Python 3.10–3.12 và các phụ thuộc trong `requirements.txt`. Trước tiên chuẩn bị dữ liệu P01, P03 và giải nén gói P02 theo hướng dẫn liên kết ở mục 4.
+
+Git Bash trên Windows:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.inspect_data
+```
+
+Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu định danh, chia dữ liệu và thử xử lý thiếu. Các bảng trung gian nằm trong bộ nhớ; lệnh chưa lưu mô hình hoặc huấn luyện. Đường dẫn P02 và mốc năm mặc định nằm trong `config.py`.
+
+## 3. Quy cách dữ liệu và giới hạn
+
+- Ghép bảng phân tích P03 với 11 đặc trưng ứng viên P02 bằng `movie_key`, kiểm tra quan hệ một-một. Giữ `source_snapshot_id` và `feature_version` trong metadata.
+- Mục tiêu hồi quy hiện tại là `log1p(revenue)` với doanh thu danh nghĩa; không dùng doanh thu, ROI, đánh giá hay giải thưởng làm đặc trưng đầu vào.
+- Snapshot đã kiểm tra có 4.208 phim P03: tạm cách ly 14 phim archive có cảnh báo định danh và tách 158 phim năm 2026 vì doanh thu có thể chưa chốt. Còn 4.036 phim lịch sử ứng viên. Quy tắc này cần được rà soát lại khi nguồn thay đổi.
+- Mốc thử nghiệm: train đến 2001, validation 2002–2009, test 2010–2025. Snapshot hiện tại lần lượt có 2.898, 646 và 492 phim. Đây là điều chỉnh so với kế hoạch gốc do dữ liệu 2021–2025 thưa; train và các tập đánh giá cũng khác thành phần nguồn.
+- `SimpleImputer` học trung vị và cột đánh dấu thiếu trên train; validation/test chỉ dùng kết quả đã học. Các phép so sánh mô hình sau này cần thực hiện xử lý thiếu bên trong pipeline của từng lượt huấn luyện.
+- P02 công bố các đặc trưng ở trạng thái `CANDIDATE_UNVERIFIED`, với `predictive_status=NOT_AVAILABLE`. Thiếu bằng chứng lịch sử quan sát trước thời điểm dự báo; kết quả hiện chỉ phù hợp mô tả thực nghiệm hồi cứu, chưa chứng nhận dự báo trước công chiếu.
+
+## 4. Tài liệu liên quan và việc tiếp theo
+
+- [Bàn giao P01](../01_p01/README.md): hồ dữ liệu và bảng Gold.
+- [Bàn giao P02](../02_p02/README.md), [hợp đồng P02](../02_p02/03_handoff_contract.md): candidate features, nguồn và temporal audit.
+- [Bàn giao P03](../03_p03/README.md), [các vấn đề dữ liệu P03](../03_p03/P03_DATA_ISSUES.md): bảng phân tích và cảnh báo định danh.
+
+Các mục cần bổ sung: mô hình hồi quy và phân loại, baseline và đánh giá, đặc trưng được kiểm tra theo thời gian, API bàn giao P09/P10, kiểm thử, biểu đồ và báo cáo. Cập nhật mục 1–3 khi các sản phẩm này được hoàn thành.
