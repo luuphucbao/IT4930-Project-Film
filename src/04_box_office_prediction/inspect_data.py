@@ -172,5 +172,113 @@ def main():
 
     print("\n--- KET QUA BASELINE TREN VALIDATION ---")
     print(baseline_results.round(4).to_string(index=False))
+    
+    classification = importlib.import_module(
+        "src.04_box_office_prediction.classification"
+    )
+
+    y_high_roi = classification.create_high_roi_labels(
+        historical_candidates
+    )
+
+    y_class_train = y_high_roi.loc[X_train.index]
+    y_class_valid = y_high_roi.loc[X_valid.index]
+
+    print("\n--- PHAN BO NHAN PHAN LOAI ---")
+    for name, labels in [
+        ("train", y_class_train),
+        ("validation", y_class_valid),
+    ]:
+        counts = labels.value_counts().reindex([0, 1], fill_value=0)
+        print(
+            f"{name}: tong={len(labels)}, "
+            f"nhan_0={counts[0]}, nhan_1={counts[1]}, "
+            f"ty_le_nhan_1={labels.mean() * 100:.2f}%"
+        )
+
+    classification_results = (
+        classification.evaluate_classification_baselines(
+            X_train,
+            y_class_train,
+            X_valid,
+            y_class_valid,
+        )
+    )
+
+    print("\n--- BASELINE PHAN LOAI TREN VALIDATION ---")
+    print(classification_results.round(4).to_string(index=False))
+    
+    experiments = importlib.import_module(
+        "src.04_box_office_prediction.experiments"
+    )
+
+    regression_models, classification_models, missing = (
+        experiments.build_models()
+    )
+
+    print("\n--- CAC THU VIEN MO HINH CHUA CAI ---")
+    if missing:
+        print(", ".join(missing))
+    else:
+        print("Da co LightGBM, CatBoost va XGBoost.")
+
+    regression_comparison = experiments.compare_regression(
+        regression_models,
+        X_train,
+        y_train,
+        X_valid,
+        y_valid,
+    )
+
+    classification_comparison = experiments.compare_classification(
+        classification_models,
+        X_train,
+        y_class_train,
+        X_valid,
+        y_class_valid,
+    )
+
+    print("\n--- SO SANH HOI QUY TREN VALIDATION ---")
+    print(regression_comparison.round(4).to_string(index=False))
+
+    print("\n--- SO SANH PHAN LOAI TREN VALIDATION ---")
+    print(classification_comparison.round(4).to_string(index=False))
+    
+    feature_audit = importlib.import_module(
+        "src.04_box_office_prediction.feature_audit"
+    )
+
+    feature_summary, policy, conditions = (
+        feature_audit.audit_candidate_features(
+            X_train,
+            config.P02_RUN,
+        )
+    )
+
+    print("\n--- DAC TRUNG P02 TREN TRAIN ---")
+    print(feature_summary.to_string())
+
+    print("\nTrang thai ung vien:", policy["status"])
+    print("Trang thai du bao:", policy["predictive_status"])
+
+    print("\n--- DIEU KIEN SU DUNG TUNG DAC TRUNG ---")
+    for feature_name, feature_conditions in conditions.items():
+        print(f"\n{feature_name}:")
+        for condition in feature_conditions:
+            print(f"  - {condition}")
+
+    franchise_coverage = feature_audit.count_trusted_franchise_movies(
+        splits["train"]["metadata"]["movie_key"],
+        config.P02_RUN,
+    )
+
+    print("\n--- DO PHU FRANCHISE P02 TREN TRAIN ---")
+    for key, value in franchise_coverage.items():
+        print(f"{key}: {value}")
+
+    print(
+        "\nLuu y: mapping franchise la snapshot, "
+        "chua chung nhan truoc thoi diem du bao."
+    )
 if __name__ == "__main__":
     main()
