@@ -280,5 +280,173 @@ def main():
         "\nLuu y: mapping franchise la snapshot, "
         "chua chung nhan truoc thoi diem du bao."
     )
+    
+    history_audit = importlib.import_module(
+        "src.04_box_office_prediction.history_audit"
+    )
+
+    person_coverage = history_audit.report_person_coverage(
+        splits["train"]["metadata"]["movie_key"],
+        config.PROJECT_ROOT,
+    )
+
+    print("\n--- DO PHU NHAN SU CHO STAR POWER TREN TRAIN ---")
+    for key, value in person_coverage.items():
+        print(f"{key}: {value}")    
+        
+    prior_revenue_coverage, star_power_candidates = (
+        history_audit.report_prior_revenue_coverage(
+            splits["train"]["metadata"],
+            config.PROJECT_ROOT,
+            exclude_keys=hold_keys,
+        )
+    )
+
+    print("\n--- DO PHU LICH SU DOANH THU TREN TRAIN ---")
+    for key, value in prior_revenue_coverage.items():
+        print(f"{key}: {value}")
+
+    print(
+        "Luu y: nam phat hanh som hon chua chung minh "
+        "doanh thu da duoc biet truoc cutoff."
+    )
+    
+    print("\n--- STAR POWER UNG VIEN: 5 PHIM DAU ---")
+    print(star_power_candidates.head().to_string(index=False))
+
+    print("\nSo ma phim bi trung:")
+    print(star_power_candidates["movie_key"].duplicated().sum())
+    
+    valid_history_summary, valid_star_candidates, valid_history = (
+        history_audit.report_prior_revenue_coverage(
+            splits["validation"]["metadata"],
+            config.PROJECT_ROOT,
+            exclude_keys=hold_keys,
+            max_history_year=config.TRAIN_END_YEAR,
+            return_history=True,
+        )
+    )
+
+    print("\n--- STAR POWER UNG VIEN TREN VALIDATION ---")
+    print("Nam lich su muon nhat:", config.TRAIN_END_YEAR)
+
+    for key, value in valid_history_summary.items():
+        print(f"{key}: {value}")
+
+    print("So ma phim bi trung:",
+          valid_star_candidates["movie_key"].duplicated().sum())
+    
+    franchise_history_summary, franchise_history = (
+        history_audit.report_franchise_history(
+            splits["train"]["metadata"],
+            config.P02_RUN,
+            config.PROJECT_ROOT,
+            exclude_keys=hold_keys,
+        )
+    )
+
+    print("\n--- LICH SU FRANCHISE TREN TRAIN ---")
+    for key, value in franchise_history_summary.items():
+        print(f"{key}: {value}")
+
+    print("\nMot so cap phim va phim truoc:")
+    print(
+        franchise_history[
+            [
+                "movie_key",
+                "year",
+                "franchise_name",
+                "previous_movie_key",
+                "previous_title",
+                "previous_year",
+            ]
+        ].head(10).to_string(index=False)
+    )    
+
+    history_checks = {
+        "phim_tu_dung_chinh_no": int(
+            valid_history["previous_movie_key"]
+            .eq(valid_history["movie_key"])
+            .sum()
+        ),
+        "lich_su_khong_som_hon_phim_muc_tieu": int(
+            valid_history["previous_year"]
+            .ge(valid_history["year"])
+            .sum()
+        ),
+        "lich_su_sau_nam_train": int(
+            valid_history["previous_year"]
+            .gt(config.TRAIN_END_YEAR)
+            .sum()
+        ),
+        "lich_su_nam_trong_danh_sach_cach_ly": int(
+            valid_history["previous_movie_key"]
+            .isin(hold_keys)
+            .sum()
+        ),
+    }
+
+    print("\n--- KIEM TRA QUY TAC LICH SU VALIDATION ---")
+    for key, value in history_checks.items():
+        print(f"{key}: {value}")
+
+    if any(history_checks.values()):
+        raise ValueError("Lich su validation vi pham quy tac kiem tra.")
+    
+    valid_franchise_summary, valid_franchise_history = (
+        history_audit.report_franchise_history(
+            splits["validation"]["metadata"],
+            config.P02_RUN,
+            config.PROJECT_ROOT,
+            exclude_keys=hold_keys,
+            max_history_year=config.TRAIN_END_YEAR,
+        )
+    )
+
+    print("\n--- LICH SU FRANCHISE TREN VALIDATION ---")
+    for key, value in valid_franchise_summary.items():
+        print(f"{key}: {value}")
+
+    print("\nMot so cap phim va phim truoc:")
+    print(
+        valid_franchise_history[
+            [
+                "movie_key",
+                "year",
+                "franchise_name",
+                "previous_movie_key",
+                "previous_title",
+                "previous_year",
+            ]
+        ].head(10).to_string(index=False)
+    )
+    
+    error_analysis = importlib.import_module(
+        "src.04_box_office_prediction.error_analysis"
+    )
+
+    valid_errors = error_analysis.analyze_lasso_errors(
+        X_train,
+        y_train,
+        X_valid,
+        y_valid,
+        splits["validation"]["metadata"],
+    )
+
+    print("\n--- 15 PHIM LASSO DU DOAN SAI NHIEU NHAT TREN VALIDATION ---")
+    print(
+        valid_errors[
+            [
+                "movie_key",
+                "title",
+                "year",
+                "revenue",
+                "actual_log",
+                "predicted_log",
+                "error_log",
+                "absolute_error_log",
+            ]
+        ].head(15).round(4).to_string(index=False)
+    )
 if __name__ == "__main__":
     main()
