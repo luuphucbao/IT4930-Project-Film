@@ -448,5 +448,27 @@ def main():
             ]
         ].head(15).round(4).to_string(index=False)
     )
+
+    tuning = importlib.import_module(
+        "src.04_box_office_prediction.tuning"
+    )
+    study, tuned_huber, tuned_metrics = tuning.tune_huber(
+        X_train,
+        y_train,
+        splits["train"]["metadata"],
+        X_valid,
+        y_valid,
+        inner_train_end_year=1997,
+        n_trials=25,
+    )
+
+    print("\n--- KET QUA OPTUNA CHO HUBER ---")
+    print("Tham so tot nhat:", study.best_params)
+    print("RMSE log tren validation noi bo:", round(study.best_value, 4))
+    print("\nDanh gia Huber toi uu tren validation:")
+    for name, value in tuned_metrics.items():
+        print(f"{name}: {value:.4f}")
+
+
 if __name__ == "__main__":
     main()

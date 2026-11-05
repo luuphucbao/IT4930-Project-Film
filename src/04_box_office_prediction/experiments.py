@@ -4,8 +4,7 @@ import importlib.util
 
 import numpy as np
 import pandas as pd
-
-from sklearn.linear_model import Lasso, LogisticRegression, Ridge
+from sklearn.linear_model import HuberRegressor, Lasso, LogisticRegression, Ridge
 from sklearn.metrics import (
     average_precision_score,
     f1_score,
@@ -38,6 +37,10 @@ def build_models():
         "ridge": make_pipeline(Ridge(alpha=1.0), scale=True),
         "lasso": make_pipeline(
             Lasso(alpha=0.01, max_iter=30000),
+            scale=True,
+        ),
+        "huber": make_pipeline(
+            HuberRegressor(epsilon=1.35, max_iter=30000),
             scale=True,
         ),
     }
