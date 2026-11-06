@@ -1,6 +1,6 @@
 # P04 — Chuẩn bị dữ liệu dự báo doanh thu
 
-**Trạng thái:** Đã thử mô hình, phân tích sai số và tối ưu Huber sơ bộ trên validation; đang viết kiểm thử. Chưa đánh giá cuối trên test hoặc bàn giao mô hình.
+**Trạng thái:** Đã thử mô hình và đánh giá Huber/Logistic trên test hồi cứu; đang kiểm thử và cải thiện. Chưa bàn giao mô hình.
 
 ## File hiện có
 
@@ -36,10 +36,12 @@ Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ 
 
 Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python.
 
-Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Trên validation, Huber ban đầu đạt RMSE log 0,8822 và R² log 0,4959. Logistic với ngưỡng 0,25 chọn từ train nội bộ đạt precision 0,4960, recall 0,6981, F1 0,5799 và average precision 0,5699. Test chưa được đánh giá; kết quả phụ thuộc dữ liệu và cấu hình.
+Thêm `--model-selection` vào lệnh `inspect_data` để tối ưu và so sánh các mô hình trên ba giai đoạn trong train; không dùng test trong bước này.
+
+Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Trên validation, Huber ban đầu đạt RMSE log 0,8822 và R² log 0,4959. Trên test hồi cứu, Huber đạt RMSE log 1,0298 và R² log 0,4883; Logistic với ngưỡng 0,25 đạt precision 0,6263, recall 0,6331, F1 0,6297 và average precision 0,6952. Kết quả phụ thuộc dữ liệu và cấu hình; test đã được xem nên cần ghi nhận giới hạn khi cải thiện và đánh giá lại.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần bổ sung kiểm thử, chốt mô hình, đánh giá test, tạo lớp dự đoán, pipeline tổng thể và báo cáo; xem chi tiết ở tài liệu bàn giao.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần rà soát dữ liệu, bổ sung kiểm thử, cải thiện mô hình, tạo lớp dự đoán, pipeline tổng thể và báo cáo; xem chi tiết ở tài liệu bàn giao.

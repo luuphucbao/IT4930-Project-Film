@@ -14,6 +14,10 @@ data_module = importlib.import_module("src.04_box_office_prediction.data")
 preprocessing = importlib.import_module(
     "src.04_box_office_prediction.preprocessing"
 )
+classification = importlib.import_module(
+    "src.04_box_office_prediction.classification"
+)
+tuning = importlib.import_module("src.04_box_office_prediction.tuning")
 
 
 @pytest.fixture
@@ -137,3 +141,79 @@ def test_imputer_uses_train_median_for_validation():
 
     np.testing.assert_allclose(imputer.statistics_, [4.0])
     np.testing.assert_allclose(transformed, [[4.0, 1.0], [1000.0, 0.0]])
+
+
+def test_roi_label_includes_threshold_and_preserves_index():
+    """ROI bằng 2,5 thuộc lớp cao; thứ tự phim được giữ nguyên."""
+    frame = pd.DataFrame(
+        {"budget": [100.0, 100.0, 100.0], "revenue": [349.0, 350.0, 351.0]},
+        index=[42, 10, 77],
+    )
+
+    labels = classification.create_high_roi_labels(frame)
+
+    assert labels.tolist() == [0, 1, 1]
+    assert labels.index.tolist() == [42, 10, 77]
+
+
+@pytest.mark.parametrize(
+    "budget,revenue",
+    [(0.0, 100.0), (-1.0, 100.0), (np.nan, 100.0), (100.0, 0.0), (100.0, np.inf)],
+)
+def test_roi_label_rejects_invalid_financial_values(budget, revenue):
+    """Không tạo nhãn từ ngân sách hay doanh thu không hợp lệ."""
+    frame = pd.DataFrame({"budget": [budget], "revenue": [revenue]})
+
+    with pytest.raises(ValueError):
+        classification.create_high_roi_labels(frame)
+
+
+def test_model_comparison_rejects_misaligned_labels(sample_data):
+    """So sánh mô hình không được ghép nhãn sai thứ tự."""
+    X_train, y_train, metadata, X_valid, y_valid = sample_data
+    y_reg_train = pd.Series(10.0, index=X_train.index)
+    y_reg_valid = pd.Series(11.0, index=X_valid.index)
+
+    with pytest.raises(ValueError, match="Chi muc"):
+        tuning.compare_tuned_models(
+            X_train, y_reg_train, y_train.iloc[::-1], metadata,
+            X_valid, y_reg_valid, y_valid, n_trials=1,
+        )
+
+
+def test_model_comparison_evaluates_explicit_synthetic_test():
+    """Chỉ đánh giá test khi được truyền rõ ràng, với lựa chọn cố định."""
+    index = pd.RangeIndex(120)
+    X = pd.DataFrame({"budget": np.tile([1., 2.], 60)}, index=index)
+    y_reg = pd.Series(np.tile([2., 3.], 60), index=index)
+    y_class = pd.Series(np.tile([0, 1], 60), index=index)
+    train_index = index[:80]
+    valid_index = index[80:100]
+    test_index = index[100:]
+    metadata = pd.DataFrame(
+        {"year": [1990] * 20 + [1993] * 20 + [1997] * 20 + [2000] * 20},
+        index=train_index,
+    )
+    ranking, _, _, validation, test = tuning.compare_tuned_models(
+        X.loc[train_index], y_reg.loc[train_index], y_class.loc[train_index],
+        metadata, X.loc[valid_index], y_reg.loc[valid_index], y_class.loc[valid_index],
+        n_trials=1, regression_choice="huber",
+        test_data=(X.loc[test_index], y_reg.loc[test_index], y_class.loc[test_index]),
+    )
+    assert len(ranking) == 7
+    assert validation["regression_model"] == test["regression_model"] == "huber"
+    assert validation["threshold"] == test["threshold"]
+    assert test["tn"] + test["fp"] + test["fn"] + test["tp"] == len(test_index)
+
+
+def test_model_comparison_rejects_overlapping_train_and_validation(sample_data):
+    X_train, y_train, metadata, _, _ = sample_data
+    y_reg_train = pd.Series(10.0, index=X_train.index)
+    overlap = X_train.index[:10]
+
+    with pytest.raises(ValueError, match="trung nhau"):
+        tuning.compare_tuned_models(
+            X_train, y_reg_train, y_train, metadata,
+            X_train.loc[overlap], y_reg_train.loc[overlap], y_train.loc[overlap],
+            n_trials=1,
+        )

@@ -1,6 +1,7 @@
 """Chạy các kiểm tra đầu vào cho thực nghiệm P04."""
 
 import importlib
+import sys
 import numpy as np
 import pandas as pd
 
@@ -563,5 +564,44 @@ def main():
 
     print("\n--- SO SANH KHI BO TUNG NHOM DAC TRUNG ---")
     print(group_results.round(4).to_string(index=False))
+
+    final_choices = {
+        "--final-test-huber": "huber",
+        "--final-test-catboost": "catboost_reg",
+    }
+    requested_final = [flag for flag in final_choices if flag in sys.argv[1:]]
+    if len(requested_final) > 1:
+        raise ValueError("Chi chon mot mo hinh hoi quy cho danh gia test.")
+    if "--model-selection" in sys.argv[1:] or requested_final:
+        chosen = final_choices[requested_final[0]] if requested_final else None
+        test_data = None
+        if requested_final:
+            test_data = (X_test, y_test, y_high_roi.loc[X_test.index])
+        ranking, parameters, validation_comparison, selected, test_metrics = tuning.compare_tuned_models(
+            X_train,
+            y_train,
+            y_class_train,
+            splits["train"]["metadata"],
+            X_valid,
+            y_valid,
+            y_class_valid,
+            n_trials=10,
+            regression_choice=chosen,
+            test_data=test_data,
+        )
+        print("\n--- SO SANH BA GIAI DOAN NOI BO ---")
+        print(ranking.to_string(index=False))
+        print("\n--- THAM SO CUA TUNG MO HINH ---")
+        for name, params in parameters.items():
+            print(f"{name}: {params}")
+        print("\n--- SO SANH CAC MO HINH TREN VALIDATION ---")
+        print(validation_comparison.round(4).to_string(index=False))
+        print("\n--- PHUONG AN CHON TU TRAIN: VALIDATION ---")
+        for name, value in selected.items():
+            print(f"{name}: {value}")
+        if test_metrics is not None:
+            print("\n--- DANH GIA CUOI TREN TEST HOI CUU ---")
+            for name, value in test_metrics.items():
+                print(f"{name}: {value}")
 if __name__ == "__main__":
     main()

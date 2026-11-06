@@ -141,3 +141,213 @@ def tune_huber(
     }
 
     return study, best_model, metrics
+
+
+def compare_tuned_models(
+    X_train, y_reg_train, y_class_train, metadata, X_valid,
+    y_reg_valid, y_class_valid, *, n_trials=10, regression_choice=None,
+    test_data=None,
+):
+    """So sánh hồi cứu theo ba giai đoạn train; không dùng test.
+
+    Mặc định hồi quy chọn RMSE nội bộ nhỏ nhất; phân loại chọn average
+    precision nội bộ lớn nhất. Test chỉ đánh giá nếu được truyền rõ ràng.
+    """
+    import pandas as pd
+    from catboost import CatBoostClassifier, CatBoostRegressor
+    from lightgbm import LGBMClassifier, LGBMRegressor
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score
+
+    if not (
+        X_train.index.equals(y_reg_train.index)
+        and X_train.index.equals(y_class_train.index)
+        and X_train.index.equals(metadata.index)
+        and X_valid.index.equals(y_reg_valid.index)
+        and X_valid.index.equals(y_class_valid.index)
+    ):
+        raise ValueError("Chi muc du lieu, muc tieu va metadata khong khop.")
+    if not X_train.index.is_unique or not X_valid.index.is_unique:
+        raise ValueError("Chi muc train hoac validation bi trung.")
+    if not X_train.index.intersection(X_valid.index).empty:
+        raise ValueError("Train va validation co chi muc trung nhau.")
+    if not X_train.columns.equals(X_valid.columns):
+        raise ValueError("Dac trung train va validation khong khop.")
+    if test_data is not None:
+        X_test, y_reg_test, y_class_test = test_data
+        if not (X_test.index.equals(y_reg_test.index) and X_test.index.equals(y_class_test.index)):
+            raise ValueError("Chi muc du lieu va nhan test khong khop.")
+        if not X_test.index.is_unique or not X_test.index.intersection(X_train.index).empty or not X_test.index.intersection(X_valid.index).empty:
+            raise ValueError("Chi muc test bi trung hoac chong lan tap khac.")
+        if not X_train.columns.equals(X_test.columns):
+            raise ValueError("Dac trung train va test khong khop.")
+
+    years = metadata["year"]
+    if not np.isfinite(years.to_numpy(dtype=float)).all() or years.gt(2001).any():
+        raise ValueError("Nam train phai huu han va khong vuot 2001.")
+    periods = [(1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)]
+    folds = [(years.le(end), years.between(start, stop)) for end, start, stop in periods]
+    for train_mask, valid_mask in folds:
+        if not train_mask.any() or not valid_mask.any():
+            raise ValueError("Mot giai doan noi bo rong.")
+        if y_class_train.loc[train_mask].nunique() != 2 or y_class_train.loc[valid_mask].nunique() != 2:
+            raise ValueError("Cac giai doan phan loai can du hai lop.")
+
+    def make_model(name, params):
+        if name == "huber":
+            return make_pipeline(HuberRegressor(epsilon=1.35, max_iter=30000), scale=True)
+        if name == "huber_tuned":
+            return make_pipeline(HuberRegressor(max_iter=30000, **params), scale=True)
+        if name == "logistic":
+            return make_pipeline(LogisticRegression(max_iter=2000, **params), scale=True)
+        if name == "lightgbm_reg":
+            return make_pipeline(LGBMRegressor(random_state=42, n_jobs=2, verbosity=-1, **params))
+        if name == "lightgbm_class":
+            return make_pipeline(LGBMClassifier(random_state=42, n_jobs=2, verbosity=-1, **params))
+        if name == "catboost_reg":
+            return make_pipeline(CatBoostRegressor(random_seed=42, thread_count=2, verbose=False, allow_writing_files=False, **params))
+        if name == "catboost_class":
+            return make_pipeline(CatBoostClassifier(random_seed=42, thread_count=2, verbose=False, allow_writing_files=False, **params))
+        raise ValueError(f"Mo hinh khong ho tro: {name}")
+
+    def sample_params(trial, name):
+        if name == "huber_tuned":
+            return {
+                "epsilon": trial.suggest_float("epsilon", 1.1, 2.5),
+                "alpha": trial.suggest_float("alpha", 1e-5, 10.0, log=True),
+            }
+        if name == "logistic":
+            return {"C": trial.suggest_float("C", 0.01, 100.0, log=True)}
+        if name.startswith("lightgbm"):
+            return {
+                "n_estimators": trial.suggest_int("n_estimators", 100, 400, step=100),
+                "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.15, log=True),
+                "num_leaves": trial.suggest_int("num_leaves", 7, 31),
+                "min_child_samples": trial.suggest_int("min_child_samples", 20, 100, step=20),
+                "reg_lambda": trial.suggest_float("reg_lambda", 0.01, 10.0, log=True),
+            }
+        return {
+            "iterations": trial.suggest_int("iterations", 100, 400, step=100),
+            "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.15, log=True),
+            "depth": trial.suggest_int("depth", 3, 7),
+            "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 0.1, 10.0, log=True),
+        }
+
+    def fold_scores(name, params, is_classification):
+        scores, predictions, labels = [], [], []
+        target = y_class_train if is_classification else y_reg_train
+        for train_mask, valid_mask in folds:
+            model = make_model(name, params)
+            model.fit(X_train.loc[train_mask], target.loc[train_mask])
+            if is_classification:
+                prediction = model.predict_proba(X_train.loc[valid_mask])[:, 1]
+                scores.append(average_precision_score(target.loc[valid_mask], prediction))
+                predictions.extend(prediction.tolist())
+                labels.extend(target.loc[valid_mask].tolist())
+            else:
+                prediction = model.predict(X_train.loc[valid_mask])
+                scores.append(np.sqrt(mean_squared_error(target.loc[valid_mask], prediction)))
+        return scores, predictions, labels
+
+    rows, parameters = [], {}
+    for name in ["huber", "huber_tuned", "lightgbm_reg", "catboost_reg", "logistic", "lightgbm_class", "catboost_class"]:
+        is_classification = name in {"logistic", "lightgbm_class", "catboost_class"}
+        print(f"Dang so sanh tren ba giai doan train: {name}", flush=True)
+        if name == "huber":
+            best_params = {}
+        else:
+            def objective(trial):
+                params = sample_params(trial, name)
+                scores, _, _ = fold_scores(name, params, is_classification)
+                return float(np.mean(scores))
+
+            study = optuna.create_study(
+                direction="maximize" if is_classification else "minimize",
+                sampler=optuna.samplers.TPESampler(seed=42),
+            )
+            study.optimize(objective, n_trials=n_trials)
+            best_params = study.best_params
+
+        scores, probabilities, labels = fold_scores(name, best_params, is_classification)
+        parameters[name] = best_params
+        rows.append({"model": name, "task": "phan_loai" if is_classification else "hoi_quy", "mean_cv": float(np.mean(scores)), "fold_scores": [round(float(s), 4) for s in scores]})
+
+    ranking = pd.DataFrame(rows)
+    best_reg = ranking.loc[ranking["task"].eq("hoi_quy")].sort_values(["mean_cv", "model"]).iloc[0]["model"]
+    best_class = ranking.loc[ranking["task"].eq("phan_loai")].sort_values(["mean_cv", "model"], ascending=[False, True]).iloc[0]["model"]
+    if regression_choice is not None:
+        if regression_choice not in {"huber", "huber_tuned", "lightgbm_reg", "catboost_reg"}:
+            raise ValueError("Lua chon hoi quy khong hop le.")
+        best_reg = regression_choice
+    _, probabilities, labels = fold_scores(best_class, parameters[best_class], True)
+    threshold_rows = []
+    for threshold in np.arange(0.10, 0.81, 0.05):
+        rounded = round(float(threshold), 2)
+        threshold_rows.append((f1_score(labels, np.asarray(probabilities) >= rounded, zero_division=0), rounded))
+    selected_threshold = sorted(threshold_rows, key=lambda row: (-row[0], row[1]))[0][1]
+
+    validation_rows = []
+    for row in rows:
+        name = row["model"]
+        model = make_model(name, parameters[name])
+        if row["task"] == "hoi_quy":
+            model.fit(X_train, y_reg_train)
+            prediction = model.predict(X_valid)
+            validation_rows.append({
+                "model": name, "task": "hoi_quy",
+                "mae_log": float(mean_absolute_error(y_reg_valid, prediction)),
+                "rmse_log": float(np.sqrt(mean_squared_error(y_reg_valid, prediction))),
+                "r2_log": float(r2_score(y_reg_valid, prediction)),
+            })
+        else:
+            model.fit(X_train, y_class_train)
+            probability = model.predict_proba(X_valid)[:, 1]
+            validation_rows.append({
+                "model": name, "task": "phan_loai",
+                "average_precision": float(average_precision_score(y_class_valid, probability)),
+            })
+
+    reg_model = make_model(best_reg, parameters[best_reg])
+    class_model = make_model(best_class, parameters[best_class])
+    reg_model.fit(X_train, y_reg_train)
+    class_model.fit(X_train, y_class_train)
+    reg_pred = reg_model.predict(X_valid)
+    class_prob = class_model.predict_proba(X_valid)[:, 1]
+    class_pred = class_prob >= selected_threshold
+    metrics = {
+        "regression_model": best_reg,
+        "regression_params": parameters[best_reg],
+        "mae_log": float(mean_absolute_error(y_reg_valid, reg_pred)),
+        "rmse_log": float(np.sqrt(mean_squared_error(y_reg_valid, reg_pred))),
+        "r2_log": float(r2_score(y_reg_valid, reg_pred)),
+        "classification_model": best_class,
+        "classification_params": parameters[best_class],
+        "threshold": selected_threshold,
+        "average_precision": float(average_precision_score(y_class_valid, class_prob)),
+        "precision": float(precision_score(y_class_valid, class_pred, zero_division=0)),
+        "recall": float(recall_score(y_class_valid, class_pred, zero_division=0)),
+        "f1": float(f1_score(y_class_valid, class_pred, zero_division=0)),
+    }
+    test_metrics = None
+    if test_data is not None:
+        from sklearn.metrics import confusion_matrix
+
+        X_test, y_reg_test, y_class_test = test_data
+        test_reg_pred = reg_model.predict(X_test)
+        test_class_prob = class_model.predict_proba(X_test)[:, 1]
+        test_class_pred = test_class_prob >= selected_threshold
+        tn, fp, fn, tp = confusion_matrix(y_class_test, test_class_pred, labels=[0, 1]).ravel()
+        test_metrics = {
+            "regression_model": best_reg,
+            "classification_model": best_class,
+            "threshold": selected_threshold,
+            "mae_log": float(mean_absolute_error(y_reg_test, test_reg_pred)),
+            "rmse_log": float(np.sqrt(mean_squared_error(y_reg_test, test_reg_pred))),
+            "r2_log": float(r2_score(y_reg_test, test_reg_pred)),
+            "average_precision": float(average_precision_score(y_class_test, test_class_prob)),
+            "precision": float(precision_score(y_class_test, test_class_pred, zero_division=0)),
+            "recall": float(recall_score(y_class_test, test_class_pred, zero_division=0)),
+            "f1": float(f1_score(y_class_test, test_class_pred, zero_division=0)),
+            "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp),
+        }
+    return ranking, parameters, pd.DataFrame(validation_rows), metrics, test_metrics
