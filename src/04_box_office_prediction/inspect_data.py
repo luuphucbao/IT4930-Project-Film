@@ -458,17 +458,110 @@ def main():
         splits["train"]["metadata"],
         X_valid,
         y_valid,
-        inner_train_end_year=1997,
         n_trials=25,
     )
 
     print("\n--- KET QUA OPTUNA CHO HUBER ---")
     print("Tham so tot nhat:", study.best_params)
-    print("RMSE log tren validation noi bo:", round(study.best_value, 4))
+    print(
+        "RMSE log tung giai doan noi bo:",
+        [round(value, 4) for value in study.best_trial.user_attrs["fold_rmse"]],
+    )
+    print("RMSE log trung binh 3 giai doan:", round(study.best_value, 4))
+
+    print("RMSE log tung giai doan:")
+    for period, score in zip(
+        ["1991-1994", "1995-1998", "1999-2001"],
+        study.best_trial.user_attrs["fold_rmse"],
+    ):
+        print(f"  {period}: {score:.4f}")
     print("\nDanh gia Huber toi uu tren validation:")
     for name, value in tuned_metrics.items():
         print(f"{name}: {value:.4f}")
+        
+    yearly_errors = error_analysis.compare_huber_by_year(
+        X_train,
+        y_train,
+        X_valid,
+        y_valid,
+        splits["validation"]["metadata"],
+        tuned_huber,
+    )
 
+    print("\n--- SO SANH SAI SO HUBER THEO NAM VALIDATION ---")
+    print(
+        yearly_errors.round(4).to_string(index=False)
+    )
 
+    classification_threshold = importlib.import_module(
+        "src.04_box_office_prediction.classification_threshold"
+    )
+
+    selected_threshold, threshold_scores, threshold_results = (
+        classification_threshold.evaluate_thresholds(
+            X_train,
+            y_class_train,
+            splits["train"]["metadata"],
+            X_valid,
+            y_class_valid,
+        )
+    )
+
+    print("\n--- CHON NGUONG PHAN LOAI ROI ---")
+    print("Nguong chon tren train noi bo:", selected_threshold)
+
+    print("\nKet qua cac nguong tren validation noi bo:")
+    print(threshold_scores.round(4).to_string(index=False))
+
+    print("\nSo sanh tren validation:")
+    print(threshold_results.round(4).to_string(index=False))
+
+    classification_selection = importlib.import_module(
+        "src.04_box_office_prediction.classification_selection"
+    )
+    ranking, model_thresholds, selected_metrics = (
+        classification_selection.select_classifier(
+            X_train,
+            y_class_train,
+            splits["train"]["metadata"],
+            X_valid,
+            y_class_valid,
+        )
+    )
+
+    print("\n--- SO SANH MO HINH PHAN LOAI NOI BO ---")
+    print(ranking.round(4).to_string(index=False))
+    print("\n--- KET QUA MO HINH DUOC CHON TREN VALIDATION ---")
+    for name, value in selected_metrics.items():
+        if isinstance(value, float):
+            print(f"{name}: {value:.4f}")
+        else:
+            print(f"{name}: {value}")
+
+    feature_importance = importlib.import_module(
+        "src.04_box_office_prediction.feature_importance"
+    )
+    importance_results = feature_importance.calculate_feature_importance(
+        X_train,
+        y_train,
+        y_class_train,
+        X_valid,
+        y_valid,
+        y_class_valid,
+    )
+    print("\n--- MUC DO QUAN TRONG DAC TRUNG TREN VALIDATION ---")
+    print(importance_results.round(4).to_string(index=False))
+
+    group_results = feature_importance.compare_feature_groups(
+        X_train,
+        y_train,
+        y_class_train,
+        X_valid,
+        y_valid,
+        y_class_valid,
+    )
+
+    print("\n--- SO SANH KHI BO TUNG NHOM DAC TRUNG ---")
+    print(group_results.round(4).to_string(index=False))
 if __name__ == "__main__":
     main()

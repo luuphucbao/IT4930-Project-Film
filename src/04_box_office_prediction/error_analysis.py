@@ -34,3 +34,71 @@ def analyze_lasso_errors(X_train, y_train, X_valid, y_valid, metadata):
     result["absolute_error_log"] = result["error_log"].abs()
 
     return result.sort_values("absolute_error_log", ascending=False)
+
+def compare_huber_by_year(
+    X_train,
+    y_train,
+    X_valid,
+    y_valid,
+    valid_metadata,
+    tuned_model,
+):
+    """So sánh sai số của hai mô hình Huber theo năm validation."""
+
+    import pandas as pd
+
+    from sklearn.linear_model import HuberRegressor
+    from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+    from .experiments import make_pipeline
+
+    if not (
+        X_valid.index.equals(y_valid.index)
+        and X_valid.index.equals(valid_metadata.index)
+    ):
+        raise ValueError(
+            "Chỉ mục X, y và metadata của validation không khớp."
+        )
+
+    baseline_model = make_pipeline(
+        HuberRegressor(
+            epsilon=1.35,
+            max_iter=30000,
+        ),
+        scale=True,
+    )
+    baseline_model.fit(X_train, y_train)
+
+    # tuned_model đã được fit trên toàn bộ train trong tuning.py.
+    predictions = {
+        "huber_ban_dau": baseline_model.predict(X_valid),
+        "huber_optuna": tuned_model.predict(X_valid),
+    }
+
+    results = []
+
+    for model_name, prediction in predictions.items():
+        details = pd.DataFrame({
+            "year": valid_metadata["year"].to_numpy(),
+            "actual": y_valid.to_numpy(),
+            "predicted": prediction,
+        })
+
+        for year, group in details.groupby("year", sort=True):
+            results.append({
+                "model": model_name,
+                "year": int(year),
+                "so_phim": len(group),
+                "mae_log": mean_absolute_error(
+                    group["actual"],
+                    group["predicted"],
+                ),
+                "rmse_log": np.sqrt(
+                    mean_squared_error(
+                        group["actual"],
+                        group["predicted"],
+                    )
+                ),
+            })
+
+    return pd.DataFrame(results)

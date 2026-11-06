@@ -1,6 +1,6 @@
 # P04 — Chuẩn bị dữ liệu dự báo doanh thu
 
-**Trạng thái:** Đã chạy thử mô hình hồi quy và phân loại trên validation; chưa tối ưu hoặc đánh giá cuối trên test.
+**Trạng thái:** Đã thử mô hình, phân tích sai số và tối ưu Huber sơ bộ trên validation; đang viết kiểm thử. Chưa đánh giá cuối trên test hoặc bàn giao mô hình.
 
 ## File hiện có
 
@@ -14,20 +14,32 @@
 | `classification.py` | Tạo nhãn ROI ≥ 2,5 và đánh giá baseline phân loại. |
 | `experiments.py` | So sánh mô hình hồi quy và phân loại. |
 | `feature_audit.py` | Kiểm tra đặc trưng P02 và độ phủ franchise. |
-| `inspect_data.py` | Gọi các bước kiểm tra, chuẩn bị và thử tiền xử lý. |
+| `history_audit.py` | Khảo sát lịch sử Star Power và franchise. |
+| `tuning.py` | Thử Optuna cho Huber theo các giai đoạn trong train. |
+| `classification_threshold.py`, `classification_selection.py` | Chọn ngưỡng và so sánh phân loại theo thời gian. |
+| `error_analysis.py`, `feature_importance.py` | Phân tích sai số và đặc trưng trên validation. |
+| `requirements-p04.txt` | Thư viện bổ sung đã dùng trong môi trường P04. |
+| `inspect_data.py` | Chạy các bước khảo sát và thử nghiệm hiện tại. |
+
+Các file so sánh phục vụ thực nghiệm và tái lập; giao diện dự đoán bàn giao chưa được xây dựng.
 
 ## Chạy kiểm tra
 
 Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ liệu theo [hướng dẫn bàn giao P04](../../docs/04_p04/README.md):
 
 ```bash
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe -m pip install -r src/04_box_office_prediction/requirements-p04.txt
 ./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.inspect_data
+./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q
 ```
 
-Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Bộ xử lý thiếu được fit trên train. Ridge đạt R² log 0,4753 và RMSE log 0,9000; Logistic Regression đạt average precision 0,5699 trên validation. Test chưa được đánh giá. Kết quả phụ thuộc dữ liệu đầu vào và cấu hình.
+Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python.
+
+Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Trên validation, Huber ban đầu đạt RMSE log 0,8822 và R² log 0,4959. Logistic với ngưỡng 0,25 chọn từ train nội bộ đạt precision 0,4960, recall 0,6981, F1 0,5799 và average precision 0,5699. Test chưa được đánh giá; kết quả phụ thuộc dữ liệu và cấu hình.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Bước tiếp theo: phân tích sai số và tối ưu mô hình; tiếp tục kiểm tra đặc trưng theo thời gian, viết kiểm thử và đánh giá cuối. Cập nhật file này khi từng phần hoàn thành.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần bổ sung kiểm thử, chốt mô hình, đánh giá test, tạo lớp dự đoán, pipeline tổng thể và báo cáo; xem chi tiết ở tài liệu bàn giao.

@@ -1,7 +1,7 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
-**Trạng thái:** Đã chạy thử hồi quy và phân loại trên validation; chưa tối ưu hoặc bàn giao mô hình.
+**Trạng thái:** Đã thử mô hình, phân tích sai số và tối ưu Huber sơ bộ trên validation; chưa đánh giá cuối trên test hoặc bàn giao mô hình.
 
 ## 1. Sản phẩm hiện có
 
@@ -15,25 +15,36 @@
 | `src/04_box_office_prediction/classification.py` | Tạo nhãn ROI và đánh giá baseline phân loại. |
 | `src/04_box_office_prediction/experiments.py` | So sánh mô hình hồi quy và phân loại trên validation. |
 | `src/04_box_office_prediction/feature_audit.py` | Kiểm tra điều kiện đặc trưng và độ phủ franchise P02. |
-| `src/04_box_office_prediction/inspect_data.py` | Chạy các bước kiểm tra và xem kết quả chuẩn bị dữ liệu. |
+| `src/04_box_office_prediction/history_audit.py` | Khảo sát lịch sử Star Power và franchise. |
+| `src/04_box_office_prediction/tuning.py` | Thử Optuna cho Huber trên các giai đoạn train. |
+| `src/04_box_office_prediction/classification_threshold.py`, `classification_selection.py` | Chọn ngưỡng và mô hình phân loại theo thời gian. |
+| `src/04_box_office_prediction/error_analysis.py`, `feature_importance.py` | Phân tích sai số và đóng góp đặc trưng. |
+| `src/04_box_office_prediction/requirements-p04.txt` | Các phiên bản thư viện bổ sung đã dùng. |
+| `src/04_box_office_prediction/inspect_data.py` | Chạy kiểm tra và các thử nghiệm hiện tại. |
+| `tests/test_04_box_office_prediction/` | Kiểm thử chọn ngưỡng, chia dữ liệu và xử lý thiếu. |
 
 ## 2. Chạy kiểm tra dữ liệu
 
-Từ thư mục gốc, với Python 3.10–3.12 và các phụ thuộc trong `requirements.txt`. Trước tiên chuẩn bị dữ liệu P01, P03 và giải nén gói P02 theo hướng dẫn liên kết ở mục 4.
+Trước tiên chuẩn bị dữ liệu P01, P03 và giải nén gói P02 theo hướng dẫn liên kết ở mục 4. Từ thư mục gốc, dùng môi trường Python đã tạo:
 
 Git Bash trên Windows:
 
 ```bash
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe -m pip install -r src/04_box_office_prediction/requirements-p04.txt
 ./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.inspect_data
+./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q
 ```
 
 Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu định danh, chia dữ liệu, xử lý thiếu và đánh giá mô hình hồi quy, phân loại trên validation. Các bảng và mô hình nằm trong bộ nhớ; lệnh chưa lưu mô hình. Đường dẫn P02 và mốc năm mặc định nằm trong `config.py`.
 
-Để chạy thêm ba mô hình GBDT, cài `lightgbm`, `catboost`, `xgboost` vào venv. Lần chạy được kiểm tra dùng lần lượt 4.7.0, 1.2.10, 3.4.1; nếu thiếu thư viện, chương trình báo tên và bỏ qua mô hình tương ứng.
+Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python. Chương trình có 25 lượt thử Optuna và cần thư viện tương ứng.
 
-Trên snapshot đã kiểm tra, Ridge đạt MAE log 0,6878, RMSE log 0,9000 và R² log 0,4753 trên 646 phim validation; Dummy đạt lần lượt 1,8909, 2,1286 và -1,9348. Đây là kết quả thực nghiệm hồi cứu, không phải đánh giá trên test; chạy lại để lấy số liệu theo dữ liệu hiện tại.
+Trên snapshot đã kiểm tra, Huber ban đầu đạt MAE log **0,6732**, RMSE log **0,8822**, R² log **0,4959** trên 646 phim validation. Huber chọn bằng Optuna qua ba giai đoạn train nội bộ đạt RMSE log **0,8972**, R² log **0,4785** trên validation. Đây là kết quả thực nghiệm hồi cứu; test chưa được đánh giá.
 
-Phân loại dùng nhãn ROI ≥ 2,5. Trên cùng validation, Logistic Regression đạt precision 0,6562, recall 0,1585, F1 0,2553 và average precision 0,5699. Cột `pr_auc` trong đầu ra hiện được tính bằng `average_precision_score`. Các mô hình GBDT đã chạy với cấu hình ban đầu, chưa tối ưu.
+Phân loại dùng ROI = (revenue - budget) / budget ≥ 2,5. Logistic với ngưỡng 0,25 chọn theo F1 trên train nội bộ đạt precision **0,4960**, recall **0,6981**, F1 **0,5799**, average precision **0,5699** trên validation. Mốc dự đoán tất cả phim ROI cao đạt F1 **0,5818**; cần cân nhắc số phim bỏ sót và chọn nhầm. Cột `pr_auc` trong một số đầu ra là `average_precision_score`.
+
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Sáu kiểm thử về chọn ngưỡng, chia dữ liệu và xử lý thiếu đã đạt. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -50,4 +61,6 @@ Phân loại dùng nhãn ROI ≥ 2,5. Trên cùng validation, Logistic Regressio
 - [Bàn giao P02](../02_p02/README.md), [hợp đồng P02](../02_p02/03_handoff_contract.md): candidate features, nguồn và temporal audit.
 - [Bàn giao P03](../03_p03/README.md), [các vấn đề dữ liệu P03](../03_p03/P03_DATA_ISSUES.md): bảng phân tích và cảnh báo định danh.
 
-Các mục cần bổ sung: phân tích sai số, tối ưu mô hình, đặc trưng Star Power và franchise được kiểm tra theo thời gian, API bàn giao P09/P10, kiểm thử, biểu đồ và báo cáo. Cập nhật mục 1–3 khi các sản phẩm này được hoàn thành.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Cần đối chiếu hợp đồng P02 và làm việc với nhóm trước khi thêm đặc trưng.
+
+Các mục cần bổ sung: kiểm thử thêm các thành phần P04, chốt cách chọn mô hình, đánh giá test, lưu mô hình, `BoxOfficePredictor`, đầu ra P09/P10, biểu đồ, pipeline tái lập và báo cáo.
