@@ -4,8 +4,44 @@ import pandas as pd
 
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import HuberRegressor, LogisticRegression
+from sklearn.utils.validation import check_is_fitted
 
 from .experiments import make_pipeline
+
+
+def regression_permutation_importance(
+    fitted_pipeline, X_valid, y_valid, *, n_repeats=30, random_state=42
+):
+    """Đo mức tăng RMSE khi xáo trộn từng cột validation.
+
+    Pipeline phải đã được huấn luyện và hàm không huấn luyện lại mô hình.
+    Kết quả không chứng minh quan hệ nhân quả; độ lệch chuẩn chỉ phản ánh
+    biến thiên giữa các lần xáo trộn trên cùng tập validation.
+    """
+    if not isinstance(X_valid, pd.DataFrame) or X_valid.empty:
+        raise ValueError("X_valid phai la DataFrame khong rong.")
+    if not X_valid.columns.is_unique:
+        raise ValueError("Ten cot X_valid khong duoc trung.")
+    if isinstance(y_valid, (pd.Series, pd.DataFrame)) and not X_valid.index.equals(y_valid.index):
+        raise ValueError("Chi muc X va y validation khong khop.")
+    check_is_fitted(fitted_pipeline)
+    result = permutation_importance(
+        fitted_pipeline,
+        X_valid,
+        y_valid,
+        scoring="neg_root_mean_squared_error",
+        n_repeats=n_repeats,
+        random_state=random_state,
+        n_jobs=1,
+    )
+    table = pd.DataFrame({
+        "feature": X_valid.columns,
+        "importance_mean": result.importances_mean,
+        "importance_std": result.importances_std,
+        "importance_min": result.importances.min(axis=1),
+        "importance_max": result.importances.max(axis=1),
+    })
+    return table.sort_values("importance_mean", ascending=False, ignore_index=True)
 
 
 def calculate_feature_importance(

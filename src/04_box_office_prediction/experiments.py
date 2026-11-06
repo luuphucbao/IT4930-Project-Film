@@ -182,3 +182,479 @@ def compare_classification(models, X_train, y_train, X_valid, y_valid):
         "pr_auc",
         ascending=False,
     )
+
+
+def build_feature_study_pipeline(feature_columns, *, task, kind, strength=None):
+    """Tạo pipeline hồi cứu để có thể tái sử dụng cấu hình đã khảo sát."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.preprocessing import PolynomialFeatures
+
+    if not feature_columns or len(feature_columns) != len(set(feature_columns)):
+        raise ValueError("Danh sach dac trung rong hoac trung lap.")
+    if task not in {"hoi_quy", "phan_loai"}:
+        raise ValueError("Tac vu khong hop le.")
+    if task == "hoi_quy" and kind not in {"huber", "ridge", "tuong_tac_bac_hai"}:
+        raise ValueError("Loai mo hinh hoi quy khong hop le.")
+    if task == "phan_loai" and kind not in {"logistic", "tuong_tac_bac_hai"}:
+        raise ValueError("Loai mo hinh phan loai khong hop le.")
+    if kind != "huber" and (strength is None or not np.isfinite(strength) or strength <= 0):
+        raise ValueError("Tham so dieu chinh phai huu han va duong.")
+
+    select = ColumnTransformer(
+        [("selected", "passthrough", list(feature_columns))],
+        remainder="drop",
+        verbose_feature_names_out=False,
+    )
+    steps = [("select", select), ("imputer", create_imputer()), ("scale", StandardScaler())]
+    if kind == "tuong_tac_bac_hai":
+        steps += [
+            ("interactions", PolynomialFeatures(degree=2, include_bias=False)),
+            ("interaction_scale", StandardScaler()),
+        ]
+    if task == "hoi_quy":
+        estimator = HuberRegressor(epsilon=1.35, max_iter=30000) if kind == "huber" else Ridge(alpha=strength)
+    else:
+        estimator = LogisticRegression(C=strength, max_iter=3000)
+    steps.append(("model", estimator))
+    return Pipeline(steps)
+
+
+def study_candidate_features(
+    X_train, y_reg_train, y_class_train, train_metadata,
+    X_valid, y_reg_valid, y_class_valid, validation_metadata,
+    *, periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+):
+    """So sánh cấu hình hồi cứu; chọn bằng train, không dùng test.
+
+    Trọng số thời gian chỉ áp dụng vào loss của estimator; bộ điền thiếu và
+    scaler được fit không trọng số trên fold train. Tùy chọn train đủ đặc
+    trưng chỉ lọc trong bộ nhớ, còn validation được giữ nguyên. Ngưỡng F1
+    và mô hình dùng cùng các fold nội bộ nên điểm chọn có thể lạc quan.
+    Trả về bảng CV, bảng validation và các pipeline đã fit trong bộ nhớ.
+    """
+    if not (
+        X_train.index.equals(y_reg_train.index)
+        and X_train.index.equals(y_class_train.index)
+        and X_train.index.equals(train_metadata.index)
+        and X_valid.index.equals(y_reg_valid.index)
+        and X_valid.index.equals(y_class_valid.index)
+        and X_valid.index.equals(validation_metadata.index)
+    ):
+        raise ValueError("Chi muc du lieu, nhan va metadata khong khop.")
+    if not X_train.index.is_unique or not X_valid.index.is_unique:
+        raise ValueError("Chi muc du lieu bi trung.")
+    if not X_train.index.intersection(X_valid.index).empty:
+        raise ValueError("Train va validation chong lan.")
+    if "movie_key" in train_metadata and "movie_key" in validation_metadata:
+        if (train_metadata["movie_key"].isna().any() or validation_metadata["movie_key"].isna().any()
+                or not train_metadata["movie_key"].is_unique or not validation_metadata["movie_key"].is_unique):
+            raise ValueError("Ma phim train hoac validation bi trung.")
+        if set(train_metadata["movie_key"]) & set(validation_metadata["movie_key"]):
+            raise ValueError("Ma phim train va validation chong lan.")
+    if not X_train.columns.equals(X_valid.columns) or X_train.columns.has_duplicates:
+        raise ValueError("Cac cot train va validation khong khop hoac bi trung.")
+    if "competition_density_snapshot" not in X_train.columns:
+        raise ValueError("Thieu cot can kiem tra competition_density_snapshot.")
+
+    years = train_metadata["year"]
+    if not np.isfinite(years.to_numpy(dtype=float)).all():
+        raise ValueError("Nam train phai huu han.")
+    valid_years = validation_metadata["year"]
+    if not np.isfinite(valid_years.to_numpy(dtype=float)).all() or years.max() >= valid_years.min():
+        raise ValueError("Thu tu thoi gian train/validation khong hop le.")
+    folds = []
+    seen = pd.Series(False, index=X_train.index)
+    for end, start, stop in periods:
+        if not end < start <= stop:
+            raise ValueError("Cac moc thoi gian noi bo khong hop le.")
+        if stop >= valid_years.min():
+            raise ValueError("Giai doan noi bo cham moc validation ben ngoai.")
+        train_mask = years.le(end)
+        valid_mask = years.between(start, stop)
+        if not train_mask.any() or not valid_mask.any():
+            raise ValueError(f"Tap rong trong giai doan {start}-{stop}.")
+        if (seen & valid_mask).any():
+            raise ValueError("Cac giai doan validation noi bo chong lan.")
+        seen |= valid_mask
+        if y_class_train.loc[train_mask].nunique() != 2 or y_class_train.loc[valid_mask].nunique() != 2:
+            raise ValueError(f"Giai doan {start}-{stop} can du hai lop ROI.")
+        folds.append((train_mask, valid_mask))
+
+    columns = X_train.columns.tolist()
+    variants = {"day_du": columns, "khong_canh_tranh": [
+        col for col in columns if col != "competition_density_snapshot"
+    ]}
+
+    candidates = []
+    for variant in variants:
+        candidates.extend([
+            ("hoi_quy", variant, "huber", None, None, "tat_ca"),
+            ("hoi_quy", variant, "ridge", 1.0, None, "tat_ca"),
+            ("phan_loai", variant, "logistic", 1.0, None, "tat_ca"),
+            ("hoi_quy", variant, "huber", None, None, "train_du_dac_trung"),
+            ("hoi_quy", variant, "ridge", 1.0, None, "train_du_dac_trung"),
+            ("phan_loai", variant, "logistic", 1.0, None, "train_du_dac_trung"),
+        ])
+        for alpha in (0.1, 1.0, 10.0, 100.0, 1000.0):
+            candidates.append(("hoi_quy", variant, "tuong_tac_bac_hai", alpha, None, "tat_ca"))
+        for c in (0.001, 0.01, 0.1, 1.0, 10.0):
+            candidates.append(("phan_loai", variant, "tuong_tac_bac_hai", c, None, "tat_ca"))
+        # Thử trọng số thời gian dựa riêng trên năm của fold huấn luyện.
+        for half_life in (5.0, 10.0, 20.0):
+            candidates.extend([
+                ("hoi_quy", variant, "huber", None, half_life, "tat_ca"),
+                ("hoi_quy", variant, "ridge", 1.0, half_life, "tat_ca"),
+                ("phan_loai", variant, "logistic", 1.0, half_life, "tat_ca"),
+            ])
+
+    def training_weights(train_years, half_life):
+        if half_life is None or pd.isna(half_life):
+            return None
+        age = train_years.max() - train_years.to_numpy(dtype=float)
+        weights = np.exp2(-age / half_life)
+        return weights / weights.mean()
+
+    records = []
+    probabilities = {}
+    for task, variant, kind, strength, half_life, fit_policy in candidates:
+        name = f"{task}:{variant}:{kind}:{strength}:nua_doi={half_life}:train={fit_policy}"
+        print(f"Dang thu dac trung: {name}", flush=True)
+        target = y_reg_train if task == "hoi_quy" else y_class_train
+        scores, oof_prob, oof_y, fit_sizes = [], [], [], []
+        for train_mask, valid_mask in folds:
+            if fit_policy == "train_du_dac_trung":
+                fit_mask = train_mask & X_train[variants[variant]].notna().all(axis=1)
+            else:
+                fit_mask = train_mask
+            if not fit_mask.any() or (task == "phan_loai" and target.loc[fit_mask].nunique() != 2):
+                raise ValueError("Chinh sach loc train khong du du lieu hoac lop ROI.")
+            fit_sizes.append(int(fit_mask.sum()))
+            model = build_feature_study_pipeline(variants[variant], task=task, kind=kind, strength=strength)
+            weights = training_weights(years.loc[fit_mask], half_life)
+            fit_params = {} if weights is None else {"model__sample_weight": weights}
+            model.fit(X_train.loc[fit_mask], target.loc[fit_mask], **fit_params)
+            if task == "hoi_quy":
+                prediction = model.predict(X_train.loc[valid_mask])
+                scores.append(float(np.sqrt(mean_squared_error(target.loc[valid_mask], prediction))))
+            else:
+                probability = model.predict_proba(X_train.loc[valid_mask])[:, 1]
+                scores.append(float(average_precision_score(target.loc[valid_mask], probability)))
+                oof_prob.extend(probability.tolist())
+                oof_y.extend(target.loc[valid_mask].tolist())
+        records.append({
+            "name": name, "task": task, "variant": variant, "kind": kind,
+            "strength": strength, "half_life": half_life, "fit_policy": fit_policy,
+            "fit_sizes": fit_sizes, "mean_cv": float(np.mean(scores)),
+            "fold_scores": [round(score, 4) for score in scores],
+        })
+        if task == "phan_loai":
+            probabilities[name] = (np.asarray(oof_prob), np.asarray(oof_y))
+
+    results = pd.DataFrame(records)
+    reg = results.loc[results["task"].eq("hoi_quy")].sort_values(["mean_cv", "name"])
+    cls = results.loc[results["task"].eq("phan_loai")].sort_values(["mean_cv", "name"], ascending=[False, True])
+    selected = [reg.iloc[0], cls.iloc[0]]
+    evaluations = []
+    fitted_models = {}
+    for row in selected:
+        task, variant, kind, strength = row["task"], row["variant"], row["kind"], row["strength"]
+        # pandas đổi None thành NaN, Huber không sử dụng strength.
+        model = build_feature_study_pipeline(variants[variant], task=task, kind=kind, strength=strength)
+        target = y_reg_train if task == "hoi_quy" else y_class_train
+        fit_mask = (
+            X_train[variants[variant]].notna().all(axis=1)
+            if row["fit_policy"] == "train_du_dac_trung"
+            else pd.Series(True, index=X_train.index)
+        )
+        weights = training_weights(years.loc[fit_mask], row["half_life"])
+        fit_params = {} if weights is None else {"model__sample_weight": weights}
+        model.fit(X_train.loc[fit_mask], target.loc[fit_mask], **fit_params)
+        fitted_models[task] = model
+        if task == "hoi_quy":
+            prediction = model.predict(X_valid)
+            evaluations.append({
+                "name": row["name"], "task": task, "so_phim_huan_luyen": int(fit_mask.sum()),
+                "mae_log": float(mean_absolute_error(y_reg_valid, prediction)),
+                "rmse_log": float(np.sqrt(mean_squared_error(y_reg_valid, prediction))),
+                "r2_log": float(r2_score(y_reg_valid, prediction)),
+            })
+        else:
+            oof_prob, oof_y = probabilities[row["name"]]
+            thresholds = [(f1_score(oof_y, oof_prob >= t, zero_division=0), round(float(t), 2))
+                          for t in np.arange(0.1, 0.81, 0.05)]
+            _, threshold = sorted(thresholds, key=lambda v: (-v[0], v[1]))[0]
+            probability = model.predict_proba(X_valid)[:, 1]
+            prediction = probability >= threshold
+            evaluations.append({
+                "name": row["name"], "task": task, "so_phim_huan_luyen": int(fit_mask.sum()), "threshold": threshold,
+                "average_precision": float(average_precision_score(y_class_valid, probability)),
+                "precision": float(precision_score(y_class_valid, prediction, zero_division=0)),
+                "recall": float(recall_score(y_class_valid, prediction, zero_division=0)),
+                "f1": float(f1_score(y_class_valid, prediction, zero_division=0)),
+            })
+    return results, pd.DataFrame(evaluations), fitted_models
+
+
+def load_retrospective_study_data():
+    """Tải dữ liệu train/validation P02/P03 đã kiểm tra cho nghiên cứu."""
+    import contextlib
+    import importlib
+    import io
+
+    from . import classification, config, data, data_checks
+
+    consumer = importlib.import_module("src.02_data_quality.consumer")
+    consumer.inspect_handoff(config.P02_RUN)
+    candidate_names = consumer.candidate_feature_names(config.P02_RUN)
+    # Chỉ nạp các năm phục vụ nghiên cứu; không đưa tập test vào DataFrame.
+    p03 = pd.read_parquet(
+        config.P03_PATH,
+        filters=[("year", "<=", config.VALIDATION_END_YEAR)],
+    )
+    p02 = pd.read_parquet(config.P02_RUN / "features" / "p04_candidate_features.parquet")
+    if p03["movie_key"].duplicated().any() or p02["movie_key"].duplicated().any():
+        raise ValueError("Nguon co movie_key trung.")
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        merged = data_checks.report_join(p03, p02)
+        suspects, flagged = data_checks.report_suspects(merged, config.PROJECT_ROOT)
+        hold_keys = data_checks.report_identity(merged, flagged, config.PROJECT_ROOT)
+    if not merged["p02_match"].eq("both").all():
+        raise ValueError("Co phim P03 khong tim thay trong candidate P02.")
+    candidates = data.select_historical_candidates(
+        merged, hold_keys, end_year=config.VALIDATION_END_YEAR
+    )
+    X, y_reg, metadata = data.make_regression_inputs(candidates, candidate_names)
+    y_class = classification.create_high_roi_labels(candidates)
+    train = metadata["year"].le(config.TRAIN_END_YEAR)
+    valid = metadata["year"].between(config.TRAIN_END_YEAR + 1, config.VALIDATION_END_YEAR)
+    if not train.any() or not valid.any():
+        raise ValueError("Train hoac validation rong.")
+
+    return (
+        X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train],
+        X.loc[valid], y_reg.loc[valid], y_class.loc[valid], metadata.loc[valid],
+        hold_keys,
+    )
+
+
+def run_retrospective_feature_study():
+    """Chạy nghiên cứu tương tác trong 11 cột P02 trên train/validation."""
+    X_train, y_reg_train, y_class_train, train_metadata, X_valid, y_reg_valid, y_class_valid, validation_metadata, _ = (
+        load_retrospective_study_data()
+    )
+    print("CHE DO HOI CUU: candidate P02 chua duoc chung nhan truoc cong chieu.")
+    print(f"Train: {len(X_train)} phim; validation: {len(X_valid)} phim; khong danh gia test.")
+    cv_results, validation_results, fitted_models = study_candidate_features(
+        X_train, y_reg_train, y_class_train, train_metadata,
+        X_valid, y_reg_valid, y_class_valid, validation_metadata,
+    )
+    for task in ("hoi_quy", "phan_loai"):
+        ascending = task == "hoi_quy"
+        subset = cv_results.loc[cv_results["task"].eq(task)].sort_values(
+            ["mean_cv", "name"], ascending=[ascending, True]
+        )
+        print(f"\n--- {task.upper()}: KET QUA TREN BA GIAI DOAN TRAIN ---")
+        print(subset[["name", "fit_sizes", "mean_cv", "fold_scores"]].to_string(index=False))
+    print("\n--- DANH GIA VALIDATION CUA CAU HINH CHON TU TRAIN ---")
+    print(validation_results.round(4).to_string(index=False))
+    print("Mo hinh da fit trong bo nho; chua luu hay ban giao.")
+    print("\nLuu y: validation da duoc su dung nhieu lan; can du lieu doc lap moi.")
+    return cv_results, validation_results, fitted_models
+
+
+def run_retrospective_history_study():
+    """Chạy phép thử Star Power hồi cứu riêng, không sửa đầu vào P02."""
+    from . import config, history_audit
+
+    X_train, y_train, _, metadata_train, X_valid, y_valid, _, metadata_valid, hold_keys = (
+        load_retrospective_study_data()
+    )
+    print("THU NGHIEM HOI CUU NGOAI DANH SACH P02; KHONG CHUNG NHAN TRUOC CONG CHIEU.")
+    print("Khong dung test. Nam phat hanh truoc khong chung minh thoi diem biet doanh thu.")
+    results = history_audit.compare_prior_power_on_folds(
+        X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
+        config.PROJECT_ROOT, exclude_keys=hold_keys, train_end_year=config.TRAIN_END_YEAR,
+    )
+    print("\n--- SO SANH GOC VA STAR POWER HOI CUU ---")
+    print(results.round(4).to_string(index=False))
+    print("Luu y: validation da duoc xem nhieu lan; can du lieu doc lap moi.")
+    return results
+
+
+def run_retrospective_franchise_study():
+    """Khảo sát riêng số phim trước có trong mapping franchise snapshot."""
+    from . import config, history_audit
+
+    X_train, y_train, _, metadata_train, X_valid, y_valid, _, metadata_valid, hold_keys = (
+        load_retrospective_study_data()
+    )
+    print("THU NGHIEM FRANCHISE HOI CUU NGOAI CANDIDATE P02; KHONG DUNG TEST.")
+    print("Khong co mapping la thieu du lieu; mapping snapshot chua chung nhan thoi diem.")
+    results = history_audit.compare_franchise_retrospective(
+        X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
+        config.PROJECT_ROOT, config.P02_RUN, exclude_keys=hold_keys,
+        train_end_year=config.TRAIN_END_YEAR,
+    )
+    print("\n--- SO SANH GOC VA FRANCHISE HOI CUU ---")
+    print(results.round(4).to_string(index=False))
+    print("Do phu thap khong du bang chung ket luan anh huong franchise.")
+    return results
+
+
+def run_retrospective_loss_study():
+    """So sánh loss robust trên train/validation, không đánh giá test."""
+    from . import tuning
+
+    X_train, y_train, _, metadata_train, X_valid, y_valid, _, metadata_valid, _ = (
+        load_retrospective_study_data()
+    )
+    print("CHE DO HOI CUU: candidate P02 chua chung nhan truoc cong chieu.")
+    results, trials = tuning.compare_robust_tree_losses(
+        X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
+    )
+    print("\n--- SO SANH LOSS ROBUST TREN TRAIN VA VALIDATION ---")
+    print(results.round(4).to_string(index=False))
+    print("Luu y: validation da duoc xem nhieu lan; can du lieu doc lap moi.")
+    return results, trials
+
+
+def run_retrospective_roi_study():
+    """So sánh phân loại trực tiếp và điểm ROI suy từ hồi quy."""
+    from . import classification_selection
+
+    X_train, y_reg_train, y_class_train, metadata_train, X_valid, _, y_class_valid, metadata_valid, _ = (
+        load_retrospective_study_data()
+    )
+    print("CHE DO HOI CUU: 11 candidate P02 chua chung nhan truoc cong chieu.")
+    print("Diem ROI suy tu hoi quy KHONG phai xac suat; khong dung test.")
+    cv, validation = classification_selection.compare_roi_scores(
+        X_train, y_reg_train, y_class_train, metadata_train,
+        X_valid, y_class_valid, metadata_valid,
+    )
+    print("\n--- AP TUNG GIAI DOAN TRAIN ---")
+    print(cv.round(4).to_string(index=False))
+    print("\n--- AP TRUNG BINH TRAIN ---")
+    print(cv.groupby("phuong_an")["average_precision"].mean().sort_values(ascending=False).round(4).to_string())
+    print("\n--- VALIDATION CUA PHUONG AN CHON TU TRAIN ---")
+    print(validation.round(4).to_string(index=False))
+    print("Luu y: chon mo hinh va nguong tren cung fold co the lac quan; validation da duoc xem nhieu lan.")
+    return cv, validation
+
+
+def run_retrospective_training_plan():
+    """Huấn luyện phương án hồi cứu đã chọn, báo validation, không dùng test.
+
+    Ridge(alpha=1) với 11 candidate P02 được chọn trước theo RMSE trung bình
+    của ba fold trong các nghiên cứu đã chạy. Phân loại chọn theo AP của cùng
+    ba fold; ngưỡng F1 cũng chọn từ các dự đoán ngoài mẫu đó. Cả hai pipeline
+    chỉ tồn tại trong bộ nhớ và không phải dự báo trước công chiếu được P02
+    chứng nhận. Trả về pipeline, thông số ngưỡng và bảng kết quả để tái sử dụng.
+    """
+    from . import classification_selection
+
+    (X_train, y_reg_train, y_class_train, train_metadata,
+     X_valid, y_reg_valid, y_class_valid, valid_metadata, _) = (
+        load_retrospective_study_data()
+    )
+    print("CHE DO HOI CUU: candidate P02 chua chung nhan truoc cong chieu.")
+    print(f"Train: {len(X_train)}; validation: {len(X_valid)}; khong nap nhan hay danh gia test.")
+
+    # Các fold giống các nghiên cứu trước; scaler và imputer chỉ fit trên
+    # phần train của từng fold. Validation ngoài chỉ dùng để báo kết quả.
+    years = train_metadata["year"]
+    periods = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
+    if not np.isfinite(years.to_numpy(dtype=float)).all() or years.max() >= valid_metadata["year"].min():
+        raise ValueError("Thu tu thoi gian train/validation khong hop le.")
+    regression_folds = []
+    for end, start, stop in periods:
+        fit = years.le(end)
+        check = years.between(start, stop)
+        if not fit.any() or not check.any() or stop >= valid_metadata["year"].min():
+            raise ValueError("Khong du du lieu hoac thu tu fold khong hop le.")
+        model = build_feature_study_pipeline(X_train.columns.tolist(), task="hoi_quy", kind="ridge", strength=1.0)
+        model.fit(X_train.loc[fit], y_reg_train.loc[fit])
+        prediction = model.predict(X_train.loc[check])
+        regression_folds.append({
+            "giai_doan": f"{start}-{stop}", "so_phim": int(check.sum()),
+            "rmse_log": float(np.sqrt(mean_squared_error(y_reg_train.loc[check], prediction))),
+        })
+
+    revenue_model = build_feature_study_pipeline(X_train.columns.tolist(), task="hoi_quy", kind="ridge", strength=1.0)
+    revenue_model.fit(X_train, y_reg_train)
+    prediction = revenue_model.predict(X_valid)
+    revenue_metrics = {
+        "mo_hinh": "ridge", "alpha": 1.0,
+        "rmse_log_trung_binh_fold": float(np.mean([r["rmse_log"] for r in regression_folds])),
+        "mae_log_validation": float(mean_absolute_error(y_reg_valid, prediction)),
+        "rmse_log_validation": float(np.sqrt(mean_squared_error(y_reg_valid, prediction))),
+        "r2_log_validation": float(r2_score(y_reg_valid, prediction)),
+    }
+
+    roi_folds, roi_validation = classification_selection.compare_roi_scores(
+        X_train, y_reg_train, y_class_train, train_metadata,
+        X_valid, y_class_valid, valid_metadata,
+    )
+    selected = roi_validation.iloc[0]
+    roi_columns = [col for col in X_train.columns if col not in selected["cot_loai_bo"]]
+    is_logistic = selected["mo_hinh"] == "logistic"
+    roi_model = build_feature_study_pipeline(
+        roi_columns, task="phan_loai" if is_logistic else "hoi_quy",
+        kind=selected["mo_hinh"], strength=1.0 if selected["mo_hinh"] != "huber" else None,
+    )
+    roi_model.fit(X_train, y_class_train if is_logistic else y_reg_train)
+    budget_log_median = float(X_train["budget_log1p"].median())
+    if not np.isfinite(budget_log_median) or budget_log_median <= 0:
+        raise ValueError("Train khong co ngan sach P02 hop le.")
+
+    print("\n--- RIDGE: RMSE LOG TREN BA FOLD TRAIN ---")
+    print(pd.DataFrame(regression_folds).round(4).to_string(index=False))
+    print("\n--- RIDGE: VALIDATION ---")
+    print(pd.DataFrame([revenue_metrics]).round(4).to_string(index=False))
+    print("\n--- PHAN LOAI ROI: AP TRUNG BINH TREN BA FOLD TRAIN ---")
+    print(roi_folds.groupby("phuong_an")["average_precision"].mean().sort_values(ascending=False).round(4).to_string())
+    print("\n--- PHAN LOAI ROI: VALIDATION CUA PHUONG AN CHON TU TRAIN ---")
+    print(roi_validation.round(4).to_string(index=False))
+    print("Mo hinh chi o trong bo nho, chua luu. Diem hoi quy ROI khong phai xac suat.")
+    print("Chon giua nhieu ung vien cung tren fold co the lac quan.")
+    print("Validation da duoc xem nhieu lan; test cu da duoc xem, can danh gia doc lap moi.")
+    return {
+        "revenue_model": revenue_model,
+        "roi_model": roi_model,
+        "roi_method": selected["mo_hinh"],
+        "roi_score_type": selected["loai_diem"],
+        "roi_feature_columns": roi_columns,
+        "revenue_feature_columns": X_train.columns.tolist(),
+        "roi_threshold": float(selected["nguong_chon_tu_oof"]),
+        "roi_budget_log_median": budget_log_median,
+        "regression_folds": pd.DataFrame(regression_folds),
+        "revenue_metrics": revenue_metrics,
+        "roi_folds": roi_folds,
+        "roi_validation": roi_validation,
+    }
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Nghien cuu dac trung P04 tren train/validation.")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--feature-study", action="store_true")
+    group.add_argument("--history-study", action="store_true")
+    group.add_argument("--franchise-study", action="store_true")
+    group.add_argument("--loss-study", action="store_true")
+    group.add_argument("--roi-study", action="store_true")
+    group.add_argument("--training-plan", action="store_true")
+    args = parser.parse_args()
+    if args.feature_study:
+        run_retrospective_feature_study()
+    elif args.history_study:
+        run_retrospective_history_study()
+    elif args.franchise_study:
+        run_retrospective_franchise_study()
+    elif args.loss_study:
+        run_retrospective_loss_study()
+    elif args.roi_study:
+        run_retrospective_roi_study()
+    else:
+        run_retrospective_training_plan()

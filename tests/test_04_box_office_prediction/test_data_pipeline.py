@@ -8,7 +8,7 @@ import pytest
 
 
 threshold_module = importlib.import_module(
-    "src.04_box_office_prediction.classification_threshold"
+    "src.04_box_office_prediction.classification_selection"
 )
 data_module = importlib.import_module("src.04_box_office_prediction.data")
 preprocessing = importlib.import_module(
@@ -18,6 +18,42 @@ classification = importlib.import_module(
     "src.04_box_office_prediction.classification"
 )
 tuning = importlib.import_module("src.04_box_office_prediction.tuning")
+feature_importance = importlib.import_module(
+    "src.04_box_office_prediction.feature_importance"
+)
+
+
+def test_fitted_regression_permutation_importance():
+    from sklearn.linear_model import Ridge
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    rng = np.random.default_rng(2026)
+    features = pd.DataFrame({
+        "signal": rng.normal(size=160),
+        "noise": rng.normal(size=160),
+    })
+    target = pd.Series(3 * features["signal"] + rng.normal(0, 0.01, 160))
+    model = make_pipeline(StandardScaler(), Ridge(alpha=0.01))
+    model.fit(features.iloc[:100], target.iloc[:100])
+    coefficients_before = model[-1].coef_.copy()
+    X_valid, y_valid = features.iloc[100:], target.iloc[100:]
+
+    result = feature_importance.regression_permutation_importance(
+        model, X_valid, y_valid, n_repeats=10, random_state=42
+    )
+    repeated = feature_importance.regression_permutation_importance(
+        model, X_valid, y_valid, n_repeats=10, random_state=42
+    )
+    pd.testing.assert_frame_equal(result, repeated)
+    assert result.iloc[0]["feature"] == "signal"
+    assert result.iloc[0]["importance_mean"] > 1.0
+    assert abs(result.iloc[1]["importance_mean"]) < 0.01
+    np.testing.assert_array_equal(coefficients_before, model[-1].coef_)
+    with pytest.raises(ValueError, match="Chi muc"):
+        feature_importance.regression_permutation_importance(
+            model, X_valid, y_valid.reset_index(drop=True)
+        )
 
 
 @pytest.fixture

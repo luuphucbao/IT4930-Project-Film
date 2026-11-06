@@ -262,3 +262,246 @@ def report_franchise_history(
     }
 
     return summary, earlier
+
+
+def compare_franchise_retrospective(
+    X_train,
+    y_train,
+    train_metadata,
+    X_valid,
+    y_valid,
+    valid_metadata,
+    project_root,
+    run_dir,
+    exclude_keys=(),
+    *,
+    train_end_year,
+    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+):
+    """So sánh franchise snapshot hồi cứu trên train nội bộ và validation.
+
+    Mỗi tuple trong periods gồm (năm cuối train, năm đầu và cuối validation).
+    Không có mapping là NaN; số 0 chỉ nói không thấy phim trước trong mapping.
+    Năm phim trước không chứng nhận mapping có sẵn tại thời điểm dự báo.
+    """
+    from sklearn.linear_model import HuberRegressor, Ridge
+    from sklearn.metrics import mean_squared_error
+
+    from .experiments import make_pipeline
+
+    for name, X, y, metadata in (
+        ("train", X_train, y_train, train_metadata),
+        ("validation", X_valid, y_valid, valid_metadata),
+    ):
+        if not isinstance(X, pd.DataFrame) or X.empty or X.columns.has_duplicates:
+            raise ValueError(f"{name}: X phai la DataFrame khong rong, cot khong trung.")
+        if not (X.index.equals(y.index) and X.index.equals(metadata.index)):
+            raise ValueError(f"{name}: chi muc X, y va metadata khong khop.")
+        if not X.index.is_unique or not metadata["movie_key"].is_unique:
+            raise ValueError(f"{name}: chi muc hoac ma phim bi trung.")
+        if metadata["movie_key"].isna().any():
+            raise ValueError(f"{name}: ma phim bi thieu.")
+        if not np.isfinite(metadata["year"].to_numpy(dtype=float)).all():
+            raise ValueError(f"{name}: nam khong huu han.")
+        if not np.isfinite(y.to_numpy(dtype=float)).all():
+            raise ValueError(f"{name}: muc tieu khong huu han.")
+
+    if not X_train.columns.equals(X_valid.columns):
+        raise ValueError("Danh sach hoac thu tu dac trung train/validation khong khop.")
+    if not X_train.index.intersection(X_valid.index).empty:
+        raise ValueError("Chi muc train va validation bi trung.")
+    if set(train_metadata["movie_key"]) & set(valid_metadata["movie_key"]):
+        raise ValueError("Ma phim train va validation bi trung.")
+    if set(exclude_keys) & (set(train_metadata["movie_key"]) | set(valid_metadata["movie_key"])):
+        raise ValueError("Train hoac validation chua ma phim dang cach ly.")
+    if (train_metadata["year"] > train_end_year).any() or (
+        valid_metadata["year"] <= train_end_year
+    ).any():
+        raise ValueError("Nam train/validation khong dung thu tu cutoff.")
+
+    feature_name = "franchise_previous_movie_count_snapshot"
+    if feature_name in X_train:
+        raise ValueError("Ten cot franchise da ton tai trong X.")
+    membership = pd.read_parquet(
+        Path(run_dir) / "features" / "trusted_franchise_membership.parquet",
+        columns=["movie_key"],
+    )
+    mapped_keys = set(membership["movie_key"])
+
+    def history_feature(metadata, cutoff):
+        summary, earlier = report_franchise_history(
+            metadata,
+            run_dir,
+            project_root,
+            exclude_keys=exclude_keys,
+            max_history_year=cutoff,
+        )
+        counts = earlier.groupby("movie_key")["previous_movie_key"].nunique()
+        values = metadata["movie_key"].map(counts).astype(float)
+        values = values.where(~metadata["movie_key"].isin(mapped_keys), values.fillna(0.0))
+        return values.rename(feature_name), summary
+
+    folds = []
+    for cutoff, start, end in periods:
+        if not cutoff < start <= end <= train_end_year:
+            raise ValueError("Moc train noi bo va validation khong hop le.")
+        fit_mask = train_metadata["year"].le(cutoff)
+        eval_mask = train_metadata["year"].between(start, end)
+        if not fit_mask.any() or not eval_mask.any():
+            raise ValueError(f"Tap noi bo {start}-{end} rong.")
+        folds.append((
+            f"{start}-{end}", cutoff,
+            X_train.loc[fit_mask], y_train.loc[fit_mask], train_metadata.loc[fit_mask],
+            X_train.loc[eval_mask], y_train.loc[eval_mask], train_metadata.loc[eval_mask],
+        ))
+    folds.append((
+        "validation", train_end_year,
+        X_train, y_train, train_metadata,
+        X_valid, y_valid, valid_metadata,
+    ))
+
+    rows = []
+    for label, cutoff, X_fit, y_fit, meta_fit, X_eval, y_eval, meta_eval in folds:
+        feature_fit, fit_summary = history_feature(meta_fit, cutoff)
+        feature_eval, eval_summary = history_feature(meta_eval, cutoff)
+        for model_name, estimator in (
+            ("huber", lambda: HuberRegressor(epsilon=1.35, max_iter=30000)),
+            ("ridge", lambda: Ridge(alpha=1.0)),
+        ):
+            base = make_pipeline(estimator(), scale=True)
+            base.fit(X_fit, y_fit)
+            base_rmse = float(np.sqrt(mean_squared_error(y_eval, base.predict(X_eval))))
+            augmented_rmse = np.nan
+            if feature_fit.notna().any():
+                augmented = make_pipeline(estimator(), scale=True)
+                augmented.fit(X_fit.assign(**{feature_name: feature_fit}), y_fit)
+                prediction = augmented.predict(X_eval.assign(**{feature_name: feature_eval}))
+                augmented_rmse = float(np.sqrt(mean_squared_error(y_eval, prediction)))
+            rows.append({
+                "period": label,
+                "history_cutoff_year": cutoff,
+                "model": model_name,
+                "train_movies": len(X_fit),
+                "train_mapped": fit_summary["phim_co_mapping_franchise"],
+                "train_with_previous": fit_summary["phim_co_franchise_truoc_do"],
+                "evaluation_movies": len(X_eval),
+                "evaluation_mapped": eval_summary["phim_co_mapping_franchise"],
+                "evaluation_with_previous": eval_summary["phim_co_franchise_truoc_do"],
+                "rmse_log_base": base_rmse,
+                "rmse_log_with_franchise": augmented_rmse,
+                "coverage_status": "LOW" if feature_fit.notna().sum() < 30 else "REVIEW",
+                "temporal_status": "RETROSPECTIVE_UNVERIFIED",
+            })
+    return pd.DataFrame(rows)
+
+
+def compare_prior_power_on_folds(
+    X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
+    project_root, *, exclude_keys=(), train_end_year,
+    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+):
+    """Khảo sát hồi cứu riêng Star Power; không phải đặc trưng P02 được duyệt.
+
+    Lịch sử phim trước được giới hạn theo năm; nguồn snapshot không chứng
+    minh thời điểm biết doanh thu hoặc credits trước cutoff.
+    """
+    from sklearn.linear_model import HuberRegressor, Ridge
+    from sklearn.metrics import mean_squared_error
+    from .experiments import make_pipeline
+
+    if not (
+        X_train.index.equals(y_train.index)
+        and X_train.index.equals(metadata_train.index)
+        and X_valid.index.equals(y_valid.index)
+        and X_valid.index.equals(metadata_valid.index)
+    ):
+        raise ValueError("Chi muc X, y va metadata khong khop.")
+    if not X_train.index.is_unique or not X_valid.index.is_unique:
+        raise ValueError("Chi muc train hoac validation bi trung.")
+    if not X_train.index.intersection(X_valid.index).empty:
+        raise ValueError("Train va validation chong lan.")
+    if not X_train.columns.equals(X_valid.columns):
+        raise ValueError("Dac trung train va validation khong khop.")
+    for metadata in (metadata_train, metadata_valid):
+        if metadata["movie_key"].isna().any() or not metadata["movie_key"].is_unique:
+            raise ValueError("Ma phim bi thieu hoac trung.")
+    train_keys = set(metadata_train["movie_key"])
+    valid_keys = set(metadata_valid["movie_key"])
+    if train_keys & valid_keys or set(exclude_keys) & (train_keys | valid_keys):
+        raise ValueError("Ma phim chong lan hoac nam trong danh sach cach ly.")
+    if not np.isfinite(metadata_train["year"].to_numpy(dtype=float)).all():
+        raise ValueError("Nam train phai huu han.")
+    if not np.isfinite(metadata_valid["year"].to_numpy(dtype=float)).all():
+        raise ValueError("Nam validation phai huu han.")
+    if metadata_train["year"].max() > train_end_year or metadata_valid["year"].min() <= train_end_year:
+        raise ValueError("Nam train/validation khong dung moc thoi gian.")
+
+    power_columns = ["director_power_candidate", "cast_power_candidate"]
+    if set(power_columns).intersection(X_train.columns):
+        raise ValueError("Cot ung vien power da co trong ma tran goc.")
+
+    def add_power(X, metadata, cutoff):
+        _, candidates = report_prior_revenue_coverage(
+            metadata, project_root, exclude_keys=exclude_keys,
+            max_history_year=cutoff,
+        )
+        if candidates["movie_key"].duplicated().any():
+            raise ValueError("Ma phim power bi trung.")
+        power = candidates.set_index("movie_key")[power_columns].reindex(
+            metadata["movie_key"].to_numpy()
+        )
+        power.index = metadata.index
+        return pd.concat([X, power], axis=1), power
+
+    def score(X_fit, y_fit, X_check, y_check, estimator):
+        model = make_pipeline(estimator, scale=True)
+        model.fit(X_fit, y_fit)
+        prediction = model.predict(X_check)
+        return float(np.sqrt(mean_squared_error(y_check, prediction)))
+
+    rows = []
+    seen = pd.Series(False, index=metadata_train.index)
+    for end, start, stop in periods:
+        if not end < start <= stop or stop > train_end_year:
+            raise ValueError("Moc thoi gian noi bo khong hop le.")
+        fit_mask = metadata_train["year"].le(end)
+        check_mask = metadata_train["year"].between(start, stop)
+        if not fit_mask.any() or not check_mask.any():
+            raise ValueError("Mot tap noi bo rong.")
+        if (seen & check_mask).any():
+            raise ValueError("Cac giai doan validation noi bo chong lan.")
+        seen |= check_mask
+        X_fit, X_check = X_train.loc[fit_mask], X_train.loc[check_mask]
+        y_fit, y_check = y_train.loc[fit_mask], y_train.loc[check_mask]
+        with_fit, _ = add_power(X_fit, metadata_train.loc[fit_mask], end)
+        with_check, coverage = add_power(X_check, metadata_train.loc[check_mask], end)
+        for name, estimator in (
+            ("huber", HuberRegressor(epsilon=1.35, max_iter=30000)),
+            ("ridge", Ridge(alpha=1.0)),
+        ):
+            rows.append({
+                "giai_doan": f"{start}-{stop}", "model": name,
+                "rmse_goc": score(X_fit, y_fit, X_check, y_check, estimator),
+                "rmse_them_power": score(with_fit, y_fit, with_check, y_check, estimator),
+                "so_phim": len(X_check),
+                "co_director_power": int(coverage[power_columns[0]].notna().sum()),
+                "co_cast_power": int(coverage[power_columns[1]].notna().sum()),
+            })
+
+    with_train, _ = add_power(X_train, metadata_train, train_end_year)
+    with_valid, coverage = add_power(X_valid, metadata_valid, train_end_year)
+    for name, estimator in (
+        ("huber", HuberRegressor(epsilon=1.35, max_iter=30000)),
+        ("ridge", Ridge(alpha=1.0)),
+    ):
+        rows.append({
+            "giai_doan": "validation", "model": name,
+            "rmse_goc": score(X_train, y_train, X_valid, y_valid, estimator),
+            "rmse_them_power": score(with_train, y_train, with_valid, y_valid, estimator),
+            "so_phim": len(X_valid),
+            "co_director_power": int(coverage[power_columns[0]].notna().sum()),
+            "co_cast_power": int(coverage[power_columns[1]].notna().sum()),
+        })
+    result = pd.DataFrame(rows)
+    result["rmse_thay_doi"] = result["rmse_them_power"] - result["rmse_goc"]
+    return result

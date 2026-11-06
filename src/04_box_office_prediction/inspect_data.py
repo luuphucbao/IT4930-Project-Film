@@ -245,12 +245,8 @@ def main():
     print("\n--- SO SANH PHAN LOAI TREN VALIDATION ---")
     print(classification_comparison.round(4).to_string(index=False))
     
-    feature_audit = importlib.import_module(
-        "src.04_box_office_prediction.feature_audit"
-    )
-
     feature_summary, policy, conditions = (
-        feature_audit.audit_candidate_features(
+        checks.audit_candidate_features(
             X_train,
             config.P02_RUN,
         )
@@ -268,7 +264,7 @@ def main():
         for condition in feature_conditions:
             print(f"  - {condition}")
 
-    franchise_coverage = feature_audit.count_trusted_franchise_movies(
+    franchise_coverage = checks.count_trusted_franchise_movies(
         splits["train"]["metadata"]["movie_key"],
         config.P02_RUN,
     )
@@ -450,6 +446,40 @@ def main():
         ].head(15).round(4).to_string(index=False)
     )
 
+    huber_audit = error_analysis.audit_huber_errors(
+        X_train,
+        y_train,
+        X_valid,
+        y_valid,
+        splits["validation"]["metadata"],
+        historical_candidates,
+        suspects,
+        config.PROJECT_ROOT,
+    )
+
+    print("\n--- DOI CHIEU 15 PHIM HUBER SAI NHIEU NHAT ---")
+    print(
+        huber_audit[
+            [
+                "movie_key",
+                "title",
+                "title_gold",
+                "year",
+                "year_gold",
+                "budget_p03",
+                "budget_gold",
+                "revenue_p03",
+                "revenue_gold",
+                "predicted_revenue",
+                "error_log",
+                "budget_khac_gold",
+                "revenue_khac_gold",
+                "nam_khac_gold",
+                "co_canh_bao_p03",
+            ]
+        ].head(15).round(2).to_string(index=False)
+    )
+
     tuning = importlib.import_module(
         "src.04_box_office_prediction.tuning"
     )
@@ -494,12 +524,12 @@ def main():
         yearly_errors.round(4).to_string(index=False)
     )
 
-    classification_threshold = importlib.import_module(
-        "src.04_box_office_prediction.classification_threshold"
+    classification_selection = importlib.import_module(
+        "src.04_box_office_prediction.classification_selection"
     )
 
     selected_threshold, threshold_scores, threshold_results = (
-        classification_threshold.evaluate_thresholds(
+        classification_selection.evaluate_thresholds(
             X_train,
             y_class_train,
             splits["train"]["metadata"],
@@ -517,9 +547,6 @@ def main():
     print("\nSo sanh tren validation:")
     print(threshold_results.round(4).to_string(index=False))
 
-    classification_selection = importlib.import_module(
-        "src.04_box_office_prediction.classification_selection"
-    )
     ranking, model_thresholds, selected_metrics = (
         classification_selection.select_classifier(
             X_train,

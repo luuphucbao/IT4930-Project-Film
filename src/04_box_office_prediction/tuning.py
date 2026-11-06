@@ -351,3 +351,154 @@ def compare_tuned_models(
             "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp),
         }
     return ranking, parameters, pd.DataFrame(validation_rows), metrics, test_metrics
+
+
+def compare_robust_tree_losses(
+    X_train,
+    y_train,
+    train_metadata,
+    X_valid,
+    y_valid,
+    validation_metadata,
+    *,
+    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    n_trials=12,
+    random_seed=42,
+):
+    """Compare robust losses on train-time folds, then report validation.
+
+    Each tuple in ``periods`` is (train_end, validation_start, validation_end).
+    The caller must supply an outer validation set later than all training
+    data. No test data are accepted by this function. Results are
+    retrospective when the supplied features are P02 candidates.
+
+    Returns (summary, trials): one selected configuration per model in the
+    first frame and every configuration's fold scores in the second frame.
+    Configurations are selected by equal-weight mean fold RMSE, before the
+    selected models are scored on outer validation.
+    """
+    import pandas as pd
+    from catboost import CatBoostRegressor
+    from lightgbm import LGBMRegressor
+
+    if not (
+        X_train.index.equals(y_train.index)
+        and X_train.index.equals(train_metadata.index)
+        and X_valid.index.equals(y_valid.index)
+        and X_valid.index.equals(validation_metadata.index)
+    ):
+        raise ValueError("Chi muc du lieu, muc tieu va metadata khong khop.")
+    if (
+        not X_train.index.is_unique
+        or not X_valid.index.is_unique
+        or not X_train.index.intersection(X_valid.index).empty
+        or not X_train.columns.equals(X_valid.columns)
+    ):
+        raise ValueError("Chi muc bi trung hoac dac trung khong khop.")
+    if n_trials < 1 or not periods:
+        raise ValueError("Can it nhat mot cau hinh va mot giai doan.")
+    if "movie_key" in train_metadata and "movie_key" in validation_metadata:
+        train_keys = train_metadata["movie_key"]
+        valid_keys = validation_metadata["movie_key"]
+        if train_keys.isna().any() or valid_keys.isna().any() or not train_keys.is_unique or not valid_keys.is_unique:
+            raise ValueError("Ma phim thieu hoac trung trong mot tap.")
+        if set(train_keys) & set(valid_keys):
+            raise ValueError("Ma phim train va validation chong lan.")
+
+    years = train_metadata["year"]
+    if not np.isfinite(years.to_numpy(dtype=float)).all():
+        raise ValueError("Nam train phai la so huu han.")
+    validation_years = validation_metadata["year"]
+    if not np.isfinite(validation_years.to_numpy(dtype=float)).all() or years.max() >= validation_years.min():
+        raise ValueError("Thu tu thoi gian train/validation khong hop le.")
+    folds = []
+    last_valid_end = None
+    for train_end, valid_start, valid_end in periods:
+        if not train_end < valid_start <= valid_end:
+            raise ValueError("Thu tu nam trong giai doan khong hop le.")
+        if valid_end >= validation_years.min():
+            raise ValueError("Giai doan noi bo cham moc validation ben ngoai.")
+        if last_valid_end is not None and valid_start <= last_valid_end:
+            raise ValueError("Cac giai doan validation phai tang va khong trung.")
+        train_mask = years.le(train_end)
+        valid_mask = years.between(valid_start, valid_end)
+        if not train_mask.any() or not valid_mask.any():
+            raise ValueError("Mot tap noi bo rong.")
+        folds.append((train_mask, valid_mask))
+        last_valid_end = valid_end
+
+    def make_model(kind, parameters):
+        if kind == "huber_linear":
+            return make_pipeline(
+                HuberRegressor(epsilon=1.35, max_iter=30000), scale=True
+            )
+        if kind == "catboost_huber":
+            return make_pipeline(
+                CatBoostRegressor(
+                    **parameters, eval_metric="RMSE", random_seed=random_seed,
+                    thread_count=2, verbose=False, allow_writing_files=False,
+                )
+            )
+        return make_pipeline(
+            LGBMRegressor(**parameters, random_state=random_seed, n_jobs=2, verbosity=-1)
+        )
+
+    def sample_parameters(rng, kind):
+        if kind == "catboost_huber":
+            return {
+                "iterations": int(rng.choice([150, 250, 400])),
+                "depth": int(rng.choice([3, 4, 5, 6])),
+                "learning_rate": float(rng.choice([0.02, 0.05, 0.1])),
+                "l2_leaf_reg": float(rng.choice([1.0, 3.0, 10.0])),
+                "loss_function": "Huber:delta=" + str(float(rng.choice([0.7, 1.35, 2.0]))),
+            }
+        parameters = {
+            "n_estimators": int(rng.choice([150, 250, 400])),
+            "num_leaves": int(rng.choice([7, 15, 23, 31])),
+            "min_child_samples": int(rng.choice([20, 40, 80])),
+            "learning_rate": float(rng.choice([0.02, 0.05, 0.1])),
+            "reg_lambda": float(rng.choice([1.0, 3.0, 10.0])),
+            "objective": "huber" if kind == "lightgbm_huber" else "regression_l1",
+        }
+        if kind == "lightgbm_huber":
+            parameters["alpha"] = float(rng.choice([0.75, 0.9, 0.95]))
+        return parameters
+
+    rng = np.random.default_rng(random_seed)
+    trials = []
+    selected = []
+    for kind in ("huber_linear", "catboost_huber", "lightgbm_huber", "lightgbm_l1"):
+        print(f"Dang thu loss theo ba giai doan train: {kind}", flush=True)
+        configurations = [{}] if kind == "huber_linear" else [
+            sample_parameters(rng, kind) for _ in range(n_trials)
+        ]
+        model_trials = []
+        for trial_number, parameters in enumerate(configurations):
+            scores = []
+            for train_mask, valid_mask in folds:
+                model = make_model(kind, parameters)
+                model.fit(X_train.loc[train_mask], y_train.loc[train_mask])
+                prediction = model.predict(X_train.loc[valid_mask])
+                scores.append(float(np.sqrt(mean_squared_error(y_train.loc[valid_mask], prediction))))
+            row = {
+                "model": kind,
+                "trial": trial_number,
+                "parameters": parameters,
+                "fold_rmse_log": scores,
+                "mean_fold_rmse_log": float(np.mean(scores)),
+            }
+            model_trials.append(row)
+            trials.append(row)
+
+        best = min(model_trials, key=lambda row: (row["mean_fold_rmse_log"], row["trial"]))
+        model = make_model(kind, best["parameters"])
+        model.fit(X_train, y_train)
+        prediction = model.predict(X_valid)
+        selected.append({
+            **best,
+            "validation_mae_log": float(mean_absolute_error(y_valid, prediction)),
+            "validation_rmse_log": float(np.sqrt(mean_squared_error(y_valid, prediction))),
+            "validation_r2_log": float(r2_score(y_valid, prediction)),
+        })
+
+    return pd.DataFrame(selected), pd.DataFrame(trials)

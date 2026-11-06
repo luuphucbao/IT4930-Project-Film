@@ -1,7 +1,7 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
-**Trạng thái:** Đã thử mô hình, tối ưu và đánh giá phương án Huber/Logistic trên test hồi cứu; chưa bàn giao mô hình.
+**Trạng thái:** Đã chốt quy trình huấn luyện hồi cứu Ridge/Logistic theo các fold train và báo validation; chưa lưu hoặc bàn giao mô hình. Test hồi cứu đã được xem trong thử nghiệm trước.
 
 ## 1. Sản phẩm hiện có
 
@@ -9,15 +9,14 @@
 | --- | --- |
 | `src/04_box_office_prediction/config.py` | Đường dẫn đầu vào và mốc chia theo năm. |
 | `src/04_box_office_prediction/data.py` | Chọn phim lịch sử, tách đặc trưng và mục tiêu, chia tập. |
-| `src/04_box_office_prediction/data_checks.py` | Báo cáo chất lượng, độ thiếu và cảnh báo định danh. |
+| `src/04_box_office_prediction/data_checks.py` | Báo cáo chất lượng, độ thiếu, cảnh báo định danh và kiểm tra đặc trưng P02. |
 | `src/04_box_office_prediction/preprocessing.py` | Tạo bộ điền trung vị và cột đánh dấu giá trị thiếu. |
 | `src/04_box_office_prediction/baseline.py` | Huấn luyện Dummy và Ridge, đánh giá trên validation. |
 | `src/04_box_office_prediction/classification.py` | Tạo nhãn ROI và đánh giá baseline phân loại. |
-| `src/04_box_office_prediction/experiments.py` | So sánh mô hình hồi quy và phân loại trên validation. |
-| `src/04_box_office_prediction/feature_audit.py` | Kiểm tra điều kiện đặc trưng và độ phủ franchise P02. |
+| `src/04_box_office_prediction/experiments.py` | So sánh mô hình và chạy phương án huấn luyện hồi cứu theo các fold thời gian. |
 | `src/04_box_office_prediction/history_audit.py` | Khảo sát lịch sử Star Power và franchise. |
 | `src/04_box_office_prediction/tuning.py` | Thử Optuna cho Huber trên các giai đoạn train. |
-| `src/04_box_office_prediction/classification_threshold.py`, `classification_selection.py` | Chọn ngưỡng và mô hình phân loại theo thời gian. |
+| `src/04_box_office_prediction/classification_selection.py` | Chọn ngưỡng và mô hình phân loại theo thời gian. |
 | `src/04_box_office_prediction/error_analysis.py`, `feature_importance.py` | Phân tích sai số và đóng góp đặc trưng. |
 | `src/04_box_office_prediction/requirements-p04.txt` | Các phiên bản thư viện bổ sung đã dùng. |
 | `src/04_box_office_prediction/inspect_data.py` | Chạy kiểm tra và các thử nghiệm hiện tại. |
@@ -40,6 +39,18 @@ Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu đ�
 
 Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python. Chương trình có 25 lượt thử Optuna và cần thư viện tương ứng. Để chạy thêm so sánh các mô hình qua ba giai đoạn train, thêm `--model-selection` vào lệnh `inspect_data`; mỗi mô hình được tối ưu 10 lượt, ngẫu nhiên được cố định.
 
+Các nghiên cứu cải thiện riêng chỉ nạp train và validation, không đánh giá test:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --feature-study
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --loss-study
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --roi-study
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --history-study
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --franchise-study
+```
+
+Hai lệnh `--history-study` và `--franchise-study` là khảo sát hồi cứu riêng ngoài 11 candidate P02, không thêm đặc trưng vào pipeline chính. Số 0 franchise chỉ là không thấy phim trước trong mapping hiện có; không có mapping được giữ thiếu.
+
 Trên snapshot đã kiểm tra, Huber ban đầu đạt MAE log **0,6732**, RMSE log **0,8822**, R² log **0,4959** trên 646 phim validation. Huber chọn bằng Optuna qua ba giai đoạn train nội bộ đạt RMSE log **0,8972**, R² log **0,4785** trên validation. Đây là kết quả thực nghiệm hồi cứu.
 
 Phân loại dùng ROI = (revenue - budget) / budget ≥ 2,5. Logistic với ngưỡng 0,25 chọn theo F1 trên train nội bộ đạt precision **0,4960**, recall **0,6981**, F1 **0,5799**, average precision **0,5699** trên validation. Mốc dự đoán tất cả phim ROI cao đạt F1 **0,5818**; cần cân nhắc số phim bỏ sót và chọn nhầm. Cột `pr_auc` trong một số đầu ra là `average_precision_score`.
@@ -48,7 +59,35 @@ So sánh Optuna 10 lượt/mô hình trên ba giai đoạn train cho RMSE trung 
 
 Phương án Huber ban đầu và Logistic với ngưỡng 0,25 đã được đánh giá trên **492 phim test hồi cứu**: Huber có MAE log **0,7283**, RMSE log **1,0298**, R² log **0,4883**; Logistic đạt precision **0,6263**, recall **0,6331**, F1 **0,6297**, average precision **0,6952** (TN 109, FP 105, FN 102, TP 176). Tỷ lệ ROI cao trên test là 278/492; dự đoán tất cả ROI cao có F1 khoảng **0,7221** nhưng không nhận diện phim ROI thấp. Vì test đã được xem, việc thay đổi mô hình sau đó cần ghi nhận giới hạn khi đánh giá lại; nên tìm dữ liệu độc lập mới cho đánh giá cuối tiếp theo.
 
-Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Mười lăm trường hợp kiểm thử về nhãn ROI, chọn ngưỡng, chia dữ liệu, xử lý thiếu và luồng so sánh bằng dữ liệu giả đã đạt. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
+### Nghiên cứu cải thiện trên train và validation
+
+- Train có 2.574/2.898 phim archive; validation là 646 phim TMDB lịch sử. Tám đặc trưng cùng thiếu ở khoảng 43,6% train và không thiếu trong validation. Chênh lệch nguồn, thời gian và độ thiếu cùng tồn tại, chưa chứng minh nguyên nhân sai số.
+- 15 phim Huber sai lớn trên validation khớp tên, năm, ngân sách và doanh thu giữa P03 và TMDB Silver; không tìm thấy dòng Kaggle/OMDb theo cùng ID. Các nguồn này có liên hệ, nên chưa xác minh độc lập hoặc kết luận phim sai để loại bỏ.
+- Thử tương tác bậc hai, bỏ cột cạnh tranh, trọng số thời gian và chỉ huấn luyện phim đủ đặc trưng. Trên ba giai đoạn train, Ridge đủ 11 cột có RMSE trung bình **1,3143**; Huber đủ cột **1,3449**. Validation tương ứng **0,9000** và **0,8822**. Tương tác và trọng số thời gian chưa vượt Ridge gốc theo cách chọn này; lọc train đủ đặc trưng cho kết quả kém hơn trên các fold. Dữ liệu nguồn không bị xóa.
+- Logistic bỏ `competition_density_snapshot` đạt average precision trung bình ba fold **0,4140**, validation **0,5781**, F1 **0,5909** tại ngưỡng 0,25 chọn từ dự đoán ngoài mẫu nội bộ. Logistic đủ 11 cột đạt AP trung bình **0,4049** và validation **0,5699** trong thực nghiệm trước. Chênh lệch nhỏ, chưa khẳng định sẽ lặp lại trên dữ liệu độc lập.
+- Điểm ROI suy từ doanh thu Huber và ngân sách P02, bỏ cạnh tranh, đạt AP trung bình ba fold **0,4192** và validation **0,5825**; F1 validation **0,5771** tại ngưỡng chọn trên cùng các fold. Đây là điểm xếp hạng **không phải xác suất**; chọn cấu hình và ngưỡng trên cùng dữ liệu nội bộ có thể lạc quan.
+- Star Power hồi cứu theo cutoff từng fold: Huber có RMSE validation **0,8953** khi thêm hai cột so với **0,8822** gốc; kết quả fold không nhất quán. Franchise chỉ có mapping cho 15/2.898 phim train và 13/646 validation; Huber thay đổi **0,8822 → 0,8811**, không đủ bằng chứng với độ phủ thấp. Không thêm hai nhóm này vào pipeline chính.
+- Với 12 cấu hình thử cho mỗi loss robust, CatBoost Huber, LightGBM Huber và LightGBM L1 chưa vượt Huber tuyến tính trên ba fold hoặc validation. Đây là tìm kiếm hữu hạn, không chứng minh tối ưu toàn cục.
+
+### Phương án huấn luyện hồi cứu đã chốt
+
+Chạy từ thư mục gốc: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --training-plan`. Lệnh huấn luyện trên train, báo kết quả validation và trả pipeline qua API; mô hình chỉ tồn tại trong bộ nhớ, chưa lưu thành tệp. Các phép điền thiếu và chuẩn hóa được học riêng trong mỗi fold.
+
+- **Doanh thu:** Ridge `alpha=1` với 11 đặc trưng ứng viên P02; chọn theo RMSE log trung bình trên ba fold train. Trên snapshot hiện tại, RMSE fold **1,3143**; validation MAE log **0,6878**, RMSE log **0,9000**, R² log **0,4753**. Huber mặc định có RMSE validation thấp hơn (**0,8822**), nhưng không dùng validation đã xem nhiều lần để thay đổi quy tắc chọn.
+- **ROI:** Logistic `C=1`, bỏ `competition_density_snapshot`, `cast_count`, `director_count` và `lead_cast_count`; chọn bằng average precision trung bình trên cùng ba fold train. Snapshot hiện tại đạt AP fold **0,4220**, ngưỡng xác suất ngoài mẫu **0,2511**; validation AP **0,5745**, precision **0,5119**, recall **0,6491**, F1 **0,5724** (TN 217, FP 164, FN 93, TP 172). Xác suất chưa được chứng minh hiệu chỉnh. Hai tác vụ dùng hai mô hình riêng, vì vậy nhãn ROI không nhất thiết trùng với ROI suy từ doanh thu Ridge.
+- ROI được định nghĩa là `(revenue - budget) / budget >= 2,5`, tương đương `revenue >= 3,5 * budget`; không phải lợi nhuận ròng hay nhãn doanh thu cao tuyệt đối. Ngưỡng và mô hình được chọn trên cùng các fold nên điểm chọn có thể lạc quan.
+- Đã khảo sát thêm bảy mức alpha/C trên bốn tập đặc trưng cho mỗi mô hình Ridge và Logistic. Ridge `alpha=0,001` có RMSE fold **1,314300**, chỉ thấp hơn `alpha=1` khoảng **0,000042**; Logistic `C=1000` đạt AP fold **0,422546**, chỉ cao hơn `C=1` khoảng **0,000545**. Chọn `alpha=1` và `C=1` để giữ điều chuẩn với chênh lệch rất nhỏ; tìm kiếm hữu hạn không chứng minh tối ưu toàn cục.
+- Với Ridge đã chọn, 30 lần hoán vị trên validation cho mức tăng RMSE log trung bình: `budget_log1p` **0,3920**, `is_summer_release` **0,0392**, `budget_per_minute` **0,0367**, `release_month_cos` **0,0299**. Các giá trị mô tả sự phụ thuộc của mô hình trên tập này, không chứng minh tác động nhân quả; các cột có thể tương quan.
+
+Các điểm validation trên mang tính thăm dò vì đã sử dụng lặp lại; test cũ đã được xem. Cần nguồn/giai đoạn độc lập mới trước khi tuyên bố cải thiện tổng quát. Mọi đặc trưng P02 và đặc trưng mở rộng nêu trên vẫn chưa có bằng chứng sẵn có trước công chiếu.
+
+### Đề xuất bổ sung dữ liệu cho nhóm
+
+- Đề nghị P01/P02 khảo sát [The Numbers / OpusData](https://www.the-numbers.com/data-services) cho ngân sách, doanh thu phòng vé theo phạm vi địa lý, lịch phát hành và credits; nguồn này cung cấp dữ liệu có cấp phép, cần nhóm xác nhận khả năng tiếp cận, phạm vi và quyền dùng trước khi nhập.
+- Với TMDB, có thể khảo sát lưu snapshot theo thời gian và [API thay đổi phim](https://developer.themoviedb.org/reference/movie-changes) để ghi nhận các cập nhật kể từ khi thu thập. Snapshot hoặc truy vấn hiện tại không tự khôi phục được giá trị đã biết trong quá khứ.
+- Bản bàn giao mong muốn có ID phim đã đối chiếu, giá trị, nguồn, thời điểm quan sát/cập nhật, phạm vi doanh thu và trạng thái hoàn tất; tách nguồn trước công chiếu khỏi doanh thu dùng làm nhãn, kèm một giai đoạn đánh giá độc lập mới. Không tự thay đổi P01/P02 hoặc nạp nguồn ngoài trong nghiên cứu này.
+
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **18 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu và quy trình huấn luyện trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -67,4 +106,4 @@ Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình p
 
 Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Cần đối chiếu hợp đồng P02 và làm việc với nhóm trước khi thêm đặc trưng.
 
-Các mục cần bổ sung: rà soát dữ liệu và sai số, kiểm thử thêm, cải thiện mô hình với quy trình đánh giá phù hợp, lưu mô hình, `BoxOfficePredictor`, đầu ra P09/P10, biểu đồ, pipeline tái lập và báo cáo.
+Các mục cần bổ sung: lưu mô hình, xây dựng `BoxOfficePredictor`, đầu ra P09/P10, biểu đồ, pipeline tái lập, kiểm thử bàn giao và báo cáo. Cần đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát.
