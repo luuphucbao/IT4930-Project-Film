@@ -1,7 +1,7 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
-**Trạng thái:** Đã chốt quy trình huấn luyện hồi cứu Ridge/Logistic theo các fold train và báo validation; chưa lưu hoặc bàn giao mô hình. Test hồi cứu đã được xem trong thử nghiệm trước.
+**Trạng thái:** Đã chốt quy trình huấn luyện hồi cứu Ridge/Logistic theo các fold train, báo validation và lưu một bundle cục bộ; chưa bàn giao mô hình. Test hồi cứu đã được xem trong thử nghiệm trước.
 
 ## 1. Sản phẩm hiện có
 
@@ -73,6 +73,14 @@ Phương án Huber ban đầu và Logistic với ngưỡng 0,25 đã được đ
 
 Chạy từ thư mục gốc: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --training-plan`. Lệnh huấn luyện trên train, báo kết quả validation và trả pipeline qua API; mô hình chỉ tồn tại trong bộ nhớ, chưa lưu thành tệp. Các phép điền thiếu và chuẩn hóa được học riêng trong mỗi fold.
 
+Để huấn luyện và lưu một bundle cục bộ, chạy:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --save-training-plan
+```
+
+Bundle mặc định là `src/04_box_office_prediction/artifacts/training/training_plan.joblib` và được Git bỏ qua. Nó chứa hai pipeline, đặc trưng, loại điểm và ngưỡng ROI, trung vị ngân sách, chỉ số và các fold, mốc thời gian, phiên bản thư viện, SHA-256 của hai bảng Parquet chính và giới hạn dữ liệu. Dấu vân tay này chưa bao gồm mọi tệp bàn giao và kiểm tra định danh. Quy trình tự nạp lại bundle vừa tạo để kiểm tra dự đoán và không ghi đè file có sẵn; chạy lại với `--output <duong-dan-moi>` để giữ bản trước. Chỉ nạp file joblib từ nguồn tin cậy và dùng môi trường có phiên bản thư viện tương thích.
+
 - **Doanh thu:** Ridge `alpha=1` với 11 đặc trưng ứng viên P02; chọn theo RMSE log trung bình trên ba fold train. Trên snapshot hiện tại, RMSE fold **1,3143**; validation MAE log **0,6878**, RMSE log **0,9000**, R² log **0,4753**. Huber mặc định có RMSE validation thấp hơn (**0,8822**), nhưng không dùng validation đã xem nhiều lần để thay đổi quy tắc chọn.
 - **ROI:** Logistic `C=1`, bỏ `competition_density_snapshot`, `cast_count`, `director_count` và `lead_cast_count`; chọn bằng average precision trung bình trên cùng ba fold train. Snapshot hiện tại đạt AP fold **0,4220**, ngưỡng xác suất ngoài mẫu **0,2511**; validation AP **0,5745**, precision **0,5119**, recall **0,6491**, F1 **0,5724** (TN 217, FP 164, FN 93, TP 172). Xác suất chưa được chứng minh hiệu chỉnh. Hai tác vụ dùng hai mô hình riêng, vì vậy nhãn ROI không nhất thiết trùng với ROI suy từ doanh thu Ridge.
 - ROI được định nghĩa là `(revenue - budget) / budget >= 2,5`, tương đương `revenue >= 3,5 * budget`; không phải lợi nhuận ròng hay nhãn doanh thu cao tuyệt đối. Ngưỡng và mô hình được chọn trên cùng các fold nên điểm chọn có thể lạc quan.
@@ -87,7 +95,7 @@ Các điểm validation trên mang tính thăm dò vì đã sử dụng lặp l�
 - Với TMDB, có thể khảo sát lưu snapshot theo thời gian và [API thay đổi phim](https://developer.themoviedb.org/reference/movie-changes) để ghi nhận các cập nhật kể từ khi thu thập. Snapshot hoặc truy vấn hiện tại không tự khôi phục được giá trị đã biết trong quá khứ.
 - Bản bàn giao mong muốn có ID phim đã đối chiếu, giá trị, nguồn, thời điểm quan sát/cập nhật, phạm vi doanh thu và trạng thái hoàn tất; tách nguồn trước công chiếu khỏi doanh thu dùng làm nhãn, kèm một giai đoạn đánh giá độc lập mới. Không tự thay đổi P01/P02 hoặc nạp nguồn ngoài trong nghiên cứu này.
 
-Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **18 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu và quy trình huấn luyện trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **20 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, quy trình huấn luyện và lưu/nạp mô hình trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -106,4 +114,4 @@ Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình p
 
 Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Cần đối chiếu hợp đồng P02 và làm việc với nhóm trước khi thêm đặc trưng.
 
-Các mục cần bổ sung: lưu mô hình, xây dựng `BoxOfficePredictor`, đầu ra P09/P10, biểu đồ, pipeline tái lập, kiểm thử bàn giao và báo cáo. Cần đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát.
+Các mục cần bổ sung: xây dựng `BoxOfficePredictor` từ bundle cục bộ, đầu ra P09/P10, biểu đồ, pipeline bàn giao, kiểm thử tích hợp và báo cáo. Cần đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát.

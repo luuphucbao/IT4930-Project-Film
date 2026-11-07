@@ -2,6 +2,7 @@
 
 import importlib
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -58,3 +59,55 @@ def test_training_plan_rejects_overlapping_chronology(monkeypatch):
     monkeypatch.setattr(experiments, "load_retrospective_study_data", lambda: tuple(data))
     with pytest.raises(ValueError, match="Thu tu thoi gian"):
         experiments.run_retrospective_training_plan()
+
+
+@pytest.mark.parametrize("method", ["logistic", "huber"])
+def test_saved_bundle_roundtrip_and_no_overwrite(monkeypatch, tmp_path, method):
+    config = importlib.import_module("src.04_box_office_prediction.config")
+    data = make_study_data()
+    monkeypatch.setattr(experiments, "load_retrospective_study_data", lambda: data)
+    result = experiments.run_retrospective_training_plan()
+    # Exercise both valid model families even when this synthetic data selects one.
+    columns = result["roi_feature_columns"]
+    roi_model = experiments.build_feature_study_pipeline(
+        columns, task="phan_loai" if method == "logistic" else "hoi_quy",
+        kind=method, strength=1.0 if method == "logistic" else None,
+    )
+    roi_model.fit(data[0], data[2] if method == "logistic" else data[1])
+    result["roi_model"] = roi_model
+    result["roi_method"] = method
+    result["roi_score_type"] = ("xac_suat_logistic" if method == "logistic"
+                                else "diem_hoi_quy_khong_phai_xac_suat")
+    monkeypatch.setattr(experiments, "run_retrospective_training_plan", lambda: result)
+    p03 = tmp_path / "p03.parquet"
+    p03.write_bytes(b"fake p03")
+    p02 = tmp_path / "p02"
+    (p02 / "features").mkdir(parents=True)
+    (p02 / "features" / "p04_candidate_features.parquet").write_bytes(b"fake p02")
+    monkeypatch.setattr(config, "P03_PATH", p03)
+    monkeypatch.setattr(config, "P02_RUN", p02)
+
+    destination = tmp_path / "bundle.joblib"
+    experiments.save_retrospective_training_plan(destination)
+    bundle = joblib.load(destination)
+    assert bundle["roi"]["method"] == method
+    assert bundle["roi"]["threshold"] == result["roi_threshold"]
+    assert bundle["roi"]["budget_log_median"] == result["roi_budget_log_median"]
+    assert bundle["roi"]["feature_columns"] == columns
+    assert bundle["data"]["counts"] == {"train": len(data[0]), "validation": len(data[4])}
+    assert len(bundle["data"]["p03_analysis"]["sha256"]) == 64
+    assert bundle["data"]["test_used_for_training_or_this_evaluation"] is False
+    sample = data[4].iloc[:3].copy()
+    sample.iloc[0, 0] = np.nan
+    np.testing.assert_allclose(
+        bundle["revenue"]["pipeline"].predict(sample), result["revenue_model"].predict(sample)
+    )
+    prediction = "predict_proba" if method == "logistic" else "predict"
+    np.testing.assert_allclose(
+        getattr(bundle["roi"]["pipeline"], prediction)(sample),
+        getattr(result["roi_model"], prediction)(sample),
+    )
+    before = destination.read_bytes()
+    with pytest.raises(FileExistsError, match="khong ghi de"):
+        experiments.save_retrospective_training_plan(destination)
+    assert destination.read_bytes() == before

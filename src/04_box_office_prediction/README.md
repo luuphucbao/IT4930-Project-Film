@@ -1,6 +1,6 @@
 # P04 — Chuẩn bị dữ liệu dự báo doanh thu
 
-**Trạng thái:** Đã chốt và chạy phương án huấn luyện hồi cứu Ridge/Logistic trên train và validation; chưa lưu hoặc bàn giao mô hình.
+**Trạng thái:** Đã chốt phương án huấn luyện hồi cứu Ridge/Logistic và lưu bundle cục bộ; chưa bàn giao mô hình.
 
 ## File hiện có
 
@@ -41,12 +41,14 @@ Chạy các nghiên cứu riêng bằng `python -m src.04_box_office_prediction.
 
 Chạy phương án đã chốt bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --training-plan`. Lệnh fit Ridge cho doanh thu và chọn phương án ROI theo các fold thời gian; snapshot hiện tại chọn Logistic. Lệnh chỉ báo validation, không chạy test. Pipeline tồn tại trong bộ nhớ, chưa lưu. Phương án ROI, ngưỡng và chỉ số được tính lại khi chạy; xem cấu hình và hạn chế trong tài liệu P04.
 
+Dùng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --save-training-plan` để huấn luyện và lưu hai pipeline cùng cấu hình vào một bundle `artifacts/training/training_plan.joblib`. Bundle được Git bỏ qua và không bị ghi đè; chạy lại với `--output <duong-dan-moi>` nếu cần bản khác. Chỉ nạp file joblib từ nguồn tin cậy; xem chi tiết trong tài liệu P04.
+
 Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Phương án hiện tại đạt RMSE log **0,9000** cho Ridge và F1 **0,5724** cho Logistic trên validation. Trước đó, phương án Huber/Logistic cũ đã được đánh giá trên test hồi cứu; các kết quả test đó không phải kết quả test của phương án hiện tại. Validation đã được dùng lặp lại và test đã được xem; xem chi tiết trong tài liệu P04.
 
-Lần kiểm tra gần nhất: **18 bài kiểm thử P04 đạt**.
+Lần kiểm tra gần nhất: **20 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Bước tiếp theo là lưu mô hình và tạo lớp dự đoán, pipeline tổng thể, kiểm thử bàn giao và báo cáo; xem chi tiết ở tài liệu bàn giao.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Bước tiếp theo là tạo lớp dự đoán từ bundle, pipeline tổng thể, kiểm thử bàn giao và báo cáo; xem chi tiết ở tài liệu bàn giao.

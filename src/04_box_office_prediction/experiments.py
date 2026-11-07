@@ -631,7 +631,117 @@ def run_retrospective_training_plan():
         "revenue_metrics": revenue_metrics,
         "roi_folds": roi_folds,
         "roi_validation": roi_validation,
+        "sample_counts": {"train": len(X_train), "validation": len(X_valid)},
     }
+
+
+def save_retrospective_training_plan(output_path=None):
+    """Train and save one verified, local bundle; never overwrite an existing file.
+
+    Only load bundles created locally by this workflow: joblib uses pickle and
+    loading an untrusted file can execute arbitrary code.
+    """
+    import hashlib
+    import platform
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    import joblib
+    import sklearn
+
+    from . import config
+
+    output_path = Path(output_path) if output_path is not None else (
+        Path(__file__).resolve().parent / "artifacts" / "training" / "training_plan.joblib"
+    )
+    if output_path.exists():
+        raise FileExistsError(
+            f"File da ton tai, khong ghi de: {output_path}. "
+            "Dung --output cho mot duong dan moi."
+        )
+
+    def fingerprint(path):
+        digest = hashlib.sha256()
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return {"path": str(path), "sha256": digest.hexdigest()}
+
+    result = run_retrospective_training_plan()
+    bundle = {
+        "bundle_format_version": 1,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "mode": "retrospective",
+        "revenue": {
+            "pipeline": result["revenue_model"],
+            "feature_columns": result["revenue_feature_columns"],
+            "target": "log1p(revenue)",
+            "metrics": result["revenue_metrics"],
+            "folds": result["regression_folds"],
+        },
+        "roi": {
+            "pipeline": result["roi_model"],
+            "method": result["roi_method"],
+            "score_type": result["roi_score_type"],
+            "feature_columns": result["roi_feature_columns"],
+            "threshold": result["roi_threshold"],
+            "budget_log_median": result["roi_budget_log_median"],
+            "definition": "(revenue - budget) / budget >= 2.5",
+            "regression_score_formula": "predicted_log1p_revenue - log1p(3.5 * budget)",
+            "validation": result["roi_validation"],
+            "folds": result["roi_folds"],
+        },
+        "data": {
+            "train_end_year": config.TRAIN_END_YEAR,
+            "validation_end_year": config.VALIDATION_END_YEAR,
+            "counts": result["sample_counts"],
+            "test_used_for_training_or_this_evaluation": False,
+            "p03_analysis": fingerprint(config.P03_PATH),
+            "p02_candidate_features": fingerprint(
+                config.P02_RUN / "features" / "p04_candidate_features.parquet"
+            ),
+        },
+        "versions": {
+            "python": platform.python_version(), "numpy": np.__version__,
+            "pandas": pd.__version__, "scikit_learn": sklearn.__version__,
+            "joblib": joblib.__version__,
+        },
+        "limitations": [
+            "P02 candidate features are not certified as known before release.",
+            "Validation was repeatedly inspected and the old test was already seen.",
+            "Fingerprints cover the two parquet inputs, not all handoff or identity files.",
+            "Regression ROI scores are not probabilities.",
+        ],
+    }
+
+    # These synthetic rows exercise both normal values and fitted missing-value handling.
+    sample = pd.DataFrame(
+        [dict.fromkeys(result["revenue_feature_columns"], 0.0),
+         dict.fromkeys(result["revenue_feature_columns"], np.nan)]
+    )
+    revenue_expected = bundle["revenue"]["pipeline"].predict(sample)
+    roi_pipeline = bundle["roi"]["pipeline"]
+    roi_expected = (roi_pipeline.predict_proba(sample) if result["roi_method"] == "logistic"
+                    else roi_pipeline.predict(sample))
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    created = False
+    try:
+        # Exclusive creation also protects against another process creating the path.
+        with output_path.open("xb") as file:
+            created = True
+            joblib.dump(bundle, file)
+        restored = joblib.load(output_path)
+        np.testing.assert_allclose(revenue_expected, restored["revenue"]["pipeline"].predict(sample))
+        restored_roi = restored["roi"]["pipeline"]
+        actual = (restored_roi.predict_proba(sample) if result["roi_method"] == "logistic"
+                  else restored_roi.predict(sample))
+        np.testing.assert_allclose(roi_expected, actual)
+    except Exception:
+        if created:
+            output_path.unlink(missing_ok=True)
+        raise
+    print(f"Da luu va kiem tra bundle hoi cuu: {output_path}")
+    return output_path
 
 
 if __name__ == "__main__":
@@ -645,7 +755,11 @@ if __name__ == "__main__":
     group.add_argument("--loss-study", action="store_true")
     group.add_argument("--roi-study", action="store_true")
     group.add_argument("--training-plan", action="store_true")
+    group.add_argument("--save-training-plan", action="store_true")
+    parser.add_argument("--output", help="Duong dan bundle moi cho --save-training-plan")
     args = parser.parse_args()
+    if args.output and not args.save_training_plan:
+        parser.error("--output chi dung voi --save-training-plan")
     if args.feature_study:
         run_retrospective_feature_study()
     elif args.history_study:
@@ -656,5 +770,7 @@ if __name__ == "__main__":
         run_retrospective_loss_study()
     elif args.roi_study:
         run_retrospective_roi_study()
+    elif args.save_training_plan:
+        save_retrospective_training_plan(args.output)
     else:
         run_retrospective_training_plan()

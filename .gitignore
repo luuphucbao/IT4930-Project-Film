@@ -55,6 +55,9 @@ src/02_data_quality/artifacts/
 # P06 generated local artifacts (corpus snapshot, embedding matrix, index meta)
 src/06_semantic_search/artifacts/
 
+# P04 local trained bundles
+src/04_box_office_prediction/artifacts/
+
 # Personal learning notes and local recovery backups (never publish)
 /private_notes/
 
