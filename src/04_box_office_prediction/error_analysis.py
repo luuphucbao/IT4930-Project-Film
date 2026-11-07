@@ -237,3 +237,217 @@ def audit_huber_errors(
         "absolute_error_log",
         ascending=False,
     )
+
+
+def revenue_error_table(predictor, features, target_log, metadata):
+    """So sánh doanh thu dự đoán và thực tế cho các dòng đã được chia sẵn.
+
+    Target là log1p(doanh thu USD), còn đặc trưng ngân sách đến từ P02.
+    Giữ chỉ mục để phát hiện ghép nhầm phim khi caller chuẩn bị dữ liệu.
+    """
+    import pandas as pd
+
+    if features.empty or not features.index.is_unique:
+        raise ValueError("Du lieu rong hoac chi muc bi trung.")
+    if not features.index.equals(target_log.index) or not features.index.equals(metadata.index):
+        raise ValueError("Chi muc dac trung, muc tieu va metadata khong khop.")
+    if not {"movie_key", "title", "year"}.issubset(metadata.columns):
+        raise ValueError("Metadata thieu movie_key, title hoac year.")
+    actual_log = np.asarray(target_log, dtype=float)
+    if not np.isfinite(actual_log).all() or (actual_log <= 0).any():
+        raise ValueError("Doanh thu thuc te phai huu han va duong.")
+    predictions = predictor.predict(features)
+    if not predictions.index.equals(features.index):
+        raise ValueError("Chi muc ket qua du doan khong khop.")
+
+    with np.errstate(over="raise", invalid="raise"):
+        actual = np.expm1(actual_log)
+        budget = np.expm1(features["budget_log1p"].to_numpy(dtype=float))
+    predicted = predictions["predicted_revenue_usd"].to_numpy(dtype=float)
+    predicted_log = predictions["predicted_log_revenue"].to_numpy(dtype=float)
+    if not np.isfinite(predicted).all() or (predicted < 0).any():
+        raise ValueError("Doanh thu du doan khong hop le.")
+
+    result = metadata[["movie_key", "title", "year"]].copy()
+    # Khử sai số dấu phẩy động do đảo log1p trước khi chia mốc USD.
+    result["budget_usd"] = np.round(budget, 2)
+    result["actual_revenue_usd"] = actual
+    result["predicted_revenue_usd"] = predicted
+    result["error_usd"] = predicted - actual
+    result["absolute_error_usd"] = np.abs(predicted - actual)
+    result["absolute_percentage_error"] = result["absolute_error_usd"] / actual * 100
+    result["actual_log_revenue"] = actual_log
+    result["predicted_log_revenue"] = predicted_log
+    result["missing_feature_count"] = predictions["missing_feature_count"]
+    # Các mốc chia để mô tả, không học từ target hay chọn mô hình.
+    result["budget_group"] = pd.cut(
+        result["budget_usd"],
+        bins=[0, 10_000_000, 50_000_000, np.inf],
+        labels=["duoi_10_trieu", "10_den_50_trieu", "tren_50_trieu"],
+        right=False,
+    ).astype(object).fillna("thieu_ngan_sach")
+    return result
+
+
+def summarize_revenue_errors(table):
+    """Tóm tắt sai số USD, phần trăm và log; phần trăm tính theo doanh thu thực."""
+    from sklearn.metrics import r2_score
+
+    if table.empty:
+        raise ValueError("Bang sai so rong.")
+    error_log = table["predicted_log_revenue"] - table["actual_log_revenue"]
+    return {
+        "count": int(len(table)),
+        "mae_usd": float(table["absolute_error_usd"].mean()),
+        "median_absolute_error_usd": float(table["absolute_error_usd"].median()),
+        "median_absolute_percentage_error": float(table["absolute_percentage_error"].median()),
+        "within_50_percent_fraction": float((
+            (table["absolute_percentage_error"] <= 50)
+            | np.isclose(table["absolute_percentage_error"], 50, rtol=1e-12, atol=1e-12)
+        ).mean()),
+        "rmse_log": float(np.sqrt(np.mean(error_log ** 2))),
+        "r2_log": float(r2_score(table["actual_log_revenue"], table["predicted_log_revenue"]))
+        if len(table) >= 2 and table["actual_log_revenue"].nunique() > 1 else None,
+    }
+
+
+def budget_response_example(predictor):
+    """Dự đoán trên kịch bản giả định; không sử dụng phim hay nhãn validation.
+
+    Các thông tin ngoài ngân sách cố định. Predictor tự tính lại cả log ngân
+    sách lẫn ngân sách/phút; đường cong chỉ thể hiện hành vi mô hình, không
+    phải tác động nhân quả của ngân sách đối với doanh thu.
+    """
+    import pandas as pd
+
+    profile = {
+        "runtime_minutes": 110,
+        "release_month": 6,
+        "genre_count": 2,
+        "cast_count": 10,
+        "director_count": 1,
+        "lead_cast_count": 5,
+        "competition_density_snapshot": None,
+    }
+    budgets = np.linspace(5_000_000, 100_000_000, 100)
+    examples = pd.DataFrame([dict(profile, budget_usd=float(budget)) for budget in budgets])
+    predicted = predictor.predict_raw(examples)
+    return pd.DataFrame({
+        "budget_usd": budgets,
+        "predicted_revenue_usd": predicted["predicted_revenue_usd"].to_numpy(),
+    }), profile
+
+
+def write_revenue_validation_report(output_dir=None, bundle_path=None):
+    """Lưu bảng, tổng hợp và biểu đồ validation; không đọc test hoặc ghi đè.
+
+    Hai dấu vân tay dữ liệu được so với bundle. Chúng không bao gồm toàn bộ
+    các file định danh/handoff, nên báo cáo vẫn cần được coi là hồi cứu.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from . import config
+    from .experiments import load_retrospective_study_data
+    from .predictor import BoxOfficePredictor, DEFAULT_BUNDLE
+
+    output_dir = Path(output_dir) if output_dir is not None else (
+        Path(__file__).resolve().parent / "artifacts" / "revenue_validation"
+    )
+    if output_dir.exists():
+        raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
+    predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
+    bundle_data = predictor.bundle.get("data", {})
+    if (bundle_data.get("train_end_year") != config.TRAIN_END_YEAR
+            or bundle_data.get("validation_end_year") != config.VALIDATION_END_YEAR):
+        raise ValueError("Moc chia hien tai khac bundle; khong the doi chieu validation.")
+    paths = {
+        "p03_analysis": config.P03_PATH,
+        "p02_candidate_features": config.P02_RUN / "features" / "p04_candidate_features.parquet",
+    }
+    for name, path in paths.items():
+        digest = hashlib.sha256()
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != bundle_data.get(name, {}).get("sha256"):
+            raise ValueError(f"Du lieu {name} khac ban huan luyen bundle.")
+
+    (_, _, _, _, features, target, _, metadata, _) = load_retrospective_study_data()
+    table = revenue_error_table(predictor, features, target, metadata)
+    response, profile = budget_response_example(predictor)
+    summary = {
+        "split": "validation",
+        "mode": "retrospective",
+        "overall": summarize_revenue_errors(table),
+        "by_budget": {str(group): summarize_revenue_errors(rows)
+                      for group, rows in table.groupby("budget_group", sort=True)},
+        "by_year": {str(int(year)): summarize_revenue_errors(rows)
+                    for year, rows in table.groupby("year", sort=True)},
+        "budget_response_example": {
+            "profile": profile,
+            "budget_usd_min": float(response["budget_usd"].min()),
+            "budget_usd_max": float(response["budget_usd"].max()),
+            "points": int(len(response)),
+            "interpretation": "Hypothetical model response, not a causal effect; profile was set independently of validation results.",
+        },
+        "notes": [
+            "Validation has been inspected repeatedly; this is not an independent evaluation.",
+            "P02 features are not certified available before release.",
+            "Input fingerprints do not cover all handoff and identity files.",
+            "Budget groups use nominal USD: <10m, 10m to <50m, and >=50m.",
+        ],
+    }
+
+    # mkdir không cho phép ghi đè, kể cả khi hai tiến trình cùng tạo báo cáo.
+    output_dir.mkdir(parents=True, exist_ok=False)
+    table.to_csv(output_dir / "validation_predictions.csv", index=False, encoding="utf-8-sig")
+    with (output_dir / "validation_summary.json").open("x", encoding="utf-8") as file:
+        json.dump(summary, file, ensure_ascii=False, indent=2, allow_nan=False)
+    actual = table["actual_log_revenue"].to_numpy()
+    predicted = np.log1p(table["predicted_revenue_usd"].to_numpy())
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+    axes[0].scatter(actual, predicted, alpha=0.45, s=14)
+    limits = [min(actual.min(), predicted.min()), max(actual.max(), predicted.max())]
+    axes[0].plot(limits, limits, color="black", linestyle="--", label="Dự đoán bằng thực tế")
+    axes[0].set(xlabel="Log1p doanh thu thực tế", ylabel="Log1p doanh thu dự đoán", title="Thực tế và dự đoán")
+    axes[0].legend()
+    axes[1].scatter(actual, predicted - actual, alpha=0.45, s=14)
+    axes[1].axhline(0, color="black", linestyle="--")
+    axes[1].set(xlabel="Log1p doanh thu thực tế", ylabel="Dự đoán - thực tế (log1p)", title="Sai số theo doanh thu")
+    fig.suptitle("P04 - Validation hồi cứu, thang log1p (chưa độc lập)")
+    fig.tight_layout()
+    fig.savefig(output_dir / "validation_revenue.png", dpi=150)
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(response["budget_usd"] / 1_000_000, response["predicted_revenue_usd"] / 1_000_000)
+    ax.set(xlabel="Ngân sách giả định (triệu USD)", ylabel="Doanh thu dự đoán (triệu USD)",
+           title="Phản ứng của mô hình theo ngân sách")
+    ax.text(0.02, 0.98,
+            "Kịch bản giả định: 110 phút, tháng 6, 2 thể loại;\n"
+            "10 diễn viên, 1 đạo diễn, 5 diễn viên chính;\n"
+            "thiếu dữ liệu cạnh tranh. Không suy ra quan hệ nhân quả.",
+            transform=ax.transAxes, va="top", fontsize=9,
+            bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"})
+    fig.tight_layout()
+    fig.savefig(output_dir / "budget_response_example.png", dpi=150)
+    plt.close(fig)
+    print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
+    print(f"Da luu bao cao: {output_dir}")
+    return table, summary
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Danh gia sai so doanh thu tren validation hoi cuu.")
+    parser.add_argument("--output-dir", help="Thu muc moi de luu bao cao; khong ghi de.")
+    parser.add_argument("--bundle", help="Duong dan bundle do nhom tao, chi nap file tin cay.")
+    args = parser.parse_args()
+    write_revenue_validation_report(args.output_dir, args.bundle)

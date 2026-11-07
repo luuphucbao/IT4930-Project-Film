@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from sklearn.metrics import average_precision_score, f1_score
+from sklearn.dummy import DummyRegressor
 
 
 experiments = importlib.import_module("src.04_box_office_prediction.experiments")
@@ -59,6 +60,79 @@ def test_training_plan_rejects_overlapping_chronology(monkeypatch):
     monkeypatch.setattr(experiments, "load_retrospective_study_data", lambda: tuple(data))
     with pytest.raises(ValueError, match="Thu tu thoi gian"):
         experiments.run_retrospective_training_plan()
+
+
+def test_revenue_benchmark_selects_on_folds_not_validation():
+    X, y, _, metadata, X_valid, y_valid, _, valid_metadata, _ = make_study_data()
+    # One model is perfect on train folds, the other on validation.
+    y = pd.Series(np.log1p(1_000.0), index=y.index)
+    y_valid = pd.Series(np.log1p(100_000.0), index=y_valid.index)
+    models = {
+        "train_best": DummyRegressor(strategy="constant", constant=np.log1p(1_000.0)),
+        "validation_best": DummyRegressor(strategy="constant", constant=np.log1p(100_000.0)),
+    }
+    folds, ranking, validation = experiments.compare_revenue_benchmark(
+        X, y, metadata, X_valid, y_valid, valid_metadata, models
+    )
+    assert len(folds) == 6
+    assert ranking.iloc[0]["model"] == "train_best"
+    assert validation["model"] == "train_best"
+    assert validation["mae_usd"] == pytest.approx(99_000.0)
+
+
+def test_revenue_benchmark_rejects_validation_overlap():
+    X, y, _, metadata, X_valid, y_valid, _, valid_metadata, _ = make_study_data()
+    valid_metadata = valid_metadata.copy()
+    valid_metadata.iloc[0, valid_metadata.columns.get_loc("year")] = 2001
+    with pytest.raises(ValueError, match="Thu tu thoi gian"):
+        experiments.compare_revenue_benchmark(
+            X, y, metadata, X_valid, y_valid, valid_metadata,
+            {"ridge": DummyRegressor()},
+        )
+
+
+def test_revenue_workflow_runs_in_order_and_refuses_existing_dir(monkeypatch, tmp_path):
+    error_analysis = importlib.import_module("src.04_box_office_prediction.error_analysis")
+    output = tmp_path / "revenue"
+    calls = []
+
+    def save(path):
+        calls.append(("save", path))
+        path.write_bytes(b"bundle")
+
+    def report(path, bundle):
+        assert bundle.read_bytes() == b"bundle"
+        calls.append(("report", path, bundle))
+        path.mkdir()
+
+    monkeypatch.setattr(experiments, "save_retrospective_training_plan", save)
+    monkeypatch.setattr(error_analysis, "write_revenue_validation_report", report)
+    assert experiments.run_revenue_workflow(output) == output
+    assert calls == [
+        ("save", output / "training_plan.joblib"),
+        ("report", output / "validation", output / "training_plan.joblib"),
+    ]
+    with pytest.raises(FileExistsError, match="khong ghi de"):
+        experiments.run_revenue_workflow(output)
+    assert len(calls) == 2
+
+
+def test_revenue_workflow_keeps_partial_results_on_failure(monkeypatch, tmp_path):
+    error_analysis = importlib.import_module("src.04_box_office_prediction.error_analysis")
+    output = tmp_path / "partial"
+
+    def save(path):
+        path.write_bytes(b"bundle")
+
+    def fail_report(*args):
+        raise ValueError("report failure")
+
+    monkeypatch.setattr(experiments, "save_retrospective_training_plan", save)
+    monkeypatch.setattr(error_analysis, "write_revenue_validation_report", fail_report)
+    with pytest.raises(RuntimeError, match="Ket qua da tao duoc giu") as exc:
+        experiments.run_revenue_workflow(output)
+    assert isinstance(exc.value.__cause__, ValueError)
+    assert (output / "training_plan.joblib").read_bytes() == b"bundle"
 
 
 @pytest.mark.parametrize("method", ["logistic", "huber"])

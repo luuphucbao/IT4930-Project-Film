@@ -1,7 +1,7 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
-**Trạng thái:** Đã chốt quy trình huấn luyện hồi cứu Ridge/Logistic theo các fold train, báo validation và lưu một bundle cục bộ; chưa bàn giao mô hình. Test hồi cứu đã được xem trong thử nghiệm trước.
+**Trạng thái:** Đã lưu bundle hồi cứu và tạo `BoxOfficePredictor` cục bộ; chưa hoàn tất bàn giao. Test hồi cứu đã được xem trong thử nghiệm trước.
 
 ## 1. Sản phẩm hiện có
 
@@ -11,6 +11,7 @@
 | `src/04_box_office_prediction/data.py` | Chọn phim lịch sử, tách đặc trưng và mục tiêu, chia tập. |
 | `src/04_box_office_prediction/data_checks.py` | Báo cáo chất lượng, độ thiếu, cảnh báo định danh và kiểm tra đặc trưng P02. |
 | `src/04_box_office_prediction/preprocessing.py` | Tạo bộ điền trung vị và cột đánh dấu giá trị thiếu. |
+| `src/04_box_office_prediction/predictor.py` | Nạp bundle, chuyển thông tin phim thành đặc trưng P02 và dự đoán. |
 | `src/04_box_office_prediction/baseline.py` | Huấn luyện Dummy và Ridge, đánh giá trên validation. |
 | `src/04_box_office_prediction/classification.py` | Tạo nhãn ROI và đánh giá baseline phân loại. |
 | `src/04_box_office_prediction/experiments.py` | So sánh mô hình và chạy phương án huấn luyện hồi cứu theo các fold thời gian. |
@@ -81,6 +82,17 @@ Chạy từ thư mục gốc: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_
 
 Bundle mặc định là `src/04_box_office_prediction/artifacts/training/training_plan.joblib` và được Git bỏ qua. Nó chứa hai pipeline, đặc trưng, loại điểm và ngưỡng ROI, trung vị ngân sách, chỉ số và các fold, mốc thời gian, phiên bản thư viện, SHA-256 của hai bảng Parquet chính và giới hạn dữ liệu. Dấu vân tay này chưa bao gồm mọi tệp bàn giao và kiểm tra định danh. Quy trình tự nạp lại bundle vừa tạo để kiểm tra dự đoán và không ghi đè file có sẵn; chạy lại với `--output <duong-dan-moi>` để giữ bản trước. Chỉ nạp file joblib từ nguồn tin cậy và dùng môi trường có phiên bản thư viện tương thích.
 
+Lớp `BoxOfficePredictor` nạp bundle này và nhận mapping hoặc DataFrame thông tin phim qua `predict_raw`, hoặc đặc trưng P02 đã tính sẵn qua `predict`. Kết quả gồm doanh thu USD danh nghĩa, điểm và nhãn ROI, ngưỡng, số đặc trưng thiếu và các cờ xử lý; xem ví dụ cùng quy tắc đầu vào trong [README mã nguồn P04](../../src/04_box_office_prediction/README.md#dự-đoán-một-phim). Hai tác vụ dùng hai mô hình riêng và các đặc trưng vẫn chỉ phù hợp khảo sát hồi cứu.
+
+Một lệnh huấn luyện và tạo bundle, bảng/biểu đồ validation: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --run-revenue`. Mặc định tạo thư mục mới `artifacts/revenue_run/`, gồm `training_plan.joblib` và thư mục `validation/` chứa các kết quả bên dưới. Lệnh không ghi đè; dùng `--output <thu-muc-moi>` khi chạy lại. Nếu chạy lỗi giữa chừng, thư mục được giữ lại để kiểm tra. Để nạp bundle của lần chạy, truyền đường dẫn bundle vào `BoxOfficePredictor`; không truyền đường dẫn sẽ dùng `artifacts/training/training_plan.joblib`.
+
+### Đánh giá doanh thu bằng USD
+
+- Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --revenue-benchmark` để so sánh một cấu hình mặc định cho mỗi mô hình Ridge, CatBoost, LightGBM và XGBoost trên ba fold train. Các mô hình vẫn được fit trên log doanh thu; tiêu chí chọn ở phép so sánh này là MAE USD trung bình theo fold, không phải loss USD trực tiếp. Với snapshot hiện tại, MAE fold lần lượt là **43,90**, **46,32**, **47,19** và **50,60 triệu USD**. Ridge đứng đầu trong bốn cấu hình đã thử, nên bundle hiện tại được giữ nguyên. USD là danh nghĩa và các fold có năm khác nhau; tìm kiếm này không chứng minh tối ưu toàn cục.
+- Trên 646 phim validation, Ridge có MAE **91,04 triệu USD**, trung vị sai lệch tuyệt đối **50,56 triệu USD**, trung vị sai lệch phần trăm **48,03%**; **51,86%** phim lệch không quá 50%. MAE USD có thể bị các phim doanh thu rất lớn chi phối.
+- Theo kinh phí P02: dưới 10 triệu USD có 95 phim với sai lệch phần trăm trung vị **67,37%**; từ 10 đến dưới 50 triệu có 266 phim, **53,00%**; từ 50 triệu trở lên có 285 phim, **39,54%**. Đây là mô tả validation, không chứng minh quan hệ nhân quả.
+- Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.error_analysis` để tạo bảng `validation_predictions.csv`, `validation_summary.json`, `validation_revenue.png` và `budget_response_example.png` tại `artifacts/revenue_validation/`. Dùng `--output-dir <thu-muc-moi>` nếu thư mục đã tồn tại. Bảng dùng USD danh nghĩa; hình so sánh dùng log1p. Hình ngân sách dùng phim giả định cố định và không chứng minh hiệu ứng nhân quả của kinh phí.
+
 - **Doanh thu:** Ridge `alpha=1` với 11 đặc trưng ứng viên P02; chọn theo RMSE log trung bình trên ba fold train. Trên snapshot hiện tại, RMSE fold **1,3143**; validation MAE log **0,6878**, RMSE log **0,9000**, R² log **0,4753**. Huber mặc định có RMSE validation thấp hơn (**0,8822**), nhưng không dùng validation đã xem nhiều lần để thay đổi quy tắc chọn.
 - **ROI:** Logistic `C=1`, bỏ `competition_density_snapshot`, `cast_count`, `director_count` và `lead_cast_count`; chọn bằng average precision trung bình trên cùng ba fold train. Snapshot hiện tại đạt AP fold **0,4220**, ngưỡng xác suất ngoài mẫu **0,2511**; validation AP **0,5745**, precision **0,5119**, recall **0,6491**, F1 **0,5724** (TN 217, FP 164, FN 93, TP 172). Xác suất chưa được chứng minh hiệu chỉnh. Hai tác vụ dùng hai mô hình riêng, vì vậy nhãn ROI không nhất thiết trùng với ROI suy từ doanh thu Ridge.
 - ROI được định nghĩa là `(revenue - budget) / budget >= 2,5`, tương đương `revenue >= 3,5 * budget`; không phải lợi nhuận ròng hay nhãn doanh thu cao tuyệt đối. Ngưỡng và mô hình được chọn trên cùng các fold nên điểm chọn có thể lạc quan.
@@ -95,7 +107,7 @@ Các điểm validation trên mang tính thăm dò vì đã sử dụng lặp l�
 - Với TMDB, có thể khảo sát lưu snapshot theo thời gian và [API thay đổi phim](https://developer.themoviedb.org/reference/movie-changes) để ghi nhận các cập nhật kể từ khi thu thập. Snapshot hoặc truy vấn hiện tại không tự khôi phục được giá trị đã biết trong quá khứ.
 - Bản bàn giao mong muốn có ID phim đã đối chiếu, giá trị, nguồn, thời điểm quan sát/cập nhật, phạm vi doanh thu và trạng thái hoàn tất; tách nguồn trước công chiếu khỏi doanh thu dùng làm nhãn, kèm một giai đoạn đánh giá độc lập mới. Không tự thay đổi P01/P02 hoặc nạp nguồn ngoài trong nghiên cứu này.
 
-Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **20 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, quy trình huấn luyện và lưu/nạp mô hình trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **81 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, lưu/nạp mô hình, lớp dự đoán và báo cáo trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -114,4 +126,4 @@ Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình p
 
 Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Cần đối chiếu hợp đồng P02 và làm việc với nhóm trước khi thêm đặc trưng.
 
-Các mục cần bổ sung: xây dựng `BoxOfficePredictor` từ bundle cục bộ, đầu ra P09/P10, biểu đồ, pipeline bàn giao, kiểm thử tích hợp và báo cáo. Cần đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát.
+Các mục cần bổ sung: thống nhất hợp đồng và kiểm thử tích hợp P09/P10, hoàn thiện báo cáo cuối và đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát.

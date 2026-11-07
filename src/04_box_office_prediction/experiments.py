@@ -542,6 +542,103 @@ def run_retrospective_roi_study():
     return cv, validation
 
 
+def compare_revenue_benchmark(
+    X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata, models,
+    *, periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+):
+    """So sánh theo MAE USD trên các fold train, rồi báo validation của phương án chọn.
+
+    Các mô hình đều học mục tiêu log1p; đây là so sánh theo MAE USD,
+    không phải huấn luyện trực tiếp với loss MAE USD. Không dùng test.
+    """
+    from sklearn.base import clone
+
+    if not models:
+        raise ValueError("Khong co mo hinh de so sanh.")
+    if not (X_train.index.equals(y_train.index) and X_train.index.equals(train_metadata.index)
+            and X_valid.index.equals(y_valid.index) and X_valid.index.equals(valid_metadata.index)):
+        raise ValueError("Chi muc du lieu, nhan va metadata khong khop.")
+    if (not X_train.index.is_unique or not X_valid.index.is_unique
+            or not X_train.index.intersection(X_valid.index).empty):
+        raise ValueError("Chi muc train va validation bi trung hoac chong lan.")
+    if not X_train.columns.equals(X_valid.columns) or X_train.columns.has_duplicates:
+        raise ValueError("Cac cot train va validation khong khop hoac bi trung.")
+    years, valid_years = train_metadata["year"], valid_metadata["year"]
+    if (not np.isfinite(years.to_numpy(dtype=float)).all()
+            or not np.isfinite(valid_years.to_numpy(dtype=float)).all()
+            or years.max() >= valid_years.min()):
+        raise ValueError("Thu tu thoi gian train/validation khong hop le.")
+    if not (np.isfinite(y_train.to_numpy(dtype=float)).all()
+            and np.isfinite(y_valid.to_numpy(dtype=float)).all()
+            and (y_train >= 0).all() and (y_valid >= 0).all()):
+        raise ValueError("Nhan log doanh thu phai huu han va khong am.")
+
+    def metrics(target, predicted):
+        predicted = np.asarray(predicted, dtype=float)
+        if not np.isfinite(predicted).all():
+            raise ValueError("Du doan log khong huu han.")
+        # Giống predictor: log âm được cắt về 0 trước khi đổi sang USD.
+        with np.errstate(over="ignore", invalid="ignore"):
+            usd = np.expm1(np.maximum(predicted, 0))
+            actual_usd = np.expm1(target.to_numpy(dtype=float))
+        if not np.isfinite(usd).all() or not np.isfinite(actual_usd).all():
+            raise ValueError("Gia tri doanh thu vuot mien so huu han.")
+        return {
+            "mae_usd": float(mean_absolute_error(actual_usd, usd)),
+            "median_absolute_percentage_error": float(np.median(
+                np.abs(usd - actual_usd) / np.maximum(actual_usd, 1e-12)
+            )),
+            "rmse_log": float(np.sqrt(mean_squared_error(target, predicted))),
+        }
+
+    rows = []
+    seen = pd.Series(False, index=X_train.index)
+    masks = []
+    for end, start, stop in periods:
+        fit, check = years.le(end), years.between(start, stop)
+        if (not end < start <= stop or stop >= valid_years.min()
+                or not fit.any() or not check.any() or (seen & check).any()):
+            raise ValueError("Cac giai doan fold khong hop le hoac bi chong lan.")
+        seen |= check
+        masks.append((fit, check, f"{start}-{stop}"))
+    for name, template in models.items():
+        for fit, check, period in masks:
+            model = clone(template).fit(X_train.loc[fit], y_train.loc[fit])
+            rows.append({"model": name, "period": period, "n": int(check.sum()),
+                         **metrics(y_train.loc[check], model.predict(X_train.loc[check]))})
+    folds = pd.DataFrame(rows)
+    ranking = (folds.groupby("model", as_index=False)[["mae_usd", "rmse_log"]]
+               .mean().sort_values(["mae_usd", "model"]).reset_index(drop=True))
+    chosen = ranking.iloc[0]["model"]
+    model = clone(models[chosen]).fit(X_train, y_train)
+    validation = {"model": chosen, "n": len(X_valid),
+                  **metrics(y_valid, model.predict(X_valid))}
+    return folds, ranking, validation
+
+
+def run_retrospective_revenue_benchmark():
+    """Chạy so sánh mặc định và chỉ đánh giá validation sau khi chọn bằng train."""
+    (X_train, y_train, _, train_metadata, X_valid, y_valid, _, valid_metadata, _) = (
+        load_retrospective_study_data()
+    )
+    regression, _, missing = build_models()
+    names = ("ridge", "lightgbm", "catboost", "xgboost")
+    models = {name: regression[name] for name in names if name in regression}
+    if missing:
+        print("Thieu thu vien, khong so sanh du: " + ", ".join(missing))
+    folds, ranking, validation = compare_revenue_benchmark(
+        X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata, models
+    )
+    print("HOI CUU: 1 cau hinh/moi mo hinh; fit log, chon MAE USD trung binh 3 fold train.")
+    print(folds.round(4).to_string(index=False))
+    print("\nTRUNG BINH FOLD (don vi USD):")
+    print(ranking.round(4).to_string(index=False))
+    print("\nVALIDATION CUA MO HINH DUOC CHON THEO FOLD:")
+    print(pd.DataFrame([validation]).round(4).to_string(index=False))
+    print("Validation da xem nhieu lan; khong danh gia test va khong sua bundle.")
+    return folds, ranking, validation
+
+
 def run_retrospective_training_plan():
     """Huấn luyện phương án hồi cứu đã chọn, báo validation, không dùng test.
 
@@ -744,6 +841,41 @@ def save_retrospective_training_plan(output_path=None):
     return output_path
 
 
+def run_revenue_workflow(output_dir=None):
+    """Train, lưu bundle và tạo báo cáo validation trong một thư mục mới.
+
+    Không đánh giá test. Nếu lỗi, giữ kết quả đã tạo để kiểm tra.
+    """
+    from pathlib import Path
+
+    from . import error_analysis
+
+    output_dir = Path(output_dir) if output_dir is not None else (
+        Path(__file__).resolve().parent / "artifacts" / "revenue_run"
+    )
+    try:
+        output_dir.mkdir(parents=True, exist_ok=False)
+    except FileExistsError as exc:
+        raise FileExistsError(
+            f"Thu muc da ton tai, khong ghi de: {output_dir}. "
+            "Dung --output de chon thu muc moi."
+        ) from exc
+
+    bundle_path = output_dir / "training_plan.joblib"
+    report_path = output_dir / "validation"
+    try:
+        save_retrospective_training_plan(bundle_path)
+        error_analysis.write_revenue_validation_report(report_path, bundle_path)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Quy trinh chua hoan thanh. Ket qua da tao duoc giu tai {output_dir}; "
+            "kiem tra loi va dung thu muc moi khi chay lai."
+        ) from exc
+    print(f"Da luu bundle va bao cao validation tai: {output_dir}")
+    print("Ket qua hoi cuu; khong danh gia test.")
+    return output_dir
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -754,12 +886,16 @@ if __name__ == "__main__":
     group.add_argument("--franchise-study", action="store_true")
     group.add_argument("--loss-study", action="store_true")
     group.add_argument("--roi-study", action="store_true")
+    group.add_argument("--revenue-benchmark", action="store_true")
     group.add_argument("--training-plan", action="store_true")
     group.add_argument("--save-training-plan", action="store_true")
-    parser.add_argument("--output", help="Duong dan bundle moi cho --save-training-plan")
+    group.add_argument("--run-revenue", action="store_true")
+    parser.add_argument(
+        "--output", help="File bundle moi cho --save-training-plan, hoac thu muc moi cho --run-revenue"
+    )
     args = parser.parse_args()
-    if args.output and not args.save_training_plan:
-        parser.error("--output chi dung voi --save-training-plan")
+    if args.output and not (args.save_training_plan or args.run_revenue):
+        parser.error("--output chi dung voi --save-training-plan hoac --run-revenue")
     if args.feature_study:
         run_retrospective_feature_study()
     elif args.history_study:
@@ -770,7 +906,11 @@ if __name__ == "__main__":
         run_retrospective_loss_study()
     elif args.roi_study:
         run_retrospective_roi_study()
+    elif args.revenue_benchmark:
+        run_retrospective_revenue_benchmark()
     elif args.save_training_plan:
         save_retrospective_training_plan(args.output)
+    elif args.run_revenue:
+        run_revenue_workflow(args.output)
     else:
         run_retrospective_training_plan()

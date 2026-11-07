@@ -1,6 +1,6 @@
 # P04 — Chuẩn bị dữ liệu dự báo doanh thu
 
-**Trạng thái:** Đã chốt phương án huấn luyện hồi cứu Ridge/Logistic và lưu bundle cục bộ; chưa bàn giao mô hình.
+**Trạng thái:** Đã lưu bundle hồi cứu và tạo lớp `BoxOfficePredictor`; chưa hoàn tất bàn giao P04.
 
 ## File hiện có
 
@@ -10,6 +10,7 @@
 | `data.py` | Chọn phim lịch sử, tách đầu vào và mục tiêu, chia tập theo thời gian. |
 | `data_checks.py` | Báo cáo dữ liệu thiếu, đối chiếu ngân sách, cảnh báo định danh và kiểm tra đặc trưng P02. |
 | `preprocessing.py` | Tạo bộ điền trung vị kèm cột đánh dấu thiếu. |
+| `predictor.py` | Nạp bundle, chuyển thông tin phim và dự đoán doanh thu/ROI. |
 | `baseline.py` | Huấn luyện và đánh giá Dummy, Ridge trên tập validation. |
 | `classification.py` | Tạo nhãn ROI ≥ 2,5 và đánh giá baseline phân loại. |
 | `experiments.py` | So sánh mô hình và chạy các nghiên cứu đặc trưng train/validation. |
@@ -20,7 +21,7 @@
 | `requirements-p04.txt` | Thư viện bổ sung đã dùng trong môi trường P04. |
 | `inspect_data.py` | Chạy các bước khảo sát và thử nghiệm hiện tại. |
 
-Các file so sánh phục vụ thực nghiệm và tái lập; giao diện dự đoán bàn giao chưa được xây dựng.
+Các file so sánh phục vụ thực nghiệm và tái lập. Lớp dự đoán đã hoạt động cục bộ; đầu ra P09/P10 và gói bàn giao chưa hoàn tất.
 
 ## Chạy kiểm tra
 
@@ -35,6 +36,14 @@ Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ 
 
 Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python.
 
+Huấn luyện, lưu bundle và tạo bảng/biểu đồ validation trong một lệnh:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --run-revenue
+```
+
+Lệnh tạo `artifacts/revenue_run/` và không ghi đè thư mục đã có. Khi chạy lại, thêm `--output src/04_box_office_prediction/artifacts/revenue_run_02` hoặc chọn một thư mục mới khác. Báo cáo không đánh giá test.
+
 Thêm `--model-selection` vào lệnh `inspect_data` để tối ưu và so sánh các mô hình trên ba giai đoạn trong train; không dùng test trong bước này.
 
 Chạy các nghiên cứu riêng bằng `python -m src.04_box_office_prediction.experiments` với một trong các cờ `--feature-study`, `--loss-study`, `--roi-study`, `--history-study`, `--franchise-study`. Hai cờ lịch sử chỉ là thí nghiệm hồi cứu ngoài danh sách P02; xem kết quả và giới hạn trong [tài liệu P04](../../docs/04_p04/README.md).
@@ -43,12 +52,49 @@ Chạy phương án đã chốt bằng `./.venv/Scripts/python.exe -X utf8 -m sr
 
 Dùng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --save-training-plan` để huấn luyện và lưu hai pipeline cùng cấu hình vào một bundle `artifacts/training/training_plan.joblib`. Bundle được Git bỏ qua và không bị ghi đè; chạy lại với `--output <duong-dan-moi>` nếu cần bản khác. Chỉ nạp file joblib từ nguồn tin cậy; xem chi tiết trong tài liệu P04.
 
-Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Phương án hiện tại đạt RMSE log **0,9000** cho Ridge và F1 **0,5724** cho Logistic trên validation. Trước đó, phương án Huber/Logistic cũ đã được đánh giá trên test hồi cứu; các kết quả test đó không phải kết quả test của phương án hiện tại. Validation đã được dùng lặp lại và test đã được xem; xem chi tiết trong tài liệu P04.
+So sánh Ridge và các mô hình cây theo MAE USD qua ba giai đoạn train: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --revenue-benchmark`. Lệnh chọn theo train, chỉ báo validation của mô hình được chọn và không thay bundle.
 
-Lần kiểm tra gần nhất: **20 bài kiểm thử P04 đạt**.
+Tạo bảng và biểu đồ validation bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.error_analysis`. Báo cáo mặc định được lưu ở `artifacts/revenue_validation/` và không ghi đè; dùng `--output-dir <thu-muc-moi>` để chạy lại. Biểu đồ ngân sách là kịch bản giả định, không chứng minh tăng kinh phí làm tăng doanh thu.
+
+## Dự đoán một phim
+
+Lớp có thể nhận thông tin phim ở dạng gốc. Ví dụ trong Python tại thư mục gốc dự án:
+
+```python
+import importlib
+
+BoxOfficePredictor = importlib.import_module(
+    "src.04_box_office_prediction.predictor"
+).BoxOfficePredictor
+
+predictor = BoxOfficePredictor(
+    "src/04_box_office_prediction/artifacts/revenue_run/training_plan.joblib"
+)
+movie = {
+    "budget_usd": 12_000_000,  # USD danh nghĩa; số minh họa
+    "runtime_minutes": 110,
+    "release_month": 6,
+    "genre_count": 2,
+    "cast_count": 10,
+    "director_count": 1,
+    "lead_cast_count": 5,
+    "competition_density_snapshot": None,
+}
+print(predictor.predict_raw(movie).to_string(index=False))
+```
+
+`predict_raw` tính các đặc trưng ngân sách và tháng theo P02; không tự suy đoán tháng, cạnh tranh hoặc nhân sự chưa biết. Nó nhận một mapping hoặc `DataFrame`, giữ index và trả bảng kết quả. `predict` vẫn nhận các đặc trưng P02 đã tính sẵn. Cột thiếu được xử lý bởi pipeline đã lưu; `missing_feature_count` cho biết số cột thiếu và `budget_imputed` đánh dấu ngân sách thiếu. Cột lạ, dữ liệu sai miền và dòng thiếu toàn bộ đặc trưng bị từ chối. Dự đoán có nhiều đặc trưng thiếu cần được đọc thận trọng. Để giao diện nhận JSON, có thể dùng `predictor.predict_raw(movie).to_dict(orient="records")[0]`; tên và ID phim cần được phía gọi giữ riêng.
+
+Nếu không truyền đường dẫn, `BoxOfficePredictor()` dùng bundle mặc định ở `artifacts/training/training_plan.joblib`. Để dùng mô hình từ lần `--run-revenue` khác, truyền đường dẫn bundle của lần chạy đó như ví dụ trên.
+
+Kết quả gồm doanh thu danh nghĩa USD (`predicted_revenue_usd`), điểm ROI, loại điểm, ngưỡng và nhãn `roi_high`. Điểm Logistic chưa được chứng minh hiệu chỉnh; điểm từ mô hình hồi quy không phải xác suất. Hai tác vụ dùng hai mô hình riêng. Nếu doanh thu trên thang log dự đoán âm, doanh thu USD được đặt về 0 và `revenue_clipped_at_zero` bật; giá trị log gốc vẫn được trả về. Các đặc trưng P02 chưa được chứng nhận có sẵn trước công chiếu, nên kết quả chỉ dùng trong phạm vi hồi cứu.
+
+Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Ridge trên validation có MAE **91,04 triệu USD**, trung vị sai lệch tuyệt đối **50,56 triệu USD**, trung vị sai lệch phần trăm **48,03%** và RMSE log **0,9000**. Logistic có F1 **0,5724**. Trước đó, phương án Huber/Logistic cũ đã được đánh giá trên test hồi cứu; các kết quả test đó không phải kết quả test của phương án hiện tại. Validation đã được dùng lặp lại và test đã được xem; xem chi tiết trong tài liệu P04.
+
+Lần kiểm tra gần nhất: **81 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Bước tiếp theo là tạo lớp dự đoán từ bundle, pipeline tổng thể, kiểm thử bàn giao và báo cáo; xem chi tiết ở tài liệu bàn giao.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Bước tiếp theo là thống nhất hợp đồng với P09/P10, kiểm thử tích hợp và báo cáo cuối; xem chi tiết ở tài liệu bàn giao.
