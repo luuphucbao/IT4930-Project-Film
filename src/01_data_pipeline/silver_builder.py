@@ -464,7 +464,7 @@ class SilverLayerBuilder:
                     fm.movie_rank_in_franchise
                 FROM '{self.bronze_dir.as_posix()}/bronze_raw_wikipedia_franchise_movies.parquet' fm
                 LEFT JOIN matches m
-                  ON (fm.franchise_name || '_' || CAST(fm.movie_rank_in_franchise AS VARCHAR)) = m.source_record_id
+                  ON (fm.franchise_name || '_' || fm.title || '_' || CAST(fm.release_year AS VARCHAR)) = m.source_record_id
             ) TO '{fm_out.as_posix()}' (FORMAT PARQUET, COMPRESSION SNAPPY);
         """)
         print(f"  [OK] silver_franchise_movie: {self.conn.execute(f'SELECT count(*) FROM \"{fm_out.as_posix()}\"').fetchone()[0]:,} ban ghi")

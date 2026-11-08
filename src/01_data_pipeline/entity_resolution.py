@@ -367,7 +367,7 @@ class MovieEntityResolver:
         self.resolve_wikipedia_table(
             "bronze_raw_wikipedia_franchise_movies.parquet",
             "wikipedia_franchise_movies",
-            "franchise_name || '_' || CAST(movie_rank_in_franchise AS VARCHAR)",
+            "franchise_name || '_' || title || '_' || CAST(release_year AS VARCHAR)",
         )
         self.resolve_wikipedia_table(
             "bronze_raw_wikipedia_oscars.parquet",
