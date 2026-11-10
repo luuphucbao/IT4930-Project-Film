@@ -876,6 +876,142 @@ def run_revenue_workflow(output_dir=None):
     return output_dir
 
 
+
+ROI_BENCHMARK_FEATURES = (
+    "budget_log1p", "runtime_minutes", "release_month_sin", "release_month_cos",
+    "is_summer_release", "genre_count", "budget_per_minute",
+)
+
+
+def benchmark_logistic_roi(
+    X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata,
+    *, periods=((1991, 1994), (1995, 1998), (1999, 2001)),
+):
+    """So sánh sáu Logistic theo AP trên fold thời gian, không dùng test.
+
+    Ngưỡng F1 được chọn trên chính các dự đoán ngoài mẫu dùng để chọn mô hình;
+    điểm chọn có thể lạc quan. Validation đã xem nhiều lần là khảo sát hồi cứu.
+    Trả về bảng từng fold, bảng xếp hạng và kết quả validation kèm baseline.
+    """
+    from sklearn.metrics import balanced_accuracy_score, confusion_matrix, precision_recall_curve
+
+    if not (X_train.index.equals(y_train.index) and X_train.index.equals(train_metadata.index)
+            and X_valid.index.equals(y_valid.index) and X_valid.index.equals(valid_metadata.index)):
+        raise ValueError("Chi muc dac trung, nhan va metadata khong khop.")
+    if (not X_train.index.is_unique or not X_valid.index.is_unique
+            or not X_train.index.intersection(X_valid.index).empty):
+        raise ValueError("Chi muc trung hoac chong lan giua cac tap.")
+    if (X_train.columns.has_duplicates or not X_train.columns.equals(X_valid.columns)
+            or not set(ROI_BENCHMARK_FEATURES).issubset(X_train.columns)):
+        raise ValueError("Cot dac trung trung, khong khop hoac thieu cot can thiet.")
+    for X in (X_train, X_valid):
+        values = X.loc[:, ROI_BENCHMARK_FEATURES].to_numpy(dtype=float)
+        if np.isinf(values).any():
+            raise ValueError("Dac trung khong duoc chua vo cuc.")
+    for labels in (y_train, y_valid):
+        if labels.isna().any() or set(labels.unique()) != {0, 1}:
+            raise ValueError("Moi tap can du hai nhan ROI 0 va 1.")
+    for metadata in (train_metadata, valid_metadata):
+        if "year" not in metadata or not np.isfinite(metadata["year"].to_numpy(dtype=float)).all():
+            raise ValueError("Nam phai ton tai va huu han.")
+        if "movie_key" in metadata and (metadata["movie_key"].isna().any()
+                                         or not metadata["movie_key"].is_unique):
+            raise ValueError("Ma phim thieu hoac trung lap.")
+    if train_metadata["year"].max() >= valid_metadata["year"].min():
+        raise ValueError("Validation phai nam sau train.")
+    if "movie_key" in train_metadata and "movie_key" in valid_metadata:
+        if set(train_metadata["movie_key"]) & set(valid_metadata["movie_key"]):
+            raise ValueError("Ma phim train va validation chong lan.")
+
+    years = train_metadata["year"]
+    folds, last_end = [], None
+    for start, end in periods:
+        if (start > end or (last_end is not None and start <= last_end)
+                or end >= valid_metadata["year"].min()):
+            raise ValueError("Giai doan fold khong hop le hoac chong lan.")
+        fit, check = years.lt(start), years.between(start, end)
+        if (not fit.any() or not check.any() or y_train.loc[fit].nunique() != 2
+                or y_train.loc[check].nunique() != 2):
+            raise ValueError("Moi fold can du du lieu va hai lop nhan.")
+        folds.append((start, end, fit, check))
+        last_end = end
+    if not folds:
+        raise ValueError("Can it nhat mot fold.")
+
+    def build(c, weight):
+        return build_feature_study_pipeline(
+            ROI_BENCHMARK_FEATURES, task="phan_loai", kind="logistic", strength=c,
+        ).set_params(model__class_weight=weight)
+
+    # Thứ tự cũng là quy tắc phá hòa điểm AP: ưu tiên cấu hình hiện tại.
+    candidates = [(1.0, None), (0.1, None), (10.0, None),
+                  (1.0, "balanced"), (0.1, "balanced"), (10.0, "balanced")]
+    fold_rows, ranking_rows, predictions = [], [], {}
+    for c, weight in candidates:
+        parts_labels, parts_scores, aps = [], [], []
+        for start, end, fit, check in folds:
+            model = build(c, weight)
+            model.fit(X_train.loc[fit], y_train.loc[fit])
+            scores = model.predict_proba(X_train.loc[check])[:, 1]
+            labels = y_train.loc[check].to_numpy()
+            ap = float(average_precision_score(labels, scores))
+            fold_rows.append({"C": c, "class_weight": weight or "none",
+                              "period": f"{start}-{end}", "n": len(labels),
+                              "positive_rate": float(labels.mean()), "average_precision": ap})
+            parts_labels.append(labels)
+            parts_scores.append(scores)
+            aps.append(ap)
+        predictions[(c, weight)] = (np.concatenate(parts_labels), np.concatenate(parts_scores))
+        ranking_rows.append({"C": c, "class_weight": weight or "none", "mean_ap": float(np.mean(aps))})
+
+    ranking = pd.DataFrame(ranking_rows).sort_values("mean_ap", ascending=False, kind="stable").reset_index(drop=True)
+    c = float(ranking.iloc[0]["C"])
+    weight = None if ranking.iloc[0]["class_weight"] == "none" else "balanced"
+    labels, scores = predictions[(c, weight)]
+    precision, recall, thresholds = precision_recall_curve(labels, scores)
+    f1 = np.divide(2 * precision[:-1] * recall[:-1], precision[:-1] + recall[:-1],
+                   out=np.zeros_like(thresholds), where=(precision[:-1] + recall[:-1]) != 0)
+    # thresholds tăng dần; chọn ngưỡng nhỏ nhất khi F1 bằng nhau.
+    threshold = float(thresholds[np.argmax(f1)])
+    model = build(c, weight)
+    model.fit(X_train, y_train)
+    valid_scores = model.predict_proba(X_valid)[:, 1]
+
+    def evaluate(name, scores, predicted, selected_threshold):
+        tn, fp, fn, tp = confusion_matrix(y_valid, predicted, labels=[0, 1]).ravel()
+        return {"model": name, "threshold": selected_threshold,
+                "average_precision": average_precision_score(y_valid, scores),
+                "precision": precision_score(y_valid, predicted, zero_division=0),
+                "recall": recall_score(y_valid, predicted, zero_division=0),
+                "f1": f1_score(y_valid, predicted, zero_division=0),
+                "balanced_accuracy": balanced_accuracy_score(y_valid, predicted),
+                "tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
+
+    results = [evaluate("logistic_selected", valid_scores, valid_scores >= threshold, threshold),
+               evaluate("always_positive", np.ones(len(y_valid)), np.ones(len(y_valid)), 0.0)]
+    return pd.DataFrame(fold_rows), ranking, pd.DataFrame(results)
+
+
+def run_retrospective_roi_benchmark():
+    """Chạy benchmark Logistic khám phá; không lưu hoặc thay bundle."""
+    (X_train, _, y_train, train_metadata, X_valid, _, y_valid, valid_metadata, _) = (
+        load_retrospective_study_data()
+    )
+    print("KHAO SAT HOI CUU: validation da xem; P02 chua chung nhan truoc cong chieu.")
+    print("Chon cau hinh va nguong tren cung cac fold: diem chon co the lac quan.")
+    print("Khong danh gia test, khong thay bundle hien tai.")
+    folds, ranking, validation = benchmark_logistic_roi(
+        X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata,
+    )
+    print("\n--- AP THEO FOLD TRAIN ---")
+    print(folds.to_string(index=False))
+    print("\n--- XEP HANG THEO AP TRAIN ---")
+    print(ranking.to_string(index=False))
+    print("\n--- VALIDATION VA BASELINE ---")
+    print(validation.to_string(index=False))
+    return folds, ranking, validation
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -886,6 +1022,7 @@ if __name__ == "__main__":
     group.add_argument("--franchise-study", action="store_true")
     group.add_argument("--loss-study", action="store_true")
     group.add_argument("--roi-study", action="store_true")
+    group.add_argument("--roi-benchmark", action="store_true")
     group.add_argument("--revenue-benchmark", action="store_true")
     group.add_argument("--training-plan", action="store_true")
     group.add_argument("--save-training-plan", action="store_true")
@@ -906,6 +1043,8 @@ if __name__ == "__main__":
         run_retrospective_loss_study()
     elif args.roi_study:
         run_retrospective_roi_study()
+    elif args.roi_benchmark:
+        run_retrospective_roi_benchmark()
     elif args.revenue_benchmark:
         run_retrospective_revenue_benchmark()
     elif args.save_training_plan:

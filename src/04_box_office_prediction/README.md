@@ -91,7 +91,15 @@ Kết quả gồm doanh thu danh nghĩa USD (`predicted_revenue_usd`), điểm R
 
 Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898, validation 646, test 492. Ridge trên validation có MAE **91,04 triệu USD**, trung vị sai lệch tuyệt đối **50,56 triệu USD**, trung vị sai lệch phần trăm **48,03%** và RMSE log **0,9000**. Logistic có F1 **0,5724**. Trước đó, phương án Huber/Logistic cũ đã được đánh giá trên test hồi cứu; các kết quả test đó không phải kết quả test của phương án hiện tại. Validation đã được dùng lặp lại và test đã được xem; xem chi tiết trong tài liệu P04.
 
-Lần kiểm tra gần nhất: **81 bài kiểm thử P04 đạt**.
+## Đánh giá phân loại ROI
+
+Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --roi-benchmark` để so sánh sáu cấu hình Logistic theo AP trên ba fold train. Ngưỡng được chọn theo F1 trên các dự đoán ngoài mẫu của cùng fold, rồi chỉ báo validation; lệnh không đổi bundle và không đánh giá test. Vì đã thử nhiều phương án và chọn ngưỡng trên cùng fold, kết quả lựa chọn có thể lạc quan.
+
+Tạo báo cáo của **bundle hiện tại** bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.classification_selection --report`. Kết quả gồm `validation_predictions.csv`, `validation_summary.json` và `validation_roi.png` trong `artifacts/roi_validation/`. Báo cáo chỉ đánh giá validation, kiểm tra hai dấu vân tay nguồn chính và không ghi đè; thêm `--output-dir <thu-muc-moi>` khi chạy lại. Trong CSV, TP là dự đoán đúng ROI cao, TN là đúng ROI không cao, FP là dự đoán nhầm cao và FN là bỏ sót ROI cao.
+
+Trên snapshot hiện tại, bundle đạt precision **0,5119**, recall **0,6491**, F1 **0,5724**, AP **0,5745**, balanced accuracy **0,6093**. Mốc dự đoán tất cả ROI cao có F1 **0,5818**, AP **0,4102** và balanced accuracy **0,5000**; mốc này không nhận diện ROI không cao. Cấu hình Logistic cân bằng lớp đạt AP trung bình fold **0,4229** so với **0,4220** hiện tại; validation F1 **0,5871** và AP **0,5754**. Khác biệt nhỏ và validation đã được xem nhiều lần; cấu hình này mới là khảo sát, chưa thay bundle.
+
+Lần kiểm tra gần nhất: **87 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 

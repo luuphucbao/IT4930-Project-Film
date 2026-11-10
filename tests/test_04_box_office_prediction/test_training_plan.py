@@ -13,6 +13,60 @@ from sklearn.dummy import DummyRegressor
 experiments = importlib.import_module("src.04_box_office_prediction.experiments")
 
 
+def test_roi_validation_table_and_baselines():
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    features = pd.DataFrame({"x": [1, 2, 3, 4]}, index=[4, 5, 6, 7])
+    labels = pd.Series([0, 0, 1, 1], index=features.index)
+    metadata = pd.DataFrame({"movie_key": [1, 2, 3, 4], "title": list("abcd"),
+                             "year": [2002] * 4}, index=features.index)
+
+    class Predictor:
+        def predict(self, frame):
+            return pd.DataFrame({"roi_score": [0.1, 0.8, 0.2, 0.9],
+                                 "roi_score_type": "probability", "roi_threshold": 0.5,
+                                 "roi_high": [False, True, False, True],
+                                 "missing_feature_count": 0, "budget_imputed": False},
+                                index=frame.index)
+
+    table = selection.roi_validation_table(Predictor(), features, labels, metadata)
+    assert table.outcome.tolist() == ["TN", "FP", "FN", "TP"]
+    result = selection.summarize_roi_validation(table)
+    assert result["model"]["confusion"] == {"tn": 1, "fp": 1, "fn": 1, "tp": 1}
+    assert result["model"]["f1"] == pytest.approx(0.5)
+    assert result["model"]["average_precision"] == pytest.approx(5 / 6)
+    assert result["baseline_always_high"]["f1"] == pytest.approx(2 / 3)
+    assert result["baseline_always_high"]["average_precision"] == pytest.approx(0.5)
+    with pytest.raises(ValueError, match="khong khop"):
+        selection.roi_validation_table(Predictor(), features, labels.iloc[::-1], metadata)
+
+
+def test_roi_report_refuses_existing_directory(tmp_path):
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    with pytest.raises(FileExistsError):
+        selection.write_roi_validation_report(tmp_path, tmp_path / "missing.joblib")
+
+
+def test_roi_report_rejects_changed_data_before_creating_output(tmp_path, monkeypatch):
+    config = importlib.import_module("src.04_box_office_prediction.config")
+    predictor_module = importlib.import_module("src.04_box_office_prediction.predictor")
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    p03 = tmp_path / "analysis.parquet"
+    p03.write_bytes(b"changed data")
+    monkeypatch.setattr(config, "P03_PATH", p03)
+
+    class FakePredictor:
+        def __init__(self, _path):
+            self.bundle = {"data": {"train_end_year": config.TRAIN_END_YEAR,
+                                    "validation_end_year": config.VALIDATION_END_YEAR,
+                                    "p03_analysis": {"sha256": "original digest"}}}
+
+    monkeypatch.setattr(predictor_module, "BoxOfficePredictor", FakePredictor)
+    output = tmp_path / "report"
+    with pytest.raises(ValueError, match="khac ban huan luyen"):
+        selection.write_roi_validation_report(output, "ignored.joblib")
+    assert not output.exists()
+
+
 def make_study_data():
     rng = np.random.default_rng(12)
     years = np.repeat(np.arange(1987, 2010), 8)

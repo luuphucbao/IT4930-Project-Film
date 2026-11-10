@@ -15,6 +15,7 @@ from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
 from .experiments import build_models, make_pipeline
 
 
+
 def select_classifier(
     X_train,
     y_train,
@@ -403,3 +404,159 @@ def evaluate_thresholds(
         })
 
     return selected_threshold, scores, pd.DataFrame(rows)
+
+
+def roi_validation_table(predictor, features, labels, metadata):
+    """Đối chiếu nhãn ROI thực tế với kết quả của bundle đã lưu."""
+    if features.empty or not features.index.is_unique:
+        raise ValueError("Du lieu rong hoac chi muc bi trung.")
+    if not features.index.equals(labels.index) or not features.index.equals(metadata.index):
+        raise ValueError("Chi muc dac trung, nhan va metadata khong khop.")
+    if not {"movie_key", "title", "year"}.issubset(metadata.columns):
+        raise ValueError("Metadata thieu movie_key, title hoac year.")
+    if labels.isna().any() or not labels.isin([0, 1]).all() or labels.nunique() != 2:
+        raise ValueError("Validation can co du hai lop ROI 0 va 1.")
+    predictions = predictor.predict(features)
+    if not predictions.index.equals(features.index):
+        raise ValueError("Chi muc ket qua du doan khong khop.")
+    table = metadata[["movie_key", "title", "year"]].copy()
+    table["actual_roi_high"] = labels.astype(int)
+    table["roi_score"] = predictions["roi_score"]
+    table["roi_score_type"] = predictions["roi_score_type"]
+    table["roi_threshold"] = predictions["roi_threshold"]
+    table["predicted_roi_high"] = predictions["roi_high"].astype(int)
+    table["outcome"] = np.select(
+        [table.actual_roi_high.eq(1) & table.predicted_roi_high.eq(1),
+         table.actual_roi_high.eq(0) & table.predicted_roi_high.eq(1),
+         table.actual_roi_high.eq(1) & table.predicted_roi_high.eq(0)],
+        ["TP", "FP", "FN"], default="TN",
+    )
+    table["missing_feature_count"] = predictions["missing_feature_count"]
+    table["budget_imputed"] = predictions["budget_imputed"]
+    return table
+
+
+def summarize_roi_validation(table):
+    """Tính chỉ số mô hình và mốc dự đoán tất cả phim có ROI cao."""
+    from sklearn.metrics import balanced_accuracy_score
+
+    actual = table["actual_roi_high"].to_numpy()
+    if len(actual) == 0 or set(np.unique(actual)) != {0, 1}:
+        raise ValueError("Validation can co du hai lop ROI 0 va 1.")
+    score = table["roi_score"].to_numpy(dtype=float)
+    if not np.isfinite(score).all():
+        raise ValueError("Diem ROI phai huu han.")
+    def metrics(predicted):
+        tn, fp, fn, tp = confusion_matrix(actual, predicted, labels=[0, 1]).ravel()
+        return {
+            "precision": float(precision_score(actual, predicted, zero_division=0)),
+            "recall": float(recall_score(actual, predicted, zero_division=0)),
+            "f1": float(f1_score(actual, predicted, zero_division=0)),
+            "balanced_accuracy": float(balanced_accuracy_score(actual, predicted)),
+            "confusion": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        }
+
+    model = metrics(table["predicted_roi_high"].to_numpy())
+    model["average_precision"] = float(average_precision_score(actual, score))
+    baseline = metrics(np.ones(len(actual), dtype=int))
+    baseline["average_precision"] = float(average_precision_score(actual, np.ones(len(actual))))
+    return {
+        "count": len(actual), "actual_high_count": int(actual.sum()),
+        "actual_high_fraction": float(actual.mean()),
+        "model": model, "baseline_always_high": baseline,
+    }
+
+
+def write_roi_validation_report(output_dir=None, bundle_path=None):
+    """Tạo báo cáo validation hồi cứu, không đánh giá test hoặc ghi đè."""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from . import config
+    from .experiments import load_retrospective_study_data
+    from .predictor import BoxOfficePredictor, DEFAULT_BUNDLE
+
+    output_dir = Path(output_dir) if output_dir is not None else (
+        Path(__file__).resolve().parent / "artifacts" / "roi_validation"
+    )
+    if output_dir.exists():
+        raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
+    predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
+    bundle_data = predictor.bundle.get("data", {})
+    if (bundle_data.get("train_end_year") != config.TRAIN_END_YEAR
+            or bundle_data.get("validation_end_year") != config.VALIDATION_END_YEAR):
+        raise ValueError("Moc chia hien tai khac bundle; khong the doi chieu validation.")
+    paths = {
+        "p03_analysis": config.P03_PATH,
+        "p02_candidate_features": config.P02_RUN / "features" / "p04_candidate_features.parquet",
+    }
+    for name, path in paths.items():
+        digest = hashlib.sha256()
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != bundle_data.get(name, {}).get("sha256"):
+            raise ValueError(f"Du lieu {name} khac ban huan luyen bundle.")
+
+    # Cùng bộ lọc nhận diện như lúc huấn luyện; hàm nạp train và validation,
+    # nhưng không nạp P03 test và báo cáo chỉ dùng validation.
+    _, _, _, _, features, _, labels, metadata, _ = load_retrospective_study_data()
+    table = roi_validation_table(predictor, features, labels, metadata)
+    summary = {
+        "split": "validation", "mode": "retrospective",
+        "roi_definition": "(revenue - budget) / budget >= 2.5",
+        "method": predictor.roi_method, "score_type": predictor.roi_score_type,
+        "threshold": float(predictor.roi_threshold),
+        "results": summarize_roi_validation(table),
+        "notes": [
+            "Validation has been inspected repeatedly; this is not an independent evaluation.",
+            "P02 features are not certified available before release.",
+            "Input fingerprints do not cover all handoff and identity files.",
+            "A regression-derived ROI score is a ranking score, not a probability.",
+        ],
+    }
+    output_dir.mkdir(parents=True, exist_ok=False)
+    table.to_csv(output_dir / "validation_predictions.csv", index=False, encoding="utf-8-sig")
+    with (output_dir / "validation_summary.json").open("x", encoding="utf-8") as file:
+        json.dump(summary, file, ensure_ascii=False, indent=2, allow_nan=False)
+
+    matrix = confusion_matrix(table.actual_roi_high, table.predicted_roi_high, labels=[0, 1])
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+    axes[0].imshow(matrix, cmap="Blues")
+    for row in range(2):
+        for col in range(2):
+            color = "white" if matrix[row, col] > matrix.max() / 2 else "black"
+            axes[0].text(col, row, str(matrix[row, col]), ha="center", va="center", color=color)
+    axes[0].set(xticks=[0, 1], yticks=[0, 1], xticklabels=["Không cao", "Cao"],
+                yticklabels=["Không cao", "Cao"], xlabel="Nhãn ROI dự đoán",
+                ylabel="Nhãn ROI thực tế", title="Ma trận phân loại")
+    precision, recall, _ = precision_recall_curve(table.actual_roi_high, table.roi_score)
+    axes[1].plot(recall, precision, label=f"Mô hình AP = {summary['results']['model']['average_precision']:.3f}")
+    axes[1].axhline(summary["results"]["actual_high_fraction"], linestyle="--", color="black",
+                    label="Mốc: dự đoán tất cả ROI cao")
+    axes[1].set(xlabel="Recall", ylabel="Precision", xlim=(0, 1), ylim=(0, 1),
+                title="Đường Precision–Recall")
+    axes[1].legend()
+    fig.suptitle("P04 ROI – validation hồi cứu (chưa độc lập)")
+    fig.tight_layout()
+    fig.savefig(output_dir / "validation_roi.png", dpi=150)
+    plt.close(fig)
+    print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
+    print(f"Da luu bao cao ROI: {output_dir}")
+    return table, summary
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Danh gia phan loai ROI tren validation hoi cuu.")
+    parser.add_argument("--report", action="store_true", required=True, help="Tao bao cao validation.")
+    parser.add_argument("--output-dir", help="Thu muc moi de luu bao cao; khong ghi de.")
+    parser.add_argument("--bundle", help="Duong dan bundle do nhom tao, chi nap file tin cay.")
+    args = parser.parse_args()
+    write_roi_validation_report(args.output_dir, args.bundle)
