@@ -151,6 +151,8 @@ class BoxOfficePredictor:
         if unknown:
             raise ValueError(f"Cot dau vao khong duoc ho tro: {sorted(unknown, key=str)}.")
         raw = raw.reindex(columns=RAW_INPUT_COLUMNS)
+        if any(isinstance(value, (bool, np.bool_)) for value in raw.to_numpy(dtype=object).flat):
+            raise ValueError("Thong tin phim phai la so, khong nhan gia tri boolean.")
         try:
             raw = raw.apply(pd.to_numeric, errors="raise").astype(float)
         except (TypeError, ValueError) as exc:
@@ -181,6 +183,32 @@ class BoxOfficePredictor:
     def predict_raw(self, movies):
         """Dự đoán hồi cứu từ thông tin phim chưa biến đổi; trả cùng cột với predict."""
         return self.predict(self.prepare_raw_features(movies))
+
+    def predict_one_raw(self, movie):
+        """Trả dict có thể chuyển thành JSON cho một phim, từ thông tin thô.
+
+        ``movie`` là mapping gồm các trường trong RAW_INPUT_COLUMNS. Trường
+        không có hoặc bằng None được coi là thiếu; đầu vào sai gây TypeError
+        hoặc ValueError. Các đặc trưng thiếu được ghi theo tên cột P02 trong
+        ``missing_features``. Không đưa tên hoặc ID phim vào mapping này.
+        """
+        if not isinstance(movie, Mapping):
+            raise TypeError("Dau vao mot phim phai la mapping.")
+        features = self.prepare_raw_features(movie)
+        prediction = self.predict(features).to_dict(orient="records")[0]
+        missing = features.columns[features.iloc[0].isna()].tolist()
+        if self.roi_method == "logistic":
+            score_description = "logistic_score_not_verified_as_calibrated_probability"
+        else:
+            score_description = "regression_margin_not_probability"
+        return {
+            "schema_version": 1,
+            "prediction": prediction,
+            "missing_features": missing,
+            "pre_release_features_verified": False,
+            "roi_score_description": score_description,
+            "roi_definition": "(revenue - budget) / budget >= 2.5",
+        }
 
     def predict(self, features):
         """Trả DataFrame dự đoán, giữ chỉ mục phim của DataFrame đầu vào.

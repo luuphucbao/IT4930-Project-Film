@@ -395,8 +395,8 @@ def study_candidate_features(
     return results, pd.DataFrame(evaluations), fitted_models
 
 
-def load_retrospective_study_data():
-    """Tải dữ liệu train/validation P02/P03 đã kiểm tra cho nghiên cứu."""
+def load_retrospective_study_data(*, train_only=False):
+    """Tải dữ liệu P02/P03; train_only chỉ đọc các năm train của bảng P03."""
     import contextlib
     import importlib
     import io
@@ -407,9 +407,10 @@ def load_retrospective_study_data():
     consumer.inspect_handoff(config.P02_RUN)
     candidate_names = consumer.candidate_feature_names(config.P02_RUN)
     # Chỉ nạp các năm phục vụ nghiên cứu; không đưa tập test vào DataFrame.
+    end_year = config.TRAIN_END_YEAR if train_only else config.VALIDATION_END_YEAR
     p03 = pd.read_parquet(
         config.P03_PATH,
-        filters=[("year", "<=", config.VALIDATION_END_YEAR)],
+        filters=[("year", "<=", end_year)],
     )
     p02 = pd.read_parquet(config.P02_RUN / "features" / "p04_candidate_features.parquet")
     if p03["movie_key"].duplicated().any() or p02["movie_key"].duplicated().any():
@@ -422,11 +423,15 @@ def load_retrospective_study_data():
     if not merged["p02_match"].eq("both").all():
         raise ValueError("Co phim P03 khong tim thay trong candidate P02.")
     candidates = data.select_historical_candidates(
-        merged, hold_keys, end_year=config.VALIDATION_END_YEAR
+        merged, hold_keys, end_year=end_year
     )
     X, y_reg, metadata = data.make_regression_inputs(candidates, candidate_names)
     y_class = classification.create_high_roi_labels(candidates)
     train = metadata["year"].le(config.TRAIN_END_YEAR)
+    if train_only:
+        if not train.any():
+            raise ValueError("Train rong.")
+        return X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train]
     valid = metadata["year"].between(config.TRAIN_END_YEAR + 1, config.VALIDATION_END_YEAR)
     if not train.any() or not valid.any():
         raise ValueError("Train hoac validation rong.")
@@ -614,6 +619,94 @@ def compare_revenue_benchmark(
     validation = {"model": chosen, "n": len(X_valid),
                   **metrics(y_valid, model.predict(X_valid))}
     return folds, ranking, validation
+
+
+def paired_revenue_train_study(
+    X_train, y_train, metadata, models, *,
+    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+):
+    """So sánh sai số log ghép cặp trên các phim ngoài mẫu của fold train.
+
+    Các p-value hai phía chỉ mang tính thăm dò: phim có thể phụ thuộc theo
+    năm và các mô hình fold dùng tập huấn luyện chồng lấn. Chênh lệch là
+    MAE log LightGBM trừ MAE log của mô hình đối chứng.
+    """
+    from scipy.stats import ttest_rel
+    from sklearn.base import clone
+
+    required = {"lightgbm", "random_forest", "ridge"}
+    if not required.issubset(models):
+        raise ValueError("Can du mo hinh lightgbm, random_forest va ridge.")
+    if not X_train.index.equals(y_train.index) or not X_train.index.equals(metadata.index):
+        raise ValueError("Chi muc train va metadata khong khop.")
+    if not X_train.index.is_unique or X_train.empty or X_train.columns.has_duplicates:
+        raise ValueError("Train rong hoac chi muc/cot bi trung.")
+    years = metadata["year"]
+    if not np.isfinite(years.to_numpy(dtype=float)).all() or not np.isfinite(y_train.to_numpy(dtype=float)).all():
+        raise ValueError("Nam va nhan log doanh thu phai huu han.")
+
+    rows = []
+    previous_end = None
+    for fit_end, start, end in periods:
+        if fit_end >= start or start > end or (previous_end is not None and start <= previous_end):
+            raise ValueError("Thu tu cac fold khong hop le hoac bi chong lan.")
+        fit, check = years.le(fit_end), years.between(start, end)
+        if not fit.any() or not check.any():
+            raise ValueError("Mot phan fit hoac danh gia fold rong.")
+        actual = y_train.loc[check].to_numpy(dtype=float)
+        result = pd.DataFrame({"period": f"{start}-{end}", "year": years.loc[check],
+                               "actual_log_revenue": actual}, index=X_train.index[check])
+        for name in sorted(required):
+            prediction = clone(models[name]).fit(X_train.loc[fit], y_train.loc[fit]).predict(X_train.loc[check])
+            if not np.isfinite(prediction).all():
+                raise ValueError(f"Du doan {name} khong huu han.")
+            result[f"absolute_error_{name}"] = np.abs(actual - prediction)
+        rows.append(result)
+        previous_end = end
+    if not rows:
+        raise ValueError("Can it nhat mot fold.")
+    oof = pd.concat(rows)
+    error_columns = [f"absolute_error_{name}" for name in sorted(required)]
+    folds = oof.groupby("period", sort=False)[error_columns].mean()
+    folds.insert(0, "n", oof.groupby("period", sort=False).size())
+
+    comparisons = []
+    for reference in ("random_forest", "ridge"):
+        lightgbm_errors = oof["absolute_error_lightgbm"].to_numpy()
+        reference_errors = oof[f"absolute_error_{reference}"].to_numpy()
+        difference = lightgbm_errors - reference_errors
+        result = {"comparison": f"lightgbm_minus_{reference}", "n": len(oof),
+                  "mean_delta_mae_log": float(difference.mean()),
+                  "t_statistic": None, "p_value_two_sided": None,
+                  "ci95_low": None, "ci95_high": None}
+        if len(difference) >= 2 and np.ptp(difference) > 0:
+            test = ttest_rel(lightgbm_errors, reference_errors)
+            interval = test.confidence_interval(confidence_level=0.95)
+            result.update(t_statistic=float(test.statistic), p_value_two_sided=float(test.pvalue),
+                          ci95_low=float(interval.low), ci95_high=float(interval.high))
+        comparisons.append(result)
+    return oof, folds, pd.DataFrame(comparisons)
+
+
+def run_paired_revenue_train_study():
+    """Thử ba cấu hình trên train; không đánh giá test hay thay model."""
+    from lightgbm import LGBMRegressor
+    from sklearn.ensemble import RandomForestRegressor
+
+    X, y, _, metadata = load_retrospective_study_data(train_only=True)
+    models = {
+        "lightgbm": make_pipeline(LGBMRegressor(n_estimators=200, random_state=42, n_jobs=2, verbosity=-1)),
+        "random_forest": make_pipeline(RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=2)),
+        "ridge": make_pipeline(Ridge(alpha=1.0), scale=True),
+    }
+    oof, folds, comparisons = paired_revenue_train_study(X, y, metadata, models)
+    print("KHAO SAT HOI CUU TRAIN: MAE log, LightGBM tru doi chung; p-value hai phia chua hieu chinh.")
+    print(folds.to_string())
+    print(comparisons.to_string(index=False))
+    print("Ghep cap tren phim; phim co the phu thuoc theo thoi gian, cac fold dung tap fit chong lan.")
+    print("P-value va khoang tin cay co the lac quan; khong chung minh nhan qua hay kha nang du bao doc lap.")
+    print("Khong nap nhan hay danh gia validation/test, khong thay model; P02 chua chung nhan truoc phat hanh.")
+    return oof, folds, comparisons
 
 
 def run_retrospective_revenue_benchmark():
@@ -842,13 +935,13 @@ def save_retrospective_training_plan(output_path=None):
 
 
 def run_revenue_workflow(output_dir=None):
-    """Train, lưu bundle và tạo báo cáo validation trong một thư mục mới.
+    """Train hai mô hình và tạo báo cáo validation trong một thư mục mới.
 
     Không đánh giá test. Nếu lỗi, giữ kết quả đã tạo để kiểm tra.
     """
     from pathlib import Path
 
-    from . import error_analysis
+    from . import classification_selection, error_analysis
 
     output_dir = Path(output_dir) if output_dir is not None else (
         Path(__file__).resolve().parent / "artifacts" / "revenue_run"
@@ -866,12 +959,15 @@ def run_revenue_workflow(output_dir=None):
     try:
         save_retrospective_training_plan(bundle_path)
         error_analysis.write_revenue_validation_report(report_path, bundle_path)
+        classification_selection.write_roi_validation_report(
+            output_dir / "roi_validation", bundle_path
+        )
     except Exception as exc:
         raise RuntimeError(
             f"Quy trinh chua hoan thanh. Ket qua da tao duoc giu tai {output_dir}; "
             "kiem tra loi va dung thu muc moi khi chay lai."
         ) from exc
-    print(f"Da luu bundle va bao cao validation tai: {output_dir}")
+    print(f"Da luu bundle va bao cao validation doanh thu, ROI tai: {output_dir}")
     print("Ket qua hoi cuu; khong danh gia test.")
     return output_dir
 
@@ -1024,6 +1120,7 @@ if __name__ == "__main__":
     group.add_argument("--roi-study", action="store_true")
     group.add_argument("--roi-benchmark", action="store_true")
     group.add_argument("--revenue-benchmark", action="store_true")
+    group.add_argument("--paired-revenue-study", action="store_true")
     group.add_argument("--training-plan", action="store_true")
     group.add_argument("--save-training-plan", action="store_true")
     group.add_argument("--run-revenue", action="store_true")
@@ -1047,6 +1144,8 @@ if __name__ == "__main__":
         run_retrospective_roi_benchmark()
     elif args.revenue_benchmark:
         run_retrospective_revenue_benchmark()
+    elif args.paired_revenue_study:
+        run_paired_revenue_train_study()
     elif args.save_training_plan:
         save_retrospective_training_plan(args.output)
     elif args.run_revenue:

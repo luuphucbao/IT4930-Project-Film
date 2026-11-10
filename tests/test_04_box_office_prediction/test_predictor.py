@@ -1,6 +1,7 @@
 """Kiểm tra dự đoán từ bundle giả, không dùng dữ liệu kiểm thử thật."""
 
 import importlib
+import json
 
 import joblib
 import numpy as np
@@ -244,3 +245,48 @@ def test_raw_rejects_unknown_and_completely_missing_input(saved_bundle):
         predictor.predict_raw({"budget_usd": 1_000_000, "revenue": 3_000_000})
     with pytest.raises(ValueError):
         predictor.predict_raw({"budget_usd": None})
+
+
+def test_predict_one_raw_is_json_safe_and_matches_existing_api(saved_bundle):
+    path, bundle, _ = saved_bundle
+    predictor = predictor_module.BoxOfficePredictor(path)
+    movie = {"budget_usd": 12_000_000, "runtime_minutes": 110, "release_month": 6}
+    result = predictor.predict_one_raw(movie)
+    restored = json.loads(json.dumps(result, allow_nan=False))
+    expected = predictor.predict_raw(movie).to_dict(orient="records")[0]
+    assert restored["schema_version"] == 1
+    assert restored["prediction"] == expected
+    assert restored["prediction"]["mode"] == "retrospective"
+    assert restored["pre_release_features_verified"] is False
+    assert "genre_count" in restored["missing_features"]
+    assert len(restored["missing_features"]) == expected["missing_feature_count"]
+    assert restored["prediction"]["roi_high"] == (
+        expected["roi_score"] >= expected["roi_threshold"]
+    )
+    if bundle["roi"]["method"] == "logistic":
+        assert restored["roi_score_description"] == "logistic_score_not_verified_as_calibrated_probability"
+    else:
+        assert restored["roi_score_description"] == "regression_margin_not_probability"
+
+
+def test_predict_one_raw_reports_missing_budget_and_rejects_bad_inputs(saved_bundle):
+    path, _, _ = saved_bundle
+    predictor = predictor_module.BoxOfficePredictor(path)
+    result = predictor.predict_one_raw({"runtime_minutes": 100})
+    assert result["prediction"]["budget_imputed"] is True
+    assert "budget_log1p" in result["missing_features"]
+    assert "budget_per_minute" in result["missing_features"]
+    with pytest.raises(TypeError):
+        predictor.predict_one_raw([{"budget_usd": 100}])
+    with pytest.raises(ValueError):
+        predictor.predict_one_raw({"budget_usd": -10})
+    with pytest.raises(ValueError):
+        predictor.predict_one_raw({"budget_usd": 100, "title": "Phim"})
+
+
+@pytest.mark.parametrize("column", ["budget_usd", "release_month", "genre_count"])
+def test_raw_rejects_boolean_numbers(saved_bundle, column):
+    path, _, _ = saved_bundle
+    predictor = predictor_module.BoxOfficePredictor(path)
+    with pytest.raises(ValueError, match="boolean"):
+        predictor.predict_one_raw({"budget_usd": 1_000_000, column: True})

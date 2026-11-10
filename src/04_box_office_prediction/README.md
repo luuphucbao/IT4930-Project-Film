@@ -1,6 +1,6 @@
 # P04 — Chuẩn bị dữ liệu dự báo doanh thu
 
-**Trạng thái:** Đã lưu bundle hồi cứu và tạo lớp `BoxOfficePredictor`; chưa hoàn tất bàn giao P04.
+**Trạng thái:** Đã tạo gói bàn giao mô hình hồi cứu P04; chưa đánh giá trên dữ liệu độc lập mới.
 
 ## File hiện có
 
@@ -11,6 +11,7 @@
 | `data_checks.py` | Báo cáo dữ liệu thiếu, đối chiếu ngân sách, cảnh báo định danh và kiểm tra đặc trưng P02. |
 | `preprocessing.py` | Tạo bộ điền trung vị kèm cột đánh dấu thiếu. |
 | `predictor.py` | Nạp bundle, chuyển thông tin phim và dự đoán doanh thu/ROI. |
+| `delivery.py` | Tạo gói bàn giao mô hình, mã dự đoán, manifest và checksum. |
 | `baseline.py` | Huấn luyện và đánh giá Dummy, Ridge trên tập validation. |
 | `classification.py` | Tạo nhãn ROI ≥ 2,5 và đánh giá baseline phân loại. |
 | `experiments.py` | So sánh mô hình và chạy các nghiên cứu đặc trưng train/validation. |
@@ -21,7 +22,7 @@
 | `requirements-p04.txt` | Thư viện bổ sung đã dùng trong môi trường P04. |
 | `inspect_data.py` | Chạy các bước khảo sát và thử nghiệm hiện tại. |
 
-Các file so sánh phục vụ thực nghiệm và tái lập. Lớp dự đoán đã hoạt động cục bộ; đầu ra P09/P10 và gói bàn giao chưa hoàn tất.
+Các file so sánh phục vụ thực nghiệm và tái lập. Gói bàn giao cục bộ ở `deliveries/p04/p04-release-01/` gồm ZIP, checksum và hướng dẫn; xem [cách sử dụng gói](../../docs/04_p04/README.md#5-sử-dụng-gói-bàn-giao-p04).
 
 ## Chạy kiểm tra
 
@@ -36,13 +37,13 @@ Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ 
 
 Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python.
 
-Huấn luyện, lưu bundle và tạo bảng/biểu đồ validation trong một lệnh:
+Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 
 ```bash
 ./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --run-revenue
 ```
 
-Lệnh tạo `artifacts/revenue_run/` và không ghi đè thư mục đã có. Khi chạy lại, thêm `--output src/04_box_office_prediction/artifacts/revenue_run_02` hoặc chọn một thư mục mới khác. Báo cáo không đánh giá test.
+Lệnh tạo `artifacts/revenue_run/` và không ghi đè thư mục đã có. Khi chạy lại, thêm `--output src/04_box_office_prediction/artifacts/revenue_run_moi` hoặc chọn một thư mục mới khác. Kết quả doanh thu nằm trong `validation/`, ROI trong `roi_validation/`. Báo cáo không đánh giá test.
 
 Thêm `--model-selection` vào lệnh `inspect_data` để tối ưu và so sánh các mô hình trên ba giai đoạn trong train; không dùng test trong bước này.
 
@@ -85,6 +86,8 @@ print(predictor.predict_raw(movie).to_string(index=False))
 
 `predict_raw` tính các đặc trưng ngân sách và tháng theo P02; không tự suy đoán tháng, cạnh tranh hoặc nhân sự chưa biết. Nó nhận một mapping hoặc `DataFrame`, giữ index và trả bảng kết quả. `predict` vẫn nhận các đặc trưng P02 đã tính sẵn. Cột thiếu được xử lý bởi pipeline đã lưu; `missing_feature_count` cho biết số cột thiếu và `budget_imputed` đánh dấu ngân sách thiếu. Cột lạ, dữ liệu sai miền và dòng thiếu toàn bộ đặc trưng bị từ chối. Dự đoán có nhiều đặc trưng thiếu cần được đọc thận trọng. Để giao diện nhận JSON, có thể dùng `predictor.predict_raw(movie).to_dict(orient="records")[0]`; tên và ID phim cần được phía gọi giữ riêng.
 
+Với một phim, gọi `predictor.predict_one_raw(movie)` để nhận dict có `schema_version`, kết quả, danh sách đặc trưng thiếu và trạng thái hồi cứu; dict chuyển được thành JSON. Xem [đầu vào, đầu ra và cách chuẩn bị gói](../../docs/04_p04/README.md#5-sử-dụng-gói-bàn-giao-p04).
+
 Nếu không truyền đường dẫn, `BoxOfficePredictor()` dùng bundle mặc định ở `artifacts/training/training_plan.joblib`. Để dùng mô hình từ lần `--run-revenue` khác, truyền đường dẫn bundle của lần chạy đó như ví dụ trên.
 
 Kết quả gồm doanh thu danh nghĩa USD (`predicted_revenue_usd`), điểm ROI, loại điểm, ngưỡng và nhãn `roi_high`. Điểm Logistic chưa được chứng minh hiệu chỉnh; điểm từ mô hình hồi quy không phải xác suất. Hai tác vụ dùng hai mô hình riêng. Nếu doanh thu trên thang log dự đoán âm, doanh thu USD được đặt về 0 và `revenue_clipped_at_zero` bật; giá trị log gốc vẫn được trả về. Các đặc trưng P02 chưa được chứng nhận có sẵn trước công chiếu, nên kết quả chỉ dùng trong phạm vi hồi cứu.
@@ -99,10 +102,10 @@ Tạo báo cáo của **bundle hiện tại** bằng `./.venv/Scripts/python.exe
 
 Trên snapshot hiện tại, bundle đạt precision **0,5119**, recall **0,6491**, F1 **0,5724**, AP **0,5745**, balanced accuracy **0,6093**. Mốc dự đoán tất cả ROI cao có F1 **0,5818**, AP **0,4102** và balanced accuracy **0,5000**; mốc này không nhận diện ROI không cao. Cấu hình Logistic cân bằng lớp đạt AP trung bình fold **0,4229** so với **0,4220** hiện tại; validation F1 **0,5871** và AP **0,5754**. Khác biệt nhỏ và validation đã được xem nhiều lần; cấu hình này mới là khảo sát, chưa thay bundle.
 
-Lần kiểm tra gần nhất: **87 bài kiểm thử P04 đạt**.
+Lần kiểm tra gần nhất: **101 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Bước tiếp theo là thống nhất hợp đồng với P09/P10, kiểm thử tích hợp và báo cáo cuối; xem chi tiết ở tài liệu bàn giao.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần đánh giá độc lập khi có dữ liệu phù hợp; xem [báo cáo kết quả P04](../../docs/04_p04/BAO_CAO_P04.md) và tài liệu bàn giao.

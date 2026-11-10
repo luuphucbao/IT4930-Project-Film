@@ -67,6 +67,9 @@ src/05_nlp_movie_absa/outputs/
 # Reviewed P02 team delivery only (raw runs remain ignored)
 !/deliveries/p02/p02-release-02/p02-release-02-team.zip
 
+# P04 reviewed model delivery (local training artifacts remain ignored)
+!/deliveries/p04/p04-release-01/p04-release-01-team.zip
+
 src/07_collaborative_svd/artifacts/svd_model.npz
 
 # P05 consumption bundle for P09/P10; generated outputs remain ignored

@@ -34,10 +34,67 @@ def test_roi_validation_table_and_baselines():
     assert result["model"]["confusion"] == {"tn": 1, "fp": 1, "fn": 1, "tp": 1}
     assert result["model"]["f1"] == pytest.approx(0.5)
     assert result["model"]["average_precision"] == pytest.approx(5 / 6)
+    assert result["model"]["roc_auc"] == pytest.approx(0.75)
     assert result["baseline_always_high"]["f1"] == pytest.approx(2 / 3)
     assert result["baseline_always_high"]["average_precision"] == pytest.approx(0.5)
+    assert result["baseline_always_high"]["roc_auc"] == pytest.approx(0.5)
     with pytest.raises(ValueError, match="khong khop"):
         selection.roi_validation_table(Predictor(), features, labels.iloc[::-1], metadata)
+
+
+@pytest.mark.parametrize("label", [0, 1])
+def test_roi_report_writes_null_auc_when_validation_has_one_class(tmp_path, monkeypatch, label):
+    import hashlib
+    import json
+
+    config = importlib.import_module("src.04_box_office_prediction.config")
+    predictor_module = importlib.import_module("src.04_box_office_prediction.predictor")
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    p03_path = tmp_path / "p03.parquet"
+    p03_path.write_bytes(b"p03 fixture")
+    p02_run = tmp_path / "p02"
+    p02_path = p02_run / "features" / "p04_candidate_features.parquet"
+    p02_path.parent.mkdir(parents=True)
+    p02_path.write_bytes(b"p02 fixture")
+    monkeypatch.setattr(config, "P03_PATH", p03_path)
+    monkeypatch.setattr(config, "P02_RUN", p02_run)
+    features = pd.DataFrame({"x": [1, 2]}, index=[4, 5])
+    labels = pd.Series([label, label], index=features.index)
+    metadata = pd.DataFrame({"movie_key": [1, 2], "title": ["a", "b"],
+                             "year": [2002, 2002]}, index=features.index)
+
+    class FakePredictor:
+        roi_method = "logistic"
+        roi_score_type = "probability"
+        roi_threshold = 0.5
+        bundle = {"data": {
+            "train_end_year": config.TRAIN_END_YEAR,
+            "validation_end_year": config.VALIDATION_END_YEAR,
+            "p03_analysis": {"sha256": hashlib.sha256(p03_path.read_bytes()).hexdigest()},
+            "p02_candidate_features": {"sha256": hashlib.sha256(p02_path.read_bytes()).hexdigest()},
+        }}
+
+        def __init__(self, path):
+            pass
+
+        def predict(self, frame):
+            return pd.DataFrame({"roi_score": [0.1, 0.9], "roi_score_type": "probability",
+                                 "roi_threshold": 0.5, "roi_high": [False, True],
+                                 "missing_feature_count": 0, "budget_imputed": False},
+                                index=frame.index)
+
+    monkeypatch.setattr(predictor_module, "BoxOfficePredictor", FakePredictor)
+    monkeypatch.setattr(experiments, "load_retrospective_study_data",
+                        lambda: (None, None, None, None, features, None, labels, metadata, None))
+    output = tmp_path / "report"
+    _, summary = selection.write_roi_validation_report(output, "trusted.joblib")
+    saved = json.loads((output / "validation_summary.json").read_text(encoding="utf-8"))
+    assert saved == summary
+    assert (output / "validation_roi.png").exists()
+    for metrics in (saved["results"]["model"], saved["results"]["baseline_always_high"]):
+        assert metrics["roc_auc"] is None
+        assert metrics["balanced_accuracy"] is None
+        assert metrics["average_precision"] == (1.0 if label else None)
 
 
 def test_roi_report_refuses_existing_directory(tmp_path):
@@ -86,6 +143,33 @@ def make_study_data():
     train, valid = years <= 2001, years >= 2002
     return (X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train],
             X.loc[valid], y_reg.loc[valid], y_class.loc[valid], metadata.loc[valid], set())
+
+
+def test_paired_revenue_study_uses_same_out_of_fold_films():
+    from scipy.stats import ttest_rel
+    from sklearn.linear_model import Ridge
+
+    X, y, _, metadata, *_ = make_study_data()
+    models = {"lightgbm": Ridge(alpha=1.0), "random_forest": DummyRegressor(),
+              "ridge": Ridge(alpha=5.0)}
+    predictions, folds, comparisons = experiments.paired_revenue_train_study(X, y, metadata, models)
+    assert predictions.index.is_unique
+    assert predictions.index.equals(X.index[metadata.year.between(1991, 2001)])
+    assert folds["n"].tolist() == [32, 32, 24]
+    assert predictions.loc[predictions.period.eq("1991-1994"), "year"].between(1991, 1994).all()
+    for reference in ("random_forest", "ridge"):
+        row = comparisons.set_index("comparison").loc[f"lightgbm_minus_{reference}"]
+        errors = predictions["absolute_error_lightgbm"]
+        reference_errors = predictions[f"absolute_error_{reference}"]
+        expected = ttest_rel(errors, reference_errors)
+        assert row["mean_delta_mae_log"] == pytest.approx((errors - reference_errors).mean())
+        assert row["p_value_two_sided"] == pytest.approx(expected.pvalue)
+    with pytest.raises(ValueError, match="chong lan"):
+        experiments.paired_revenue_train_study(X, y, metadata, models,
+                                              periods=((1990, 1991, 1994), (1994, 1994, 1998)))
+    identical = {name: DummyRegressor() for name in ("lightgbm", "random_forest", "ridge")}
+    _, _, degenerate = experiments.paired_revenue_train_study(X, y, metadata, identical)
+    assert degenerate["p_value_two_sided"].isna().all()
 
 
 def test_training_plan_returns_fitted_models_and_reproducible_validation(monkeypatch):
@@ -147,6 +231,7 @@ def test_revenue_benchmark_rejects_validation_overlap():
 
 def test_revenue_workflow_runs_in_order_and_refuses_existing_dir(monkeypatch, tmp_path):
     error_analysis = importlib.import_module("src.04_box_office_prediction.error_analysis")
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
     output = tmp_path / "revenue"
     calls = []
 
@@ -159,16 +244,23 @@ def test_revenue_workflow_runs_in_order_and_refuses_existing_dir(monkeypatch, tm
         calls.append(("report", path, bundle))
         path.mkdir()
 
+    def roi_report(path, bundle):
+        assert bundle.read_bytes() == b"bundle"
+        calls.append(("roi_report", path, bundle))
+        path.mkdir()
+
     monkeypatch.setattr(experiments, "save_retrospective_training_plan", save)
     monkeypatch.setattr(error_analysis, "write_revenue_validation_report", report)
+    monkeypatch.setattr(selection, "write_roi_validation_report", roi_report)
     assert experiments.run_revenue_workflow(output) == output
     assert calls == [
         ("save", output / "training_plan.joblib"),
         ("report", output / "validation", output / "training_plan.joblib"),
+        ("roi_report", output / "roi_validation", output / "training_plan.joblib"),
     ]
     with pytest.raises(FileExistsError, match="khong ghi de"):
         experiments.run_revenue_workflow(output)
-    assert len(calls) == 2
+    assert len(calls) == 3
 
 
 def test_revenue_workflow_keeps_partial_results_on_failure(monkeypatch, tmp_path):

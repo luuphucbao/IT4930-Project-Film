@@ -9,6 +9,7 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     precision_recall_curve,
+    roc_auc_score,
 )
 from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
 
@@ -414,8 +415,8 @@ def roi_validation_table(predictor, features, labels, metadata):
         raise ValueError("Chi muc dac trung, nhan va metadata khong khop.")
     if not {"movie_key", "title", "year"}.issubset(metadata.columns):
         raise ValueError("Metadata thieu movie_key, title hoac year.")
-    if labels.isna().any() or not labels.isin([0, 1]).all() or labels.nunique() != 2:
-        raise ValueError("Validation can co du hai lop ROI 0 va 1.")
+    if labels.isna().any() or not labels.isin([0, 1]).all():
+        raise ValueError("Nhan validation phai la 0 hoac 1.")
     predictions = predictor.predict(features)
     if not predictions.index.equals(features.index):
         raise ValueError("Chi muc ket qua du doan khong khop.")
@@ -441,8 +442,11 @@ def summarize_roi_validation(table):
     from sklearn.metrics import balanced_accuracy_score
 
     actual = table["actual_roi_high"].to_numpy()
-    if len(actual) == 0 or set(np.unique(actual)) != {0, 1}:
-        raise ValueError("Validation can co du hai lop ROI 0 va 1.")
+    classes = set(np.unique(actual))
+    if len(actual) == 0 or not classes.issubset({0, 1}):
+        raise ValueError("Validation phai co nhan ROI 0 hoac 1.")
+    has_both_classes = classes == {0, 1}
+    has_positive = 1 in classes
     score = table["roi_score"].to_numpy(dtype=float)
     if not np.isfinite(score).all():
         raise ValueError("Diem ROI phai huu han.")
@@ -452,14 +456,19 @@ def summarize_roi_validation(table):
             "precision": float(precision_score(actual, predicted, zero_division=0)),
             "recall": float(recall_score(actual, predicted, zero_division=0)),
             "f1": float(f1_score(actual, predicted, zero_division=0)),
-            "balanced_accuracy": float(balanced_accuracy_score(actual, predicted)),
+            "balanced_accuracy": (float(balanced_accuracy_score(actual, predicted))
+                                  if has_both_classes else None),
             "confusion": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
         }
 
     model = metrics(table["predicted_roi_high"].to_numpy())
-    model["average_precision"] = float(average_precision_score(actual, score))
+    model["average_precision"] = (float(average_precision_score(actual, score))
+                                  if has_positive else None)
+    model["roc_auc"] = float(roc_auc_score(actual, score)) if has_both_classes else None
     baseline = metrics(np.ones(len(actual), dtype=int))
-    baseline["average_precision"] = float(average_precision_score(actual, np.ones(len(actual))))
+    baseline["average_precision"] = (float(average_precision_score(actual, np.ones(len(actual))))
+                                     if has_positive else None)
+    baseline["roc_auc"] = 0.5 if has_both_classes else None
     return {
         "count": len(actual), "actual_high_count": int(actual.sum()),
         "actual_high_fraction": float(actual.mean()),
@@ -518,6 +527,7 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
             "P02 features are not certified available before release.",
             "Input fingerprints do not cover all handoff and identity files.",
             "A regression-derived ROI score is a ranking score, not a probability.",
+            "ROC-AUC and balanced accuracy are null when validation has one class; average precision is null when there are no positive labels.",
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -535,8 +545,11 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
     axes[0].set(xticks=[0, 1], yticks=[0, 1], xticklabels=["Không cao", "Cao"],
                 yticklabels=["Không cao", "Cao"], xlabel="Nhãn ROI dự đoán",
                 ylabel="Nhãn ROI thực tế", title="Ma trận phân loại")
-    precision, recall, _ = precision_recall_curve(table.actual_roi_high, table.roi_score)
-    axes[1].plot(recall, precision, label=f"Mô hình AP = {summary['results']['model']['average_precision']:.3f}")
+    if summary["results"]["actual_high_count"]:
+        precision, recall, _ = precision_recall_curve(table.actual_roi_high, table.roi_score)
+        axes[1].plot(recall, precision, label=f"Mô hình AP = {summary['results']['model']['average_precision']:.3f}")
+    else:
+        axes[1].text(0.5, 0.5, "Không có phim ROI cao", ha="center", va="center")
     axes[1].axhline(summary["results"]["actual_high_fraction"], linestyle="--", color="black",
                     label="Mốc: dự đoán tất cả ROI cao")
     axes[1].set(xlabel="Recall", ylabel="Precision", xlim=(0, 1), ylim=(0, 1),
