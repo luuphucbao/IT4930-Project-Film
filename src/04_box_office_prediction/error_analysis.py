@@ -300,6 +300,7 @@ def summarize_revenue_errors(table):
         "count": int(len(table)),
         "mae_usd": float(table["absolute_error_usd"].mean()),
         "median_absolute_error_usd": float(table["absolute_error_usd"].median()),
+        "mean_absolute_percentage_error": float(table["absolute_percentage_error"].mean()),
         "median_absolute_percentage_error": float(table["absolute_percentage_error"].median()),
         "within_50_percent_fraction": float((
             (table["absolute_percentage_error"] <= 50)

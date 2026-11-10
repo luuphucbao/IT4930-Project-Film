@@ -34,6 +34,7 @@ def test_roi_validation_table_and_baselines():
     assert result["model"]["confusion"] == {"tn": 1, "fp": 1, "fn": 1, "tp": 1}
     assert result["model"]["f1"] == pytest.approx(0.5)
     assert result["model"]["average_precision"] == pytest.approx(5 / 6)
+    assert result["model"]["pr_auc_trapezoidal"] == pytest.approx(19 / 24)
     assert result["model"]["roc_auc"] == pytest.approx(0.75)
     assert result["baseline_always_high"]["f1"] == pytest.approx(2 / 3)
     assert result["baseline_always_high"]["average_precision"] == pytest.approx(0.5)
@@ -95,6 +96,7 @@ def test_roi_report_writes_null_auc_when_validation_has_one_class(tmp_path, monk
         assert metrics["roc_auc"] is None
         assert metrics["balanced_accuracy"] is None
         assert metrics["average_precision"] == (1.0 if label else None)
+    assert saved["results"]["model"]["pr_auc_trapezoidal"] == (1.0 if label else None)
 
 
 def test_roi_report_refuses_existing_directory(tmp_path):
@@ -143,6 +145,65 @@ def make_study_data():
     train, valid = years <= 2001, years >= 2002
     return (X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train],
             X.loc[valid], y_reg.loc[valid], y_class.loc[valid], metadata.loc[valid], set())
+
+
+def test_forward_roi_threshold_uses_only_previous_folds(monkeypatch):
+    from sklearn.metrics import precision_recall_curve
+
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    features, revenue, _, metadata, *_ = make_study_data()
+    features = features.copy()
+    features["release_month_sin"] = np.sin(np.arange(len(features)))
+    features["release_month_cos"] = np.cos(np.arange(len(features)))
+    features["is_summer_release"] = np.arange(len(features)) % 2
+    features["genre_count"] = np.arange(len(features)) % 3
+    features["budget_per_minute"] = features["budget_log1p"] / features["runtime_minutes"]
+    labels = pd.Series(np.arange(len(features)) % 2, index=features.index)
+    calls = []
+
+    def load(*, train_only=False):
+        calls.append(train_only)
+        return features, revenue, labels, metadata
+
+    monkeypatch.setattr(experiments, "load_retrospective_study_data", load)
+    summary, predictions = selection.run_forward_roi_threshold_study()
+    assert calls == [True]
+    current = predictions.query("model == 'logistic' and period == '1991-1994'")
+    assert current["prediction"].isna().all()
+    precision, recall, thresholds = precision_recall_curve(current.label, current.score)
+    den = precision[:-1] + recall[:-1]
+    f1 = np.divide(2 * precision[:-1] * recall[:-1], den,
+                   out=np.zeros_like(thresholds), where=den != 0)
+    second = summary.query("model == 'logistic' and period == '1995-1998'").iloc[0]
+    assert second.threshold == pytest.approx(thresholds[np.argmax(f1)])
+    assert second.threshold_history_n == len(current)
+    assert current.year.max() < 1995
+
+    changed = labels.copy()
+    check = metadata.year.between(1995, 1998)
+    changed.loc[check] = 1 - changed.loc[check]
+    changed_summary, _ = selection.compare_forward_roi_thresholds(features, changed, metadata)
+    second_changed = changed_summary.query("model == 'logistic' and period == '1995-1998'").iloc[0]
+    assert second_changed.threshold == pytest.approx(second.threshold)
+    with pytest.raises(ValueError, match="chong lan"):
+        selection.compare_forward_roi_thresholds(features, labels, metadata,
+                                                 periods=((1991, 1994), (1994, 1998)))
+    with pytest.raises(ValueError, match="vuot moc train"):
+        selection.compare_forward_roi_thresholds(features, labels, metadata,
+                                                 periods=((1991, 1994), (1995, 2002)))
+    future = metadata.copy()
+    future.loc[future.index[0], "year"] = 2002
+    with pytest.raises(ValueError, match="vuot moc train"):
+        selection.compare_forward_roi_thresholds(features, labels, future)
+    invalid_year = metadata.copy()
+    invalid_year["year"] = invalid_year["year"].astype(float)
+    invalid_year.iloc[0, invalid_year.columns.get_loc("year")] = 1990.5
+    with pytest.raises(ValueError, match="so nguyen"):
+        selection.compare_forward_roi_thresholds(features, labels, invalid_year)
+    duplicate_key = metadata.copy()
+    duplicate_key.loc[duplicate_key.index[0], "movie_key"] = duplicate_key.iloc[1]["movie_key"]
+    with pytest.raises(ValueError, match="trung lap"):
+        selection.compare_forward_roi_thresholds(features, labels, duplicate_key)
 
 
 def test_paired_revenue_study_uses_same_out_of_fold_films():

@@ -4,17 +4,28 @@
 \chapter{Dự báo doanh thu phòng vé và phân loại ROI cao (P04)}
 \label{chap:p04}
 
-\begin{center}
-\begin{tabular}{ll}
-\textbf{Sinh viên thực hiện:} & Nguyễn Đức Nguyên \\
-\textbf{Mã số sinh viên:} & 202416305 \\
-\end{tabular}
-\end{center}
+\begin{table}[htbp]
+\centering
+\caption{Tóm tắt nhiệm vụ và sản phẩm P04.}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Sinh viên & Nguyễn Đức Nguyên -- MSSV 202416305 \\
+Nhiệm vụ & Hồi quy doanh thu phòng vé và phân loại phim có ROI cao. \\
+Đầu vào & Bảng phân tích P03 và đặc trưng ứng viên P02, phát triển từ kho dữ liệu P01. \\
+Kỹ thuật & Chia theo thời gian; tiền xử lý trong từng fold; so sánh mô hình tuyến tính và cây tăng cường. \\
+Khó khăn & Dữ liệu tài chính có độ phủ hạn chế, khác nguồn và thiếu chứng cứ về thời điểm ghi nhận đặc trưng. \\
+Sản phẩm & Hai pipeline đã lưu, lớp dự đoán, gói bàn giao, kiểm thử và báo cáo hồi cứu. \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \section{Mục tiêu và sản phẩm}
 P04 xây dựng hai bài toán riêng: ước lượng doanh thu phòng vé danh nghĩa USD và phân loại phim có tỷ suất thu hồi vốn cao theo định nghĩa của nhóm. Đầu vào là bảng phân tích P03 ghép một--một theo \texttt{movie\_key} với 11 đặc trưng ứng viên P02. Mô hình không dùng doanh thu, ROI, đánh giá hay giải thưởng làm đầu vào.
 
 P02 công bố các đặc trưng này là \texttt{CANDIDATE\_UNVERIFIED}; chưa có bằng chứng chúng đã sẵn có trước thời điểm phim công chiếu. Vì vậy các kết quả sau chỉ là \textbf{thực nghiệm hồi cứu}, chưa chứng nhận khả năng dự báo tiền phát hành. Các con số là kết quả của snapshot đã kiểm tra, không phải cam kết cho dữ liệu mới.
+
+\section{Các nghiên cứu liên quan}
+\href{https://arxiv.org/abs/1003.5699}{Asur và Huberman (2010)} khảo sát tín hiệu mạng xã hội cho dự đoán phòng vé. \href{https://journals.sagepub.com/doi/10.1509/jmkg.70.3.074}{Liu (2006)} phân tích thảo luận trước và sau công chiếu với doanh thu; dữ liệu sau cutoff không phù hợp cho dự báo trước phát hành. Phương pháp cây tăng cường có thể tham khảo \href{https://arxiv.org/abs/1603.02754}{Chen và Guestrin (2016), XGBoost}; tìm kiếm siêu tham số tham khảo \href{https://doi.org/10.1145/3292500.3330701}{Akiba và cộng sự (2019), Optuna}. Các công trình dùng dữ liệu và mục tiêu khác P04, không so sánh trực tiếp chỉ số hay giả định kết quả của chúng được tái lập trong dự án.
 
 \section{Dữ liệu và cách chia}
 Bảng P03 có 4.208 phim. Nhóm tạm cách ly 14 phim archive có cảnh báo định danh và tách 158 phim phát hành năm 2026 vì doanh thu có thể chưa hoàn tất, còn 4.036 phim lịch sử ứng viên. Cách lựa chọn này không xóa dữ liệu nguồn. Dữ liệu được chia theo năm phát hành như Bảng~\ref{tab:p04-splits}; các nguồn giữa những tập có thể khác nhau.
@@ -36,11 +47,38 @@ Test hồi cứu & 2010--2025 & 492 \\
 
 Train có 2.574/2.898 phim archive, trong khi validation gồm phim TMDB lịch sử. Tám đặc trưng cùng thiếu ở khoảng 43,6\% train và không thiếu trong validation; khác biệt nguồn, thời gian và độ thiếu cùng tồn tại nên chưa thể quy sai số cho một nguyên nhân. Median imputer, chỉ báo thiếu và chuẩn hóa được học trên phần train của từng fold, không học từ fold kiểm tra.
 
+\section{Cơ sở phương pháp}
+Ký hiệu $x_i$ là vector đặc trưng sau tiền xử lý, $R_i$ là doanh thu thực tế và $y_i=\log(1+R_i)$ là nhãn hồi quy. Phép biến đổi log làm giảm độ lệch của dải doanh thu; kết quả được chuyển về USD bằng hàm ngược $\exp(\hat y_i)-1$, sau đó được chặn dưới tại 0. Các chỉ số trên log và USD có ý nghĩa khác nhau, do đó cần báo cáo cả hai.
+
+\subsection{Ridge và Logistic}
+Ridge dự đoán $\hat y_i=b+w^\top x_i$ bằng cách cân bằng sai số bình phương và điều chuẩn L2. Một dạng mục tiêu là
+\[
+  \min_{b,w}\;\sum_{i=1}^{n}(y_i-b-w^\top x_i)^2+\alpha\lVert w\rVert_2^2.
+\]
+Điều chuẩn giúp hạn chế hệ số lớn khi các đặc trưng tương quan; $\alpha$ quyết định mức phạt. Hệ số và độ quan trọng phản ánh quan hệ mà mô hình học được, không chứng minh quan hệ nhân quả.
+
+Logistic ước lượng điểm $s_i=\sigma(b+w^\top x_i)$, trong đó $\sigma(z)=1/(1+e^{-z})$. Mô hình được khớp bằng mất mát log có điều chuẩn; tham số $C$ điều khiển độ mạnh điều chuẩn theo chiều ngược lại. Nhãn dự đoán là $\hat c_i=\mathbf{1}[s_i\ge t]$, với ngưỡng $t$ chọn theo F1 từ dự đoán ngoài mẫu của các fold train. Điểm số chưa được kiểm chứng hiệu chỉnh xác suất trên dữ liệu mới.
+
+\subsection{Huber, cây tăng cường và Optuna}
+Huber kết hợp sai số bình phương gần 0 và tăng tuyến tính khi sai số lớn. Với sai số $e$ và ngưỡng $\delta>0$, dạng cơ bản của hàm mất mát là
+\[
+ L_\delta(e)=
+ \begin{cases}
+   \frac12 e^2, & |e|\le\delta,\\
+   \delta\left(|e|-\frac12\delta\right), & |e|>\delta.
+ \end{cases}
+\]
+Điều này làm giảm ảnh hưởng tương đối của sai số lớn; cài đặt \texttt{HuberRegressor} còn ước lượng thang sai số và dùng tham số \texttt{epsilon}. Huber là phương án đã khảo sát, không phải hồi quy được đóng gói hiện tại.
+
+Gradient Boosting xây dựng mô hình cộng $F_M(x)=F_0(x)+\eta\sum_{m=1}^{M}h_m(x)$, trong đó $h_m$ là cây mới và $\eta$ là tốc độ học. Tại mỗi bước, cây được khớp theo hướng gradient âm của hàm mất mát trên kết quả hiện tại. LightGBM, CatBoost và XGBoost là các triển khai được khảo sát với những cấu hình hữu hạn; khả năng biểu diễn phi tuyến không bảo đảm chúng tốt hơn Ridge trên mọi dữ liệu.
+
+Optuna được dùng để thử các tổ hợp siêu tham số: mỗi lượt huấn luyện và đánh giá qua các fold thời gian, sau đó so sánh chỉ số trung bình theo mục tiêu khảo sát. Kết quả tốt nhất chỉ thuộc phạm vi tìm kiếm đã chạy. Các phép điền thiếu và chuẩn hóa phải được học lại trong từng fold; dữ liệu ở tương lai không được dùng để học tiền xử lý cho fold trước.
+
 \section{Đặc trưng và phương án huấn luyện}
 Các đặc trưng ứng viên gồm log ngân sách, thời lượng, mã hóa tháng theo sin/cos, chỉ báo mùa hè, số thể loại, diễn viên, đạo diễn, diễn viên chính, mật độ cạnh tranh của snapshot và ngân sách trên mỗi phút. Doanh thu được học trên thang $\log(1+R)$ rồi chuyển lại USD. Nhãn phân loại định nghĩa với ngân sách $B>0$:
 \[
-  \text{ROI cao}=\mathbb{1}\!\left[\frac{R-B}{B}\ge 2.5\right]
-  =\mathbb{1}[R\ge 3.5B].
+  \text{ROI cao}=\mathbf{1}\!\left[\frac{R-B}{B}\ge 2.5\right]
+  =\mathbf{1}[R\ge 3.5B].
 \]
 Đây là tỷ lệ doanh thu so với ngân sách sản xuất theo quy ước dự án, không phải lợi nhuận ròng hay nhãn doanh thu tuyệt đối cao.
 
@@ -50,8 +88,10 @@ So sánh theo ba giai đoạn thời gian trong train, P04 giữ Ridge $\alpha=1
 
 Một phép thử t ghép cặp thăm dò trên sai số tuyệt đối log của 1.604 phim ngoài mẫu trong ba fold train cho chênh lệch LightGBM trừ Random Forest là $+0{,}0085$ (p hai phía 0,3987), so với Ridge là $+0{,}0780$ (p $2{,}41\times10^{-9}$). Dấu dương biểu thị LightGBM có sai số lớn hơn trong phép thử này. Đây là các cấu hình cố định, p chưa hiệu chỉnh hai so sánh; train đã được dùng lựa chọn mô hình và giả định độc lập giữa phim hoặc fold có thể không đúng. Không xem p-value là đánh giá độc lập hay bằng chứng nhân quả.
 
+Khảo sát bổ sung trên cùng ba fold train: Ridge $\alpha=1$ đạt RMSE log trung bình 1,3143 và MAE 43,90 triệu USD; Ridge $\alpha=10$ đạt 1,3148 và 43,85 triệu USD; Ridge spline cho ngân sách và thời lượng đạt 1,3120 và 44,48 triệu USD. Giá trị là trung bình đều của ba fold. Spline giảm RMSE log nhưng tăng MAE, còn $\alpha=10$ có đánh đổi theo chiều ngược lại. Trong phép thử chọn ngưỡng ROI từ dự đoán ngoài mẫu của các fold trước, F1 của Logistic thường và cân bằng lớp lần lượt là 0,4107 và 0,4084 ở 1995--1998, sau đó là 0,5018 và 0,4781 ở 1999--2001. Các phép thử đã sử dụng những fold được xem nhiều lần, không chứng minh phương án mới tốt hơn trên dữ liệu độc lập; bundle được giữ nguyên.
+
 \section{Kết quả validation}
-Trên 646 phim validation 2002--2009, Ridge đạt MAE 91,04 triệu USD, trung vị sai số tuyệt đối 50,56 triệu USD, trung vị sai số phần trăm tuyệt đối 48,03\%, RMSE log 0,9000 và $R^2$ log 0,4753. Có 51,86\% phim có sai số không quá 50\% doanh thu thực tế. USD là giá danh nghĩa; MAE có thể chịu ảnh hưởng lớn bởi một số phim doanh thu cao. Hình~\ref{fig:p04-revenue} cho thấy độ phân tán và sai lệch trên thang log1p.
+Trên 646 phim validation 2002--2009, Ridge đạt MAE 91,04 triệu USD, trung vị sai số tuyệt đối 50,56 triệu USD, trung vị sai số phần trăm tuyệt đối 48,03\%, RMSE log 0,9000 và $R^2$ log 0,4753. MAPE, tức \emph{trung bình} sai số phần trăm tuyệt đối trên từng phim, là 81,61\%; không nhầm với trung vị 48,03\%. MAPE nhạy với các phim có doanh thu thực tế thấp vì doanh thu nằm ở mẫu số. Có 51,86\% phim có sai số không quá 50\% doanh thu thực tế. USD là giá danh nghĩa; MAE có thể chịu ảnh hưởng lớn bởi một số phim doanh thu cao. Hình~\ref{fig:p04-revenue} cho thấy độ phân tán và sai lệch trên thang log1p.
 
 \begin{figure}[htbp]
 \centering
@@ -60,7 +100,7 @@ Trên 646 phim validation 2002--2009, Ridge đạt MAE 91,04 triệu USD, trung 
 \label{fig:p04-revenue}
 \end{figure}
 
-Với ROI, mô hình đạt precision 0,5119, recall 0,6491, F1 0,5724, average precision 0,5745, ROC-AUC 0,6559 và balanced accuracy 0,6093 trên validation đã xem. Ma trận gồm 172 phim ROI cao dự đoán đúng, 93 phim ROI cao bị bỏ sót, 164 phim dự đoán nhầm là ROI cao và 217 phim không cao dự đoán đúng. Mốc luôn dự đoán ROI cao đạt F1 0,5818 và balanced accuracy 0,5000, nhưng không nhận diện được phim ROI không cao. Không nên chỉ dùng F1 để so sánh hai cách; điểm Logistic cũng chưa được chứng minh hiệu chỉnh xác suất.
+Với ROI, mô hình đạt precision 0,5119, recall 0,6491, F1 0,5724, average precision 0,5745, ROC-AUC 0,6559 và balanced accuracy 0,6093 trên validation đã xem. Diện tích dưới đường precision--recall theo quy tắc hình thang (PR-AUC) là 0,5726; chỉ số này dùng cách tính khác \emph{average precision}, không đồng nhất hai giá trị. Ma trận gồm 172 phim ROI cao dự đoán đúng, 93 phim ROI cao bị bỏ sót, 164 phim dự đoán nhầm là ROI cao và 217 phim không cao dự đoán đúng. Mốc luôn dự đoán ROI cao đạt F1 0,5818 và balanced accuracy 0,5000, nhưng không nhận diện được phim ROI không cao. Không nên chỉ dùng F1 để so sánh hai cách; điểm Logistic cũng chưa được chứng minh hiệu chỉnh xác suất.
 
 \begin{figure}[htbp]
 \centering
@@ -70,6 +110,8 @@ Với ROI, mô hình đạt precision 0,5119, recall 0,6491, F1 0,5724, average 
 \end{figure}
 
 Validation đã được xem nhiều lần trong quá trình thử nghiệm; test hồi cứu cũng từng được xem với phương án Huber/Logistic trước đó, không phải kết quả test của bundle hiện tại. Vì vậy không coi hai tập này là đánh giá cuối độc lập cho quá trình lựa chọn mô hình. Cần một nguồn hoặc giai đoạn mới với chất lượng và thời điểm quan sát phù hợp để đánh giá khả năng tổng quát.
+
+Đề xuất nhóm nêu mục tiêu $R^2$ log 0,742, RMSE log 0,58 và PR-AUC 0,795 trên test độc lập; snapshot hiện chưa có kết quả độc lập mới để xác nhận đạt các mục tiêu đó. Các giá trị validation ở trên được đo trên tập khác và đã xem nhiều lần, không phải phép đối chiếu đồng nhất. Mốc chia train đến 2001 và test cũ 2010--2025 cũng khác mốc dự kiến trong kế hoạch. Mức tăng $R^2$ 18,6\% nhờ Star Power chưa được chứng minh; cần bổ sung lịch sử ghi nhận theo cutoff và đánh giá độc lập trước khi kết luận.
 
 \section{Diễn giải và bàn giao}
 Trên validation, 30 lần hoán vị từng đặc trưng cho mức tăng RMSE log trung bình lớn nhất ở log ngân sách (0,3920), tiếp theo là chỉ báo mùa hè (0,0392), ngân sách/phút (0,0367) và cosine tháng (0,0299). Đây là mức phụ thuộc của mô hình trên tập đã xem; các biến có thể tương quan và kết quả không chứng minh tác động nhân quả. Hình~\ref{fig:p04-budget} minh họa phản ứng của mô hình khi thay ngân sách cho một hồ sơ giả định cố định; đường này không chứng minh tăng kinh phí sẽ làm doanh thu tăng.
@@ -81,4 +123,4 @@ Trên validation, 30 lần hoán vị từng đặc trưng cho mức tăng RMSE 
 \label{fig:p04-budget}
 \end{figure}
 
-Gói bàn giao tại \path{deliveries/p04/p04-release-01/} chứa hai pipeline, lớp \texttt{BoxOfficePredictor}, manifest, yêu cầu thư viện, hướng dẫn và checksum. Lớp nhận thuộc tính phim hoặc đặc trưng đã tính; đầu ra gồm doanh thu, điểm/nhãn ROI, cảnh báo giá trị thiếu và trạng thái hồi cứu. Dự đoán từ gói không cần dữ liệu gốc P01--P03. Bộ kiểm thử P04 kiểm tra các bước xử lý và dự đoán; gói giải nén đã cho kết quả khớp bundle gốc trên 646 dòng validation trong môi trường hiện tại. Chưa kiểm thử cài mới trên máy khác. Chỉ nạp file joblib từ nguồn tin cậy; checksum giúp phát hiện thay đổi, không xác thực người gửi.
+Gói bàn giao tại \path{deliveries/p04/p04-release-01/} chứa hai pipeline, lớp \texttt{BoxOfficePredictor}, manifest, yêu cầu thư viện, hướng dẫn và checksum. Lớp nhận thuộc tính phim hoặc đặc trưng đã tính; đầu ra gồm doanh thu, điểm/nhãn ROI, cảnh báo giá trị thiếu và trạng thái hồi cứu. Dự đoán từ gói không cần dữ liệu gốc P01--P03. Bộ kiểm thử P04 kiểm tra các bước xử lý và dự đoán; gói giải nén đã cho kết quả khớp bundle gốc trên 646 dòng validation. Đã thử cài offline và dự đoán trong venv mới trên cùng máy Windows, chưa thử tải từ Internet hoặc cài trên máy khác. Chỉ nạp file joblib từ nguồn tin cậy; checksum giúp phát hiện thay đổi, không xác thực người gửi.

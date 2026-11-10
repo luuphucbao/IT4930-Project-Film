@@ -1,0 +1,206 @@
+{
+  "description": "Kết quả validation hồi cứu đã được xem nhiều lần; không phải test độc lập.",
+  "delivery_archive": "p04-release-01-team.zip",
+  "delivery_archive_sha256": "a8176251f7166a7418823538723c3e702f8bff39719ec1b26eb587056376115d",
+  "model_sha256": "a8fd1d5846190bc80077209174a199e7d613231b05a13b5f6e603ee443999085",
+  "predictor_sha256": "78995a2e01ae55765b397c4eb8a034295328b7c3b918c6d0b69277d891d7ec5d",
+  "revenue": {
+    "split": "validation",
+    "mode": "retrospective",
+    "overall": {
+      "count": 646,
+      "mae_usd": 91035978.83091703,
+      "median_absolute_error_usd": 50555456.08957717,
+      "mean_absolute_percentage_error": 81.60668631769663,
+      "median_absolute_percentage_error": 48.02830599093647,
+      "within_50_percent_fraction": 0.5185758513931888,
+      "rmse_log": 0.9000126491062496,
+      "r2_log": 0.4753008739899369
+    },
+    "by_budget": {
+      "10_den_50_trieu": {
+        "count": 266,
+        "mae_usd": 59967316.25291513,
+        "median_absolute_error_usd": 40833958.88017129,
+        "mean_absolute_percentage_error": 95.9786854685718,
+        "median_absolute_percentage_error": 53.00415928132404,
+        "within_50_percent_fraction": 0.45864661654135336,
+        "rmse_log": 0.9300543869088831,
+        "r2_log": -0.03718446616087956
+      },
+      "duoi_10_trieu": {
+        "count": 95,
+        "mae_usd": 33076140.402659953,
+        "median_absolute_error_usd": 15406680.31763661,
+        "mean_absolute_percentage_error": 129.435161390835,
+        "median_absolute_percentage_error": 67.37385003480962,
+        "within_50_percent_fraction": 0.3157894736842105,
+        "rmse_log": 1.3596472619700934,
+        "r2_log": -0.06272290546338444
+      },
+      "tren_50_trieu": {
+        "count": 285,
+        "mae_usd": 139353343.3798045,
+        "median_absolute_error_usd": 83326356.21549746,
+        "mean_absolute_percentage_error": 52.24999541916701,
+        "median_absolute_percentage_error": 39.54098442933145,
+        "within_50_percent_fraction": 0.6421052631578947,
+        "rmse_log": 0.6422644558804002,
+        "r2_log": 0.39316356332283686
+      }
+    },
+    "by_year": {
+      "2002": {
+        "count": 91,
+        "mae_usd": 83403722.5525848,
+        "median_absolute_error_usd": 42807336.7355195,
+        "mean_absolute_percentage_error": 81.23770445192514,
+        "median_absolute_percentage_error": 53.75546030175479,
+        "within_50_percent_fraction": 0.4835164835164835,
+        "rmse_log": 0.9512609762017303,
+        "r2_log": 0.46203887300855706
+      },
+      "2003": {
+        "count": 86,
+        "mae_usd": 82042171.08598056,
+        "median_absolute_error_usd": 46110439.30578846,
+        "mean_absolute_percentage_error": 53.72274957014898,
+        "median_absolute_percentage_error": 46.849857406388324,
+        "within_50_percent_fraction": 0.5232558139534884,
+        "rmse_log": 0.8052904917834721,
+        "r2_log": 0.45021007396709434
+      },
+      "2004": {
+        "count": 89,
+        "mae_usd": 87591642.37494627,
+        "median_absolute_error_usd": 55133404.052197084,
+        "mean_absolute_percentage_error": 52.92221062693219,
+        "median_absolute_percentage_error": 48.612723680408685,
+        "within_50_percent_fraction": 0.5168539325842697,
+        "rmse_log": 0.9384095103861659,
+        "r2_log": 0.16726352498194597
+      },
+      "2005": {
+        "count": 71,
+        "mae_usd": 88783169.37159379,
+        "median_absolute_error_usd": 67392691.97820555,
+        "mean_absolute_percentage_error": 62.62512882240756,
+        "median_absolute_percentage_error": 56.507169291649184,
+        "within_50_percent_fraction": 0.4225352112676056,
+        "rmse_log": 0.9044156622902949,
+        "r2_log": 0.32990383066080653
+      },
+      "2006": {
+        "count": 81,
+        "mae_usd": 84851179.55623654,
+        "median_absolute_error_usd": 47391030.4646458,
+        "mean_absolute_percentage_error": 95.64070793322315,
+        "median_absolute_percentage_error": 46.41120201917416,
+        "within_50_percent_fraction": 0.5308641975308642,
+        "rmse_log": 0.940500041535645,
+        "r2_log": 0.5169554093539287
+      },
+      "2007": {
+        "count": 83,
+        "mae_usd": 90661853.54281643,
+        "median_absolute_error_usd": 53277371.42314795,
+        "mean_absolute_percentage_error": 87.26365413437993,
+        "median_absolute_percentage_error": 48.15247289569578,
+        "within_50_percent_fraction": 0.5301204819277109,
+        "rmse_log": 0.9065519886338265,
+        "r2_log": 0.4956568602570066
+      },
+      "2008": {
+        "count": 73,
+        "mae_usd": 87138024.83241619,
+        "median_absolute_error_usd": 42815621.65207058,
+        "mean_absolute_percentage_error": 74.32473767053399,
+        "median_absolute_percentage_error": 40.591498841416104,
+        "within_50_percent_fraction": 0.6438356164383562,
+        "rmse_log": 0.7696397872219616,
+        "r2_log": 0.5664648153073788
+      },
+      "2009": {
+        "count": 72,
+        "mae_usd": 129245284.18700242,
+        "median_absolute_error_usd": 45670151.92494182,
+        "mean_absolute_percentage_error": 154.62756132211848,
+        "median_absolute_percentage_error": 49.4224970981639,
+        "within_50_percent_fraction": 0.5,
+        "rmse_log": 0.9545726263819112,
+        "r2_log": 0.6042240236806128
+      }
+    },
+    "budget_response_example": {
+      "profile": {
+        "runtime_minutes": 110,
+        "release_month": 6,
+        "genre_count": 2,
+        "cast_count": 10,
+        "director_count": 1,
+        "lead_cast_count": 5,
+        "competition_density_snapshot": null
+      },
+      "budget_usd_min": 5000000.0,
+      "budget_usd_max": 100000000.0,
+      "points": 100,
+      "interpretation": "Hypothetical model response, not a causal effect; profile was set independently of validation results."
+    },
+    "notes": [
+      "Validation has been inspected repeatedly; this is not an independent evaluation.",
+      "P02 features are not certified available before release.",
+      "Input fingerprints do not cover all handoff and identity files.",
+      "Budget groups use nominal USD: <10m, 10m to <50m, and >=50m."
+    ]
+  },
+  "roi": {
+    "split": "validation",
+    "mode": "retrospective",
+    "roi_definition": "(revenue - budget) / budget >= 2.5",
+    "method": "logistic",
+    "score_type": "xac_suat_logistic",
+    "threshold": 0.25114977993085796,
+    "results": {
+      "count": 646,
+      "actual_high_count": 265,
+      "actual_high_fraction": 0.4102167182662539,
+      "model": {
+        "precision": 0.5119047619047619,
+        "recall": 0.6490566037735849,
+        "f1": 0.5723793677204659,
+        "balanced_accuracy": 0.6093052047739316,
+        "confusion": {
+          "tn": 217,
+          "fp": 164,
+          "fn": 93,
+          "tp": 172
+        },
+        "average_precision": 0.5744531686024537,
+        "pr_auc_trapezoidal": 0.5725687338948141,
+        "roc_auc": 0.6559203684445105
+      },
+      "baseline_always_high": {
+        "precision": 0.4102167182662539,
+        "recall": 1.0,
+        "f1": 0.5817782656421515,
+        "balanced_accuracy": 0.5,
+        "confusion": {
+          "tn": 0,
+          "fp": 381,
+          "fn": 0,
+          "tp": 265
+        },
+        "average_precision": 0.4102167182662539,
+        "roc_auc": 0.5
+      }
+    },
+    "notes": [
+      "Validation has been inspected repeatedly; this is not an independent evaluation.",
+      "P02 features are not certified available before release.",
+      "Input fingerprints do not cover all handoff and identity files.",
+      "A regression-derived ROI score is a ranking score, not a probability.",
+      "ROC-AUC and balanced accuracy are null when validation has one class; average precision is null when there are no positive labels.",
+      "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels."
+    ]
+  }
+}

@@ -35,7 +35,7 @@ Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ 
 ./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q
 ```
 
-Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python.
+Requirements P04 ghi các phiên bản đã dùng trên máy phát triển. Gói suy luận đã cài và chạy trong venv Python 3.12.14 mới trên cùng máy Windows bằng wheel trong cache; chưa kiểm tra tải từ Internet hoặc cài trên máy và hệ điều hành khác.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 
@@ -98,14 +98,18 @@ Với snapshot đã kiểm tra: 4.036 phim lịch sử ứng viên; train 2.898,
 
 Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --roi-benchmark` để so sánh sáu cấu hình Logistic theo AP trên ba fold train. Ngưỡng được chọn theo F1 trên các dự đoán ngoài mẫu của cùng fold, rồi chỉ báo validation; lệnh không đổi bundle và không đánh giá test. Vì đã thử nhiều phương án và chọn ngưỡng trên cùng fold, kết quả lựa chọn có thể lạc quan.
 
+Phép thử bổ sung chỉ dùng train: `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --regression-robust-study` so sánh Ridge/spline, còn `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.classification_selection --forward-threshold-study` chọn ngưỡng từ fold trước. Cả hai không thay bundle và không phải đánh giá độc lập.
+
 Tạo báo cáo của **bundle hiện tại** bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.classification_selection --report`. Kết quả gồm `validation_predictions.csv`, `validation_summary.json` và `validation_roi.png` trong `artifacts/roi_validation/`. Báo cáo chỉ đánh giá validation, kiểm tra hai dấu vân tay nguồn chính và không ghi đè; thêm `--output-dir <thu-muc-moi>` khi chạy lại. Trong CSV, TP là dự đoán đúng ROI cao, TN là đúng ROI không cao, FP là dự đoán nhầm cao và FN là bỏ sót ROI cao.
 
 Trên snapshot hiện tại, bundle đạt precision **0,5119**, recall **0,6491**, F1 **0,5724**, AP **0,5745**, balanced accuracy **0,6093**. Mốc dự đoán tất cả ROI cao có F1 **0,5818**, AP **0,4102** và balanced accuracy **0,5000**; mốc này không nhận diện ROI không cao. Cấu hình Logistic cân bằng lớp đạt AP trung bình fold **0,4229** so với **0,4220** hiện tại; validation F1 **0,5871** và AP **0,5754**. Khác biệt nhỏ và validation đã được xem nhiều lần; cấu hình này mới là khảo sát, chưa thay bundle.
 
-Lần kiểm tra gần nhất: **101 bài kiểm thử P04 đạt**.
+Trên cùng validation, MAPE doanh thu là **81,61%**, còn PR-AUC ROI tính theo hình thang là **0,5726**. MAPE là trung bình, khác trung vị sai lệch phần trăm 48,03%; PR-AUC hình thang cũng khác average precision. Các JSON được tạo lại bằng mã mới có thêm hai chỉ số này; báo cáo cũ không bị ghi đè.
+
+Lần kiểm tra gần nhất: **104 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần đánh giá độc lập khi có dữ liệu phù hợp; xem [báo cáo kết quả P04](../../docs/04_p04/BAO_CAO_P04.md) và tài liệu bàn giao.
+Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Cần đánh giá độc lập khi có dữ liệu phù hợp; xem [báo cáo kết quả P04](../../docs/04_p04/BAO_CAO_P04.md), [JSON kết quả validation](../../docs/04_p04/ket_qua_validation.json) và tài liệu bàn giao.

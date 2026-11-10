@@ -732,6 +732,98 @@ def run_retrospective_revenue_benchmark():
     return folds, ranking, validation
 
 
+def compare_revenue_train_folds(X, y, metadata, models, *, periods=None):
+    """So sánh hồi quy theo các giai đoạn train; không tải validation/test.
+
+    Mỗi pipeline được fit riêng trong fold; trung bình cho trọng số bằng nhau
+    giữa các giai đoạn. Các kết quả là thăm dò, không phải đánh giá độc lập.
+    """
+    from sklearn.base import clone
+
+    from . import config
+
+    if periods is None:
+        periods = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
+    if not models or not periods:
+        raise ValueError("Can co mo hinh va giai doan de so sanh.")
+    if (X.empty or X.columns.has_duplicates or not X.index.is_unique
+            or not X.index.equals(y.index) or not X.index.equals(metadata.index)):
+        raise ValueError("Du lieu rong, cot trung hoac chi muc khong khop.")
+    if "year" not in metadata:
+        raise ValueError("Thieu nam phat hanh.")
+    years = metadata["year"]
+    if (not np.isfinite(years.to_numpy(dtype=float)).all()
+            or years.max() > config.TRAIN_END_YEAR):
+        raise ValueError("Chi nhan du lieu trong pham vi train.")
+    if not np.isfinite(y.to_numpy(dtype=float)).all() or (y < 0).any():
+        raise ValueError("Nhan log doanh thu phai huu han va khong am.")
+
+    masks, previous_end = [], None
+    for fit_end, start, end in periods:
+        fit, check = years.le(fit_end), years.between(start, end)
+        if (fit_end >= start or start > end
+                or (previous_end is not None and start <= previous_end)
+                or end > config.TRAIN_END_YEAR or not fit.any() or not check.any()):
+            raise ValueError("Thu tu fold khong hop le hoac co tap rong.")
+        masks.append((fit, check, f"{start}-{end}"))
+        previous_end = end
+
+    rows = []
+    for name, template in models.items():
+        for fit, check, period in masks:
+            prediction = np.asarray(clone(template).fit(X.loc[fit], y.loc[fit]).predict(X.loc[check]))
+            actual = y.loc[check].to_numpy(dtype=float)
+            with np.errstate(over="ignore", invalid="ignore"):
+                actual_usd = np.expm1(actual)
+                predicted_usd = np.expm1(np.maximum(prediction, 0))
+            if not (np.isfinite(prediction).all() and np.isfinite(predicted_usd).all()
+                    and np.isfinite(actual_usd).all()):
+                raise ValueError("Gia tri doanh thu khong huu han.")
+            rows.append({
+                "model": name, "period": period, "n_fit": int(fit.sum()),
+                "n_check": int(check.sum()),
+                "rmse_log": float(np.sqrt(mean_squared_error(actual, prediction))),
+                "mae_usd": float(mean_absolute_error(actual_usd, predicted_usd)),
+            })
+    folds = pd.DataFrame(rows)
+    summary = folds.groupby("model", as_index=False)[["rmse_log", "mae_usd"]].mean()
+    return folds, summary.sort_values(["rmse_log", "model"]).reset_index(drop=True)
+
+
+def run_revenue_robust_study():
+    """Khảo sát nhỏ trên train; không lưu hoặc thay thế mô hình bàn giao."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.preprocessing import SplineTransformer
+
+    X, y, _, metadata = load_retrospective_study_data(train_only=True)
+    spline_columns = ["budget_log1p", "runtime_minutes"]
+    if not set(spline_columns).issubset(X.columns):
+        raise ValueError("Thieu dac trung ngan sach hoac thoi luong.")
+    spline = Pipeline([
+        ("imputer", create_imputer().set_output(transform="pandas")),
+        ("transform", ColumnTransformer([
+            ("spline", SplineTransformer(n_knots=3, degree=3, extrapolation="linear",
+                                         include_bias=False), spline_columns),
+        ], remainder="passthrough")),
+        ("scale", StandardScaler()),
+        ("model", Ridge(alpha=10.0)),
+    ])
+    models = {
+        "ridge_alpha_1": build_feature_study_pipeline(
+            X.columns.tolist(), task="hoi_quy", kind="ridge", strength=1.0),
+        "ridge_alpha_10": build_feature_study_pipeline(
+            X.columns.tolist(), task="hoi_quy", kind="ridge", strength=10.0),
+        "spline_budget_runtime_alpha_10": spline,
+    }
+    folds, summary = compare_revenue_train_folds(X, y, metadata, models)
+    print("KHAO SAT TRAIN: khong dung validation/test, khong luu hay thay bundle.")
+    print(folds.to_string(index=False))
+    print("\nTRUNG BINH DEU BA FOLD (MAE don vi USD):")
+    print(summary.to_string(index=False))
+    print("Ket qua tham do; chon cau hinh tren cung fold co the lac quan.")
+    return folds, summary
+
+
 def run_retrospective_training_plan():
     """Huấn luyện phương án hồi cứu đã chọn, báo validation, không dùng test.
 
@@ -1120,6 +1212,7 @@ if __name__ == "__main__":
     group.add_argument("--roi-study", action="store_true")
     group.add_argument("--roi-benchmark", action="store_true")
     group.add_argument("--revenue-benchmark", action="store_true")
+    group.add_argument("--regression-robust-study", action="store_true")
     group.add_argument("--paired-revenue-study", action="store_true")
     group.add_argument("--training-plan", action="store_true")
     group.add_argument("--save-training-plan", action="store_true")
@@ -1144,6 +1237,8 @@ if __name__ == "__main__":
         run_retrospective_roi_benchmark()
     elif args.revenue_benchmark:
         run_retrospective_revenue_benchmark()
+    elif args.regression_robust_study:
+        run_revenue_robust_study()
     elif args.paired_revenue_study:
         run_paired_revenue_train_study()
     elif args.save_training_plan:

@@ -1,9 +1,11 @@
 # Hướng dẫn bàn giao và sử dụng — P04
 
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
+**Phụ trách:** Nguyễn Đức Nguyên — MSSV 202416305.
+
 **Trạng thái:** Đã tạo gói bàn giao P04 hồi cứu tại `deliveries/p04/p04-release-01/`; chưa đánh giá trên dữ liệu độc lập mới. Test hồi cứu đã được xem trong thử nghiệm trước.
 
-Xem [báo cáo kết quả P04](BAO_CAO_P04.md) và [chương báo cáo LaTeX](chapter_p04.tex). Các hình trong `figures/` được tạo từ bundle bàn giao trên validation.
+Xem [báo cáo kết quả P04](BAO_CAO_P04.md), [kết quả validation dạng JSON](ket_qua_validation.json), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương báo cáo LaTeX](chapter_p04.tex). JSON và các hình trong `figures/` được tạo từ bundle bàn giao trên validation hồi cứu.
 
 ## 1. Sản phẩm hiện có
 
@@ -41,7 +43,7 @@ Git Bash trên Windows:
 
 Chương trình kiểm tra bàn giao P02, đọc bảng P03, đối chiếu định danh, chia dữ liệu, xử lý thiếu và đánh giá mô hình hồi quy, phân loại trên validation. Các bảng và mô hình nằm trong bộ nhớ; lệnh chưa lưu mô hình. Đường dẫn P02 và mốc năm mặc định nằm trong `config.py`.
 
-Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python. Chương trình có 25 lượt thử Optuna và cần thư viện tương ứng. Để chạy thêm so sánh các mô hình qua ba giai đoạn train, thêm `--model-selection` vào lệnh `inspect_data`; mỗi mô hình được tối ưu 10 lượt, ngẫu nhiên được cố định.
+Requirements P04 ghi các phiên bản đã dùng trên máy phát triển; chưa kiểm thử cài đặt mới trên mọi hệ điều hành và phiên bản Python. Gói suy luận đã được thử trong venv Python 3.12.14 mới trên cùng máy Windows, cài offline từ cache; chưa thử tải từ Internet hay cài trên máy khác. Chương trình có 25 lượt thử Optuna và cần thư viện tương ứng. Để chạy thêm so sánh các mô hình qua ba giai đoạn train, thêm `--model-selection` vào lệnh `inspect_data`; mỗi mô hình được tối ưu 10 lượt, ngẫu nhiên được cố định.
 
 Các nghiên cứu cải thiện riêng chỉ nạp train và validation, không đánh giá test:
 
@@ -54,6 +56,15 @@ Các nghiên cứu cải thiện riêng chỉ nạp train và validation, không
 ```
 
 Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --paired-revenue-study` để khảo sát LightGBM so với Random Forest và Ridge bằng sai số ghép cặp trong ba fold train. Đây là kiểm định thăm dò, không dùng nhãn validation/test; các giả định và kết quả được trình bày trong [báo cáo P04](BAO_CAO_P04.md).
+
+Các so sánh bổ sung chỉ dùng nhãn train và không đổi bundle:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --regression-robust-study
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.classification_selection --forward-threshold-study
+```
+
+Lệnh đầu so sánh Ridge và spline theo RMSE log lẫn MAE USD qua ba fold. Lệnh thứ hai so sánh Logistic thường và cân bằng lớp, chọn ngưỡng từ các dự đoán ngoài mẫu của fold trước. Các fold đã được khảo sát nhiều lần; đây không phải đánh giá độc lập.
 
 Hai lệnh `--history-study` và `--franchise-study` là khảo sát hồi cứu riêng ngoài 11 candidate P02, không thêm đặc trưng vào pipeline chính. Số 0 franchise chỉ là không thấy phim trước trong mapping hiện có; không có mapping được giữ thiếu.
 
@@ -101,11 +112,13 @@ Thư mục đầu ra gồm `training_plan.joblib`, `validation/` cho doanh thu v
 
 - Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --revenue-benchmark` để so sánh một cấu hình mặc định cho mỗi mô hình Ridge, CatBoost, LightGBM và XGBoost trên ba fold train. Các mô hình vẫn được fit trên log doanh thu; tiêu chí chọn ở phép so sánh này là MAE USD trung bình theo fold, không phải loss USD trực tiếp. Với snapshot hiện tại, MAE fold lần lượt là **43,90**, **46,32**, **47,19** và **50,60 triệu USD**. Ridge đứng đầu trong bốn cấu hình đã thử, nên bundle hiện tại được giữ nguyên. USD là danh nghĩa và các fold có năm khác nhau; tìm kiếm này không chứng minh tối ưu toàn cục.
 - Trên 646 phim validation, Ridge có MAE **91,04 triệu USD**, trung vị sai lệch tuyệt đối **50,56 triệu USD**, trung vị sai lệch phần trăm **48,03%**; **51,86%** phim lệch không quá 50%. MAE USD có thể bị các phim doanh thu rất lớn chi phối.
+- MAPE trung bình là **81,61%**, khác trung vị sai lệch phần trăm và nhạy với phim có doanh thu thực thấp. JSON báo cáo mới ghi `mean_absolute_percentage_error`; các file JSON tạo trước khi bổ sung chỉ số không tự thay đổi.
 - Theo kinh phí P02: dưới 10 triệu USD có 95 phim với sai lệch phần trăm trung vị **67,37%**; từ 10 đến dưới 50 triệu có 266 phim, **53,00%**; từ 50 triệu trở lên có 285 phim, **39,54%**. Đây là mô tả validation, không chứng minh quan hệ nhân quả.
 - Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.error_analysis` để tạo bảng `validation_predictions.csv`, `validation_summary.json`, `validation_revenue.png` và `budget_response_example.png` tại `artifacts/revenue_validation/`. Dùng `--output-dir <thu-muc-moi>` nếu thư mục đã tồn tại. Bảng dùng USD danh nghĩa; hình so sánh dùng log1p. Hình ngân sách dùng phim giả định cố định và không chứng minh hiệu ứng nhân quả của kinh phí.
 
 - **Doanh thu:** Ridge `alpha=1` với 11 đặc trưng ứng viên P02; chọn theo RMSE log trung bình trên ba fold train. Trên snapshot hiện tại, RMSE fold **1,3143**; validation MAE log **0,6878**, RMSE log **0,9000**, R² log **0,4753**. Huber mặc định có RMSE validation thấp hơn (**0,8822**), nhưng không dùng validation đã xem nhiều lần để thay đổi quy tắc chọn.
 - **ROI:** Logistic `C=1`, bỏ `competition_density_snapshot`, `cast_count`, `director_count` và `lead_cast_count`; chọn bằng average precision trung bình trên cùng ba fold train. Snapshot hiện tại đạt AP fold **0,4220**, ngưỡng xác suất ngoài mẫu **0,2511**; validation AP **0,5745**, precision **0,5119**, recall **0,6491**, F1 **0,5724** (TN 217, FP 164, FN 93, TP 172). Xác suất chưa được chứng minh hiệu chỉnh. Hai tác vụ dùng hai mô hình riêng, vì vậy nhãn ROI không nhất thiết trùng với ROI suy từ doanh thu Ridge.
+- PR-AUC tính bằng nội suy hình thang trên đường precision–recall của validation là **0,5726**; chỉ số này khác average precision **0,5745**. JSON báo cáo ROI mới ghi cả hai; PR-AUC là `null` khi không có nhãn dương. Hai giá trị trên không phải kết quả test độc lập.
 - **Đánh giá ROI bổ sung:** `python -X utf8 -m src.04_box_office_prediction.experiments --roi-benchmark` so sánh sáu cấu hình Logistic `C` 0,1/1/10, có và không cân bằng lớp. Theo AP trung bình ba fold train, cấu hình `C=1, class_weight=balanced` đạt **0,4229**, so với **0,4220** của bundle; ngưỡng F1 từ cùng fold là **0,4514**. Trên validation, cấu hình khảo sát đạt AP **0,5754**, precision **0,5237**, recall **0,6679**, F1 **0,5871**; bundle hiện đạt AP **0,5745**, F1 **0,5724**. Mốc luôn dự đoán ROI cao đạt AP **0,4102**, F1 **0,5818**, balanced accuracy **0,5000** và không nhận diện ROI không cao; bundle đạt balanced accuracy **0,6093**. Khác biệt nhỏ, validation đã xem nhiều lần và ngưỡng dùng lại cùng fold chọn mô hình; giữ bundle hiện tại, không kết luận phương án khảo sát tốt hơn trên dữ liệu mới.
 - Tạo báo cáo **bundle hiện tại** bằng `python -X utf8 -m src.04_box_office_prediction.classification_selection --report`: CSV từng phim gồm nhãn thật, điểm, nhãn dự đoán và TP/FP/FN/TN; JSON chỉ số và so sánh baseline; PNG ma trận phân loại và đường precision–recall. Kết quả mặc định nằm trong `artifacts/roi_validation/`, được Git bỏ qua và không ghi đè; dùng `--output-dir <thu-muc-moi>` nếu cần. Báo cáo chỉ dùng validation, kiểm tra dấu vân tay hai Parquet chính nhưng không bao phủ mọi tệp nhận diện/handoff.
 - ROI được định nghĩa là `(revenue - budget) / budget >= 2,5`, tương đương `revenue >= 3,5 * budget`; không phải lợi nhuận ròng hay nhãn doanh thu cao tuyệt đối. Ngưỡng và mô hình được chọn trên cùng các fold nên điểm chọn có thể lạc quan.
@@ -120,7 +133,7 @@ Các điểm validation trên mang tính thăm dò vì đã sử dụng lặp l�
 - Với TMDB, có thể khảo sát lưu snapshot theo thời gian và [API thay đổi phim](https://developer.themoviedb.org/reference/movie-changes) để ghi nhận các cập nhật kể từ khi thu thập. Snapshot hoặc truy vấn hiện tại không tự khôi phục được giá trị đã biết trong quá khứ.
 - Bản bàn giao mong muốn có ID phim đã đối chiếu, giá trị, nguồn, thời điểm quan sát/cập nhật, phạm vi doanh thu và trạng thái hoàn tất; tách nguồn trước công chiếu khỏi doanh thu dùng làm nhãn, kèm một giai đoạn đánh giá độc lập mới. Không tự thay đổi P01/P02 hoặc nạp nguồn ngoài trong nghiên cứu này.
 
-Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **101 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, lưu/nạp mô hình, lớp dự đoán, báo cáo và gói bàn giao trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **104 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, lưu/nạp mô hình, lớp dự đoán, báo cáo và gói bàn giao trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 
@@ -148,7 +161,7 @@ Gói cục bộ tại `deliveries/p04/p04-release-01/` gồm `p04-release-01-tea
 ### Chuẩn bị gói
 
 1. Kiểm tra ZIP và model bằng SHA-256 theo [README gói bàn giao](../../deliveries/p04/p04-release-01/README.md), rồi giải nén vào thư mục mới. Checksum phát hiện thay đổi nhưng không xác thực người gửi; chỉ nạp joblib từ nguồn tin cậy.
-2. Trong thư mục giải nén, cài `requirements-inference.txt` và dùng Python cùng phiên bản ghi ở `manifest.json`. Đã kiểm tra bằng Python 3.12 trên máy hiện tại; chưa xác nhận cài mới trên máy hoặc hệ điều hành khác.
+2. Trong thư mục giải nén, cài `requirements-inference.txt` và dùng Python cùng phiên bản ghi ở `manifest.json`. Đã kiểm tra một venv mới Python 3.12.14 trên cùng máy Windows bằng wheel trong cache; chưa xác nhận tải từ Internet, cài trên máy hoặc hệ điều hành khác.
 3. Khi chỉ dự đoán bằng gói, không cần đọc bảng P01–P03. Nếu tự huấn luyện lại, cần P01 Silver/Gold, bảng phân tích và danh sách cảnh báo P03, cùng bàn giao P02 theo mục 4; snapshot khác có thể dẫn tới mô hình hoặc ngưỡng khác.
 
 Tạo lại gói từ bundle tin cậy bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.delivery`. Lệnh tạo thư mục mới, không ghi đè; dùng `--output-dir <thu-muc-moi>` để giữ bản trước. Gói hiện tại được kiểm tra trên cùng môi trường bằng cách giải nén và nạp độc lập, sau đó đối chiếu với bundle gốc trên 646 dòng validation.
@@ -193,6 +206,8 @@ result = predictor.predict_one_raw(movie)
 print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
 ```
 
+Với bundle hiện tại, ví dụ giả định trên trả doanh thu khoảng **28,49 triệu USD**, điểm Logistic khoảng **0,4982** và `roi_high = true` ở ngưỡng **0,2511**; đặc trưng cạnh tranh được báo thiếu. Đây là ví dụ kiểm tra cách gọi, không phải đánh giá độ chính xác. Do hai mô hình độc lập, ROI suy từ doanh thu dự đoán và ngân sách trong ví dụ khoảng **1,37**, dưới 2,5, dù mô hình phân loại dự đoán ROI cao. Phía giao diện cần hiển thị rõ hai kết quả được tính riêng, không coi điểm Logistic là xác suất đã được hiệu chỉnh.
+
 Kết quả có `schema_version: 1`, cùng các trường:
 
 - `prediction.predicted_revenue_usd`: doanh thu dự đoán USD danh nghĩa; `predicted_log_revenue` là giá trị log và `revenue_clipped_at_zero` cho biết khi giá trị USD được đặt về 0.
@@ -201,3 +216,5 @@ Kết quả có `schema_version: 1`, cùng các trường:
 - `prediction.mode` là `retrospective`; `pre_release_features_verified` là `false`. Giao diện cần giữ thông tin này khi hiển thị, không giới thiệu kết quả như dự báo trước công chiếu đã xác minh.
 
 Dữ liệu đầu vào sai gây `TypeError` hoặc `ValueError`; thiếu bundle gây `FileNotFoundError`. Phía gọi quyết định cách thông báo lỗi cho người dùng. Batch dùng `predict_raw(DataFrame)`, trả DataFrame giữ index. Kết quả phụ thuộc dữ liệu và bundle; `schema_version: 1` mô tả đầu ra của gói P04 này.
+
+Điểm ROI cao không phải xác suất hòa vốn. Gói hiện chưa có mô hình riêng dự đoán xác suất hòa vốn hoặc ước tính ROI liên tục đã được kiểm định.

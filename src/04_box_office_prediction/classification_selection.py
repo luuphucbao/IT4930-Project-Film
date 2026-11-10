@@ -4,7 +4,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (
     average_precision_score,
+    balanced_accuracy_score,
     confusion_matrix,
+    auc,
     f1_score,
     precision_score,
     recall_score,
@@ -14,6 +16,114 @@ from sklearn.metrics import (
 from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
 
 from .experiments import build_models, make_pipeline
+
+
+def compare_forward_roi_thresholds(
+    features, labels, metadata,
+    *, periods=((1991, 1994), (1995, 1998), (1999, 2001)),
+):
+    """So sánh Logistic trên train theo thời gian, không dùng validation/test.
+
+    Ngưỡng của mỗi giai đoạn được chọn theo F1 trên các dự đoán ngoài mẫu
+    của các giai đoạn trước. Giai đoạn đầu chưa có ngưỡng để đánh giá.
+    Kết quả là khảo sát hồi cứu, không thay đổi mô hình bàn giao.
+    """
+    from . import config
+    from .experiments import ROI_BENCHMARK_FEATURES
+
+    columns = list(ROI_BENCHMARK_FEATURES)
+    if not (features.index.equals(labels.index) and features.index.equals(metadata.index)):
+        raise ValueError("Chi muc dac trung, nhan va metadata khong khop.")
+    if not features.index.is_unique or features.columns.has_duplicates:
+        raise ValueError("Chi muc hoac cot dac trung bi trung.")
+    if not set(columns).issubset(features.columns):
+        raise ValueError("Thieu cot dac trung ROI can thiet.")
+    if np.isinf(features[columns].to_numpy(dtype=float)).any():
+        raise ValueError("Dac trung khong duoc chua vo cuc.")
+    if labels.isna().any() or set(labels.unique()) != {0, 1}:
+        raise ValueError("Nhan ROI can co du hai lop 0 va 1.")
+    if "year" not in metadata or not np.isfinite(metadata["year"].to_numpy(dtype=float)).all():
+        raise ValueError("Nam phai ton tai va huu han.")
+    years = metadata["year"].to_numpy(dtype=float)
+    if (years <= 0).any() or (years != np.floor(years)).any():
+        raise ValueError("Nam phai la so nguyen duong.")
+    if (years > config.TRAIN_END_YEAR).any():
+        raise ValueError("Du lieu vuot moc train; khong dung validation hoac test.")
+    if "movie_key" in metadata and (metadata["movie_key"].isna().any()
+                                     or not metadata["movie_key"].is_unique):
+        raise ValueError("Ma phim thieu hoac trung lap.")
+
+    folds = []
+    last_end = None
+    for start, end in periods:
+        if (isinstance(start, (bool, np.bool_)) or isinstance(end, (bool, np.bool_))
+                or not isinstance(start, (int, np.integer)) or not isinstance(end, (int, np.integer))):
+            raise ValueError("Moc giai doan phai la nam nguyen.")
+        if start <= 0 or end > config.TRAIN_END_YEAR:
+            raise ValueError("Giai doan vuot moc train hoac nam khong hop le.")
+        if start > end or (last_end is not None and start <= last_end):
+            raise ValueError("Cac giai doan phai theo thu tu va khong chong lan.")
+        fit, check = metadata["year"].lt(start), metadata["year"].between(start, end)
+        if not fit.any() or not check.any() or labels.loc[fit].nunique() != 2 or labels.loc[check].nunique() != 2:
+            raise ValueError("Moi phan train va danh gia can co du hai lop.")
+        folds.append((start, end, fit, check))
+        last_end = end
+    if len(folds) < 2:
+        raise ValueError("Can it nhat hai giai doan de danh gia nguong.")
+
+    summaries, predictions = [], []
+    for name, weight in (("logistic", None), ("logistic_balanced", "balanced")):
+        previous_labels, previous_scores = [], []
+        for start, end, fit, check in folds:
+            model = make_pipeline(LogisticRegression(C=1.0, class_weight=weight, max_iter=2000), scale=True)
+            model.fit(features.loc[fit, columns], labels.loc[fit])
+            scores = model.predict_proba(features.loc[check, columns])[:, 1]
+            actual = labels.loc[check].to_numpy()
+            threshold = None
+            metrics = {"precision": None, "recall": None, "f1": None, "balanced_accuracy": None}
+            predicted = np.full(len(actual), np.nan)
+            if previous_labels:
+                precision, recall, thresholds = precision_recall_curve(
+                    np.concatenate(previous_labels), np.concatenate(previous_scores)
+                )
+                denominator = precision[:-1] + recall[:-1]
+                f1 = np.divide(2 * precision[:-1] * recall[:-1], denominator,
+                               out=np.zeros_like(thresholds), where=denominator != 0)
+                threshold = float(thresholds[np.argmax(f1)])
+                predicted = (scores >= threshold).astype(int)
+                metrics = {
+                    "precision": float(precision_score(actual, predicted, zero_division=0)),
+                    "recall": float(recall_score(actual, predicted, zero_division=0)),
+                    "f1": float(f1_score(actual, predicted, zero_division=0)),
+                    "balanced_accuracy": float(balanced_accuracy_score(actual, predicted)),
+                }
+            period = f"{start}-{end}"
+            summaries.append({"model": name, "period": period, "n": len(actual),
+                              "positive_rate": float(actual.mean()),
+                              "average_precision": float(average_precision_score(actual, scores)),
+                              "threshold": threshold,
+                              "threshold_history_n": sum(len(part) for part in previous_labels),
+                              **metrics})
+            predictions.append(pd.DataFrame({
+                "model": name, "period": period, "year": metadata.loc[check, "year"],
+                "label": actual, "score": scores, "threshold": threshold, "prediction": predicted,
+            }, index=features.index[check]))
+            previous_labels.append(actual)
+            previous_scores.append(scores)
+    return pd.DataFrame(summaries), pd.concat(predictions)
+
+
+def run_forward_roi_threshold_study():
+    """Chỉ nạp train; in kết quả khảo sát và không ghi tệp hay bundle."""
+    from .experiments import load_retrospective_study_data
+
+    features, _, labels, metadata = load_retrospective_study_data(train_only=True)
+    summary, predictions = compare_forward_roi_thresholds(features, labels, metadata)
+    print("Khao sat ROI hoi cuu tren train; khong nap P03 validation/test va khong doi bundle.")
+    print("Nguong chon theo F1 tren cac du doan ngoai mau cua cac fold truoc.")
+    print(summary.round(5).to_string(index=False))
+    print("Cac fold da duoc khao sat nhieu lan; day khong la danh gia doc lap.")
+    return summary, predictions
 
 
 
@@ -464,6 +574,11 @@ def summarize_roi_validation(table):
     model = metrics(table["predicted_roi_high"].to_numpy())
     model["average_precision"] = (float(average_precision_score(actual, score))
                                   if has_positive else None)
+    if has_positive:
+        precision, recall, _ = precision_recall_curve(actual, score)
+        model["pr_auc_trapezoidal"] = float(auc(recall, precision))
+    else:
+        model["pr_auc_trapezoidal"] = None
     model["roc_auc"] = float(roc_auc_score(actual, score)) if has_both_classes else None
     baseline = metrics(np.ones(len(actual), dtype=int))
     baseline["average_precision"] = (float(average_precision_score(actual, np.ones(len(actual))))
@@ -528,6 +643,7 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
             "Input fingerprints do not cover all handoff and identity files.",
             "A regression-derived ROI score is a ranking score, not a probability.",
             "ROC-AUC and balanced accuracy are null when validation has one class; average precision is null when there are no positive labels.",
+            "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels.",
         ],
     }
     output_dir.mkdir(parents=True, exist_ok=False)
@@ -567,9 +683,17 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Danh gia phan loai ROI tren validation hoi cuu.")
-    parser.add_argument("--report", action="store_true", required=True, help="Tao bao cao validation.")
+    parser = argparse.ArgumentParser(description="Danh gia phan loai ROI hoi cuu.")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--report", action="store_true", help="Tao bao cao validation.")
+    mode.add_argument("--forward-threshold-study", action="store_true",
+                      help="So sanh nguong tren cac fold thoi gian trong train.")
     parser.add_argument("--output-dir", help="Thu muc moi de luu bao cao; khong ghi de.")
     parser.add_argument("--bundle", help="Duong dan bundle do nhom tao, chi nap file tin cay.")
     args = parser.parse_args()
-    write_roi_validation_report(args.output_dir, args.bundle)
+    if args.forward_threshold_study:
+        if args.output_dir or args.bundle:
+            parser.error("--output-dir va --bundle chi dung voi --report")
+        run_forward_roi_threshold_study()
+    else:
+        write_roi_validation_report(args.output_dir, args.bundle)

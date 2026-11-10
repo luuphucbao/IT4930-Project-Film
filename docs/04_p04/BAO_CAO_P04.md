@@ -2,7 +2,7 @@
 
 ## 1. Mục tiêu và phạm vi
 
-P04 xây dựng hai mô hình từ dữ liệu phim lịch sử: hồi quy doanh thu phòng vé và phân loại phim có tỷ suất sinh lời cao. Theo quy ước của đề xuất, nhãn «bom tấn» được xác định bằng:
+P04 xây dựng hai mô hình từ dữ liệu phim lịch sử: hồi quy doanh thu phòng vé và phân loại phim có tỷ suất sinh lời cao. Theo quy ước nhãn ROI trong dữ liệu nhóm, phim được xếp vào nhóm ROI cao khi:
 
 ```text
 ROI = (doanh thu - kinh phí) / kinh phí
@@ -39,6 +39,8 @@ Mục tiêu hồi quy là `log1p(revenue)`; khi hiển thị, kết quả đư�
 
 Quá trình nghiên cứu đã thử baseline tuyến tính, Ridge, Huber, LightGBM và CatBoost, cùng tối ưu Optuna hữu hạn; XGBoost cũng được so sánh ở cấu hình mặc định. Các mô hình được so sánh qua ba giai đoạn thời gian trong train. Có khảo sát thêm biến tương tác, trọng số thời gian, nhóm đặc trưng và các cấu hình robust loss. Việc tìm kiếm chỉ bao phủ các cấu hình đã thử, không chứng minh mô hình tốt nhất trên mọi cấu hình.
 
+[Tổng quan nghiên cứu P04](TONG_QUAN_NGHIEN_CUU.md) đối chiếu các công trình về dự đoán phòng vé, LightGBM, CatBoost, XGBoost và Optuna với dữ liệu và thời điểm dự báo của dự án.
+
 | Tác vụ | Phương án trong bundle | Quy tắc chọn trên train |
 | --- | --- | --- |
 | Hồi quy doanh thu | Ridge, `alpha=1`, dùng 11 đặc trưng P02 | RMSE trên log trung bình của ba fold thời gian: **1,3143** |
@@ -50,9 +52,29 @@ Theo yêu cầu so sánh trong kế hoạch, một khảo sát bổ sung dùng k
 
 Mô hình và ngưỡng phân loại dùng cùng các fold nội bộ để chọn, nên kết quả lựa chọn có thể lạc quan. Hai tác vụ dùng hai mô hình riêng: nhãn ROI dự đoán không nhất thiết trùng với ROI tính từ doanh thu Ridge và kinh phí. Điểm Logistic chưa được chứng minh là xác suất đã hiệu chỉnh.
 
+### Khảo sát bổ sung trên train
+
+Để kiểm tra khả năng cải thiện mà không dùng nhãn validation/test, khảo sát tiếp ba fold thời gian 1991–1994, 1995–1998 và 1999–2001. Mỗi fold chỉ fit trên các năm trước giai đoạn chấm; xử lý thiếu và biến đổi đặc trưng được học riêng trong từng fold. Giá trị trung bình dưới đây là trung bình đều của ba fold, không phải đánh giá độc lập.
+
+| Hồi quy | RMSE log trung bình | MAE USD trung bình |
+| --- | ---: | ---: |
+| Ridge `alpha=1` trong bundle | 1,3143 | 43,90 triệu |
+| Ridge `alpha=10` | 1,3148 | 43,85 triệu |
+| Ridge `alpha=10` với spline kinh phí/thời lượng | 1,3120 | 44,48 triệu |
+
+Spline giảm nhẹ RMSE log nhưng tăng MAE USD; Ridge `alpha=10` giảm rất ít MAE nhưng tăng RMSE log. Đã thử thêm cấu hình cây và spline khác; các fold này cũng từng được dùng lựa chọn mô hình, nên chênh lệch nhỏ có thể do chọn theo dữ liệu. Không có cơ sở để bảo đảm một phương án mới không làm xấu chỉ số hoặc phim bất kỳ. Bundle Ridge hiện tại được giữ nguyên.
+
+Tái lập ba dòng trong bảng bằng `python -X utf8 -m src.04_box_office_prediction.experiments --regression-robust-study`. Spline dùng ba nút bậc ba cho `budget_log1p` và `runtime_minutes`, ngoại suy tuyến tính; điền thiếu, spline và chuẩn hóa đều được fit trong từng fold.
+
+Với ROI, Logistic hiện tại và Logistic cân bằng lớp đạt average precision trung bình lần lượt **0,42200** và **0,42289**; chênh lệch nhỏ. Trong phép thử chọn ngưỡng từ dự đoán ngoài mẫu của fold trước rồi áp dụng cho fold tiếp theo, F1 của hai cấu hình lần lượt là **0,4107 so với 0,4084** ở 1995–1998 và **0,5018 so với 0,4781** ở 1999–2001. Ngưỡng và mô hình đều đã được khảo sát nhiều lần trên train, vì vậy đây không phải đánh giá độc lập. Logistic trong bundle được giữ nguyên.
+
+Tái lập phép chọn ngưỡng bằng `python -X utf8 -m src.04_box_office_prediction.classification_selection --forward-threshold-study`. Hai lệnh khảo sát chỉ dùng nhãn của train, in kết quả và không lưu hay thay bundle.
+
+Lưu ý khi chọn mô hình: các phép thử bổ sung không cải thiện đồng thời mọi chỉ số trong các giai đoạn đã khảo sát. Giữ bundle hiện tại để bảo toàn kết quả đã bàn giao; kết luận này không bảo đảm sai số của từng phim hoặc hiệu quả trên dữ liệu tương lai.
+
 ## 4. Kết quả trên validation
 
-Các kết quả trong mục này đo trên **646 phim validation**, là kết quả hồi cứu trên tập đã được xem lặp lại, không phải đánh giá độc lập cuối cùng.
+Các kết quả trong mục này đo trên **646 phim validation**, là kết quả hồi cứu trên tập đã được xem lặp lại, không phải đánh giá độc lập cuối cùng. [JSON kết quả tổng hợp](ket_qua_validation.json) được tạo lại từ mô hình trong gói bàn giao và mã báo cáo hiện tại, kèm SHA-256 của gói và mô hình; không chứa bảng dự đoán từng phim.
 
 ### 4.1. Doanh thu
 
@@ -61,6 +83,7 @@ Các kết quả trong mục này đo trên **646 phim validation**, là kết q
 | MAE | 91,04 triệu USD | Trung bình độ lệch tuyệt đối theo USD danh nghĩa |
 | Trung vị độ lệch tuyệt đối | 50,56 triệu USD | Một nửa phim có độ lệch không quá mức này |
 | Trung vị độ lệch phần trăm tuyệt đối | 48,03% | Trung vị của sai số tuyệt đối chia cho doanh thu thực tế |
+| MAPE | 81,61% | Trung bình phần trăm sai lệch tuyệt đối; nhạy với doanh thu thực tế nhỏ |
 | Tỷ lệ lệch không quá 50% | 51,86% | Tỷ lệ phim validation có sai số tương đối không quá 50% |
 | RMSE log / R² log | 0,9000 / 0,4753 | Đo trên thang `log1p(revenue)` |
 
@@ -83,10 +106,11 @@ Trong validation có 265/646 phim ROI cao. Ma trận dưới đây cho thấy 17
 | Recall | 0,6491 | 1,0000 |
 | F1 | 0,5724 | 0,5818 |
 | Average precision | 0,5745 | 0,4102 |
+| PR-AUC hình thang | 0,5726 | — |
 | ROC-AUC | 0,6559 | 0,5000 |
 | Balanced accuracy | 0,6093 | 0,5000 |
 
-Mốc luôn dự đoán ROI cao có F1 nhỉnh hơn nhưng không nhận diện được phim ROI không cao. Mô hình Logistic phân biệt được cả hai lớp ở một mức độ, song vẫn có nhiều dự đoán sai và không nên đánh giá chỉ bằng một chỉ số. Trong một khảo sát khác, `class_weight=balanced` đạt validation F1 **0,5871**, nhưng chênh lệch nhỏ, validation đã được dùng nhiều lần và cấu hình đó chưa thay bundle.
+PR-AUC được tính bằng nội suy hình thang trên đường precision–recall, còn average precision dùng tổng có trọng số theo các mức recall; hai giá trị không đồng nhất. Mốc luôn dự đoán ROI cao có F1 nhỉnh hơn nhưng không nhận diện được phim ROI không cao. Mô hình Logistic phân biệt được cả hai lớp ở một mức độ, song vẫn có nhiều dự đoán sai và không nên đánh giá chỉ bằng một chỉ số. Trong một khảo sát khác, `class_weight=balanced` đạt validation F1 **0,5871**, nhưng chênh lệch nhỏ, validation đã được dùng nhiều lần và cấu hình đó chưa thay bundle.
 
 ![Ma trận phân loại và đường precision–recall trên validation](figures/validation_roi.png)
 
@@ -104,7 +128,9 @@ Star Power và franchise đã được khảo sát riêng nhưng chưa đưa và
 
 Gói [bàn giao P04](../../deliveries/p04/p04-release-01/README.md) gồm hai pipeline đã lưu, `predictor.py`, yêu cầu thư viện, manifest và checksum. Sau khi xác minh checksum và cài thư viện, thành viên nhận có thể dùng `BoxOfficePredictor.predict_one_raw` cho một phim hoặc `predict_raw` cho nhiều phim; dự đoán không cần nạp dữ liệu gốc P01–P03. Kết quả gồm doanh thu ước tính, điểm và nhãn ROI, thông tin đặc trưng thiếu cùng cảnh báo `retrospective`. Chỉ nạp joblib từ nguồn tin cậy: checksum phát hiện thay đổi nhưng không tự xác thực người gửi.
 
-Trên môi trường đã kiểm tra, mô hình trong gói cho dự đoán trùng bản gốc trên 646 dòng validation. Bộ kiểm thử P04 gần nhất có **101 bài đạt**. Đã thử giải nén và nạp gói trong môi trường hiện tại; chưa xác nhận cài đặt mới trên máy hoặc hệ điều hành khác. Hai dấu vân tay nguồn chính không bao phủ mọi tệp bàn giao và đối chiếu định danh.
+Điểm ROI dự đoán của Logistic dành cho nhãn ROI ≥ 2,5; nó không phải xác suất hòa vốn và chưa được chứng minh hiệu chỉnh. P04 chưa cung cấp một mô hình riêng cho xác suất hòa vốn hoặc ước tính ROI liên tục đã được kiểm định. Khi xây giao diện, nhóm cần giữ phân biệt giữa doanh thu dự đoán và nhãn ROI từ hai pipeline.
+
+Trên môi trường đã kiểm tra, mô hình trong gói cho dự đoán trùng bản gốc trên 646 dòng validation. Bộ kiểm thử P04 gần nhất có **104 bài đạt**. Đã tạo venv Python 3.12.14 mới trên cùng máy Windows, cài thư viện offline từ cache, chạy `pip check` và dự đoán từ gói đã giải nén. Chưa kiểm tra tải các wheel từ Internet hoặc cài trên máy/hệ điều hành khác; cache chưa được đối chiếu checksum với nhà phát hành. Hai dấu vân tay nguồn chính không bao phủ mọi tệp bàn giao và đối chiếu định danh.
 
 Chạy lại kiểm thử từ thư mục gốc bằng Git Bash:
 
@@ -121,4 +147,16 @@ Chạy lại kiểm thử từ thư mục gốc bằng Git Bash:
 - Bộ dữ liệu được chọn theo độ sẵn có tài chính, có khác biệt nguồn và thời gian. Kết quả không đại diện cho mọi phim; sai số hiện còn lớn, đặc biệt không nên diễn giải mức lệch trung vị 48,03% thành «độ chính xác 52%».
 - Đề xuất ban đầu nêu LightGBM/CatBoost và các đặc trưng Star Power/franchise. Các phương án đó đã được khảo sát trong phạm vi dữ liệu hiện có; bundle chọn Ridge/Logistic theo quy tắc trên train và chưa sử dụng hai nhóm đặc trưng lịch sử. Nếu cần hoàn tất đánh giá theo điều kiện tiền công chiếu, cần bổ sung dữ liệu và kiểm thử độc lập cùng nhóm.
 
-Nguồn đối chiếu: [hợp đồng P02](../02_p02/03_handoff_contract.md), [bàn giao P03](../03_p03/README.md), [hướng dẫn và thực nghiệm P04](README.md), cùng `validation_summary.json` của hai báo cáo doanh thu và ROI trong `src/04_box_office_prediction/artifacts/` trên máy đã chạy.
+## 7. Đối chiếu với đề xuất nhóm
+
+| Nội dung đề xuất | Trạng thái ở snapshot P04 |
+| --- | --- |
+| Hồi quy doanh thu, phân loại ROI cao, `BoxOfficePredictor` và gói mô hình | Đã triển khai và có ví dụ sử dụng. Nhãn ROI cao không phải nhãn bom tấn theo doanh thu tuyệt đối. |
+| Khảo sát Ridge/Lasso, LightGBM, CatBoost, XGBoost, Huber và Optuna | Đã thử các cấu hình hữu hạn; bundle hiện chọn Ridge/Logistic theo quy tắc trên train. Không khẳng định đó là phương án tối ưu toàn cục. |
+| Star Power, franchise và mức tăng R² 18,6% | Đã khảo sát nhưng chưa đưa vào bundle; chưa có bằng chứng tăng R² hoặc chứng nhận dữ liệu trước cutoff. |
+| Chia train trước 2021, test 2022–2026 | Snapshot P04 dùng mốc khác: train đến 2001, validation 2002–2009, test cũ 2010–2025. Phim 2026 đã tách vì doanh thu có thể chưa hoàn tất. |
+| R² log 0,742, RMSE log 0,58, PR-AUC 0,795 trên test độc lập | Chưa xác nhận đạt. Các chỉ số validation ở mục 4 được đo trên tập khác, đã xem nhiều lần; không so như cùng một phép đánh giá. |
+| Kiểm định LightGBM cải thiện so với Random Forest và hồi quy | Phép thử thăm dò ở mục 3 không chứng minh cải thiện theo hướng đề xuất. |
+| Chương báo cáo, biểu đồ và tích hợp | Có chương LaTeX và hình P04; PDF chung chưa được biên dịch lại. Gói cung cấp hàm Python; giao diện và thử nghiệm tích hợp là công việc tiếp theo của nhóm. |
+
+Nguồn đối chiếu: [hợp đồng P02](../02_p02/03_handoff_contract.md), [bàn giao P03](../03_p03/README.md), [hướng dẫn và thực nghiệm P04](README.md), cùng CSV dự đoán và JSON của hai báo cáo validation trong `src/04_box_office_prediction/artifacts/` trên máy đã chạy. MAPE, PR-AUC hình thang và ROC-AUC cũng có trong JSON tổng hợp mới; các JSON cũ trong `artifacts/` không tự bổ sung những trường này.
