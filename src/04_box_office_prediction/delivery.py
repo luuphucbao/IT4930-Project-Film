@@ -57,7 +57,7 @@ def _release_bundle(source):
         safe_data["identity_inputs"] = {
             name: {"sha256": entry["sha256"]} for name, entry in data["identity_inputs"].items()
         }
-    return {
+    res = {
         "bundle_format_version": source["bundle_format_version"],
         "mode": source["mode"],
         "data": safe_data,
@@ -66,21 +66,24 @@ def _release_bundle(source):
             "pipeline", "feature_columns", "method", "score_type", "threshold", "budget_log_median"
         )},
     }
+    if "tree_model" in source:
+        res["tree_model"] = source["tree_model"]
+    return res
 
 
-def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT):
+def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, overwrite=False):
     """Tạo ZIP và checksum ở thư mục mới từ một bundle joblib tin cậy.
 
     Không đọc dữ liệu huấn luyện, không đánh giá test và không sửa bundle đầu vào.
     Joblib dùng pickle; chỉ chạy hàm này với bundle do nhóm tin cậy tạo ra.
     """
     bundle_path, output_dir = Path(bundle_path), Path(output_dir)
-    if output_dir.exists():
+    if output_dir.exists() and not overwrite:
         raise FileExistsError(f"Thu muc da ton tai: {output_dir}")
     original = BoxOfficePredictor(bundle_path)
     source = original.bundle
     release = _release_bundle(source)
-    output_dir.mkdir(parents=True, exist_ok=False)
+    output_dir.mkdir(parents=True, exist_ok=True)
     model_path = output_dir / "training_plan.joblib"
     manifest_path = output_dir / "manifest.json"
     readme_path = output_dir / "README.md"
@@ -190,7 +193,8 @@ def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT):
         "Doanh thu và ROI dùng hai mô hình riêng; điểm ROI không mặc nhiên là xác suất "
         "đã hiệu chỉnh. Validation đã được xem nhiều lần; test cũ đã được xem.\n", encoding="utf-8"
     )
-    with zipfile.ZipFile(archive_path, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+    zip_mode = "w" if overwrite else "x"
+    with zipfile.ZipFile(archive_path, zip_mode, compression=zipfile.ZIP_DEFLATED) as archive:
         for path in (model_path, predictor_path, requirements_path, manifest_path, readme_path):
             archive.write(path, arcname=path.name)
     with zipfile.ZipFile(archive_path) as archive:

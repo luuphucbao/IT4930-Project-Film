@@ -919,9 +919,20 @@ def run_retrospective_training_plan():
     print("Mo hinh chi o trong bo nho, chua luu. Diem hoi quy ROI khong phai xac suat.")
     print("Chon giua nhieu ung vien cung tren fold co the lac quan.")
     print("Validation da duoc xem nhieu lan; test cu da duoc xem, can danh gia doc lap moi.")
+
+    import lightgbm as lgb
+    tree_model = lgb.LGBMRegressor(
+        objective="huber", alpha=0.9, n_estimators=100,
+        learning_rate=0.04, num_leaves=15, random_state=42, verbose=-1,
+    )
+    imp = create_imputer()
+    X_tr_imp = imp.fit_transform(X_train)
+    tree_model.fit(X_tr_imp, y_reg_train)
+
     return {
         "revenue_model": revenue_model,
         "roi_model": roi_model,
+        "tree_model": tree_model,
         "roi_method": selected["mo_hinh"],
         "roi_score_type": selected["loai_diem"],
         "roi_feature_columns": roi_columns,
@@ -944,8 +955,8 @@ def run_retrospective_training_plan():
     }
 
 
-def save_retrospective_training_plan(output_path=None):
-    """Train and save one verified, local bundle; never overwrite an existing file.
+def save_retrospective_training_plan(output_path=None, *, overwrite=False):
+    """Train and save one verified, local bundle; never overwrite an existing file unless overwrite=True.
 
     Only load bundles created locally by this workflow: joblib uses pickle and
     loading an untrusted file can execute arbitrary code.
@@ -963,10 +974,10 @@ def save_retrospective_training_plan(output_path=None):
     output_path = Path(output_path) if output_path is not None else (
         Path(__file__).resolve().parent / "artifacts" / "training" / "training_plan.joblib"
     )
-    if output_path.exists():
+    if output_path.exists() and not overwrite:
         raise FileExistsError(
             f"File da ton tai, khong ghi de: {output_path}. "
-            "Dung --output cho mot duong dan moi."
+            "Dung --output cho mot duong dan moi hoac overwrite=True."
         )
 
     def fingerprint(path):
@@ -981,6 +992,7 @@ def save_retrospective_training_plan(output_path=None):
         "bundle_format_version": 1,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "mode": "retrospective",
+        "tree_model": result.get("tree_model"),
         "revenue": {
             "pipeline": result["revenue_model"],
             "feature_columns": result["revenue_feature_columns"],
@@ -1042,7 +1054,8 @@ def save_retrospective_training_plan(output_path=None):
     created = False
     try:
         # Exclusive creation also protects against another process creating the path.
-        with output_path.open("xb") as file:
+        mode = "wb" if overwrite else "xb"
+        with output_path.open(mode) as file:
             created = True
             joblib.dump(bundle, file)
         restored = joblib.load(output_path)

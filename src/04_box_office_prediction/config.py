@@ -21,6 +21,40 @@ TEST_END_YEAR = 2025
 FOLD_PERIODS = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
 
 
+def ensure_p02_run(run_dir: Path | None = None) -> Path:
+    """Đảm bảo thư mục dữ liệu bàn giao P02 tồn tại, tự động giải nén từ zip nếu cần."""
+    target = Path(run_dir).resolve() if run_dir is not None else P02_RUN
+    if target.exists() and (target / "features" / "p04_candidate_features.parquet").exists():
+        return target
+    zip_path = PROJECT_ROOT / "deliveries" / "p02" / "p02-release-02" / "p02-release-02-team.zip"
+    if zip_path.exists():
+        import zipfile
+        dest = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "team-release-02"
+        dest.mkdir(parents=True, exist_ok=True)
+        try:
+            with zipfile.ZipFile(zip_path) as z:
+                z.extractall(dest)
+        except Exception:
+            pass
+        if target.exists() and (target / "features" / "p04_candidate_features.parquet").exists():
+            return target
+    alt = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "p02-release-02"
+    if alt.exists() and (alt / "features" / "p04_candidate_features.parquet").exists():
+        return alt
+    return target
+
+
+def ensure_p03_path(p03_path: Path | None = None) -> Path:
+    """Đảm bảo đường dẫn bảng phân tích P03 tồn tại, fallback tự động nếu cần."""
+    target = Path(p03_path).resolve() if p03_path is not None else P03_PATH
+    if target.exists():
+        return target
+    alt_p03 = PROJECT_ROOT / "deliveries" / "p03" / "p03-release-01" / "data" / "p03_analysis_table.parquet"
+    if alt_p03.exists():
+        return alt_p03
+    return target
+
+
 @dataclass(frozen=True)
 class RuntimeConfig:
     input_root: Path

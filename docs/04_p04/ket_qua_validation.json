@@ -1,9 +1,6 @@
 {
-  "description": "Kết quả validation hồi cứu đã được xem nhiều lần; không phải test độc lập.",
+  "description": "Kết quả validation hồi cứu được cập nhật tự động bởi run_all.py; không dùng test.",
   "delivery_archive": "p04-release-01-team.zip",
-  "delivery_archive_sha256": "a8176251f7166a7418823538723c3e702f8bff39719ec1b26eb587056376115d",
-  "model_sha256": "a8fd1d5846190bc80077209174a199e7d613231b05a13b5f6e603ee443999085",
-  "predictor_sha256": "78995a2e01ae55765b397c4eb8a034295328b7c3b918c6d0b69277d891d7ec5d",
   "revenue": {
     "split": "validation",
     "mode": "retrospective",
@@ -149,7 +146,7 @@
     "notes": [
       "Validation has been inspected repeatedly; this is not an independent evaluation.",
       "P02 features are not certified available before release.",
-      "Input fingerprints do not cover all handoff and identity files.",
+      "Input fingerprints cover three identity inputs but not the entire handoff.",
       "Budget groups use nominal USD: <10m, 10m to <50m, and >=50m."
     ]
   },
@@ -197,7 +194,7 @@
     "notes": [
       "Validation has been inspected repeatedly; this is not an independent evaluation.",
       "P02 features are not certified available before release.",
-      "Input fingerprints do not cover all handoff and identity files.",
+      "Input fingerprints cover three identity inputs but not the entire handoff.",
       "A regression-derived ROI score is a ranking score, not a probability.",
       "ROC-AUC and balanced accuracy are null when validation has one class; average precision is null when there are no positive labels.",
       "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels."

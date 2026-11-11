@@ -5,6 +5,69 @@ from pathlib import Path
 import pandas as pd
 import numpy as np
 
+def compute_cross_cohort_star_power(df, project_root):
+    """Tính toán Star Power hồi cứu xuyên cohort kết hợp Gold bridge và P03."""
+    project_root = Path(project_root)
+    gold = project_root / "data" / "03_gold"
+
+    dir_map = {}
+    star_map = {}
+    bp_path = gold / "bridge_movie_person.parquet"
+    dp_path = gold / "dim_person.parquet"
+    if bp_path.exists() and dp_path.exists():
+        try:
+            bp = pd.read_parquet(bp_path, columns=["movie_key", "person_key", "credit_type", "job", "credit_order"])
+            dp = pd.read_parquet(dp_path, columns=["person_key", "person_name"])
+
+            directors_gold = bp[bp["credit_type"].str.lower().eq("crew") & bp["job"].str.lower().eq("director")].merge(dp, on="person_key")
+            dir_map = directors_gold.groupby("movie_key")["person_name"].first().to_dict()
+
+            star_gold = bp[bp["credit_type"].str.lower().eq("cast") & bp["credit_order"].eq(0)].merge(dp, on="person_key")
+            star_map = star_gold.groupby("movie_key")["person_name"].first().to_dict()
+        except Exception:
+            pass
+
+    working = df.copy()
+    if "director" in working.columns:
+        working["combined_director"] = working["movie_key"].map(dir_map).fillna(working["director"])
+    elif dir_map:
+        working["combined_director"] = working["movie_key"].map(dir_map)
+    else:
+        working["combined_director"] = np.nan
+
+    if "star" in working.columns:
+        working["combined_star"] = working["movie_key"].map(star_map).fillna(working["star"])
+    elif star_map:
+        working["combined_star"] = working["movie_key"].map(star_map)
+    else:
+        working["combined_star"] = np.nan
+
+    sorted_df = working.sort_values("year").reset_index(drop=True)
+    dir_revs = {}
+    star_revs = {}
+    dir_priors = []
+    star_priors = []
+
+    for _, row in sorted_df.iterrows():
+        d = str(row["combined_director"]).strip() if pd.notna(row["combined_director"]) else None
+        s = str(row["combined_star"]).strip() if pd.notna(row["combined_star"]) else None
+        dp_val = np.mean(dir_revs[d]) if d and d in dir_revs else np.nan
+        sp_val = np.mean(star_revs[s]) if s and s in star_revs else np.nan
+        dir_priors.append(dp_val)
+        star_priors.append(sp_val)
+
+        if "revenue" in row and pd.notna(row["revenue"]) and row["revenue"] > 0:
+            rev = np.log1p(row["revenue"])
+            if d:
+                dir_revs.setdefault(d, []).append(rev)
+            if s:
+                star_revs.setdefault(s, []).append(rev)
+
+    sorted_df["director_prior_rev"] = dir_priors
+    sorted_df["star_prior_rev"] = star_priors
+    return sorted_df.set_index("movie_key")[["director_prior_rev", "star_prior_rev"]]
+
+
 def report_person_coverage(movie_keys, project_root):
     """Thống kê đạo diễn và tối đa ba diễn viên theo thứ tự credits."""
     project_root = Path(project_root)

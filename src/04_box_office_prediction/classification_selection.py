@@ -112,7 +112,12 @@ def compare_forward_roi_thresholds(
             }, index=features.index[check]))
             previous_labels.append(actual)
             previous_scores.append(scores)
-    return pd.DataFrame(summaries), pd.concat(predictions)
+    non_empty = [p for p in predictions if not p.empty]
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=FutureWarning)
+        pred_df = pd.concat(non_empty) if non_empty else pd.DataFrame()
+    return pd.DataFrame(summaries), pred_df
 
 
 def run_forward_roi_threshold_study():
@@ -596,8 +601,8 @@ def summarize_roi_validation(table):
     }
 
 
-def write_roi_validation_report(output_dir=None, bundle_path=None):
-    """Tạo báo cáo validation hồi cứu, không đánh giá test hoặc ghi đè."""
+def write_roi_validation_report(output_dir=None, bundle_path=None, *, overwrite=False):
+    """Tạo báo cáo validation hồi cứu, không đánh giá test hoặc ghi đè trừ khi overwrite=True."""
     import hashlib
     import json
     from pathlib import Path
@@ -613,7 +618,7 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
     output_dir = Path(output_dir) if output_dir is not None else (
         Path(__file__).resolve().parent / "artifacts" / "roi_validation"
     )
-    if output_dir.exists():
+    if output_dir.exists() and not overwrite:
         raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
     predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
     bundle_data = predictor.bundle.get("data", {})
@@ -655,9 +660,9 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
             "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels.",
         ],
     }
-    output_dir.mkdir(parents=True, exist_ok=False)
+    output_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(output_dir / "validation_predictions.csv", index=False, encoding="utf-8-sig")
-    with (output_dir / "validation_summary.json").open("x", encoding="utf-8") as file:
+    with (output_dir / "validation_summary.json").open("w" if overwrite else "x", encoding="utf-8") as file:
         json.dump(summary, file, ensure_ascii=False, indent=2, allow_nan=False)
 
     matrix = confusion_matrix(table.actual_roi_high, table.predicted_roi_high, labels=[0, 1])
@@ -682,7 +687,7 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
     axes[1].legend()
     fig.suptitle("P04 ROI – validation hồi cứu (chưa độc lập)")
     fig.tight_layout()
-    fig.savefig(output_dir / "validation_roi.png", dpi=150)
+    fig.savefig(output_dir / "validation_roi.png", dpi=300)
     plt.close(fig)
     print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
     print(f"Da luu bao cao ROI: {output_dir}")

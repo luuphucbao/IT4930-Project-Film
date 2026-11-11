@@ -1,7 +1,10 @@
 """Tối ưu Huber bằng nhiều mốc thời gian trong tập train."""
 
 import numpy as np
-import optuna
+try:
+    import optuna
+except ImportError:
+    optuna = None
 
 from sklearn.linear_model import HuberRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -132,6 +135,8 @@ def tune_huber(
 
         return float(np.mean(fold_scores))
 
+    if optuna is None:
+        raise ImportError("Cần cài đặt optuna để tối ưu siêu tham số: pip install optuna")
     sampler = optuna.samplers.TPESampler(seed=42)
     study = optuna.create_study(
         direction="minimize",
@@ -275,6 +280,8 @@ def compare_tuned_models(
                 scores, _, _ = fold_scores(name, params, is_classification)
                 return float(np.mean(scores))
 
+            if optuna is None:
+                raise ImportError("Cần cài đặt optuna để tối ưu siêu tham số: pip install optuna")
             study = optuna.create_study(
                 direction="maximize" if is_classification else "minimize",
                 sampler=optuna.samplers.TPESampler(seed=42),

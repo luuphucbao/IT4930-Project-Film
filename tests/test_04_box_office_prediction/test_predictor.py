@@ -290,3 +290,50 @@ def test_raw_rejects_boolean_numbers(saved_bundle, column):
     predictor = predictor_module.BoxOfficePredictor(path)
     with pytest.raises(ValueError, match="boolean"):
         predictor.predict_one_raw({"budget_usd": 1_000_000, column: True})
+
+
+def test_zero_config_default_predictor():
+    predictor = predictor_module.BoxOfficePredictor()
+    assert predictor.bundle is not None
+    assert predictor.revenue_pipeline is not None
+
+
+def test_p09_treeshap_contract():
+    predictor = predictor_module.BoxOfficePredictor()
+    tree_model, features = predictor.get_tree_explainer_bundle(task="revenue")
+    assert tree_model is not None
+    assert isinstance(features, list)
+    assert len(features) > 0
+
+
+def test_p10_whatif_simulator_fields():
+    predictor = predictor_module.BoxOfficePredictor()
+    movie = {"budget_usd": 25_000_000, "runtime_minutes": 115, "release_month": 7}
+    res = predictor.predict_one_raw(movie)
+    pred = res["prediction"]
+    for field in (
+        "predicted_revenue_usd",
+        "revenue_usd_p10",
+        "revenue_usd_p90",
+        "expected_roi_pct",
+        "prob_breakeven",
+        "prob_blockbuster",
+        "is_blockbuster_pred",
+    ):
+        assert field in pred, f"Missing required What-If field: {field}"
+    assert pred["revenue_usd_p10"] <= pred["predicted_revenue_usd"] <= pred["revenue_usd_p90"]
+    assert 0.0 <= pred["prob_breakeven"] <= 1.0
+    assert 0.0 <= pred["prob_blockbuster"] <= 1.0
+
+
+def test_historical_entity_encoder_no_future_leakage():
+    import importlib
+    ha = importlib.import_module("src.04_box_office_prediction.history_audit")
+    p03 = pd.read_parquet("src/03_eda_analytics/outputs/p03_analysis_table.parquet")
+    sub = p03[p03["year"] <= 2005].copy()
+    res1 = ha.compute_cross_cohort_star_power(sub, ".")
+    sub_modified = sub.copy()
+    sub_modified.loc[sub_modified["year"] == 2005, "revenue"] *= 100.0
+    res2 = ha.compute_cross_cohort_star_power(sub_modified, ".")
+    keys_pre_2005 = sub.loc[sub["year"] < 2005, "movie_key"]
+    pd.testing.assert_frame_equal(res1.loc[keys_pre_2005], res2.loc[keys_pre_2005])

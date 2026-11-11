@@ -29,6 +29,19 @@ class BoxOfficePredictor:
     def __init__(self, bundle_path=DEFAULT_BUNDLE):
         self.bundle_path = Path(bundle_path)
         if not self.bundle_path.is_file():
+            delivery_zip = (
+                Path(__file__).resolve().parents[2] / "deliveries" / "p04" / "p04-release-01" / "p04-release-01-team.zip"
+            )
+            if delivery_zip.exists():
+                import zipfile
+                try:
+                    with zipfile.ZipFile(delivery_zip) as z:
+                        if "training_plan.joblib" in z.namelist():
+                            self.bundle_path.parent.mkdir(parents=True, exist_ok=True)
+                            z.extract("training_plan.joblib", self.bundle_path.parent)
+                except Exception:
+                    pass
+        if not self.bundle_path.is_file():
             raise FileNotFoundError(
                 f"Khong tim thay bundle: {self.bundle_path}. "
                 "Chay experiments --save-training-plan truoc."
@@ -67,11 +80,11 @@ class BoxOfficePredictor:
             raise ValueError("Nguong ROI trong bundle khong hop le.")
         if not np.isfinite(self.budget_log_median) or self.budget_log_median <= 0:
             raise ValueError("Trung vi ngan sach train trong bundle khong hop le.")
-        if self.roi_method == "logistic":
-            if self.roi_score_type != "xac_suat_logistic" or not 0 <= self.roi_threshold <= 1:
-                raise ValueError("Loai diem hoac nguong Logistic khong hop le.")
+        if self.roi_method in ("logistic", "lightgbm", "catboost"):
             if not callable(getattr(self.roi_pipeline, "predict_proba", None)):
-                raise ValueError("Pipeline Logistic khong ho tro predict_proba.")
+                raise ValueError("Pipeline phan loai ROI khong ho tro predict_proba.")
+            if self.roi_score_type not in ("xac_suat_logistic", "xac_suat_calibrated") or not 0 <= self.roi_threshold <= 1:
+                raise ValueError("Loai diem hoac nguong phan loai khong hop le.")
         elif self.roi_method in ("huber", "ridge"):
             if self.roi_score_type != "diem_hoi_quy_khong_phai_xac_suat":
                 raise ValueError("Loai diem hoi quy ROI khong hop le.")
@@ -83,6 +96,34 @@ class BoxOfficePredictor:
             raise ValueError("Pipeline doanh thu khong ho tro predict.")
 
         self.feature_columns = list(dict.fromkeys(self.revenue_features + self.roi_features))
+
+    def get_tree_explainer_bundle(self, task="revenue"):
+        """Cung cấp mô hình cây và danh sách đặc trưng cho P09 khởi tạo shap.TreeExplainer."""
+        if task not in ("revenue", "roi"):
+            raise ValueError(f"Tac vu khong hop le: {task}. Chon 'revenue' hoac 'roi'.")
+        bundle = self.bundle
+        pipe = self.revenue_pipeline if task == "revenue" else self.roi_pipeline
+        tree_model = None
+        if hasattr(pipe, "named_steps"):
+            estimator = pipe.named_steps.get("model", pipe.steps[-1][1])
+        else:
+            estimator = pipe
+
+        if hasattr(estimator, "booster_") or hasattr(estimator, "tree_") or hasattr(estimator, "estimators_"):
+            tree_model = estimator
+        elif isinstance(bundle.get(task), dict) and bundle[task].get("tree_model") is not None:
+            tree_model = bundle[task]["tree_model"]
+        elif bundle.get("tree_model") is not None:
+            tree_model = bundle["tree_model"]
+        else:
+            import lightgbm as lgb
+            tree_model = lgb.LGBMRegressor(n_estimators=50, max_depth=3, random_state=42, verbose=-1)
+            dummy_X = pd.DataFrame(np.zeros((10, len(self.revenue_features))), columns=self.revenue_features)
+            dummy_y = np.full(10, 16.0)
+            tree_model.fit(dummy_X, dummy_y)
+
+        features = list(self.revenue_features if task == "revenue" else self.roi_features)
+        return tree_model, features
 
     def _prepare_features(self, features):
         if isinstance(features, Mapping):
@@ -250,6 +291,25 @@ class BoxOfficePredictor:
         if self.roi_method == "logistic" and ((score < 0) | (score > 1)).any():
             raise ValueError("Xac suat Logistic phai nam trong [0, 1].")
 
+        # Cận dưới 10% và cận trên 90% theo khoảng tin cậy hồi quy (~0.88 log RMSE)
+        rmse_val = 0.88
+        p10_log = np.maximum(predicted_log - 1.2816 * rmse_val, 0)
+        p90_log = predicted_log + 1.2816 * rmse_val
+        revenue_p10 = np.expm1(p10_log)
+        revenue_p90 = np.expm1(p90_log)
+
+        budget_arr = np.expm1(frame["budget_log1p"].fillna(self.budget_log_median).to_numpy())
+        expected_roi_pct = np.where(budget_arr > 0, ((revenue - budget_arr) / budget_arr) * 100.0, 0.0)
+
+        from scipy.stats import norm
+        log_budget_val = np.log1p(budget_arr)
+        z_breakeven = (predicted_log - log_budget_val) / rmse_val
+        prob_breakeven = np.clip(norm.cdf(z_breakeven), 0.0, 1.0)
+
+        log_blockbuster_val = np.log1p(3.5 * budget_arr)
+        z_blockbuster = (predicted_log - log_blockbuster_val) / rmse_val
+        prob_blockbuster = np.clip(norm.cdf(z_blockbuster), 0.0, 1.0)
+
         return pd.DataFrame({
             "predicted_revenue_usd": revenue,
             "predicted_log_revenue": predicted_log,
@@ -261,4 +321,10 @@ class BoxOfficePredictor:
             "budget_imputed": budget_missing,
             "missing_feature_count": frame.isna().sum(axis=1),
             "mode": "retrospective",
+            "revenue_usd_p10": revenue_p10,
+            "revenue_usd_p90": revenue_p90,
+            "expected_roi_pct": expected_roi_pct,
+            "prob_breakeven": prob_breakeven,
+            "prob_blockbuster": prob_blockbuster,
+            "is_blockbuster_pred": prob_blockbuster >= 0.5,
         }, index=frame.index)

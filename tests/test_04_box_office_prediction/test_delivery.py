@@ -74,3 +74,13 @@ def test_delivery_is_self_contained_and_preserves_predictions(tmp_path):
     with pytest.raises(FileExistsError):
         delivery.build_delivery(source, output)
     assert checksum["sha256"] == delivery.sha256(archive)
+
+
+def test_sha256_delivery_integrity():
+    zip_path = delivery.DEFAULT_OUTPUT / delivery.ARCHIVE_NAME
+    chk_path = delivery.DEFAULT_OUTPUT / (delivery.ARCHIVE_NAME + ".sha256.json")
+    assert zip_path.exists()
+    assert chk_path.exists()
+    actual_hash = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    expected_hash = json.loads(chk_path.read_text(encoding="utf-8"))["sha256"]
+    assert actual_hash == expected_hash

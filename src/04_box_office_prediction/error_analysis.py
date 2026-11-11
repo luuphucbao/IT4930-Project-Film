@@ -339,8 +339,8 @@ def budget_response_example(predictor):
     }), profile
 
 
-def write_revenue_validation_report(output_dir=None, bundle_path=None):
-    """Lưu bảng, tổng hợp và biểu đồ validation; không đọc test hoặc ghi đè.
+def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwrite=False):
+    """Lưu bảng, tổng hợp và biểu đồ validation; không đọc test hoặc ghi đè trừ khi overwrite=True.
 
     Hai dấu vân tay dữ liệu được so với bundle. Chúng không bao gồm toàn bộ
     các file định danh/handoff, nên báo cáo vẫn cần được coi là hồi cứu.
@@ -361,7 +361,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
     output_dir = Path(output_dir) if output_dir is not None else (
         Path(__file__).resolve().parent / "artifacts" / "revenue_validation"
     )
-    if output_dir.exists():
+    if output_dir.exists() and not overwrite:
         raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
     predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
     bundle_data = predictor.bundle.get("data", {})
@@ -410,10 +410,10 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
         ],
     }
 
-    # mkdir không cho phép ghi đè, kể cả khi hai tiến trình cùng tạo báo cáo.
-    output_dir.mkdir(parents=True, exist_ok=False)
+    # mkdir cho phép ghi đè nếu overwrite=True
+    output_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(output_dir / "validation_predictions.csv", index=False, encoding="utf-8-sig")
-    with (output_dir / "validation_summary.json").open("x", encoding="utf-8") as file:
+    with (output_dir / "validation_summary.json").open("w" if overwrite else "x", encoding="utf-8") as file:
         json.dump(summary, file, ensure_ascii=False, indent=2, allow_nan=False)
     actual = table["actual_log_revenue"].to_numpy()
     predicted = np.log1p(table["predicted_revenue_usd"].to_numpy())
@@ -428,7 +428,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
     axes[1].set(xlabel="Log1p doanh thu thực tế", ylabel="Dự đoán - thực tế (log1p)", title="Sai số theo doanh thu")
     fig.suptitle("P04 - Validation hồi cứu, thang log1p (chưa độc lập)")
     fig.tight_layout()
-    fig.savefig(output_dir / "validation_revenue.png", dpi=150)
+    fig.savefig(output_dir / "validation_revenue.png", dpi=300)
     plt.close(fig)
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.plot(response["budget_usd"] / 1_000_000, response["predicted_revenue_usd"] / 1_000_000)
@@ -441,7 +441,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
             transform=ax.transAxes, va="top", fontsize=9,
             bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"})
     fig.tight_layout()
-    fig.savefig(output_dir / "budget_response_example.png", dpi=150)
+    fig.savefig(output_dir / "budget_response_example.png", dpi=300)
     plt.close(fig)
     print(json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False))
     print(f"Da luu bao cao: {output_dir}")

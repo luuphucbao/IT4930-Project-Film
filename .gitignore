@@ -32,6 +32,7 @@ data/**/.omdb_not_found.json
 Thumbs.db
 *.numbers
 .claude/
+AGENTS.md
 
 # P03 analysis table delivery
 !/src/03_eda_analytics/outputs/p03_analysis_table.parquet
