@@ -36,6 +36,16 @@ Thumbs.db
 # P03 analysis table delivery
 !/src/03_eda_analytics/outputs/p03_analysis_table.parquet
 
+# P08 outputs delivery
+!/src/08_association_franchise/outputs/*.parquet
+!/src/08_association_franchise/outputs/*.csv
+!/src/08_association_franchise/outputs/*.json
+!/src/08_association_franchise/outputs/*.html
+!/src/08_association_franchise/outputs/figures/*.png
+
+# P04 generated local artifacts
+src/04_box_office_prediction/artifacts/
+
 # LaTeX build artifacts
 *.aux
 *.log
