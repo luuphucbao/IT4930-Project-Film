@@ -276,7 +276,7 @@ def compare_franchise_retrospective(
     exclude_keys=(),
     *,
     train_end_year,
-    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    periods=None,
 ):
     """So sánh franchise snapshot hồi cứu trên train nội bộ và validation.
 
@@ -288,6 +288,18 @@ def compare_franchise_retrospective(
     from sklearn.metrics import mean_squared_error
 
     from .experiments import make_pipeline
+
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
+    if not periods:
+        raise ValueError("Can it nhat mot fold trong train.")
+    previous_end = None
+    for cutoff, start, end in periods:
+        if (not cutoff < start <= end <= train_end_year
+                or (previous_end is not None and start <= previous_end)):
+            raise ValueError("Cac fold phai theo thu tu va khong chong lan trong train.")
+        previous_end = end
 
     for name, X, y, metadata in (
         ("train", X_train, y_train, train_metadata),
@@ -398,7 +410,7 @@ def compare_franchise_retrospective(
 def compare_prior_power_on_folds(
     X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
     project_root, *, exclude_keys=(), train_end_year,
-    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    periods=None,
 ):
     """Khảo sát hồi cứu riêng Star Power; không phải đặc trưng P02 được duyệt.
 
@@ -408,6 +420,18 @@ def compare_prior_power_on_folds(
     from sklearn.linear_model import HuberRegressor, Ridge
     from sklearn.metrics import mean_squared_error
     from .experiments import make_pipeline
+
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
+    if not periods:
+        raise ValueError("Can it nhat mot fold trong train.")
+    previous_end = None
+    for cutoff, start, end in periods:
+        if (not cutoff < start <= end <= train_end_year
+                or (previous_end is not None and start <= previous_end)):
+            raise ValueError("Cac fold phai theo thu tu va khong chong lan trong train.")
+        previous_end = end
 
     if not (
         X_train.index.equals(y_train.index)

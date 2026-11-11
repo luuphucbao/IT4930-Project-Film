@@ -1,7 +1,7 @@
 """Chạy các kiểm tra đầu vào cho thực nghiệm P04."""
 
 import importlib
-import sys
+import argparse
 import numpy as np
 import pandas as pd
 
@@ -9,7 +9,46 @@ from . import config
 from . import data as data_module
 
 
-def main():
+def parse_args(argv=None):
+    """Select one synchronized snapshot and explicit retrospective cutoffs."""
+    def parse_fold(value):
+        try:
+            fields = value.split(":")
+            if len(fields) != 3:
+                raise ValueError
+            return tuple(int(field) for field in fields)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("Fold can dang FIT_END:CHECK_START:CHECK_END.") from exc
+
+    parser = argparse.ArgumentParser(description="Kiem tra va nghien cuu dau vao P04.")
+    parser.add_argument("--model-selection", action="store_true")
+    final = parser.add_mutually_exclusive_group()
+    final.add_argument("--final-test-huber", action="store_true")
+    final.add_argument("--final-test-catboost", action="store_true")
+    parser.add_argument("--input-root", help="Thu muc goc nguon P01/P03 dong bo.")
+    parser.add_argument("--p03-path", help="Duong dan parquet bang phan tich P03.")
+    parser.add_argument("--p02-run", help="Thu muc ban ban giao P02 hop le.")
+    parser.add_argument("--train-end-year", type=int)
+    parser.add_argument("--validation-end-year", type=int)
+    parser.add_argument("--test-end-year", type=int)
+    parser.add_argument("--fold", type=parse_fold, action="append", dest="fold_periods",
+                        help="Fold FIT_END:CHECK_START:CHECK_END; lap lai it nhat hai lan.")
+    args = parser.parse_args(argv)
+    sources = (args.input_root, args.p03_path, args.p02_run)
+    if any(sources) and not all(sources):
+        parser.error("Can cung cap dong thoi --input-root, --p03-path va --p02-run de chon snapshot dong bo.")
+    try:
+        config.configure(input_root=args.input_root, p03_path=args.p03_path, p02_run=args.p02_run,
+                         train_end_year=args.train_end_year, validation_end_year=args.validation_end_year,
+                         test_end_year=args.test_end_year, fold_periods=args.fold_periods)
+    except ValueError as exc:
+        parser.error(str(exc))
+    return args
+
+
+def main(args=None):
+    if args is None:
+        args = parse_args()
     if not config.P03_PATH.is_file():
         raise FileNotFoundError(f"Khong tim thay file: {config.P03_PATH}")
     df = pd.read_parquet(config.P03_PATH)
@@ -23,15 +62,18 @@ def main():
     checks.report_p02(p02, candidate_names, handoff)
 
     merged = checks.report_join(df, p02)
-    suspects, flagged = checks.report_suspects(merged, config.PROJECT_ROOT)
+    if not merged["p02_match"].eq("both").all():
+        raise ValueError("Co phim P03 khong tim thay ma tuong ung trong snapshot P02.")
+    suspects, flagged = checks.report_suspects(merged, config.INPUT_ROOT)
     checks.report_budget(merged, suspects)
     checks.report_feature_coverage(merged, candidate_names)
-    hold_keys = checks.report_identity(merged, flagged, config.PROJECT_ROOT)
+    hold_keys = checks.report_identity(merged, flagged, config.INPUT_ROOT)
 
     # Tập ứng viên lịch sử, chưa điền thiếu hoặc huấn luyện.
     historical_candidates = data_module.select_historical_candidates(
         merged, hold_keys, end_year=config.TEST_END_YEAR
     )
+    checks.validate_candidate_budgets(historical_candidates)
 
     print("\n--- TAP PHIM LICH SU UNG VIEN P04 ---")
     print("So phim:", len(historical_candidates))
@@ -284,7 +326,7 @@ def main():
 
     person_coverage = history_audit.report_person_coverage(
         splits["train"]["metadata"]["movie_key"],
-        config.PROJECT_ROOT,
+        config.INPUT_ROOT,
     )
 
     print("\n--- DO PHU NHAN SU CHO STAR POWER TREN TRAIN ---")
@@ -294,7 +336,7 @@ def main():
     prior_revenue_coverage, star_power_candidates = (
         history_audit.report_prior_revenue_coverage(
             splits["train"]["metadata"],
-            config.PROJECT_ROOT,
+            config.INPUT_ROOT,
             exclude_keys=hold_keys,
         )
     )
@@ -317,7 +359,7 @@ def main():
     valid_history_summary, valid_star_candidates, valid_history = (
         history_audit.report_prior_revenue_coverage(
             splits["validation"]["metadata"],
-            config.PROJECT_ROOT,
+            config.INPUT_ROOT,
             exclude_keys=hold_keys,
             max_history_year=config.TRAIN_END_YEAR,
             return_history=True,
@@ -337,7 +379,7 @@ def main():
         history_audit.report_franchise_history(
             splits["train"]["metadata"],
             config.P02_RUN,
-            config.PROJECT_ROOT,
+            config.INPUT_ROOT,
             exclude_keys=hold_keys,
         )
     )
@@ -394,7 +436,7 @@ def main():
         history_audit.report_franchise_history(
             splits["validation"]["metadata"],
             config.P02_RUN,
-            config.PROJECT_ROOT,
+            config.INPUT_ROOT,
             exclude_keys=hold_keys,
             max_history_year=config.TRAIN_END_YEAR,
         )
@@ -454,7 +496,7 @@ def main():
         splits["validation"]["metadata"],
         historical_candidates,
         suspects,
-        config.PROJECT_ROOT,
+        config.INPUT_ROOT,
     )
 
     print("\n--- DOI CHIEU 15 PHIM HUBER SAI NHIEU NHAT ---")
@@ -498,11 +540,11 @@ def main():
         "RMSE log tung giai doan noi bo:",
         [round(value, 4) for value in study.best_trial.user_attrs["fold_rmse"]],
     )
-    print("RMSE log trung binh 3 giai doan:", round(study.best_value, 4))
+    print("RMSE log trung binh cac giai doan:", round(study.best_value, 4))
 
     print("RMSE log tung giai doan:")
     for period, score in zip(
-        ["1991-1994", "1995-1998", "1999-2001"],
+        [f"{start}-{stop}" for _, start, stop in config.FOLD_PERIODS],
         study.best_trial.user_attrs["fold_rmse"],
     ):
         print(f"  {period}: {score:.4f}")
@@ -528,6 +570,8 @@ def main():
         "src.04_box_office_prediction.classification_selection"
     )
 
+    _, inner_start, inner_stop = config.FOLD_PERIODS[len(config.FOLD_PERIODS) // 2]
+    inner_train_end_year = (inner_start + inner_stop + 1) // 2
     selected_threshold, threshold_scores, threshold_results = (
         classification_selection.evaluate_thresholds(
             X_train,
@@ -535,6 +579,7 @@ def main():
             splits["train"]["metadata"],
             X_valid,
             y_class_valid,
+            inner_train_end_year=inner_train_end_year,
         )
     )
 
@@ -554,6 +599,7 @@ def main():
             splits["train"]["metadata"],
             X_valid,
             y_class_valid,
+            inner_train_end_year=inner_train_end_year,
         )
     )
 
@@ -592,17 +638,10 @@ def main():
     print("\n--- SO SANH KHI BO TUNG NHOM DAC TRUNG ---")
     print(group_results.round(4).to_string(index=False))
 
-    final_choices = {
-        "--final-test-huber": "huber",
-        "--final-test-catboost": "catboost_reg",
-    }
-    requested_final = [flag for flag in final_choices if flag in sys.argv[1:]]
-    if len(requested_final) > 1:
-        raise ValueError("Chi chon mot mo hinh hoi quy cho danh gia test.")
-    if "--model-selection" in sys.argv[1:] or requested_final:
-        chosen = final_choices[requested_final[0]] if requested_final else None
+    chosen = "huber" if args.final_test_huber else ("catboost_reg" if args.final_test_catboost else None)
+    if args.model_selection or chosen:
         test_data = None
-        if requested_final:
+        if chosen:
             test_data = (X_test, y_test, y_high_roi.loc[X_test.index])
         ranking, parameters, validation_comparison, selected, test_metrics = tuning.compare_tuned_models(
             X_train,
@@ -616,7 +655,7 @@ def main():
             regression_choice=chosen,
             test_data=test_data,
         )
-        print("\n--- SO SANH BA GIAI DOAN NOI BO ---")
+        print("\n--- SO SANH CAC GIAI DOAN NOI BO ---")
         print(ranking.to_string(index=False))
         print("\n--- THAM SO CUA TUNG MO HINH ---")
         for name, params in parameters.items():

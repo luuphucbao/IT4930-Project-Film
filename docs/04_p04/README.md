@@ -108,6 +108,32 @@ Một lệnh huấn luyện lại hai mô hình và tạo bundle, chỉ số cù
 
 Thư mục đầu ra gồm `training_plan.joblib`, `validation/` cho doanh thu và `roi_validation/` cho ROI; mỗi báo cáo có JSON, CSV và hình PNG. Không đánh giá test. Lệnh yêu cầu thư mục mới và không ghi đè: đổi tên thư mục cho mỗi lần chạy. Nếu lỗi giữa chừng, kết quả đã tạo được giữ lại để kiểm tra. Dữ liệu hoặc phiên bản thay đổi có thể làm mô hình, ngưỡng và chỉ số thay đổi. Để nạp bundle của lần chạy, truyền đường dẫn bundle vào `BoxOfficePredictor`; không truyền đường dẫn sẽ dùng `artifacts/training/training_plan.joblib`.
 
+### Khi nhóm cập nhật dữ liệu
+
+P04 không cố định danh sách phim. Để dùng snapshot mới, chuẩn bị đồng bộ bảng P03, gói P02 đầy đủ và ba nguồn kiểm tra định danh: `src/03_eda_analytics/extra/outputs/er_suspects.csv`, `data/02_silver/silver_kaggle_movie.parquet`, `data/03_gold/dim_movie.parquet`. Ba nguồn này nằm trong cấu trúc tương ứng bên dưới `--input-root`; mốc và đường dẫn tương đối được hiểu từ gốc repository. P02 phải có manifest/catalog hợp lệ, candidate features và `movie_key` khớp P03. Ngân sách P02/P03 khác nhau ở phim chưa cách ly sẽ dừng để đối chiếu, thay vì tự sửa hoặc bỏ qua.
+
+Ví dụ **minh họa** với dữ liệu hiện có, chọn train đến 2002, validation 2003–2004 và test dự kiến 2005–2009. Những mốc này chỉ minh họa cấu hình; tập validation đã xem, không dùng ví dụ này để tuyên bố cải thiện độc lập:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --run-revenue \
+  --train-end-year 2002 --validation-end-year 2004 --test-end-year 2009 \
+  --fold 1990:1991:1994 --fold 1994:1995:1998 --fold 1998:1999:2002 \
+  --output src/04_box_office_prediction/artifacts/run_vi_du_moi \
+  --baseline-bundle src/04_box_office_prediction/artifacts/training/training_plan.joblib
+```
+
+Khi dùng snapshot khác, thêm **đồng thời** `--input-root <thu-muc-nguon>`, `--p03-path <bang-phan-tich.parquet>` và `--p02-run <thu-muc-release-p02-da-giai-nen>`; có thể thay mốc năm và lặp `--fold FIT_END:CHECK_START:CHECK_END` theo dữ liệu. Có ít nhất hai fold, mỗi fold fit đến năm ngay trước giai đoạn kiểm tra; các fold không chồng lấn và không vượt mốc train. Các fold và validation phải có đủ dữ liệu và hai lớp ROI. Quy trình không tự chọn mốc từ đồng hồ và không đưa test vào train.
+
+Để tạo lại báo cáo của bundle dùng snapshot khác, chạy `python -X utf8 -m src.04_box_office_prediction.error_analysis --bundle <bundle.joblib> --output-dir <thu-muc-moi>` cho doanh thu, hoặc `python -X utf8 -m src.04_box_office_prediction.classification_selection --report --bundle <bundle.joblib> --output-dir <thu-muc-moi>` cho ROI. Thêm cùng các tham số nguồn, mốc năm và `--fold` đã dùng khi huấn luyện; báo cáo kiểm tra lại mốc và fingerprint trước khi chạy.
+
+`--baseline-bundle` là tùy chọn để so sánh bundle cũ với bundle vừa huấn luyện trên **cùng validation**, lưu `comparison_validation.json`. Hai bundle phải có thông tin mốc train trước thời gian validation và đặc trưng tương thích; cần xác nhận ý nghĩa đặc trưng giữa các snapshot. Các cờ `candidate_not_worse_on_this_validation` và `candidate_strictly_better_on_this_validation` chỉ nói về các chỉ số trong JSON trên tập này, không bảo đảm trên phim tương lai. Lệnh không tự thay gói bàn giao; mô hình cũ vẫn được giữ. Nếu dùng gói ZIP P04, giải nén và trỏ `--baseline-bundle` tới `training_plan.joblib` bên trong.
+
+Bundle mới lưu hash SHA-256 của từng `movie_key` BIGINT trong train. Khi so sánh, P04 dừng nếu một phim validation trùng khóa train của một trong hai bundle, kể cả khi năm phim đã thay đổi. Kết quả `training_key_overlap_verification` ghi trạng thái từng bundle; bundle cũ không có chứng cứ vẫn so sánh được nhưng ghi `unavailable`, không thể xác minh phim validation chưa xuất hiện trong train cũ. Phép kiểm tra cần `movie_key` ổn định giữa các snapshot, không phát hiện cùng phim đã bị đổi khóa và không chứng minh validation độc lập; hash khóa số cũng không ẩn danh tuyệt đối. Bundle bàn giao mới giữ các hash này để đối chiếu về sau.
+
+Phép so sánh kiểm tra 14 chỉ số doanh thu và ROI. `candidate_not_worse_on_this_validation` chỉ là `true` nếu mọi chỉ số xác định đều không xấu đi; `candidate_strictly_better_on_this_validation` còn yêu cầu ít nhất một chỉ số tốt hơn. Chỉ số không xác định làm cả hai cờ là `false`. Trong lần chạy ví dụ trên snapshot hiện có, train có 2.989 phim, validation có 175 phim: MAE cũ/mới là **84,86/84,06 triệu USD**, nhưng F1 là **0,5912/0,5897** và AP là **0,6592/0,6570**. Do có chỉ số giảm, cờ không xấu đi là `false` và bản bàn giao được giữ nguyên. Validation này đã xem trước đây, chỉ dùng kiểm tra quy trình.
+
+Bundle mới ghi mốc/fold, version nguồn khi có và SHA-256 của hai parquet cùng ba file định danh. Báo cáo tạo cho bundle mới kiểm tra lại các fingerprint này; bundle cũ thiếu fingerprint định danh vẫn dùng được nhưng bằng chứng truy vết hạn chế hơn. Các fingerprint không bao phủ toàn bộ handoff và không chứng minh các snapshot được thu thập đồng bộ hay sẵn có trước công chiếu.
+
 ### Đánh giá doanh thu bằng USD
 
 - Chạy `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --revenue-benchmark` để so sánh một cấu hình mặc định cho mỗi mô hình Ridge, CatBoost, LightGBM và XGBoost trên ba fold train. Các mô hình vẫn được fit trên log doanh thu; tiêu chí chọn ở phép so sánh này là MAE USD trung bình theo fold, không phải loss USD trực tiếp. Với snapshot hiện tại, MAE fold lần lượt là **43,90**, **46,32**, **47,19** và **50,60 triệu USD**. Ridge đứng đầu trong bốn cấu hình đã thử, nên bundle hiện tại được giữ nguyên. USD là danh nghĩa và các fold có năm khác nhau; tìm kiếm này không chứng minh tối ưu toàn cục.
@@ -133,7 +159,7 @@ Các điểm validation trên mang tính thăm dò vì đã sử dụng lặp l�
 - Với TMDB, có thể khảo sát lưu snapshot theo thời gian và [API thay đổi phim](https://developer.themoviedb.org/reference/movie-changes) để ghi nhận các cập nhật kể từ khi thu thập. Snapshot hoặc truy vấn hiện tại không tự khôi phục được giá trị đã biết trong quá khứ.
 - Bản bàn giao mong muốn có ID phim đã đối chiếu, giá trị, nguồn, thời điểm quan sát/cập nhật, phạm vi doanh thu và trạng thái hoàn tất; tách nguồn trước công chiếu khỏi doanh thu dùng làm nhãn, kèm một giai đoạn đánh giá độc lập mới. Không tự thay đổi P01/P02 hoặc nạp nguồn ngoài trong nghiên cứu này.
 
-Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **104 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, lưu/nạp mô hình, lớp dự đoán, báo cáo và gói bàn giao trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
+Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình phụ thuộc đáng kể vào ngân sách trong snapshot này; đây không phải bằng chứng quan hệ nhân quả. Validation đã được dùng lặp lại cho các thử nghiệm. Lần kiểm tra gần nhất, **157 bài kiểm thử P04 đạt**, bao gồm nhãn ROI, chia dữ liệu, xử lý thiếu, lưu/nạp mô hình, lớp dự đoán, báo cáo và gói bàn giao trên dữ liệu giả. Nếu pytest không ghi được cache trên máy phát triển, có thể thêm `-p no:cacheprovider` vào lệnh pytest.
 
 ## 3. Quy cách dữ liệu và giới hạn
 

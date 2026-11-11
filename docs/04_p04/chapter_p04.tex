@@ -113,6 +113,13 @@ Validation đã được xem nhiều lần trong quá trình thử nghiệm; tes
 
 Đề xuất nhóm nêu mục tiêu $R^2$ log 0,742, RMSE log 0,58 và PR-AUC 0,795 trên test độc lập; snapshot hiện chưa có kết quả độc lập mới để xác nhận đạt các mục tiêu đó. Các giá trị validation ở trên được đo trên tập khác và đã xem nhiều lần, không phải phép đối chiếu đồng nhất. Mốc chia train đến 2001 và test cũ 2010--2025 cũng khác mốc dự kiến trong kế hoạch. Mức tăng $R^2$ 18,6\% nhờ Star Power chưa được chứng minh; cần bổ sung lịch sử ghi nhận theo cutoff và đánh giá độc lập trước khi kết luận.
 
+\section{Chạy lại khi dữ liệu nhóm cập nhật}
+P04 nhận các đường dẫn snapshot P01--P03, mốc chia và fold theo thời gian từ cấu hình; không cố định danh sách phim hoặc số dòng huấn luyện. Lệnh \texttt{--run-revenue} kiểm tra đầu vào, huấn luyện hai pipeline, tính lại chỉ số và tạo JSON, CSV, biểu đồ trong thư mục mới. Việc chuẩn bị và đồng bộ snapshot thuộc P01--P03. Nếu ngân sách của hai nguồn không khớp ở phim chưa cách ly, quy trình dừng để đối chiếu. Thư mục mới giúp giữ bản cũ; các báo cáo Markdown, LaTeX và PDF trong Git vẫn cần cập nhật sau khi rà soát lần chạy.
+
+Bundle mới lưu dấu vân tay của các nguồn được chọn và hash mã phim train. Khi so sánh, mã kiểm tra trùng phim train với validation dựa trên \texttt{movie\_key}; bundle cũ thiếu bằng chứng được cảnh báo, và việc đổi khóa của cùng phim không tự được phát hiện. Hai bundle được so sánh trên cùng validation theo 14 chỉ số; chương trình không tự thay bundle bàn giao.
+
+Một lần kiểm tra trên snapshot hiện có dùng 2.989 phim train đến 2002 và 175 phim validation 2003--2004. MAE doanh thu của bản cũ và bản thử lần lượt là 84,86 và 84,06 triệu USD; F1 ROI là 0,5912 và 0,5897; average precision ROI là 0,6592 và 0,6570. Vì có chỉ số giảm, bundle cũ được giữ nguyên. Tập này đã được xem và bundle cũ thiếu bằng chứng mã phim train, nên kết quả không phải đánh giá độc lập; không so trực tiếp với 646 phim ở mục trước. Đã thử luồng hai snapshot tổng hợp với một số bước P02 mô phỏng; cần kiểm thử thêm trên bản cập nhật thực tế và điều chỉnh P04 nếu hợp đồng đặc trưng đổi.
+
 \section{Diễn giải và bàn giao}
 Trên validation, 30 lần hoán vị từng đặc trưng cho mức tăng RMSE log trung bình lớn nhất ở log ngân sách (0,3920), tiếp theo là chỉ báo mùa hè (0,0392), ngân sách/phút (0,0367) và cosine tháng (0,0299). Đây là mức phụ thuộc của mô hình trên tập đã xem; các biến có thể tương quan và kết quả không chứng minh tác động nhân quả. Hình~\ref{fig:p04-budget} minh họa phản ứng của mô hình khi thay ngân sách cho một hồ sơ giả định cố định; đường này không chứng minh tăng kinh phí sẽ làm doanh thu tăng.
 

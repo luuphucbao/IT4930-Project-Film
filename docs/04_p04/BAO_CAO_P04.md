@@ -130,7 +130,7 @@ Gói [bàn giao P04](../../deliveries/p04/p04-release-01/README.md) gồm hai pi
 
 Điểm ROI dự đoán của Logistic dành cho nhãn ROI ≥ 2,5; nó không phải xác suất hòa vốn và chưa được chứng minh hiệu chỉnh. P04 chưa cung cấp một mô hình riêng cho xác suất hòa vốn hoặc ước tính ROI liên tục đã được kiểm định. Khi xây giao diện, nhóm cần giữ phân biệt giữa doanh thu dự đoán và nhãn ROI từ hai pipeline.
 
-Trên môi trường đã kiểm tra, mô hình trong gói cho dự đoán trùng bản gốc trên 646 dòng validation. Bộ kiểm thử P04 gần nhất có **104 bài đạt**. Đã tạo venv Python 3.12.14 mới trên cùng máy Windows, cài thư viện offline từ cache, chạy `pip check` và dự đoán từ gói đã giải nén. Chưa kiểm tra tải các wheel từ Internet hoặc cài trên máy/hệ điều hành khác; cache chưa được đối chiếu checksum với nhà phát hành. Hai dấu vân tay nguồn chính không bao phủ mọi tệp bàn giao và đối chiếu định danh.
+Trên môi trường đã kiểm tra, mô hình trong gói cho dự đoán trùng bản gốc trên 646 dòng validation. Bộ kiểm thử P04 gần nhất có **157 bài đạt**. Đã tạo venv Python 3.12.14 mới trên cùng máy Windows, cài thư viện offline từ cache, chạy `pip check` và dự đoán từ gói đã giải nén. Chưa kiểm tra tải các wheel từ Internet hoặc cài trên máy/hệ điều hành khác; cache chưa được đối chiếu checksum với nhà phát hành. Hai dấu vân tay nguồn chính trong bundle đã bàn giao không bao phủ mọi tệp bàn giao và đối chiếu định danh.
 
 Chạy lại kiểm thử từ thư mục gốc bằng Git Bash:
 
@@ -139,6 +139,18 @@ Chạy lại kiểm thử từ thư mục gốc bằng Git Bash:
 ```
 
 Để huấn luyện lại hai mô hình và tạo cả hai báo cáo validation từ dữ liệu nguồn đã chuẩn bị, chạy `python -X utf8 -m src.04_box_office_prediction.experiments --run-revenue --output <thu-muc-moi>`. Kết quả gồm bundle, JSON, CSV và biểu đồ trong các thư mục doanh thu và ROI. Lệnh không ghi đè thư mục có sẵn. Xem [hướng dẫn P04](README.md) để cài thư viện, chuẩn bị dữ liệu và chọn bundle.
+
+### 5.1. Chạy lại khi dữ liệu nhóm cập nhật
+
+P04 không cố định danh sách phim hoặc số dòng huấn luyện. Một lần chạy `--run-revenue` đọc lại snapshot P01–P03 đã chuẩn bị, kiểm tra bàn giao P02 và ghép P03 theo `movie_key`; sau đó huấn luyện lại hai pipeline, tính các chỉ số và ghi báo cáo CSV, JSON cùng biểu đồ vào một thư mục đầu ra mới. Cần cung cấp đồng thời đường dẫn nguồn, các mốc chia và ít nhất hai fold thời gian phù hợp theo [hướng dẫn chạy snapshot mới](README.md#khi-nhóm-cập-nhật-dữ-liệu). Việc chuẩn bị và đồng bộ snapshot là trách nhiệm của các bước P01–P03, không tự thực hiện bởi P04.
+
+Quy trình kiểm tra khóa, định danh và ngân sách giữa P02/P03; ngân sách không khớp ở phim chưa cách ly làm chương trình dừng để đối chiếu. Dấu vân tay của các nguồn được chọn và hash mã phim train được lưu trong bundle mới. Khi so sánh bundle, chương trình kiểm tra trùng mã phim giữa train và validation nếu có bằng chứng; bundle cũ không có dữ liệu này sẽ được cảnh báo. Kiểm tra này dựa trên `movie_key` ổn định và không nhận diện được cùng phim đã đổi khóa.
+
+Tham số `--baseline-bundle` so sánh hai bundle trên cùng tập validation theo 14 chỉ số doanh thu và ROI. Kết quả được ghi vào `comparison_validation.json`; một chỉ số chưa xác định hoặc xấu đi khiến cờ không xấu đi là `false`. Chương trình không tự thay bundle đang bàn giao. Việc ghi vào thư mục mới thay cho ghi đè giúp giữ kết quả cũ để đối chiếu; báo cáo Markdown, LaTeX và PDF trong Git là bản tĩnh, cần cập nhật riêng sau khi rà soát một lần chạy mới.
+
+Thử nghiệm kiểm tra luồng trên snapshot hiện có dùng 2.989 phim train đến năm 2002 và 175 phim validation 2003–2004. MAE doanh thu của bundle cũ và phương án vừa huấn luyện lần lượt là **84,86** và **84,06 triệu USD**; F1 ROI là **0,5912** và **0,5897**, average precision ROI là **0,6592** và **0,6570**. Do có chỉ số giảm, phương án thử không thay bundle cũ. Tập này đã được xem trước đó và bundle cũ thiếu bằng chứng mã phim train, nên đây là phép kiểm tra hồi cứu, không phải đánh giá độc lập. Không so trực tiếp các số này với mục 4 vì tập validation khác nhau.
+
+Việc chạy trên hai snapshot tổng hợp đã được kiểm thử; một số bước handoff P02 được mô phỏng. Cần chạy lại trên bản P02/P03 cập nhật thực tế khi nhóm cung cấp. Nếu cấu trúc hoặc ý nghĩa đặc trưng thay đổi, cần cập nhật hợp đồng và mã P04; việc nhận snapshot mới không tự bảo đảm kết quả tốt hơn.
 
 ## 6. Giới hạn và việc cần tiếp tục
 

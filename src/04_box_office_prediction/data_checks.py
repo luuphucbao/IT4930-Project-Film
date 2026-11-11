@@ -1,10 +1,56 @@
 """Báo cáo kiểm tra nguồn, định danh và đặc trưng cho P04."""
 
 import json
+import hashlib
+from numbers import Integral
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+
+TRAINING_KEY_SCHEME = "sha256-p04-movie-key-bigint-v1"
+
+
+def movie_key_hashes(keys):
+    """Băm movie_key BIGINT nhất quán giữa các snapshot; không nhận ép kiểu mơ hồ."""
+    hashes = []
+    for key in keys:
+        if (isinstance(key, (bool, np.bool_)) or not isinstance(key, Integral)
+                or not -(2 ** 63) <= int(key) < 2 ** 63):
+            raise ValueError("movie_key phai la BIGINT hop le, khong thieu va khong ep kieu.")
+        canonical = f"p04-movie-key-bigint-v1:{int(key)}".encode("ascii")
+        hashes.append(hashlib.sha256(canonical).hexdigest())
+    if not hashes or len(set(hashes)) != len(hashes):
+        raise ValueError("Danh sach movie_key rong hoac trung lap.")
+    return sorted(hashes)
+
+
+def training_key_evidence(keys):
+    return {"scheme": TRAINING_KEY_SCHEME, "hashes": movie_key_hashes(keys)}
+
+
+def verify_training_key_overlap(bundle_data, validation_keys):
+    """Phát hiện trùng khóa train/validation; None nghĩa là bundle cũ không có chứng cứ."""
+    evidence = bundle_data.get("training_movie_keys")
+    if evidence is None:
+        return "unavailable"
+    if not isinstance(evidence, dict) or evidence.get("scheme") != TRAINING_KEY_SCHEME:
+        raise ValueError("Bang chung movie_key train co dinh dang khong duoc ho tro.")
+    hashes = evidence.get("hashes")
+    if (not isinstance(hashes, list) or not hashes
+            or any(not isinstance(item, str) or len(item) != 64
+                   or any(char not in "0123456789abcdef" for char in item) for item in hashes)
+            or len(set(hashes)) != len(hashes)):
+        raise ValueError("Bang chung movie_key train khong hop le.")
+    counts = bundle_data.get("counts", {})
+    if isinstance(counts, dict) and "train" in counts and counts["train"] != len(hashes):
+        raise ValueError("So bang chung movie_key khong khop so phim train.")
+    if validation_keys is None:
+        raise ValueError("Can movie_key validation de doi chieu voi train.")
+    if set(hashes).intersection(movie_key_hashes(validation_keys)):
+        raise ValueError("movie_key validation trung voi phim train cua bundle.")
+    return "verified_no_matching_movie_key"
 
 
 def report_p03(df):
@@ -124,6 +170,57 @@ def report_join(df, p02):
         print(unmatched.to_string(index=False))
         
     return merged
+
+
+def validate_candidate_budgets(candidates):
+    """Chặn ngân sách P02/P03 bất đồng ở các phim được đưa vào mô hình.
+
+    P02 có thể thiếu ngân sách; các giá trị thiếu vẫn được xử lý trong fold.
+    Các dòng đã cách ly định danh phải được loại trước khi gọi hàm này.
+    """
+    if not {"movie_key", "budget", "budget_log1p"}.issubset(candidates.columns):
+        raise ValueError("Thieu cot ngan sach P02/P03 de doi chieu.")
+    budget = pd.to_numeric(candidates["budget"], errors="raise").to_numpy(dtype=float)
+    log_budget = pd.to_numeric(candidates["budget_log1p"], errors="raise").to_numpy(dtype=float)
+    if not np.isfinite(budget).all() or (budget <= 0).any() or np.isinf(log_budget).any():
+        raise ValueError("Ngan sach P03 phai duong, huu han; ngan sach P02 khong duoc vo cuc.")
+    with np.errstate(over="ignore", invalid="ignore"):
+        budget_p02 = np.expm1(log_budget)
+    present = ~np.isnan(log_budget)
+    mismatch = present & (~np.isfinite(budget_p02) | ~np.isclose(budget, budget_p02, rtol=1e-9, atol=0.01))
+    if mismatch.any():
+        keys = candidates.loc[mismatch, "movie_key"].head(5).tolist()
+        raise ValueError(f"Ngan sach P02/P03 khong khop: {int(mismatch.sum())} phim; vi du movie_key {keys}.")
+
+
+def identity_input_paths(input_root):
+    """Các nguồn phụ được dùng để kiểm tra và cách ly định danh."""
+    root = Path(input_root)
+    return {
+        "p03_suspects": root / "src" / "03_eda_analytics" / "extra" / "outputs" / "er_suspects.csv",
+        "silver_kaggle": root / "data" / "02_silver" / "silver_kaggle_movie.parquet",
+        "gold_movies": root / "data" / "03_gold" / "dim_movie.parquet",
+    }
+
+
+def verify_identity_inputs(bundle_data, input_root):
+    """Kiểm tra nguồn phụ nếu bundle có lưu fingerprint; bundle cũ giữ tương thích."""
+    import hashlib
+
+    expected = bundle_data.get("identity_inputs")
+    if expected is None:
+        return
+    paths = identity_input_paths(input_root)
+    if not isinstance(expected, dict) or set(expected) != set(paths):
+        raise ValueError("Bundle thieu fingerprint nguon dinh danh.")
+    for name, path in paths.items():
+        digest = hashlib.sha256()
+        with path.open("rb") as file:
+            for chunk in iter(lambda: file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        metadata = expected[name]
+        if not isinstance(metadata, dict) or digest.hexdigest() != metadata.get("sha256"):
+            raise ValueError(f"Du lieu dinh danh {name} khac ban huan luyen.")
 
 
 def report_suspects(merged, project_root):

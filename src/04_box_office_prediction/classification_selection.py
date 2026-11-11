@@ -20,7 +20,7 @@ from .experiments import build_models, make_pipeline
 
 def compare_forward_roi_thresholds(
     features, labels, metadata,
-    *, periods=((1991, 1994), (1995, 1998), (1999, 2001)),
+    *, periods=None,
 ):
     """So sánh Logistic trên train theo thời gian, không dùng validation/test.
 
@@ -31,6 +31,8 @@ def compare_forward_roi_thresholds(
     from . import config
     from .experiments import ROI_BENCHMARK_FEATURES
 
+    if periods is None:
+        periods = tuple((start, stop) for _, start, stop in config.FOLD_PERIODS)
     columns = list(ROI_BENCHMARK_FEATURES)
     if not (features.index.equals(labels.index) and features.index.equals(metadata.index)):
         raise ValueError("Chi muc dac trung, nhan va metadata khong khop.")
@@ -224,7 +226,7 @@ def compare_roi_scores(
     y_class_valid,
     valid_metadata,
     *,
-    periods=((1991, 1994), (1995, 1998), (1999, 2001)),
+    periods=None,
     logistic_c=1.0,
 ):
     """So sánh hồi cứu AP theo thời gian; không đọc hoặc đánh giá test.
@@ -237,6 +239,9 @@ def compare_roi_scores(
 
     Trả về (bảng từng fold, bảng validation của phương án được chọn).
     """
+    if periods is None:
+        from . import config
+        periods = tuple((start, stop) for _, start, stop in config.FOLD_PERIODS)
     if not (
         X_train.index.equals(y_reg_train.index)
         and X_train.index.equals(y_class_train.index)
@@ -601,7 +606,7 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from . import config
+    from . import config, data_checks
     from .experiments import load_retrospective_study_data
     from .predictor import BoxOfficePredictor, DEFAULT_BUNDLE
 
@@ -627,6 +632,8 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
         if digest.hexdigest() != bundle_data.get(name, {}).get("sha256"):
             raise ValueError(f"Du lieu {name} khac ban huan luyen bundle.")
 
+    data_checks.verify_identity_inputs(bundle_data, config.INPUT_ROOT)
+
     # Cùng bộ lọc nhận diện như lúc huấn luyện; hàm nạp train và validation,
     # nhưng không nạp P03 test và báo cáo chỉ dùng validation.
     _, _, _, _, features, _, labels, metadata, _ = load_retrospective_study_data()
@@ -640,7 +647,9 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
         "notes": [
             "Validation has been inspected repeatedly; this is not an independent evaluation.",
             "P02 features are not certified available before release.",
-            "Input fingerprints do not cover all handoff and identity files.",
+            ("Input fingerprints cover three identity inputs but not the entire handoff."
+             if bundle_data.get("identity_inputs") else
+             "Input fingerprints do not cover all handoff and identity files."),
             "A regression-derived ROI score is a ranking score, not a probability.",
             "ROC-AUC and balanced accuracy are null when validation has one class; average precision is null when there are no positive labels.",
             "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels.",
@@ -680,8 +689,9 @@ def write_roi_validation_report(output_dir=None, bundle_path=None):
     return table, summary
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     import argparse
+    from . import config
 
     parser = argparse.ArgumentParser(description="Danh gia phan loai ROI hoi cuu.")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -690,10 +700,18 @@ if __name__ == "__main__":
                       help="So sanh nguong tren cac fold thoi gian trong train.")
     parser.add_argument("--output-dir", help="Thu muc moi de luu bao cao; khong ghi de.")
     parser.add_argument("--bundle", help="Duong dan bundle do nhom tao, chi nap file tin cay.")
-    args = parser.parse_args()
+    config.add_runtime_arguments(parser)
+    args = parser.parse_args(argv)
     if args.forward_threshold_study:
         if args.output_dir or args.bundle:
             parser.error("--output-dir va --bundle chi dung voi --report")
+    config.configure_from_args(parser, args)
+    return args
+
+
+if __name__ == "__main__":
+    args = parse_args()
+    if args.forward_threshold_study:
         run_forward_roi_threshold_study()
     else:
         write_roi_validation_report(args.output_dir, args.bundle)

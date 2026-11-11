@@ -222,7 +222,7 @@ def build_feature_study_pipeline(feature_columns, *, task, kind, strength=None):
 def study_candidate_features(
     X_train, y_reg_train, y_class_train, train_metadata,
     X_valid, y_reg_valid, y_class_valid, validation_metadata,
-    *, periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    *, periods=None,
 ):
     """So sánh cấu hình hồi cứu; chọn bằng train, không dùng test.
 
@@ -232,6 +232,9 @@ def study_candidate_features(
     và mô hình dùng cùng các fold nội bộ nên điểm chọn có thể lạc quan.
     Trả về bảng CV, bảng validation và các pipeline đã fit trong bộ nhớ.
     """
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
     if not (
         X_train.index.equals(y_reg_train.index)
         and X_train.index.equals(y_class_train.index)
@@ -418,13 +421,14 @@ def load_retrospective_study_data(*, train_only=False):
 
     with contextlib.redirect_stdout(io.StringIO()):
         merged = data_checks.report_join(p03, p02)
-        suspects, flagged = data_checks.report_suspects(merged, config.PROJECT_ROOT)
-        hold_keys = data_checks.report_identity(merged, flagged, config.PROJECT_ROOT)
+        suspects, flagged = data_checks.report_suspects(merged, config.INPUT_ROOT)
+        hold_keys = data_checks.report_identity(merged, flagged, config.INPUT_ROOT)
     if not merged["p02_match"].eq("both").all():
         raise ValueError("Co phim P03 khong tim thay trong candidate P02.")
     candidates = data.select_historical_candidates(
         merged, hold_keys, end_year=end_year
     )
+    data_checks.validate_candidate_budgets(candidates)
     X, y_reg, metadata = data.make_regression_inputs(candidates, candidate_names)
     y_class = classification.create_high_roi_labels(candidates)
     train = metadata["year"].le(config.TRAIN_END_YEAR)
@@ -479,7 +483,7 @@ def run_retrospective_history_study():
     print("Khong dung test. Nam phat hanh truoc khong chung minh thoi diem biet doanh thu.")
     results = history_audit.compare_prior_power_on_folds(
         X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
-        config.PROJECT_ROOT, exclude_keys=hold_keys, train_end_year=config.TRAIN_END_YEAR,
+        config.INPUT_ROOT, exclude_keys=hold_keys, train_end_year=config.TRAIN_END_YEAR,
     )
     print("\n--- SO SANH GOC VA STAR POWER HOI CUU ---")
     print(results.round(4).to_string(index=False))
@@ -498,7 +502,7 @@ def run_retrospective_franchise_study():
     print("Khong co mapping la thieu du lieu; mapping snapshot chua chung nhan thoi diem.")
     results = history_audit.compare_franchise_retrospective(
         X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
-        config.PROJECT_ROOT, config.P02_RUN, exclude_keys=hold_keys,
+        config.INPUT_ROOT, config.P02_RUN, exclude_keys=hold_keys,
         train_end_year=config.TRAIN_END_YEAR,
     )
     print("\n--- SO SANH GOC VA FRANCHISE HOI CUU ---")
@@ -549,13 +553,16 @@ def run_retrospective_roi_study():
 
 def compare_revenue_benchmark(
     X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata, models,
-    *, periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    *, periods=None,
 ):
     """So sánh theo MAE USD trên các fold train, rồi báo validation của phương án chọn.
 
     Các mô hình đều học mục tiêu log1p; đây là so sánh theo MAE USD,
     không phải huấn luyện trực tiếp với loss MAE USD. Không dùng test.
     """
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
     from sklearn.base import clone
 
     if not models:
@@ -623,7 +630,7 @@ def compare_revenue_benchmark(
 
 def paired_revenue_train_study(
     X_train, y_train, metadata, models, *,
-    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    periods=None,
 ):
     """So sánh sai số log ghép cặp trên các phim ngoài mẫu của fold train.
 
@@ -631,6 +638,9 @@ def paired_revenue_train_study(
     năm và các mô hình fold dùng tập huấn luyện chồng lấn. Chênh lệch là
     MAE log LightGBM trừ MAE log của mô hình đối chứng.
     """
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
     from scipy.stats import ttest_rel
     from sklearn.base import clone
 
@@ -743,7 +753,7 @@ def compare_revenue_train_folds(X, y, metadata, models, *, periods=None):
     from . import config
 
     if periods is None:
-        periods = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
+        periods = config.FOLD_PERIODS
     if not models or not periods:
         raise ValueError("Can co mo hinh va giai doan de so sanh.")
     if (X.empty or X.columns.has_duplicates or not X.index.is_unique
@@ -833,7 +843,7 @@ def run_retrospective_training_plan():
     chỉ tồn tại trong bộ nhớ và không phải dự báo trước công chiếu được P02
     chứng nhận. Trả về pipeline, thông số ngưỡng và bảng kết quả để tái sử dụng.
     """
-    from . import classification_selection
+    from . import classification_selection, config, data_checks
 
     (X_train, y_reg_train, y_class_train, train_metadata,
      X_valid, y_reg_valid, y_class_valid, valid_metadata, _) = (
@@ -845,11 +855,15 @@ def run_retrospective_training_plan():
     # Các fold giống các nghiên cứu trước; scaler và imputer chỉ fit trên
     # phần train của từng fold. Validation ngoài chỉ dùng để báo kết quả.
     years = train_metadata["year"]
-    periods = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
+    periods = config.FOLD_PERIODS
     if not np.isfinite(years.to_numpy(dtype=float)).all() or years.max() >= valid_metadata["year"].min():
         raise ValueError("Thu tu thoi gian train/validation khong hop le.")
     regression_folds = []
+    previous_stop = None
     for end, start, stop in periods:
+        if (end != start - 1 or start > stop or stop > config.TRAIN_END_YEAR
+                or (previous_stop is not None and start <= previous_stop)):
+            raise ValueError("Cac fold phai theo thu tu, khong chong lan va nam trong train.")
         fit = years.le(end)
         check = years.between(start, stop)
         if not fit.any() or not check.any() or stop >= valid_metadata["year"].min():
@@ -861,6 +875,10 @@ def run_retrospective_training_plan():
             "giai_doan": f"{start}-{stop}", "so_phim": int(check.sum()),
             "rmse_log": float(np.sqrt(mean_squared_error(y_reg_train.loc[check], prediction))),
         })
+        previous_stop = stop
+
+    if len(regression_folds) < 2:
+        raise ValueError("Can it nhat hai fold thoi gian trong train.")
 
     revenue_model = build_feature_study_pipeline(X_train.columns.tolist(), task="hoi_quy", kind="ridge", strength=1.0)
     revenue_model.fit(X_train, y_reg_train)
@@ -876,6 +894,7 @@ def run_retrospective_training_plan():
     roi_folds, roi_validation = classification_selection.compare_roi_scores(
         X_train, y_reg_train, y_class_train, train_metadata,
         X_valid, y_class_valid, valid_metadata,
+        periods=tuple((start, stop) for _, start, stop in periods),
     )
     selected = roi_validation.iloc[0]
     roi_columns = [col for col in X_train.columns if col not in selected["cot_loai_bo"]]
@@ -914,6 +933,14 @@ def run_retrospective_training_plan():
         "roi_folds": roi_folds,
         "roi_validation": roi_validation,
         "sample_counts": {"train": len(X_train), "validation": len(X_valid)},
+        "training_movie_keys": data_checks.training_key_evidence(train_metadata["movie_key"]),
+        "source_versions": (
+            pd.concat([train_metadata, valid_metadata])[["source_snapshot_id", "feature_version"]]
+            .drop_duplicates().to_dict(orient="records")
+            if {"source_snapshot_id", "feature_version"}.issubset(train_metadata.columns)
+            and {"source_snapshot_id", "feature_version"}.issubset(valid_metadata.columns)
+            else None
+        ),
     }
 
 
@@ -931,7 +958,7 @@ def save_retrospective_training_plan(output_path=None):
     import joblib
     import sklearn
 
-    from . import config
+    from . import config, data_checks
 
     output_path = Path(output_path) if output_path is not None else (
         Path(__file__).resolve().parent / "artifacts" / "training" / "training_plan.joblib"
@@ -976,12 +1003,18 @@ def save_retrospective_training_plan(output_path=None):
         "data": {
             "train_end_year": config.TRAIN_END_YEAR,
             "validation_end_year": config.VALIDATION_END_YEAR,
+            "test_end_year": config.TEST_END_YEAR,
+            "fold_periods": [list(period) for period in config.FOLD_PERIODS],
+            "source_versions": result["source_versions"],
             "counts": result["sample_counts"],
+            "training_movie_keys": result["training_movie_keys"],
             "test_used_for_training_or_this_evaluation": False,
             "p03_analysis": fingerprint(config.P03_PATH),
             "p02_candidate_features": fingerprint(
                 config.P02_RUN / "features" / "p04_candidate_features.parquet"
             ),
+            "identity_inputs": {name: fingerprint(path) for name, path in
+                                data_checks.identity_input_paths(config.INPUT_ROOT).items()},
         },
         "versions": {
             "python": platform.python_version(), "numpy": np.__version__,
@@ -991,7 +1024,7 @@ def save_retrospective_training_plan(output_path=None):
         "limitations": [
             "P02 candidate features are not certified as known before release.",
             "Validation was repeatedly inspected and the old test was already seen.",
-            "Fingerprints cover the two parquet inputs, not all handoff or identity files.",
+            "Input fingerprints cover selected parquet and identity files, not the entire P02/P03 handoff.",
             "Regression ROI scores are not probabilities.",
         ],
     }
@@ -1026,7 +1059,7 @@ def save_retrospective_training_plan(output_path=None):
     return output_path
 
 
-def run_revenue_workflow(output_dir=None):
+def run_revenue_workflow(output_dir=None, *, baseline_bundle=None):
     """Train hai mô hình và tạo báo cáo validation trong một thư mục mới.
 
     Không đánh giá test. Nếu lỗi, giữ kết quả đã tạo để kiểm tra.
@@ -1054,12 +1087,31 @@ def run_revenue_workflow(output_dir=None):
         classification_selection.write_roi_validation_report(
             output_dir / "roi_validation", bundle_path
         )
+        if baseline_bundle is not None:
+            import json
+            from . import model_comparison
+
+            (_, _, _, _, X_valid, y_reg_valid, y_roi_valid, valid_metadata, _) = (
+                load_retrospective_study_data()
+            )
+            valid_metadata = valid_metadata.copy()
+            valid_metadata["split"] = "validation"
+            comparison = model_comparison.compare_bundles(
+                baseline_bundle, bundle_path, X_valid, y_reg_valid, y_roi_valid, valid_metadata
+            )
+            with (output_dir / "comparison_validation.json").open("x", encoding="utf-8") as file:
+                json.dump(comparison, file, ensure_ascii=False, indent=2, allow_nan=False)
     except Exception as exc:
         raise RuntimeError(
             f"Quy trinh chua hoan thanh. Ket qua da tao duoc giu tai {output_dir}; "
             "kiem tra loi va dung thu muc moi khi chay lai."
         ) from exc
     print(f"Da luu bundle va bao cao validation doanh thu, ROI tai: {output_dir}")
+    if baseline_bundle is not None:
+        print("Da so sanh hai bundle tren cung validation; khong tu thay model ban giao.")
+        print("Khong te hon tren cac chi so da so sanh:", comparison["candidate_not_worse_on_this_validation"])
+        print("Tot hon it nhat mot chi so va khong te hon cac chi so con lai:",
+              comparison["candidate_strictly_better_on_this_validation"])
     print("Ket qua hoi cuu; khong danh gia test.")
     return output_dir
 
@@ -1073,7 +1125,7 @@ ROI_BENCHMARK_FEATURES = (
 
 def benchmark_logistic_roi(
     X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata,
-    *, periods=((1991, 1994), (1995, 1998), (1999, 2001)),
+    *, periods=None,
 ):
     """So sánh sáu Logistic theo AP trên fold thời gian, không dùng test.
 
@@ -1081,6 +1133,9 @@ def benchmark_logistic_roi(
     điểm chọn có thể lạc quan. Validation đã xem nhiều lần là khảo sát hồi cứu.
     Trả về bảng từng fold, bảng xếp hạng và kết quả validation kèm baseline.
     """
+    if periods is None:
+        from . import config
+        periods = tuple((start, stop) for _, start, stop in config.FOLD_PERIODS)
     from sklearn.metrics import balanced_accuracy_score, confusion_matrix, precision_recall_curve
 
     if not (X_train.index.equals(y_train.index) and X_train.index.equals(train_metadata.index)
@@ -1203,6 +1258,15 @@ def run_retrospective_roi_benchmark():
 if __name__ == "__main__":
     import argparse
 
+    def parse_fold(value):
+        try:
+            fields = value.split(":")
+            if len(fields) != 3:
+                raise ValueError
+            return tuple(int(field) for field in fields)
+        except ValueError as exc:
+            raise argparse.ArgumentTypeError("Fold can dang FIT_END:CHECK_START:CHECK_END.") from exc
+
     parser = argparse.ArgumentParser(description="Nghien cuu dac trung P04 tren train/validation.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--feature-study", action="store_true")
@@ -1220,9 +1284,30 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", help="File bundle moi cho --save-training-plan, hoac thu muc moi cho --run-revenue"
     )
+    parser.add_argument("--input-root", help="Thu muc goc nguon P01/P03 dong bo, co data/ va src/.")
+    parser.add_argument("--p03-path", help="Duong dan parquet bang phan tich P03.")
+    parser.add_argument("--p02-run", help="Thu muc ban ban giao P02 hop le, co features/ va manifest.")
+    parser.add_argument("--train-end-year", type=int, help="Nam cuoi tap train.")
+    parser.add_argument("--validation-end-year", type=int, help="Nam cuoi tap validation.")
+    parser.add_argument("--test-end-year", type=int, help="Nam cuoi pham vi test du kien; khong danh gia test.")
+    parser.add_argument("--fold", type=parse_fold, action="append", dest="fold_periods",
+                        help="Fold FIT_END:CHECK_START:CHECK_END; lap lai it nhat hai lan khi doi train.")
+    parser.add_argument("--baseline-bundle", help="Bundle tin cay de so sanh tren cung validation voi --run-revenue.")
     args = parser.parse_args()
     if args.output and not (args.save_training_plan or args.run_revenue):
         parser.error("--output chi dung voi --save-training-plan hoac --run-revenue")
+    if args.baseline_bundle and not args.run_revenue:
+        parser.error("--baseline-bundle chi dung voi --run-revenue")
+    sources = (args.input_root, args.p03_path, args.p02_run)
+    if any(sources) and not all(sources):
+        parser.error("Can cung cap dong thoi --input-root, --p03-path va --p02-run de chon snapshot dong bo.")
+    from . import config
+    try:
+        config.configure(input_root=args.input_root, p03_path=args.p03_path, p02_run=args.p02_run,
+                         train_end_year=args.train_end_year, validation_end_year=args.validation_end_year,
+                         test_end_year=args.test_end_year, fold_periods=args.fold_periods)
+    except ValueError as exc:
+        parser.error(str(exc))
     if args.feature_study:
         run_retrospective_feature_study()
     elif args.history_study:
@@ -1244,6 +1329,9 @@ if __name__ == "__main__":
     elif args.save_training_plan:
         save_retrospective_training_plan(args.output)
     elif args.run_revenue:
-        run_revenue_workflow(args.output)
+        if args.baseline_bundle:
+            run_revenue_workflow(args.output, baseline_bundle=args.baseline_bundle)
+        else:
+            run_revenue_workflow(args.output)
     else:
         run_retrospective_training_plan()

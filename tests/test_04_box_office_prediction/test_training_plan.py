@@ -367,6 +367,11 @@ def test_saved_bundle_roundtrip_and_no_overwrite(monkeypatch, tmp_path, method):
     (p02 / "features" / "p04_candidate_features.parquet").write_bytes(b"fake p02")
     monkeypatch.setattr(config, "P03_PATH", p03)
     monkeypatch.setattr(config, "P02_RUN", p02)
+    monkeypatch.setattr(config, "INPUT_ROOT", tmp_path)
+    data_checks = importlib.import_module("src.04_box_office_prediction.data_checks")
+    for identity_path in data_checks.identity_input_paths(tmp_path).values():
+        identity_path.parent.mkdir(parents=True, exist_ok=True)
+        identity_path.write_bytes(b"fake identity data")
 
     destination = tmp_path / "bundle.joblib"
     experiments.save_retrospective_training_plan(destination)
@@ -377,6 +382,7 @@ def test_saved_bundle_roundtrip_and_no_overwrite(monkeypatch, tmp_path, method):
     assert bundle["roi"]["feature_columns"] == columns
     assert bundle["data"]["counts"] == {"train": len(data[0]), "validation": len(data[4])}
     assert len(bundle["data"]["p03_analysis"]["sha256"]) == 64
+    assert set(bundle["data"]["identity_inputs"]) == {"p03_suspects", "silver_kaggle", "gold_movies"}
     assert bundle["data"]["test_used_for_training_or_this_evaluation"] is False
     sample = data[4].iloc[:3].copy()
     sample.iloc[0, 0] = np.nan

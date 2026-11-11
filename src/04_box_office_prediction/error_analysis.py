@@ -354,7 +354,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    from . import config
+    from . import config, data_checks
     from .experiments import load_retrospective_study_data
     from .predictor import BoxOfficePredictor, DEFAULT_BUNDLE
 
@@ -380,6 +380,8 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
         if digest.hexdigest() != bundle_data.get(name, {}).get("sha256"):
             raise ValueError(f"Du lieu {name} khac ban huan luyen bundle.")
 
+    data_checks.verify_identity_inputs(bundle_data, config.INPUT_ROOT)
+
     (_, _, _, _, features, target, _, metadata, _) = load_retrospective_study_data()
     table = revenue_error_table(predictor, features, target, metadata)
     response, profile = budget_response_example(predictor)
@@ -401,7 +403,9 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
         "notes": [
             "Validation has been inspected repeatedly; this is not an independent evaluation.",
             "P02 features are not certified available before release.",
-            "Input fingerprints do not cover all handoff and identity files.",
+            ("Input fingerprints cover three identity inputs but not the entire handoff."
+             if bundle_data.get("identity_inputs") else
+             "Input fingerprints do not cover all handoff and identity files."),
             "Budget groups use nominal USD: <10m, 10m to <50m, and >=50m.",
         ],
     }
@@ -444,11 +448,19 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None):
     return table, summary
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     import argparse
+    from . import config
 
     parser = argparse.ArgumentParser(description="Danh gia sai so doanh thu tren validation hoi cuu.")
     parser.add_argument("--output-dir", help="Thu muc moi de luu bao cao; khong ghi de.")
     parser.add_argument("--bundle", help="Duong dan bundle do nhom tao, chi nap file tin cay.")
-    args = parser.parse_args()
+    config.add_runtime_arguments(parser)
+    args = parser.parse_args(argv)
+    config.configure_from_args(parser, args)
+    return args
+
+
+if __name__ == "__main__":
+    args = parse_args()
     write_revenue_validation_report(args.output_dir, args.bundle)

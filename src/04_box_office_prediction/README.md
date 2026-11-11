@@ -45,6 +45,10 @@ Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validati
 
 Lệnh tạo `artifacts/revenue_run/` và không ghi đè thư mục đã có. Khi chạy lại, thêm `--output src/04_box_office_prediction/artifacts/revenue_run_moi` hoặc chọn một thư mục mới khác. Kết quả doanh thu nằm trong `validation/`, ROI trong `roi_validation/`. Báo cáo không đánh giá test.
 
+Khi P01–P03 cập nhật, có thể chỉ định snapshot, mốc chia và từng fold qua CLI; dùng `--baseline-bundle` để so sánh hai phương án trên cùng validation mà không tự thay mô hình đã bàn giao. Xem [cách chạy với dữ liệu cập nhật](../../docs/04_p04/README.md#khi-nhóm-cập-nhật-dữ-liệu). Cần nguồn định danh đồng bộ và P02 hợp lệ; không thể bảo đảm chỉ số trên dữ liệu chưa biết sẽ tăng.
+
+Bundle mới lưu hash từng khóa phim train để phát hiện trùng với validation khi so sánh. Bundle cũ thiếu bằng chứng này vẫn dùng được nhưng không xác minh được trùng phim; thay đổi `movie_key` giữa snapshot cũng cần nhóm đối chiếu riêng.
+
 Thêm `--model-selection` vào lệnh `inspect_data` để tối ưu và so sánh các mô hình trên ba giai đoạn trong train; không dùng test trong bước này.
 
 Chạy các nghiên cứu riêng bằng `python -m src.04_box_office_prediction.experiments` với một trong các cờ `--feature-study`, `--loss-study`, `--roi-study`, `--history-study`, `--franchise-study`. Hai cờ lịch sử chỉ là thí nghiệm hồi cứu ngoài danh sách P02; xem kết quả và giới hạn trong [tài liệu P04](../../docs/04_p04/README.md).
@@ -106,7 +110,7 @@ Trên snapshot hiện tại, bundle đạt precision **0,5119**, recall **0,6491
 
 Trên cùng validation, MAPE doanh thu là **81,61%**, còn PR-AUC ROI tính theo hình thang là **0,5726**. MAPE là trung bình, khác trung vị sai lệch phần trăm 48,03%; PR-AUC hình thang cũng khác average precision. Các JSON được tạo lại bằng mã mới có thêm hai chỉ số này; báo cáo cũ không bị ghi đè.
 
-Lần kiểm tra gần nhất: **104 bài kiểm thử P04 đạt**.
+Lần kiểm tra gần nhất: **157 bài kiểm thử P04 đạt**.
 
 ## Giới hạn và việc tiếp theo
 

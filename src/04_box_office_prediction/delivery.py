@@ -46,11 +46,17 @@ def _release_bundle(source):
     roi = source["roi"]
     data = source.get("data", {})
     safe_data = {key: data[key] for key in (
-        "train_end_year", "validation_end_year", "counts", "test_used_for_training_or_this_evaluation"
+        "train_end_year", "validation_end_year", "test_end_year", "fold_periods", "source_versions",
+        "training_movie_keys",
+        "counts", "test_used_for_training_or_this_evaluation"
     ) if key in data}
     for key in ("p03_analysis", "p02_candidate_features"):
         if key in data:
             safe_data[key] = {"sha256": data[key]["sha256"]}
+    if "identity_inputs" in data:
+        safe_data["identity_inputs"] = {
+            name: {"sha256": entry["sha256"]} for name, entry in data["identity_inputs"].items()
+        }
     return {
         "bundle_format_version": source["bundle_format_version"],
         "mode": source["mode"],
@@ -108,9 +114,20 @@ def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT):
             key: data.get(key, {}).get("sha256")
             for key in ("p03_analysis", "p02_candidate_features")
         },
-        "provenance_limit": "Fingerprints cover only the two input parquet files, not issue or identity files. P02 snapshot ID and feature version were not stored in the source bundle.",
+        "identity_input_sha256": {
+            name: entry.get("sha256") for name, entry in data.get("identity_inputs", {}).items()
+        },
+        "p02_source_versions": data.get("source_versions"),
+        "training_movie_key_evidence": (
+            {"scheme": data["training_movie_keys"]["scheme"],
+             "count": len(data["training_movie_keys"]["hashes"])}
+            if data.get("training_movie_keys") else None
+        ),
+        "provenance_limit": ("Fingerprints cover selected input and identity files, not the entire handoff. "
+                             "Missing metadata in older bundles cannot be reconstructed."),
         "data_split": {key: data.get(key) for key in (
-            "train_end_year", "validation_end_year", "counts", "test_used_for_training_or_this_evaluation"
+            "train_end_year", "validation_end_year", "test_end_year", "fold_periods", "counts",
+            "test_used_for_training_or_this_evaluation"
         )},
         "mode": "retrospective",
         "predictive_status": "NOT_AVAILABLE",

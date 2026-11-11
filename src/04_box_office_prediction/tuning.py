@@ -9,6 +9,30 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from .experiments import make_pipeline
 
 
+def _configured_folds(years):
+    """Build expanding train folds using only data within the configured train."""
+    from . import config
+
+    if not np.isfinite(years.to_numpy(dtype=float)).all() or years.gt(config.TRAIN_END_YEAR).any():
+        raise ValueError(f"Nam train phai huu han va khong vuot {config.TRAIN_END_YEAR}.")
+    folds = []
+    previous_end = None
+    for train_end, valid_start, valid_end in config.FOLD_PERIODS:
+        if (train_end != valid_start - 1 or valid_start > valid_end
+                or valid_end > config.TRAIN_END_YEAR
+                or (previous_end is not None and valid_start <= previous_end)):
+            raise ValueError("Cac fold phai theo thu tu, khong chong lan va nam trong train.")
+        train_mask = years.le(train_end)
+        valid_mask = years.between(valid_start, valid_end)
+        if not train_mask.any() or not valid_mask.any():
+            raise ValueError(f"Tap rong o giai doan {valid_start}-{valid_end}.")
+        folds.append((train_mask, valid_mask))
+        previous_end = valid_end
+    if len(folds) < 2:
+        raise ValueError("Can it nhat hai fold trong train.")
+    return folds
+
+
 def tune_huber(
     X_train,
     y_train,
@@ -23,39 +47,32 @@ def tune_huber(
     if not (
         X_train.index.equals(y_train.index)
         and X_train.index.equals(train_metadata.index)
+        and X_valid.index.equals(y_valid.index)
     ):
         raise ValueError("Chỉ mục X, y và metadata của train không khớp.")
+    if (not X_train.index.is_unique or not X_valid.index.is_unique
+            or not X_train.index.intersection(X_valid.index).empty):
+        raise ValueError("Chi muc train va validation bi trung hoac chong lan.")
+    if not X_train.columns.equals(X_valid.columns):
+        raise ValueError("Dac trung train va validation khong khop.")
 
     years = train_metadata["year"]
 
     # Mỗi tuple gồm: năm kết thúc train nội bộ,
     # năm bắt đầu và năm kết thúc validation nội bộ.
-    periods = [
-        (1990, 1991, 1994),
-        (1994, 1995, 1998),
-        (1998, 1999, 2001),
-    ]
+    from . import config
+    periods = config.FOLD_PERIODS
 
-    folds = []
+    folds = _configured_folds(years)
 
     print("\n--- CAC MOC THOI GIAN BEN TRONG TRAIN ---")
 
-    for train_end, valid_start, valid_end in periods:
-        train_mask = years.le(train_end)
-        valid_mask = years.between(valid_start, valid_end)
-
-        if not train_mask.any() or not valid_mask.any():
-            raise ValueError(
-                f"Tập rỗng ở giai đoạn {valid_start}-{valid_end}."
-            )
-
+    for (train_end, valid_start, valid_end), (train_mask, valid_mask) in zip(periods, folds):
         print(
             f"Train den {train_end}: {train_mask.sum()} phim | "
             f"Validation {valid_start}-{valid_end}: "
             f"{valid_mask.sum()} phim"
         )
-
-        folds.append((train_mask, valid_mask))
 
     # So sánh Huber ban đầu trên cùng các giai đoạn nội bộ.
     baseline_scores = []
@@ -183,10 +200,7 @@ def compare_tuned_models(
             raise ValueError("Dac trung train va test khong khop.")
 
     years = metadata["year"]
-    if not np.isfinite(years.to_numpy(dtype=float)).all() or years.gt(2001).any():
-        raise ValueError("Nam train phai huu han va khong vuot 2001.")
-    periods = [(1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)]
-    folds = [(years.le(end), years.between(start, stop)) for end, start, stop in periods]
+    folds = _configured_folds(years)
     for train_mask, valid_mask in folds:
         if not train_mask.any() or not valid_mask.any():
             raise ValueError("Mot giai doan noi bo rong.")
@@ -361,7 +375,7 @@ def compare_robust_tree_losses(
     y_valid,
     validation_metadata,
     *,
-    periods=((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001)),
+    periods=None,
     n_trials=12,
     random_seed=42,
 ):
@@ -380,6 +394,10 @@ def compare_robust_tree_losses(
     import pandas as pd
     from catboost import CatBoostRegressor
     from lightgbm import LGBMRegressor
+
+    if periods is None:
+        from . import config
+        periods = config.FOLD_PERIODS
 
     if not (
         X_train.index.equals(y_train.index)
