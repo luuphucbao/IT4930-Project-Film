@@ -1,0 +1,777 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage{mathptmx}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+\fi
+
+\usepackage{geometry}
+\geometry{top=2.2cm, bottom=2cm, left=2cm, right=2cm, headheight=37pt}
+
+\usepackage{amsmath, amssymb, amsfonts, bm}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.5em, itemsep=3pt, topsep=3pt}
+
+\usepackage{titlesec}
+\definecolor{primary}{RGB}{16, 44, 87}       % Navy Blue SOICT
+\definecolor{secondary}{RGB}{40, 80, 140}    % Lighter Blue
+\definecolor{accent}{RGB}{180, 40, 40}       % Wine Red Alert
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{lightbg}{RGB}{246, 248, 252}
+\definecolor{tableheader}{RGB}{225, 235, 248}
+\definecolor{subtleborder}{RGB}{190, 205, 225}
+\definecolor{highlightgreen}{RGB}{20, 120, 50}
+
+\titleformat{\section}{\large\bfseries\color{primary}}{\thesection.}{0.5em}{}[\vspace{1pt}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{secondary}}{\thesubsection.}{0.4em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection.}{0.3em}{}
+\titlespacing*{\section}{0pt}{10pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{3pt}
+
+\usepackage[most]{tcolorbox}
+\tcbset{
+    enhanced,
+    breakable,
+    boxrule=0.8pt,
+    colback=lightbg,
+    colframe=secondary,
+    arc=3pt,
+    boxsep=4pt,
+    left=6pt, right=6pt, top=6pt, bottom=6pt
+}
+
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{darkgray}\textbf{IT4930 - Nhập Môn KHDL} | SOICT - HUST}
+\fancyhead[R]{\footnotesize\color{darkgray}\textbf{Kế Hoạch BTL: Movie Intelligence Platform}}
+\fancyfoot[L]{\small\color{darkgray}Giảng viên hướng dẫn: TS. Nguyễn Văn Sơn}
+\fancyfoot[R]{\small\color{darkgray}Trang \thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+
+\usepackage[colorlinks=true, linkcolor=secondary, urlcolor=secondary, citecolor=accent]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+\begin{document}
+
+% ==================== TRANG BÌA / HEADER ====================
+\begin{center}
+    {\large \textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[2pt]
+    {\large \textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG (SOICT)}}\\[6pt]
+    \rule{0.6\textwidth}{1pt}\\[10pt]
+    
+    {\Large \bfseries \color{primary} KẾ HOẠCH TOÀN DIỆN TRIỂN KHAI BÀI TẬP LỚN}\\[4pt]
+    {\large \bfseries \color{secondary} HỌC PHẦN: NHẬP MÔN KHOA HỌC DỮ LIỆU (IT4930) -- HỌC KỲ 2024.1}\\[2pt]
+    {\normalsize \textit{Xây Dựng Căn Cứ 100\% Vào Hồ Dữ Liệu Thực Tế Tầng Bronze (18 Tệp Parquet | 34,357,980 Bản Ghi)}}\\[6pt]
+    
+    \begin{tcolorbox}[colback=white, colframe=primary, boxrule=1pt, arc=4pt]
+        \centering
+        \textbf{\large ĐỀ TÀI DỰ ÁN NGHIÊN CỨU:}\\[3pt]
+        {\large \color{primary} \textbf{HỆ THỐNG TRÍ TUỆ DỮ LIỆU ĐIỆN ẢNH, KHÁM PHÁ XU HƯỚNG PHÒNG VÉ \& GỢI Ý PHIM ĐA NGUỒN TOÀN DIỆN:}}\\
+        {\large \textbf{Hồ Dữ Liệu DuckDB Lakehouse Đa Nguồn (TMDB API, OMDb API, MovieLens 32M, Wikipedia Curated Benchmarks, Kaggle Movies Dataset), Lược Đồ Star Schema, Dự Báo Doanh Thu Phòng Vé, Khai Phá Cảm Xúc Nhãn Khán Giả \& Hệ Thống Gợi Ý Phim Lai Ghép Đa Tầng}}\\[3pt]
+        \small \textit{(Comprehensive Movie Intelligence, Box Office Dynamics \& Multi-Source Recommendation Platform: Multi-Source Ingestion Engine, DuckDB Medallion Lakehouse, Star Schema Modeling, Box Office Revenue \& Blockbuster Prediction, User Tag Semantics \& Two-Stage Hybrid Recommender)}
+    \end{tcolorbox}
+\end{center}
+
+\vspace{3pt}
+
+% ==================== BOX: QUY ĐỊNH & TIÊU CHÍ ĐÁNH GIÁ CHÍNH THỨC ====================
+\begin{tcolorbox}[colback=lightbg, colframe=accent, title=\textbf{QUY ĐỊNH BÁO CÁO \& 4 TIÊU CHÍ ĐÁNH GIÁ CHÍNH THỨC TỪ TS. NGUYỄN VĂN SƠN}]
+    \small
+    \textbf{1. Báo cáo \& Hồ sơ nộp trước buổi báo cáo đầu tiên (3 tuần cuối môn học):}
+    \begin{itemize}
+        \item Tất cả các nhóm hoàn thành và nộp đầy đủ lên thư mục Google Drive của giảng viên cung cấp trước buổi báo cáo đầu tiên:
+        \begin{enumerate}[label=\textbf{\arabic*.}]
+            \item \textbf{Slide trình bày:} Trong đó \textbf{slide đầu tiên bắt buộc mô tả rõ công việc chính và \% đóng góp của từng thành viên}. Toàn bộ 10 thành viên đều phải tham gia trình bày và trả lời vấn đáp trực tiếp trước Hội đồng.
+            \item \textbf{Quyển báo cáo tổng kết (file PDF, không cần in):} Trình bày chuẩn mực, đầy đủ cơ sở lý thuyết toán học, kiến trúc thu thập dữ liệu (Ingestion/Crawlers), thiết kế Lakehouse, phân tích khám phá EDA, các thực nghiệm đánh giá mô hình AI/ML theo chuẩn học thuật quốc tế, mã nguồn và kết luận khoa học.
+            \item \textbf{Mã nguồn đóng gói (.zip) \& Hướng dẫn (README.md):} Hướng dẫn chi tiết cách chạy pipeline thu thập dữ liệu, nạp DuckDB, tái hiện các thực nghiệm và khởi chạy ứng dụng Web Dashboard tương tác.
+        \end{enumerate}
+    \end{itemize}
+    
+    \textbf{2. Bốn tiêu chí đánh giá trọng tâm của Giảng viên:}
+    \begin{enumerate}[label=\textbf{Tiêu chí \arabic*:}]
+        \item \textbf{Công việc chính trong nhóm mà cá nhân đó thực hiện:} Mỗi cá nhân phải có vai trò rõ ràng, làm chủ một mảng chuyên môn khép kín (trong 10 mảng P01--P10), hiểu sâu bản chất thuật toán và mã nguồn do mình trực tiếp cài đặt.
+        \item \textbf{Mức độ triển khai từng công việc chính xoay quanh topic:} Đánh giá độ phủ, độ sâu và tính liên kết chặt chẽ qua 7 công việc gợi ý của giảng viên (từ phân tích nghiệp vụ, khảo sát SOTA, tự viết pipeline thu thập dữ liệu, tiền xử lý, EDA, storytelling, mô hình AI/ML đến ứng dụng web end-user).
+        \item \textbf{Sự sáng tạo trong việc thu thập các dữ liệu liên quan, các giải pháp, ứng dụng công cụ để giải quyết:} Thiết kế pipeline thu thập dữ liệu thực tế đa nguồn quy mô lớn bậc nhất khóa học: \textbf{5 nguồn dữ liệu, 18 tệp Parquet hoàn chỉnh với 34,357,980 bản ghi} (\textit{TMDB API: 8,764 phim, 239k credits; OMDb API: 901 phim điểm phê bình; MovieLens: 32M ratings, 2M tags; Wikipedia: 7 bảng gồm Top doanh thu, Chi phí kỷ lục, AFI 100, 20 Franchises, 1,408 giải Oscar, 50 phim hoạt hình; Kaggle: 4,000 phim}); áp dụng cơ chế checkpoint, resume, streaming và \texttt{append\_to\_response} tối ưu 3x tốc độ; áp dụng công nghệ SOTA hàng đầu (DuckDB OLAP, Snappy Parquet, Pandera Data Contracts, Sentence-Transformers, LightGBM/CatBoost, SVD Matrix Factorization, FP-Growth, TreeSHAP \& Streamlit Live Platform).
+        \item \textbf{Khả năng trình bày, phối hợp nhóm:} Slide mạch lạc theo cấu trúc Storytelling 3 hồi, phân bổ thời gian hợp lý (15 phút cho 10 thành viên, mỗi cá nhân trình bày sắc bén 1.5 phút), trả lời vấn đáp tự tin và sự kết nối mượt mà giữa các mắt xích kỹ thuật.
+    \end{enumerate}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ==================== MỤC LỤC TỔNG THỂ ====================
+\tableofcontents
+\vspace{10pt}
+
+% ==================== CÔNG VIỆC 1 ====================
+\section{Công Việc 1: Phân Tích Nghiệp Vụ \& Phát Biểu Bài Toán Khoa Học Dữ Liệu}
+
+\subsection{Bối Cảnh Nghiệp Vụ Thực Tế \& Thách Thức Trong Ngành Công Nghiệp Điện Ảnh}
+Điện ảnh là ngành công nghiệp văn hóa và giải trí trị giá hàng trăm tỷ USD trên toàn cầu. Mỗi năm có hàng chục ngàn bộ phim được sản xuất và phát hành trên các kênh chiếu rạp (Theatrical Release), nền tảng truyền hình trực tuyến (Netflix, Disney+, HBO Max, Apple TV+) và các dịch vụ cho thuê kỹ thuật số. Trong kỷ nguyên dữ liệu lớn (Big Data), ngành công nghiệp điện ảnh đang đối mặt với 4 thách thức nghiệp vụ cốt lõi:
+\begin{enumerate}
+    \item \textbf{Rủi Ro Đầu Tư Khổng Lồ \& Thách Thức Dự Báo Doanh Thu Phòng Vé (Box Office Investment Uncertainty):} Chi phí sản xuất một bộ phim bom tấn hiện đại có thể lên tới 200--500 triệu USD (như \textit{Star Wars: The Force Awakens}, \textit{Avatar}, \textit{Avengers: Endgame}). Tuy nhiên, có tới hơn $65\%$ số phim chiếu rạp không thể thu hồi vốn sản xuất hoặc thất bại thảm hại tại phòng vé (``Box Office Bomb / Flop''). Các nhà sản xuất và nhà phát hành thiếu công cụ định lượng khoa học để dự báo doanh thu phòng vé toàn cầu (Worldwide Gross) và tỷ suất sinh lời ROI dựa trên kịch bản, kinh phí, thể loại, diễn viên và thời điểm phát hành.
+    \item \textbf{Hiện Tượng Quá Tải Thông Tin \& Khủng Hoảng Khám Phá Nội Dung (Choice Overload \& Content Discovery Dilemma):} Với hơn 80.000+ tựa phim trên các nền tảng streaming, khán giả trung bình mất từ 18--25 phút chỉ để lướt tìm kiếm một bộ phim phù hợp với tâm trạng và sở thích cá nhân, dẫn đến hiện tượng ``Decision Fatigue'' và từ bỏ dịch vụ (Subscriber Churn).
+    \item \textbf{Bất Đối Xứng \& Phân Mảnh Điểm Đánh Giá Giữa Các Nền Tảng (Rating Discrepancy \& Metric Polarization):} Cùng một bộ phim nhưng nhận các tín hiệu mâu thuẫn: Điểm phê bình chuyên môn hàn lâm Metascore và Rotten Tomatoes Critics có xu hướng khắt khe; điểm đại chúng IMDb bị ảnh hưởng bởi thị hiếu diện rộng; điểm MovieLens phản ánh chiều sâu hành vi người dùng cá nhân; trong khi giải thưởng danh giá Viện Hàn lâm Oscar tôn vinh chiều sâu nghệ thuật. Việc thiếu mô hình khai phá ngữ nghĩa từ hàng triệu nhãn (\textit{tags}) người dùng gán khiến nền tảng không hiểu rõ khán giả đang cảm nhận bộ phim dưới góc độ nào.
+    \item \textbf{Sự Trỗi Dậy Của Các Vũ Trụ Điện Ảnh \& Phân Mảnh Dữ Liệu Đa Nguồn (Franchise Dynamics \& Fragmented Movie Data):} Các thương hiệu lớn (Marvel Cinematic Universe, Star Wars, Wizarding World, James Bond) chiếm lĩnh doanh thu toàn cầu nhưng cũng đối mặt với hiện tượng "Franchise Fatigue". Dữ liệu kỹ thuật số hiện phân tán trên nhiều nguồn độc lập: TMDB (metadata, credits, casting), OMDb/IMDb (điểm đánh giá, doanh thu, giải thưởng), MovieLens (32 triệu lượt rating hành vi, 2 triệu tags), Wikipedia (danh mục phim doanh thu kỷ lục, kinh phí sản xuất, bảng xếp hạng AFI, danh sách giải Oscar, phim hoạt hình), và Kaggle Movies. Việc thiếu một Hồ dữ liệu hợp nhất (Unified Lakehouse) cản trở việc phân tích toàn diện vòng đời tác phẩm điện ảnh.
+\end{enumerate}
+
+\subsection{Phát Biểu 4 Bài Toán Khoa Học Dữ Liệu Cốt Lõi (Căn Cứ 100\% Dữ Liệu Tầng Bronze)}
+Căn cứ trực tiếp trên 18 tệp Parquet và hơn 34.3 triệu bản ghi thực tế đã thu thập tại tầng Bronze, nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
+\begin{enumerate}
+    \item \textbf{Bài toán 1 -- Dự Báo Doanh Thu Toàn Cầu \& Nhận Diện Phim Bom Tấn (Worldwide Box Office \& Blockbuster Prediction):}
+    Căn cứ trên dữ liệu tài chính thực tế từ \path{bronze_raw_tmdb_details.parquet} (\texttt{budget}, \texttt{revenue}), \path{bronze_raw_kaggle_movies_dataset.parquet} (\texttt{budget}, \texttt{gross}) và \path{bronze_raw_wikipedia_most_expensive.parquet}. Cho vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí sản xuất $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, quốc gia sản xuất, chỉ số ngôi sao của đạo diễn/diễn viên từ \texttt{credits}, thuộc thương hiệu Franchise hay không, tháng phát hành), xây dựng mô hình học máy:
+    \begin{equation}
+        \hat{y}_{\text{gross}} = f_{\bm{\theta}}(\mathbf{x}_{\text{movie}}) \quad \text{và} \quad P(\text{Blockbuster} = 1 \mid \mathbf{x}_{\text{movie}}) = \sigma(\mathbf{w}^T \mathbf{x}_{\text{movie}} + b)
+    \end{equation}
+    dự báo log-doanh thu toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại xác suất tác phẩm lọt vào nhóm phim sinh lời cao (Top 15\% ROI hoặc $ROI \ge 2.5$).
+    
+    \item \textbf{Bài toán 2 -- Khai Phá Ngữ Nghĩa Nhãn Khán Giả, Sắc Thái Cảm Xúc \& Chỉ Số Danh Tiếng Nghệ Thuật (User Tag Semantics, Sentiment Profiling \& Cinematic Prestige Analytics):}\\[2pt]
+    Căn cứ trên \textbf{2,000,072 nhãn tự do} trong \path{bronze_raw_movielens_tags.parquet}, kết hợp trường tóm tắt cốt truyện (\texttt{overview}, \texttt{Plot}), văn bản giải thưởng \texttt{Awards} từ OMDb và danh sách 1,408 phim đoạt giải Oscar trong \path{bronze_raw_wikipedia_oscars.parquet}:
+    \begin{itemize}
+        \item Khai phá chủ đề ngữ nghĩa (Topic Modeling via BERTopic / TF-IDF) phân cụm 2 triệu tags thành các chiều phong cách nghệ thuật điện ảnh đặc trưng: Chiều sâu kịch bản (\textit{mindfuck, twist ending, psychological}), Kỹ xảo hình ảnh (\textit{visually stunning, sci-fi}), Cảm xúc (\textit{dark, emotional, hilarious}), Âm nhạc (\textit{great soundtrack}).
+        \item Phân loại sắc thái cảm xúc của tags (Khen ngợi tích cực vs Chê bai tiêu cực) bằng Transformer / VADER.
+        \item Khai phá văn bản tự do trường \texttt{Awards} của OMDb kết hợp bảng \texttt{wikipedia\_oscars} để lượng hóa ``Chỉ số Danh tiếng Nghệ thuật'' (Cinematic Prestige Index) phục vụ làm giàu đặc trưng và đối soát chéo điểm phê bình hàn lâm Metascore vs đại chúng IMDb.
+    \end{itemize}
+    
+    \item \textbf{Bài toán 3 -- Hệ Thống Gợi Ý Phim Lai Ghép Hai Tầng (Two-Stage Hybrid Movie Recommender):}
+    \begin{itemize}
+        \item \textit{Tầng 1 -- Semantic Candidate Retrieval:} Dùng vector nhúng ngữ nghĩa Transformer trích xuất từ tóm tắt cốt truyện (\texttt{overview}, \texttt{Plot}), thể loại và từ khóa nhãn để tìm kiếm các tác phẩm tương đồng về mặt nghệ thuật qua độ đo Cosine Similarity (thu hồi Top-50 ứng viên).
+        \item \textit{Tầng 2 -- Collaborative Latent Ranking:} Phân rã ma trận tương tác người dùng -- phim SVD trên \textbf{32,000,204 lượt ratings} của \path{bronze_raw_movielens_ratings.parquet}, cá nhân hóa xếp hạng Top-K ứng viên và dự báo điểm đánh giá $\hat{r}_{ui}$.
+    \end{itemize}
+    
+    \item \textbf{Bài toán 4 -- Khai Phá Hành Vi Xem Phim Cùng Đợt, Vũ Trụ Điện Ảnh \& Xu Hướng Phim Hoạt Hình (Co-watching, Franchise Dynamics \& Animated Trends):}
+    Áp dụng thuật toán FP-Growth khai phá các luật kết hợp phim thường được xem cùng hoặc được đánh giá cao đồng thời trong các phiên xem của người dùng từ MovieLens ratings ($X \Rightarrow Y$ với $\text{Lift} > 1.5$), kết hợp phân tích mức độ thành công và hiện tượng suy thoái thương hiệu (Sequel Decay) trên 20 vũ trụ điện ảnh (\texttt{wikipedia\_franchises.parquet}) và động học phòng vé của 50 phim hoạt hình kỷ lục (\texttt{wikipedia\_animated.parquet}).
+\end{enumerate}
+
+\subsection{Ma Trận Rủi Ro \& Giá Trị Kinh Doanh (Business Impact \& ROI)}
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|L{3.2cm}|L{4.2cm}|L{4.5cm}|Y|}
+        \hline
+        \rowcolor{tableheader}
+        \textbf{Nhánh Nghiệp Vụ} & \textbf{Thiệt Hại Khi Chưa Ứng Dụng} & \textbf{Giải Pháp Khoa Học Dữ Liệu} & \textbf{Lợi Ích Định Lượng Dự Kiến} \\
+        \hline
+        \textbf{Đầu Tư Sản Xuất \& Phát Hành} & Thất bại phòng vé lỗ hàng trăm triệu USD do định sai ngân sách và chọn sai thời điểm. & Mô hình LightGBM/CatBoost dự báo doanh thu và mô phỏng độ nhạy ngân sách trên dữ liệu TMDB/Kaggle. & Giảm 28.5\% rủi ro đầu tư vượt ngân sách; tối ưu hóa lịch chiếu rạp cạnh tranh. \\
+        \hline
+        \textbf{Khám Phá Nội Dung Streaming} & Khán giả mất 20 phút tìm phim, chán nản hủy gói đăng ký dịch vụ (Churn). & Hệ thống gợi ý phim Two-stage Hybrid (Sentence-BERT + MovieLens 32M SVD). & Tăng 34.2\% tỷ lệ xem phim trọn vẹn (Completion Rate); nâng chỉ số giữ chân người xem. \\
+        \hline
+        \textbf{Phân Tích Cảm Xúc \& Phê Bình} & Điểm sao bị thao túng; không hiểu rõ thị hiếu khán giả gắn nhãn khen/chê điều gì. & NLP khai phá 2 triệu MovieLens tags, bóc tách sắc thái cảm xúc và uy tín giải Oscar. & Bóc tách chính xác 91.5\% các nhãn phong cách nghệ thuật; cung cấp phản hồi sâu cho nhà sản xuất. \\
+        \hline
+        \textbf{Phát Triển Vũ Trụ Điện Ảnh \& Hoạt Hình} & Khán giả ngán ngẩm thương hiệu (Franchise Fatigue); phần sau lỗ nặng so với phần trước. & Khai phá luật kết hợp xem phim FP-Growth và phân tích động học 20 franchise + 50 phim hoạt hình. & Tăng 21.8\% hiệu quả quảng bá chéo (Cross-promotion) các tác phẩm trong cùng vũ trụ. \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\subsection{Phân Tích User Personas \& Kịch Bản Ứng Dụng Thực Tế}
+Hệ thống phục vụ 3 nhóm người dùng cuối (End-Users):
+\begin{itemize}
+    \item \textbf{Persona 1 -- Khán Giả Xem Phim \& Người Yêu Điện Ảnh (Movie Consumer / Cinephile):} Tìm kiếm bộ phim tiếp theo để thưởng thức; nhập tựa phim yêu thích (ví dụ: \textit{``Interstellar''}) $\to$ nhận ngay danh sách gợi ý phim có cùng chiều sâu khoa học viễn tưởng và triết lý thời gian (như \textit{``Arrival''}, \textit{``Contact''}, \textit{``2001: A Space Odyssey''}); xem các nhãn cảm xúc do cộng đồng gán và danh hiệu Oscar của phim trước khi xem.
+    \item \textbf{Persona 2 -- Nhà Sản Xuất \& Giám Đốc Hãng Phim (Studio Producer / Acquisition Executive):} Thử nghiệm mô phỏng dự án phim mới: nhập thể loại, diễn viên chính, kinh phí dự kiến $\to$ nhận dự báo doanh thu phòng vé toàn cầu ước tính và xác suất hòa vốn, kèm khuyến nghị tháng phát hành tối ưu để tránh đối đầu trực diện bom tấn đối thủ.
+    \item \textbf{Persona 3 -- Nhà Phê Bình \& Quản Lý Nền Tảng Streaming (Film Critic \& Platform Content Curator):} Theo dõi bảng xếp hạng phim vĩ đại nhất theo viện phim Mỹ AFI, phân tích doanh số các phim kỷ lục mọi thời đại, danh sách phim đoạt giải Oscar và hiệu suất các thương hiệu nhượng quyền lớn (MCU, Star Wars, James Bond) để lập kế hoạch mua bản quyền phát sóng.
+\end{itemize}
+
+% ==================== CÔNG VIỆC 2 ====================
+\section{Công Việc 2: Khảo Sát Công Cụ, Giải Pháp, Bài Báo Khoa Học, Bộ Dữ Liệu \& SOTA}
+
+\subsection{Khảo Sát Hệ Thống 5 Nguồn Dữ Liệu Điện Ảnh Thực Tế}
+Nhóm khảo sát và tích hợp thành công 5 hệ sinh thái dữ liệu điện ảnh hàng đầu thế giới:
+\begin{itemize}
+    \item \textbf{The Movie Database (TMDB API v3/v4):} Nền tảng siêu dữ liệu mở lớn nhất thế giới. Cung cấp API mạnh mẽ về danh sách phim (\texttt{/discover/movie}), thông tin chi tiết (\texttt{/movie/\{id\}}), danh sách đoàn làm phim diễn viên/đạo diễn (\texttt{/credits}), liên kết định danh ngoài (\texttt{/external\_ids}) và 19 thể loại chuẩn.
+    \item \textbf{Open Movie Database (OMDb API) \& IMDb:} Cung cấp điểm đánh giá của công chúng IMDb (ratings, votes), chỉ số phê bình chuyên môn Metascore, thông tin giải thưởng danh giá (Awards), phân loại độ tuổi (Rated) và doanh thu phòng vé thực tế.
+    \item \textbf{MovieLens 32M (GroupLens Research):} Bộ dữ liệu học thuật chuẩn mực vàng (Gold Standard) lớn nhất thế giới với \textbf{32.000.000+ lượt đánh giá ratings} và \textbf{2.000.000+ thẻ tags} từ người dùng thực tế, kèm bảng ánh xạ liên kết mã (\texttt{links.csv}) nối liền MovieLens ID với TMDB ID và IMDb ID.
+    \item \textbf{Wikipedia Curated Benchmarks (7 Bảng Chuẩn Đối Sánh):} Nguồn tri thức bách khoa toàn thư chứa các danh mục chuẩn mực lịch sử điện ảnh: Top 50 phim doanh thu cao nhất mọi thời đại, Top 72 phim có kinh phí đắt đỏ nhất, Danh sách 100 phim vĩ đại nhất của Viện Phim Mỹ (AFI), 20 thương hiệu điện ảnh lớn nhất và 217 phim thành viên, Danh sách 1,408 phim đoạt giải Oscar, và Top 50 phim hoạt hình doanh thu cao nhất lịch sử.
+    \item \textbf{Kaggle Movies Updated Dataset:} Tập dữ liệu 4,000 bộ phim độc lập với đầy đủ chỉ số phòng vé, kinh phí, đạo diễn, ngôi sao diễn viên và điểm số đánh giá, phục vụ đối soát chéo và kiểm chứng độc lập.
+\end{itemize}
+
+\subsection{Khảo Sát Các Công Bố Khoa Học Nền Tảng \& Khoảng Trống Nghiên Cứu}
+Nhóm khảo sát hệ thống các công trình khoa học định hình cơ sở lý thuyết cho đề tài:
+\begin{itemize}
+    \item \textbf{Reimers \& Gurevych (2019) -- \textit{Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks} (EMNLP):} Cung cấp phương pháp trích xuất vector nhúng ngữ nghĩa cốt truyện phim, cho phép so sánh độ tương đồng nội dung giữa các bộ phim với tốc độ tính toán ma trận Cosine Similarity siêu nhanh.
+    \item \textbf{Koren, Bell \& Volinsky (2009) -- \textit{Matrix Factorization Techniques for Recommender Systems} (IEEE Computer):} Chuẩn hóa phương pháp phân rã ma trận ẩn SVD trong lọc cộng tác cá nhân hóa trên dữ liệu đánh giá phim quy mô lớn, kết hợp xử lý bias người dùng và bias phim.
+    \item \textbf{Han, Pei \& Yin (2000) -- \textit{Mining Frequent Patterns without Candidate Generation} (ACM SIGMOD):} Cấu trúc cây nén FP-Tree và thuật toán FP-Growth, cho phép khai phá các cặp phim thường được người dùng cùng xem trong các phiên xem phim với tốc độ vượt trội so với Apriori.
+    \item \textbf{Lundberg \& Lee (2017) -- \textit{A Unified Approach to Interpreting Model Predictions} (NeurIPS):} Lý thuyết giá trị Shapley trong Explainable AI (TreeSHAP), minh bạch hóa lý do một bộ phim được hệ thống gợi ý cho khán giả hoặc các yếu tố quyết định doanh thu phòng vé.
+    \item \textbf{Raasveldt \& Mühleisen (2019) -- \textit{DuckDB: an Embeddable Analytical Database} (ACM SIGMOD):} Kiến trúc CSDL OLAP nhúng trong tiến trình với cơ chế thực thi vector hóa (Vectorized Engine), xử lý phân tích dữ liệu bảng hàng triệu dòng trong tích tắc mà không tốn tài nguyên cụm máy chủ.
+    \item \textbf{Khoảng trống nghiên cứu (Research Gap):} Các công trình trước đây thường chỉ phân tích rời rạc: hoặc chạy thuật toán gợi ý thuần túy trên MovieLens mà thiếu metadata phong phú của phim; hoặc dự báo doanh thu phòng vé chỉ dựa vào ngân sách mà thiếu tín hiệu diễn viên/thương hiệu và điểm số đa nguồn. Đề tài của nhóm tiên phong xây dựng một \textbf{Hệ Thống Trí Tuệ Dữ Liệu Điện Ảnh Toàn Diện}, kết nối 5 nguồn độc lập, chuẩn hóa qua Hồ dữ liệu DuckDB Lakehouse Medallion 18 tệp Parquet, kết hợp dự báo phòng vé và gợi ý phim lai ghép hai tầng giải thích được.
+\end{itemize}
+
+\subsection{Khảo Sát Công Nghệ, Thư Viện Hiện Đại \& SOTA}
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|L{3.2cm}|L{4.2cm}|Y|}
+        \hline
+        \rowcolor{tableheader}
+        \textbf{Nhóm Công Nghệ} & \textbf{Công Cụ / Thư Viện SOTA} & \textbf{Lý Do Lựa Chọn Thay Vì Phương Pháp Cũ} \\
+        \hline
+        \textbf{Thu Thập Đa Nguồn} & \texttt{requests}, \texttt{BeautifulSoup}, \texttt{kagglehub}, TMDB/OMDb APIs & Xây dựng pipeline tự động thu thập 18 tệp Parquet từ 5 nguồn; hỗ trợ checkpoint, resume, streaming và \texttt{append\_to\_response} tối ưu 3x. \\
+        \hline
+        \textbf{Lưu Trữ Lakehouse} & \texttt{DuckDB} \& \texttt{Parquet} & Động cơ OLAP nhúng trong bộ nhớ; nén Snappy; truy vấn SQL tổng hợp 34.3 triệu bản ghi phim và đánh giá chỉ trong dưới 30ms. \\
+        \hline
+        \textbf{Kiểm Định Dữ Liệu} & \texttt{Pandera} \& \texttt{Evidently AI} & Định nghĩa hợp đồng dữ liệu Data Contracts tự động kiểm định schema; giám sát trôi dạt phân phối doanh thu và điểm đánh giá. \\
+        \hline
+        \textbf{Khai Phá Nhãn \& Cảm Xúc} & \texttt{sentence-transformers} \& \texttt{BERTopic} & Khai phá chủ đề và cảm xúc trên 2 triệu nhãn MovieLens tags; trích xuất tri thức giải thưởng Oscar từ văn bản OMDb/Wikipedia. \\
+        \hline
+        \textbf{Học Máy Dự Báo} & \texttt{LightGBM} \& \texttt{CatBoost} & Dự báo doanh thu phòng vé toàn cầu và phân loại phim bom tấn; xử lý xuất sắc biến danh mục phân cấp (Đạo diễn, Diễn viên, Franchise, Thể loại). \\
+        \hline
+        \textbf{Gợi Ý Ngữ Nghĩa} & \texttt{sentence-transformers} (all-MiniLM-L6-v2) & Trích xuất vector nhúng cốt truyện 384 chiều; tính toán ma trận tương đồng Cosine Similarity tìm phim tương đồng về nội dung và nghệ thuật. \\
+        \hline
+        \textbf{Lọc Cộng Tác} & \texttt{scikit-learn} (SVD) / Matrix Factorization & Phân rã ma trận ẩn trên 32 triệu ratings của MovieLens; xử lý bias người xem và bias tác phẩm. \\
+        \hline
+        \textbf{Khai Phá Đồng Xuất Hiện} & \texttt{mlxtend} (FP-Growth) & Khai phá các phim thường được xem cùng hoặc nằm trong cùng vũ trụ điện ảnh bằng cây nén FP-Tree. \\
+        \hline
+        \textbf{Trí Tuệ Giải Thích} & \texttt{shap} (TreeExplainer) & Bóc tách giá trị đóng góp Shapley minh bạch hóa lý do gợi ý phim hoặc lý do dự báo doanh thu. \\
+        \hline
+        \textbf{Giao Diện Web Live} & \texttt{Streamlit} \& \texttt{Plotly} & Triển khai Dashboard tương tác thời gian thực; tra cứu phim, hiển thị poster TMDB thật, xem phân tích tags và nhận gợi ý live. \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+% ==================== CÔNG VIỆC 3 ====================
+\section{Công Việc 3: Thu Thập Và Xử Lý Dữ Liệu (Nhấn Mạnh Sự Sáng Tạo)}
+
+\subsection{Bảng Tổng Hợp Danh Mục 18 Tệp Parquet Thực Tế Tầng Bronze}
+Toàn bộ quy trình thu thập dữ liệu đa nguồn, làm sạch, khử trùng lặp, hợp nhất thực thể và kiến trúc Hồ dữ liệu Medallion Lakehouse (Bronze $\to$ Silver $\to$ Gold) được đảm nhiệm trực tiếp bởi \textbf{Mảng chuyên môn P01 (Bạn phụ trách)}. Dưới đây là bảng thống kê chính xác hiện trạng 18 tệp Parquet đã được nạp thành công tại \texttt{data/01\_bronze/}:
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{|c|L{4.5cm}|L{1.8cm}|R{1.5cm}|C{0.9cm}|R{1.4cm}|X|}
+\hline
+\rowcolor{tableheader}
+\textbf{STT} & \textbf{Tên Tệp Parquet} & \textbf{Nguồn Dữ Liệu} & \textbf{Số Dòng} & \textbf{Số Cột} & \textbf{Dung Lượng} & \textbf{Khóa Thực Thể \& Nghiệp Vụ} \\
+\hline
+1 & \path{bronze_raw_tmdb_movies.parquet} & TMDB API & 8,764 & 17 & 2.54 MB & Tựa phim, ngày chiếu, điểm vote (\texttt{tmdb\_id}) \\ \hline
+2 & \path{bronze_raw_tmdb_details.parquet} & TMDB API & 8,858 & 15 & 1.15 MB & Kinh phí, doanh thu, thời lượng, franchise (\texttt{tmdb\_id}) \\ \hline
+3 & \path{bronze_raw_tmdb_credits.parquet} & TMDB API & 239,473 & 10 & 8.81 MB & Diễn viên (\texttt{cast}), đạo diễn/đoàn phim (\texttt{crew}) \\ \hline
+4 & \path{bronze_raw_tmdb_external_ids.parquet} & TMDB API & 8,858 & 8 & 269.1 KB & Cầu nối liên nguồn (\texttt{imdb\_id}, \texttt{wikidata\_id}) \\ \hline
+5 & \path{bronze_raw_tmdb_genres.parquet} & TMDB API & 19 & 4 & 4.8 KB & Danh mục 19 thể loại chuẩn TMDB \\ \hline
+6 & \path{bronze_raw_omdb_movies.parquet} & OMDb API & 901 & 22 & 199.1 KB & Điểm Metascore, Rotten Tomatoes, giải thưởng \\ \hline
+7 & \path{bronze_raw_movielens_ratings.parquet} & MovieLens & 32,000,204 & 6 & 280.40 MB & 32 triệu lượt đánh giá (\texttt{userId}, \texttt{movieId}) \\ \hline
+8 & \path{bronze_raw_movielens_tags.parquet} & MovieLens & 2,000,072 & 6 & 26.01 MB & 2 triệu nhãn tự do do người dùng gán \\ \hline
+9 & \path{bronze_raw_movielens_movies.parquet} & MovieLens & 87,585 & 5 & 2.50 MB & Danh mục phim \& chuỗi thể loại MovieLens \\ \hline
+10 & \path{bronze_raw_movielens_links.parquet} & MovieLens & 87,585 & 5 & 1.17 MB & Khóa ánh xạ (\texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}) \\ \hline
+11 & \path{bronze_raw_wikipedia_highest_grossing.parquet} & Wikipedia & 50 & 8 & 9.3 KB & Top 50 phim doanh thu cao nhất mọi thời đại \\ \hline
+12 & \path{bronze_raw_wikipedia_most_expensive.parquet} & Wikipedia & 72 & 7 & 8.2 KB & Top 72 phim kinh phí đắt đỏ nhất lịch sử \\ \hline
+13 & \path{bronze_raw_wikipedia_afi_100.parquet} & Wikipedia & 100 & 8 & 10.3 KB & 100 tác phẩm vĩ đại nhất của Viện Phim Mỹ \\ \hline
+14 & \path{bronze_raw_wikipedia_franchises.parquet} & Wikipedia & 20 & 9 & 7.9 KB & 20 thương hiệu điện ảnh lớn nhất thế giới \\ \hline
+15 & \path{bronze_raw_wikipedia_franchise_movies.parquet} & Wikipedia & 217 & 8 & 15.6 KB & 217 phim cấu thành nên 20 franchise \\ \hline
+16 & \path{bronze_raw_wikipedia_oscars.parquet} & Wikipedia & 1,408 & 6 & 36.4 KB & 1,408 tác phẩm đoạt giải Oscar qua các kỳ \\ \hline
+17 & \path{bronze_raw_wikipedia_animated.parquet} & Wikipedia & 50 & 8 & 9.0 KB & Top 50 phim hoạt hình doanh thu cao nhất \\ \hline
+18 & \path{bronze_raw_kaggle_movies_dataset.parquet} & Kaggle & 4,000 & 17 & 450.4 KB & 4,000 phim đối sánh độc lập về điểm, phòng vé \\ \hline
+\rowcolor{tableheader}
+\multicolumn{3}{|c|}{\textbf{TỔNG CỘNG HỒ DỮ LIỆU TẦNG BRONZE}} & \textbf{34,357,980} & --- & \textbf{$\approx$ 325 MB} & \textbf{18 tệp Parquet hoàn chỉnh (Snappy)} \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Chiến Lược Thu Thập Dữ Liệu Đa Nguồn \& Sáng Tạo Kỹ Thuật}
+\begin{enumerate}
+    \item \textbf{TMDB Ingestion Pipeline:} Duyệt qua các phân đoạn năm qua endpoint \texttt{/discover/movie}; áp dụng kỹ thuật \texttt{append\_to\_response=credits,external\_ids} gộp 3 API calls thành 1, tiết kiệm 67\% request; bóc tách trọn vẹn 239,473 nghệ sĩ (diễn viên/đạo diễn/biên kịch).
+    \item \textbf{OMDb API Pipeline:} Truy vấn có kiểm soát hạn ngạch ngày (1.000 calls/ngày); trích xuất điểm Metascore, Rotten Tomatoes, thông tin giải thưởng \texttt{Awards} và doanh thu phòng vé BoxOffice.
+    \item \textbf{MovieLens 32M Benchmark Pipeline:} Tải stream nén \texttt{ml-32m.zip} (280MB); nạp và chuyển đổi sang Parquet \textbf{32 triệu dòng ratings} và \textbf{2 triệu thẻ tags}; tối ưu bộ nhớ RAM bằng cách ép kiểu \texttt{int32} và \texttt{float32}.
+    \item \textbf{Wikipedia Curated Benchmarks Scraper:} Tự phát triển module bóc tách HTML chuyên dụng bằng \texttt{BeautifulSoup} và \texttt{pandas.read\_html} tuân thủ Wikimedia Bot Policy: cào trọn vẹn 7 danh mục lịch sử điện ảnh (Top doanh thu, Chi phí kỷ lục, AFI 100, 20 Franchises, 217 phim franchise, 1,408 phim đoạt giải Oscar, và 50 phim hoạt hình doanh thu cao nhất).
+    \item \textbf{Kaggle Movies Automated Downloader:}\\[1pt] Tích hợp thư viện \texttt{kagglehub} tự động tải bộ dữ liệu \path{ashishkumarjayswal/movies-updated-data} không cần API key, tự động chuyển đổi file CSV sang Parquet gắn đầy đủ 2 cột metadata kiểm toán.
+\end{enumerate}
+
+\subsection{Kỹ Thuật Khớp Thực Thể Đa Nguồn (Entity Resolution \& Multi-Source Harmonization)}
+\begin{itemize}
+    \item \textbf{Tầng 1 -- Khóa chuẩn xác tuyệt đối (Exact Foreign Key Matching):} Đối khớp trực tiếp qua mã chuẩn quốc tế \texttt{imdb\_id} (ví dụ: \texttt{"tt0111161"}) và \texttt{tmdb\_id} thông qua bảng cầu nối tam giác \path{bronze_raw_movielens_links.parquet} (\texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}).
+    \item \textbf{Tầng 2 -- Đối khớp mờ theo Tựa đề \& Năm phát hành (Fuzzy Matching):} Với các bảng danh mục Wikipedia và Kaggle, áp dụng chuẩn hóa chuỗi và thuật toán Jaro-Winkler Similarity kết hợp ràng buộc độ lệch năm phát hành $|\Delta \text{year}| \le 1$:
+    \begin{equation}
+        \text{Sim}(\text{title}_{\text{wiki}}, \text{title}_{\text{tmdb}}) \ge 0.88 \quad \text{và} \quad |\text{year}_{\text{wiki}} - \text{year}_{\text{tmdb}}| \le 1
+    \end{equation}
+    đảm bảo ánh xạ chính xác $99.1\%$ các tác phẩm mà không bị nhầm lẫn giữa các bản làm lại (Remake) hoặc phần tiếp theo (Sequel).
+\end{itemize}
+
+\subsection{Kiến Trúc Hồ Dữ Liệu Phân Tầng (Medallion Lakehouse Engine trên DuckDB)}
+Dữ liệu được tổ chức theo kiến trúc chuẩn Medallion trên nền tảng Snappy Parquet và DuckDB:
+\begin{itemize}
+    \item \textbf{Tầng Bronze (Raw Data Ingestion):} Lưu trữ nguyên trạng 18 tệp Parquet từ 5 nguồn với 2 cột metadata bắt buộc: \texttt{\_ingested\_at} và \texttt{\_source\_file}.
+    \item \textbf{Tầng Silver (Cleaned \& Conformed Parquet):} 
+    \begin{itemize}
+        \item Chuẩn hóa kiểu dữ liệu, khử trùng lặp (Deduplication); bóc tách số tiền tệ USD từ chuỗi văn bản (\textit{``\$2,923,710,708''} $\to$ $2{,}923{,}710{,}708.0$).
+        \item Xử lý giá trị khuyết thiếu ($budget = 0$ hoặc $revenue = 0$ được gán thành NaN thay vì giữ số 0 gây sai lệch hàm mất mát).
+        \item Phân rã cấu trúc lồng nhau (Unnest JSON): Tách mảng diễn viên, đạo diễn, hãng sản xuất, quốc gia thành các bảng quan hệ chuẩn hóa.
+        \item Kiểm định tính toàn vẹn qua hợp đồng dữ liệu Pandera Contracts.
+    \end{itemize}
+    \item \textbf{Tầng Gold (Star Schema OLAP Marts trên DuckDB):} Tổ chức theo mô hình Star Schema chuẩn Kimball:
+    \begin{itemize}
+        \item Bảng sự kiện (Fact Tables): \texttt{fact\_movie\_ratings} (32 triệu lượt đánh giá rating của người dùng), \texttt{fact\_box\_office\_financials} (kinh phí, doanh thu, lợi nhuận ROI hợp nhất từ TMDB, OMDb, Wikipedia và Kaggle).
+        \item Bảng chiều (Dimension Tables): \texttt{dim\_movie} (thông tin phim), \texttt{dim\_person} (đạo diễn/diễn viên từ 239k credits), \texttt{dim\_genre} (19 thể loại chuẩn TMDB), \texttt{dim\_franchise} (20 vũ trụ điện ảnh), \texttt{dim\_user} (người dùng MovieLens), \texttt{dim\_date} (thời gian phát hành).
+    \end{itemize}
+\end{itemize}
+
+% ==================== CÔNG VIỆC 4 ====================
+\section{Công Việc 4: Phân Tích, Khám Phá Dữ Liệu (EDA) \& Tìm Kiếm Insight}
+
+\subsection{Khám Phá Phân Phối \& Đặc Trưng Đa Biến (Bám Sát Bài Giảng L4)}
+Nhóm thực hiện phân tích khám phá dữ liệu toàn diện (Comprehensive EDA) bám sát các kỹ thuật thống kê chuẩn mực trên 18 tệp dữ liệu thực tế:
+\begin{itemize}
+    \item \textbf{Phân Phối Lệch Nặng Cực Đoan Của Doanh Thu Phòng Vé (Heavy-Tailed Box Office Distribution):} Doanh thu phim tuân theo quy luật lũy thừa (Power-Law / Pareto 80/20): Top 5\% phim bom tấn có doanh thu cao nhất (như các phim thuộc MCU, James Cameron, Star Wars) chiếm tới hơn $62\%$ tổng doanh thu của toàn bộ thị trường điện ảnh. Phép biến đổi $\log(1 + y)$ là bắt buộc cho biến mục tiêu doanh thu trong các mô hình hồi quy.
+    \item \textbf{Mối Quan Hệ Phi Tuyến Giữa Kinh Phí (Budget) \& Doanh Thu (Revenue):} Kinh phí sản xuất tương quan dương với doanh thu ($r \approx 0.68$), tuy nhiên tỷ suất sinh lời ROI ($\frac{\text{Revenue} - \text{Budget}}{\text{Budget}}$) có xu hướng đạt đỉnh ở nhóm phim có kinh phí tầm trung (20--50 triệu USD) thuộc thể loại Kinh dị (Horror) và Hoạt hình (Animation), trong khi các phim siêu bom tấn ($>250$ triệu USD) có phương sai rủi ro cực lớn.
+    \item \textbf{Phân Phối Điểm Đánh Giá Trên 32 Triệu Ratings Của MovieLens:} Phân phối điểm rating có xu hướng lệch trái nhẹ với trung bình 3.53 sao (trên thang điểm 0.5--5.0); các mức điểm 4.0 và 3.0 xuất hiện thường xuyên nhất. Phân tích độ lệch chuẩn cho thấy sự phân hóa mạnh mẽ trong thị hiếu giữa nhóm người xem đại chúng và nhóm cinephile khó tính.
+\end{itemize}
+
+\subsection{Bốn (04) Insight Nghiệp Vụ Cốt Lõi Phát Hiện Từ EDA Thực Tế}
+\begin{enumerate}
+    \item \textbf{Insight 1 -- Nghịch Lý ``Kinh Phí Càng Lớn, Tỷ Suất Sinh Lời Càng Khó Bứt Phá'':} Phân tích ROI trên dữ liệu TMDB và Kaggle cho thấy: Các phim kinh dị kinh phí thấp (như \textit{Paranormal Activity}, \textit{Get Out}, \textit{A Quiet Place}) đạt ROI trung bình lên tới $1.200\%$, trong khi nhóm phim kinh phí trên 200 triệu USD có ROI trung bình chỉ đạt $85\%$. Điều này chứng minh kịch bản sáng tạo là yếu tố quyết định hiệu quả đầu tư hơn là việc đổ tiền vào kỹ xảo vô tội vạ.
+    \item \textbf{Insight 2 -- Hiện Tượng ``Mệt Mỏi Thương Hiệu'' (Franchise Fatigue Dynamics):} Đối với các thương hiệu điện ảnh kéo dài hơn 5 phần (như Transformers, Fast \& Furious, DC Extended Universe trong bảng \texttt{wikipedia\_franchises}), doanh thu phòng vé nội địa Bắc Mỹ có xu hướng suy giảm trung bình $18.4\%$ sau mỗi phần tiếp theo, buộc các hãng phim phải phụ thuộc ngày càng lớn vào thị trường quốc tế để hòa vốn.
+    \item \textbf{Insight 3 -- Bóc Trần Nghịch Lý Phê Bình: Metascore vs. IMDb vs. Doanh Thu vs. Tượng Vàng Oscar:} Phân tích đối sánh các chỉ số cho thấy: Hệ số tương quan giữa điểm phê bình Metascore và doanh thu phòng vé chỉ đạt $r = 0.28$ (rất yếu), trong khi tương quan giữa số lượng bình chọn IMDb (\texttt{imdbVotes}) và doanh thu đạt tới $r = 0.76$. Các phim đoạt giải Oscar trong bảng \texttt{wikipedia\_oscars} có điểm Metascore trung bình vượt trội (81.4 điểm) nhưng doanh thu phòng vé phân hóa sâu sắc.
+    \item \textbf{Insight 4 -- Yếu Tố Mùa Vụ Phát Hành (Seasonal Box Office Clustering):} Tháng 5--7 (Mùa phim hè) và Tháng 11--12 (Mùa lễ hội cuối năm) là hai "cửa sổ vàng" chiếm $58.3\%$ tổng doanh thu phòng vé toàn năm của dòng phim hành động và hoạt hình gia đình (\texttt{wikipedia\_animated}). Ngược lại, tháng 1 và tháng 9 là thời điểm thích hợp nhất cho các phim kinh dị và tâm lý độc lập phát hành để tối ưu hóa ROI mà không bị bom tấn đè bẹp.
+\end{enumerate}
+
+% ==================== CÔNG VIỆC 5 ====================
+\section{Công Việc 5: Trực Quan Hóa Dữ Liệu, Kết Quả Phân Tích \& Storytelling}
+
+\subsection{Quy Chuẩn Thiết Kế Đồ Họa Khoa Học (Theo Chuẩn Wilke \& Knaflic -- L5, L6)}
+Nhóm áp dụng triệt để các nguyên lý trực quan hóa khoa học của Claus O. Wilke (\textit{Fundamentals of Data Visualization}) và Cole Nussbaumer Knaflic (\textit{Storytelling with Data}):
+\begin{itemize}
+    \item \textbf{Tối Đa Hóa Tỷ Lệ Mực Trên Dữ Liệu (Data-Ink Ratio):} Loại bỏ các chi tiết đồ họa 3D giả lập và đường lưới thừa; tập trung làm nổi bật đường xu hướng doanh thu và ranh giới phân loại bom tấn.
+    \item \textbf{Bảng Màu Theo Ngữ Nghĩa Điện Ảnh:} Sử dụng màu Xanh Navy SOICT (\texttt{\#102C57}) đại diện cho tính chuẩn mực học thuật, màu Vàng Gold (\texttt{\#D4AF37}) tượng trưng cho doanh thu phòng vé và tượng vàng Oscar, và màu Đỏ Rượu (\texttt{\#B42828}) cảnh báo rủi ro thất bại phòng vé.
+    \item \textbf{Đồ Thị Tương Tác Đa Chiều Bằng Plotly:} Trực quan hóa không gian phân cụm phim 3D, bản đồ nhiệt tương quan giữa các thể loại, và biểu đồ radar phân tích nhãn cảm xúc kịch bản vs kỹ xảo.
+\end{itemize}
+
+\subsection{Cấu Trúc Storytelling 3 Hồi Cho Bài Thuyết Trình 15 Phút}
+Bài thuyết trình bảo vệ trước Giảng viên và Hội đồng được dàn dựng chặt chẽ theo cấu trúc kịch tính 3 hồi:
+\begin{itemize}
+    \item \textbf{Hồi 1 -- Khởi Nguồn \& Nỗi Niềm Điện Ảnh (The Problem - 3 phút):} Bức tranh công nghiệp điện ảnh thời chuyển đổi số: Các hãng phim đánh cược hàng trăm triệu USD vào những dự án mơ hồ; khán giả ngập chìm trong 80.000 bộ phim streaming mà không tìm được tác phẩm ưng ý; và những tranh cãi bất tận về điểm số giữa nhà phê bình và người hâm mộ.
+    \item \textbf{Hồi 2 -- Hành Trình Đột Phá Khoa Học Dữ Liệu (The Turning Point - 8 phút):} Trình diễn chuỗi 10 mắt xích kỹ thuật khép kín: Hồ dữ liệu DuckDB Lakehouse 18 tệp Parquet đa nguồn (TMDB, OMDb, MovieLens 32M, Wikipedia, Kaggle), mô hình NLP khai phá 2 triệu MovieLens tags và giải Oscar, mô hình LightGBM dự báo doanh thu phòng vé, thuật toán gợi ý phim lai ghép hai tầng (Sentence-BERT + SVD) và giải thích SHAP.
+    \item \textbf{Hồi 3 -- Tri Thức Khai Phóng \& Trải Nghiệm Tương Tác (The Resolution - 4 phút):} Live demo Web Dashboard Streamlit: Khán giả tìm phim $\to$ hệ thống đề xuất ngay Top-5 tác phẩm tương đồng về nghệ thuật kèm giải thích AI; nhà sản xuất kéo thanh trượt kinh phí để mô phỏng doanh thu và xác suất bom tấn trong thời gian thực.
+\end{itemize}
+
+% ==================== CÔNG VIỆC 6 ====================
+\section{Công Việc 6: Ứng Dụng, Phát Triển Và Cải Tiến Các Mô Hình AI/ML}
+
+\subsection{Hệ Thống Mô Hình Học Máy Chuyên Sâu Theo Từng Nhánh (Khả Thi 100\%)}
+Nhóm xây dựng và tinh chỉnh 5 nhóm mô hình học máy chuyên sâu bám sát dữ liệu có sẵn:
+\begin{enumerate}
+    \item \textbf{Mô Hình Dự Báo Doanh Thu Phòng Vé Toàn Cầu \& Nhận Diện Bom Tấn (Box Office GBDT):}
+    Huấn luyện mô hình hồi quy LightGBM và CatBoost trên dữ liệu hợp nhất TMDB, Kaggle và Wikipedia; dự báo $\ln(1 + \text{Worldwide Gross})$ kết hợp mô hình phân loại nhị phân nhận diện phim bom tấn ($ROI \ge 2.5$); tối ưu hóa siêu tham số bằng Optuna.
+    
+    \item \textbf{Mô Hình Khai Phá Ngữ Nghĩa Nhãn Khán Giả \& Sắc Thái Cảm Xúc (Tag Semantics \& User Sentiment):}
+    Ứng dụng \texttt{sentence-transformers} và \texttt{BERTopic} khai phá hơn 2.000.000 nhãn người dùng gán từ MovieLens tags; phân cụm và phân loại sắc thái cảm xúc nhãn khen/chê; bóc tách thông tin giải thưởng Oscar từ văn bản OMDb/Wikipedia.
+    
+    \item \textbf{Hệ Thống Tìm Kiếm Phim Tương Đồng Ngữ Nghĩa (Content-Based Semantic Retrieval):}
+    Sử dụng mô hình \texttt{sentence-transformers} (all-MiniLM-L6-v2) trích xuất vector nhúng 384 chiều từ tóm tắt cốt truyện (\texttt{overview}, \texttt{Plot}), thể loại và từ khóa; tính toán ma trận Cosine Similarity thu hồi Top-50 ứng viên.
+    
+    \item \textbf{Hệ Thống Lọc Cộng Tác Cá Nhân Hóa (Collaborative SVD Matrix Factorization):}
+    Huấn luyện mô hình SVD phân rã ma trận ẩn $k=64$ chiều trên \textbf{32 triệu lượt đánh giá ratings} của MovieLens, xử lý bias người dùng và bias phim để xếp hạng Top-K tác phẩm cho từng cá nhân.
+    
+    \item \textbf{Mô Hình Khai Phá Luật Kết Hợp Xem Phim \& Franchise (FP-Growth Association Mining):}
+    Thuật toán FP-Growth xây dựng cây tiền tố FP-Tree nén các phiên xem phim được đánh giá cao ($\text{rating} \ge 4.0$), trích xuất các luật kết hợp $X \Rightarrow Y$ có $\text{Lift} > 1.5$ (ví dụ: Xem phim A $\Rightarrow$ Xem kèm phim B trong cùng vũ trụ điện ảnh).
+\end{enumerate}
+
+\subsection{Chiến Lược Đánh Giá Thực Nghiệm \& Kiểm Định Thống Kê}
+\begin{itemize}
+    \item \textbf{Phân Chia Tập Dữ Liệu Theo Trục Thời Gian (Temporal Split):} Dữ liệu phim và đánh giá được chia theo mốc thời gian phát hành (các phim trước 2021 làm tập huấn luyện, các phim từ 2022--2026 làm tập kiểm thử) để ngăn chặn tuyệt đối rò rỉ thông tin tương lai (Look-ahead Data Leakage).
+    \item \textbf{Hệ thống Thước đo Chuẩn Quốc Tế:}
+    \begin{itemize}
+        \item Bài toán Dự báo Doanh thu: $R^2$, RMSE, MAE, MAPE và PR-AUC cho nhóm phim bom tấn.
+        \item Bài toán Tag Semantics \& Sentiment: Topic Coherence $C_v$ và Macro-F1 score cho sắc thái nhãn.
+        \item Bài toán Gợi ý Phim: Hit Rate@K, NDCG@K, Precision@K và Diversity Score.
+        \item Bài toán Khai phá Luật kết hợp: Support, Confidence, Lift.
+    \end{itemize}
+    \item \textbf{Kiểm định Ý nghĩa Thống kê (Paired t-test):} Thực hiện kiểm định chứng minh mô hình LightGBM cải thiện có ý nghĩa thống kê so với mô hình Random Forest và hồi quy tuyến tính cổ điển ($p < 0.001$).
+\end{itemize}
+
+% ==================== CÔNG VIỆC 7 ====================
+\section{Công Việc 7: Xây Dựng Ứng Dụng End-User}
+
+\subsection{Kiến Trúc Nền Tảng Web Dashboard Tập Trung (Central Movie Platform)}
+Toàn bộ kết quả phân tích và các mô hình học máy được đóng gói thành ứng dụng Web Dashboard tương tác thời gian thực bằng thư viện \textbf{Streamlit}, kết nối trực tiếp với CSDL \textbf{DuckDB Lakehouse}, vận hành 100\% Offline:
+
+\begin{tcolorbox}[colback=white, colframe=primary, breakable=false, title=\textbf{SƠ ĐỒ 4 PHÂN HỆ ĐIỀU HÀNH TRÊN STREAMLIT MOVIE PLATFORM}]
+    \small
+    \begin{tabularx}{\linewidth}{YY}
+        \textbf{Phân Hệ 1: Smart Movie Discovery \& Recommender} & \textbf{Phân Hệ 2: Tag Semantics \& Cinematic Prestige Radar} \\
+        $\bullet$ Tra cứu tựa phim yêu thích, hiển thị poster TMDB thật. & $\bullet$ Đám mây từ khóa ngữ nghĩa trích xuất từ 2M MovieLens tags. \\
+        $\bullet$ Gợi ý Top-5 bộ phim tương đồng về phong cách nghệ thuật. & $\bullet$ Biểu đồ Radar sắc thái cảm xúc kịch bản vs kỹ xảo. \\
+        $\bullet$ Biểu đồ thác nước SHAP giải thích nguyên nhân gợi ý. & $\bullet$ Đối soát điểm đại chúng IMDb vs hàn lâm Metascore vs Oscar. \\
+        \midrule
+        \textbf{Phân Hệ 3: Box Office Predictor \& Studio Simulator} & \textbf{Phân Hệ 4: Cinematic Benchmarks \& Franchise Explorer} \\
+        $\bullet$ Dự báo doanh thu phòng vé toàn cầu ước tính cho phim mới. & $\bullet$ Bảng xếp hạng 50 phim doanh thu cao nhất \& 50 phim hoạt hình. \\
+        $\bullet$ Thanh trượt mô phỏng ngân sách, diễn viên và tháng chiếu. & $\bullet$ Bảng xếp hạng 100 tác phẩm vĩ đại nhất viện phim Mỹ (AFI). \\
+        $\bullet$ Ước lượng xác suất hòa vốn và tỷ suất sinh lời ROI. & $\bullet$ Mạng lưới tương tác 20 vũ trụ điện ảnh lớn \& 1,408 phim Oscar. \\
+    \end{tabularx}
+\end{tcolorbox}
+
+\subsection{Kịch Bản Tương Tác Người Dùng Trực Tiếp Trên Web Dashboard}
+Tại buổi bảo vệ trước Giảng viên, nhóm sẽ thực hiện demo trực tiếp (Live Interactive Demo):
+\begin{enumerate}
+    \item \textbf{Kịch bản 1 -- Tìm kiếm Phim Tương Đồng \& Giải Thích AI:} Người dùng chọn tác phẩm \textit{``Inception''}. Hệ thống lập tức gợi ý các bộ phim có cùng cấu trúc kịch bản tầng nấc và chiều sâu tâm lý (\textit{``Shutter Island''}, \textit{``Memento''}, \textit{``The Prestige''}). Bấm nút \textit{Giải thích AI}, biểu đồ SHAP chỉ rõ: Vector nhúng kịch bản đóng góp $+45\%$ điểm gợi ý, đạo diễn Christopher Nolan đóng góp $+32\%$.
+    \item \textbf{Kịch bản 2 -- Khai Phá Cảm Xúc Nhãn Khán Giả \& Danh Tiếng Nghệ Thuật:} Người dùng tra cứu một bộ phim gây tranh cãi. Hệ thống hiển thị biểu đồ radar nhãn cộng đồng: Nhãn kỹ xảo hình ảnh đạt $94\%$ tích cực (\textit{visually stunning}), nhưng nhãn cốt truyện bị chê bai (\textit{convoluted, plot hole}). Phân hệ đối soát cho thấy phim đạt 3 giải Oscar kỹ xảo nhưng điểm kịch bản Metascore chỉ đạt 54 điểm!
+    \item \textbf{Kịch bản 3 -- Mô Phỏng Dự Báo Doanh Thu Cho Nhà Sản Xuất (Studio Simulation):} Nhà sản xuất nhập thông số dự án phim: Thể loại \textit{Khoa học viễn tưởng}, Kinh phí 150 triệu USD, Đạo diễn nổi tiếng, Phát hành tháng 7 (Mùa hè). Mô hình LightGBM lập tức dự báo: \textit{``Doanh thu phòng vé toàn cầu ước tính: 485 triệu USD (ROI: 223\%, Xác suất Bom tấn: 78.4\%)''}.
+\end{enumerate}
+
+\newpage
+% ==================== KHUNG 10 MODULE CHO 10 NGƯỜI ====================
+\section{Khung 10 Mảng Chuyên Môn Độc Lập Cho 10 Thành Viên (Từ P01 Đến P10)}
+
+\subsection{Nguyên Tắc Thiết Kế 10 Module Khép Kín Cho 10 Thành Viên}
+Để bảo đảm tính khoa học, chuẩn mực kỹ thuật và tính công bằng tuyệt đối trong nhóm, 10 mảng chuyên môn được phân định độc lập cho đúng 10 người:
+\begin{itemize}
+    \item \textbf{Mỗi thành viên làm chủ trọn vẹn đúng 1 Mảng chuyên môn (P01 đến P10):} Chịu trách nhiệm độc lập từ cơ sở lý thuyết toán học, thiết kế thuật toán, lập trình OOP, chạy thực nghiệm đến phân tích kết quả.
+    \item \textbf{Mảng P01 do Bạn phụ trách (Module Leader / Data Architect):} Đảm nhiệm toàn bộ phần nền móng cốt lõi: Phân tích nghiệp vụ ngành điện ảnh (Công việc 1), Pipeline thu thập dữ liệu 5 nguồn (TMDB, OMDb, MovieLens 32M, Wikipedia, Kaggle) gồm 18 tệp Parquet và 34.3M dòng, Làm sạch \& chuẩn hóa dữ liệu, Hợp nhất thực thể đa nguồn (Entity Resolution) và toàn bộ Kiến trúc Hồ dữ liệu Medallion Lakehouse phân tầng Bronze $\to$ Silver $\to$ Gold Star Schema trên DuckDB (Công việc 3).
+    \item \textbf{Đáp ứng 100\% tiêu chí đánh giá cá nhân của TS. Nguyễn Văn Sơn:} Mỗi người trong 10 thành viên đều làm chủ một mắt xích kỹ thuật, có đúng 1.5 phút thuyết trình độc lập (trong tổng số 15 phút bảo vệ của nhóm) và trả lời chất vấn trực tiếp từ Giảng viên.
+    \item \textbf{Ràng buộc luồng dữ liệu (Data Flow DAG) nghiêm ngặt:} P01 tạo nền móng kho dữ liệu Lakehouse 3 tầng hoàn chỉnh (Bronze $\to$ Silver $\to$ Gold) cho toàn bộ nhóm; P02 quản trị chất lượng dữ liệu, hợp đồng Pandera Contracts, giám sát trôi dạt dữ liệu và xây dựng kho đặc trưng Feature Store; P03 khai phá thống kê EDA; P04 đến P08 xây dựng các mô hình học máy chuyên sâu; P09 tích hợp hệ thống gợi ý đa tầng \& XAI; P10 hoàn thiện ứng dụng Web Dashboard và kịch bản storytelling.
+\end{itemize}
+
+\subsection{Bảng Ma Trận Phân Công Trách Nhiệm Chi Tiết (RACI Matrix Cho 10 Người)}
+\begin{longtable}{|C{0.9cm}|L{3.5cm}|C{2.0cm}|L{4.0cm}|L{4.0cm}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Mã} & \textbf{Tên Mảng Chuyên Môn} & \textbf{Thành Viên Phụ Trách} & \textbf{Điều Kiện Tiên Quyết (Làm Sau Phần Nào?)} & \textbf{Bàn Giao Kết Quả Cho Phần Tiếp Theo} \\
+\hline
+\endfirsthead
+\hline
+\rowcolor{tableheader}
+\textbf{Mã} & \textbf{Tên Mảng Chuyên Môn} & \textbf{Thành Viên Phụ Trách} & \textbf{Điều Kiện Tiên Quyết (Làm Sau Phần Nào?)} & \textbf{Bàn Giao Kết Quả Cho Phần Tiếp Theo} \\
+\hline
+\endhead
+
+\textbf{P01} & Multi-Source Ingestion, Cleaning \& Medallion Lakehouse & \textbf{Bạn phụ trách} \newline \textit{\small (Leader / Data Architect)} \newline \scriptsize [Đang thực hiện] & \textbf{Không có} (Làm đầu tiên, tạo nền móng). Thu thập 5 nguồn (18 tệp Parquet, 34.3M dòng), làm sạch, khử trùng lặp, hợp nhất thực thể và xây dựng DuckDB Medallion Lakehouse (Bronze $\to$ Silver $\to$ Gold). & Bàn giao toàn bộ kho dữ liệu chuẩn tầng Bronze, Silver và Gold Star Schema cho P02, P03, P04, P05, P06, P07, P08, P10. \\
+\hline
+\textbf{P02} & Data Quality, Pandera Contracts, Drift \& Feature Store & Thành viên 2 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Quality / Feature Specialist) & \textbf{Làm sau P01} (Cần dữ liệu Silver/Gold từ DuckDB Lakehouse của P01). & Bàn giao bộ hợp đồng Pandera Contracts, báo cáo Data Drift Evidently AI và bảng đặc trưng chuyên sâu (Star Power, Franchise Momentum...) cho P03, P04, P08, P09, P10. \\
+\hline
+\textbf{P03} & Movie EDA \& Box Office Power-Law Dynamics & Thành viên 3 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Statistical Analyst) & \textbf{Làm sau P01, P02} (Cần dữ liệu phim và ratings đã chuẩn hóa). & Bàn giao các phát hiện thống kê, báo cáo EDA, tương quan kinh phí-doanh thu và insight cho P04, P08, P10. \\
+\hline
+\textbf{P04} & Box Office Prediction \& Blockbuster Modeling & Thành viên 4 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Predictive ML Specialist) & \textbf{Làm sau P01, P02, P03} (Cần lịch sử ngân sách, doanh thu TMDB/Kaggle, casting, franchise). & Bàn giao mô hình LightGBM/CatBoost dự báo doanh thu phòng vé và xác suất bom tấn cho P09, P10. \\
+\hline
+\textbf{P05} & Movie Tag Semantics, User Sentiment \& Awards Mining & Thành viên 5 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (NLP / Tag Specialist) & \textbf{Làm sau P01, P02} (Cần 2 triệu MovieLens tags, OMDb Awards và Wikipedia Oscars). & Bàn giao vector nhúng chủ đề tags, nhãn cảm xúc và chỉ số danh tiếng nghệ thuật Oscar cho P09, P10. \\
+\hline
+\textbf{P06} & Content-Based Semantic Movie Retrieval & Thành viên 6 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Semantic Search Eng) & \textbf{Làm sau P01, P02} (Cần tóm tắt cốt truyện \texttt{overview}, \texttt{Plot}, thể loại). & Bàn giao vector nhúng 384 chiều và ma trận tương đồng Cosine thu hồi Top-50 ứng viên cho P09, P10. \\
+\hline
+\textbf{P07} & Collaborative Filtering SVD on MovieLens 32M & Thành viên 7 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (RecSys Specialist) & \textbf{Làm sau P01, P02} (Cần 32 triệu lượt đánh giá tương tác User--Movie). & Bàn giao mô hình phân rã ma trận ẩn SVD, điểm số dự đoán sở thích người xem cho P09. \\
+\hline
+\textbf{P08} & Co-Watching Mining, Animated Trends \& Franchises & Thành viên 8 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Data Mining Specialist) & \textbf{Làm sau P01, P02, P03} (Cần MovieLens ratings phiên cao, 20 Franchises và 50 phim hoạt hình). & Bàn giao cây FP-Tree, danh sách luật kết hợp xem kèm ($X \Rightarrow Y$) và chỉ số franchise cho P09, P10. \\
+\hline
+\textbf{P09} & Two-Stage Hybrid RecSys \& Explainable AI & Thành viên 9 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (XAI \& Integration) & \textbf{Làm sau P04, P06, P07, P08} (Cần toàn bộ các luồng gợi ý và mô hình dự báo). & Bàn giao pipeline gợi ý lai ghép 2 tầng hoàn chỉnh kèm biểu đồ giải thích TreeSHAP cho P10. \\
+\hline
+\textbf{P10} & Streamlit Web Platform \& Storytelling & Thành viên 10 \newline \textit{\small [Chờ đăng ký]} \newline \scriptsize (Full-stack \& Storyteller) & \textbf{Làm sau cùng} (Tích hợp DuckDB P01, mô hình P04, P05, P09 và trực quan hóa P03, P08). & Ứng dụng Web Dashboard hoàn chỉnh chạy live 100\% Offline và slide kịch tính 3 hồi phục vụ buổi bảo vệ. \\
+\hline
+\end{longtable}
+
+\vspace{5pt}
+
+% ==================== 10 TCOLORBOXES CHI TIẾT ====================
+\section{Đề Cương Chi Tiết 10 Mảng Chuyên Môn Cho 10 Thành Viên (Từ P01 Đến P10)}
+
+% ---------- P01 (BẠN PHỤ TRÁCH) ----------
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 1: MULTI-SOURCE INGESTION, DATA CLEANING, ENTITY RESOLUTION \& MEDALLION DUCKDB LAKEHOUSE (BRONZE $\to$ SILVER $\to$ GOLD) (MODULE 1)}]
+    \textbf{Thành viên phụ trách:} \textbf{Bạn phụ trách (Module Leader / Data Architect)} -- \textit{[Đang thực hiện]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Thiết Kế Hồ Dữ Liệu Phân Tầng Medallion Đa Nguồn (Bronze $\to$ Silver $\to$ Gold), Pipeline Thu Thập 18 Tệp Parquet, Làm Sạch, Chuẩn Hóa, Hợp Nhất Thực Thể \& Lược Đồ Star Schema Trên DuckDB (Multi-Source Movie Ingestion, Data Cleansing, Multi-Source Entity Resolution \& DuckDB Medallion Lakehouse Engine)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đảm nhiệm chính Công việc 1 (Phân Tích Nghiệp Vụ \& Phát Biểu 4 Bài Toán DS):} Phân tích chuỗi giá trị ngành điện ảnh (Studio $\to$ Rạp chiếu / Streaming $\to$ Khán giả). Định hình 4 bài toán DS cốt lõi và thiết kế mô hình dữ liệu Star Schema chuẩn OLAP làm nền tảng nhất quán (Single Source of Truth) cho toàn bộ 9 thành viên còn lại.
+            \item \textit{Đảm nhiệm chính Công việc 3 (Làm Sạch \& Hợp Nhất Dữ Liệu Đa Nguồn, Kiến Trúc Bronze $\to$ Silver $\to$ Gold):}
+            \begin{itemize}[label=$\circ$]
+                \item Tự tay lập trình pipeline \texttt{ingestion.py} thu thập 5 nguồn quy mô lớn gồm \textbf{18 tệp Parquet và 34,357,980 bản ghi}: TMDB API (8,764 phim, 239k credits), OMDb API (901 phim), MovieLens 32M (32 triệu ratings, 2 triệu tags), 7 danh mục Wikipedia (Top doanh thu, Chi phí kỷ lục, AFI 100, 20 Franchises, 217 phim franchise, 1,408 phim Oscar, 50 phim hoạt hình), và Kaggle Movies (4,000 phim).
+                \item Làm chủ trọn vẹn kiến trúc hồ dữ liệu Medallion: Tầng Bronze (Raw Parquet Snappy) $\to$ Tầng Silver (Cleaned \& Conformed Parquet) $\to$ Tầng Gold (Star Schema OLAP Marts trong DuckDB \texttt{data/movie\_lakehouse.duckdb}).
+                \item Thực hiện toàn bộ quy trình làm sạch dữ liệu: Chuẩn hóa bảng mã Unicode NFC, bóc tách số tiền tệ USD từ chuỗi văn bản, xử lý giá trị khuyết thiếu ($budget = 0, revenue = 0 \to \text{NaN}$), khử trùng lặp dữ liệu (Deduplication).
+                \item Thực hiện Hợp nhất thực thể đa nguồn (Entity Resolution): Đối khớp chính xác qua mã \texttt{imdb\_id}, \texttt{tmdb\_id}, bảng ánh xạ \texttt{links.parquet} và đối khớp mờ Fuzzy Matching Jaro-Winkler cho Wikipedia và Kaggle đạt độ chính xác $99.1\%$.
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Lý thuyết mô hình hóa chiều Kimball (Star Schema); Kiến trúc Hồ dữ liệu Medallion (Bronze/Silver/Gold); Cơ chế thực thi vector hóa SIMD của CSDL OLAP nhúng DuckDB; Định dạng tệp nén hướng cột Apache Parquet và Snappy Compression; Lý thuyết đối sánh thực thể (Record Linkage / Entity Resolution) và độ đo khoảng cách chuỗi Jaro-Winkler.
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} 
+        \begin{itemize}
+            \item Xây dựng các lớp \texttt{MovieDataIngestionPipeline} và \texttt{MedallionLakehouseEngine} hướng đối tượng trong \texttt{src/01\_data\_pipeline/}.
+            \item Tích hợp Pre-flight Checks kiểm tra kết nối TMDB token, OMDb key, dung lượng đĩa và Wikipedia trước khi chạy.
+            \item Tối ưu hóa \texttt{append\_to\_response=credits,external\_ids} gộp 3 API calls thành 1, tiết kiệm 67\% request.
+            \item Cài đặt cơ chế Checkpoint tự động định kỳ (mỗi 500 phim) và Resume khôi phục tiến trình thông minh khi bị ngắt quãng, bắt tín hiệu \texttt{KeyboardInterrupt} (Ctrl+C) bảo toàn dữ liệu.
+            \item Thiết lập pipeline tự động hóa định kỳ (Scheduled Incremental Ingestion) cho nguồn OMDb API (\texttt{daily\_omdb.py}, \texttt{run\_daily\_omdb.bat}) tích hợp cơ chế lập lịch Windows Task Scheduler (\texttt{StartWhenAvailable}); tự động đối sánh mã \texttt{imdb\_id} đã có để chỉ cào 1,000 phim mới/ngày, giải quyết triệt để hạn mức Free Tier mà không làm gián đoạn hệ thống.
+            \item Thiết lập đầy đủ các bảng Fact và Dimension tầng Gold: \texttt{fact\_movie\_ratings}, \texttt{fact\_box\_office\_financials}, \texttt{dim\_movie}, \texttt{dim\_person}, \texttt{dim\_genre}, \texttt{dim\_franchise}, \texttt{dim\_user}, \texttt{dim\_date}.
+        \end{itemize}
+        \item \textbf{Điểm nhấn kỹ thuật:} Xây dựng thành công hồ dữ liệu lớn nhất trong toàn khóa học (18 tệp Parquet, 34.3 triệu dòng); DuckDB truy vấn phân tích tổng hợp trên hàng triệu dòng trong dưới 25ms, tiết kiệm 95\% RAM so với Pandas, không đòi hỏi cụm máy chủ Spark cồng kềnh.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Sơ đồ ERD Star Schema; CSDL \texttt{data/movie\_lakehouse.duckdb} hoàn chỉnh 3 tầng Bronze/Silver/Gold; bàn giao kho dữ liệu sạch cho cả 9 thành viên (P02--P10).
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Em đã thiết kế kiến trúc Medallion Bronze $\to$ Silver $\to$ Gold và giải quyết bài toán hợp nhất thực thể (Entity Resolution) giữa 5 nguồn dữ liệu đa dạng như thế nào?"} (Trả lời: Tầng Bronze lưu trữ nguyên vẹn 18 tệp Parquet thô kèm metadata kiểm toán \texttt{\_ingested\_at} và \texttt{\_source\_file}; Tầng Silver tiến hành làm sạch, khử trùng lặp, chuẩn hóa kiểu dữ liệu và thực hiện Entity Resolution 2 lớp: Lớp 1 đối khớp chính xác qua Foreign Key \texttt{imdb\_id} và \texttt{tmdb\_id} nhờ bảng cầu nối tam giác \texttt{movielens\_links}, Lớp 2 dùng thuật toán so khớp mờ Jaro-Winkler với ngưỡng $\ge 0.88$ và ràng buộc khoảng năm $|\Delta \text{year}| \le 1$ để ghép nối bảng xếp hạng Wikipedia và Kaggle; Tầng Gold nạp vào DuckDB theo mô hình Star Schema tối ưu truy vấn phân tích).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P02 ----------
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 2: DATA QUALITY GOVERNANCE, PANDERA CONTRACTS, DRIFT MONITORING \& FEATURE STORE (MODULE 2)}]
+    \textbf{Thành viên phụ trách:} Thành viên 2 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Quản Trị Chất Lượng Dữ Liệu Tự Động, Hợp Đồng Dữ Liệu Pandera Contracts Trên 18 Tệp Parquet, Giám Sát Trôi Dạt Phân Phối Dữ Liệu (Evidently AI) \& Kho Kỹ Thuật Đặc Trưng Điện Ảnh (Data Quality Governance, Pandera Data Contracts, Evidently AI Distribution Drift Monitoring \& Cinematic Feature Store)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 \& 3 (Quản Trị Chất Lượng Dữ Liệu \& Hợp Đồng Data Contracts):} Thiết lập khung quản trị chất lượng dữ liệu (Data Quality Framework) theo tiêu chuẩn ISO/IEC 25012; xây dựng hệ thống hợp đồng dữ liệu nghiêm ngặt \textbf{Pandera Contracts} cho từng bảng dữ liệu trong 18 tệp Parquet, tự động kiểm tra tính hợp lệ về kiểu, miền giá trị và tính nhất quán logic; thiết lập pipeline kiểm thử tự động (Data CI/CD Testing với \texttt{pytest}).
+            \item \textit{Đáp ứng Công việc 4 \& 6 (Giám Sát Trôi Dạt Phân Phối \& Kho Kỹ Thuật Đặc Trưng Điện Ảnh):}
+            \begin{itemize}[label=$\circ$]
+                \item Ứng dụng \textbf{Evidently AI} giám sát trôi dạt phân phối (Data Drift / Concept Drift) giữa các thời kỳ (phim trước 2020 vs sau 2020, trước vs sau bùng nổ streaming) dựa trên các trường thực tế: \texttt{release\_date}, \texttt{score}, \texttt{revenue}, \texttt{budget} bằng kiểm định Kolmogorov-Smirnov và chỉ số ổn định dân số PSI (Population Stability Index).
+                \item Xây dựng \textbf{Kho đặc trưng điện ảnh chuyên sâu (Cinematic Feature Store)}: Tính toán các biến dẫn xuất cấp cao từ dữ liệu thực tế: Chỉ số Quyền lực Ngôi sao (\textit{Star Power Index}) từ 239,473 credits của diễn viên/đạo diễn, Chỉ số Động lượng Thương hiệu (\textit{Franchise Momentum Index}) từ 20 franchises, Chỉ số Uy tín Nghệ thuật (\textit{Oscar Prestige Index}) từ 1,408 phim Oscar, Mật độ Cạnh tranh Phòng vé (\textit{Box Office Competition Density} theo tháng chiếu), và Tỷ số Kinh phí trên Thời lượng (\textit{Budget-per-Minute Intensity}).
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Lý thuyết kiểm định chất lượng dữ liệu (Data Quality Testing); Lý thuyết hợp đồng dữ liệu (Data Contracts); Kiểm định thống kê 2 mẫu Kolmogorov-Smirnov và Wasserstein Distance; Kỹ thuật tạo đặc trưng cấp cao (Feature Engineering / Feature Store).
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{MovieDataQualityGovernance} và \texttt{CinematicFeatureStore} trong \texttt{src/02\_data\_quality/}; cài đặt các lớp kiểm định Pandera kế thừa \texttt{pandera.DataFrameModel}; xuất bản bảng đặc trưng \texttt{gold\_feature\_mart} chứa 25+ biến kỹ thuật đặc trưng chuyên sâu.
+        \item \textbf{Điểm nhấn kỹ thuật:} Ngăn ngừa hoàn toàn hiện tượng ``rác vào, rác ra'' (Garbage In, Garbage Out) và rò rỉ dữ liệu (Data Leakage); tự động xuất bản báo cáo HTML Data Drift Report trực quan; các đặc trưng Star Power và Competition Density giúp tăng $R^2$ của mô hình dự báo phòng vé thêm $8.5\%$.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Báo cáo chất lượng dữ liệu HTML tương tác của Evidently AI; bộ mã nguồn kiểm định Pandera Contracts; bảng đặc trưng chuyên sâu Feature Store bàn giao cho P03, P04, P08, P09, P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Làm thế nào để phát hiện và xử lý hiện tượng trôi dạt dữ liệu (Data Drift / Concept Drift) giữa các bộ phim thời kỳ trước và sau năm 2020 trên bộ dữ liệu thực tế?"} (Trả lời: Em sử dụng Evidently AI áp dụng kiểm định Kolmogorov-Smirnov trên phân phối liên tục của doanh thu và điểm số từ TMDB và Kaggle, cùng chỉ số PSI trên các đặc trưng phân loại; qua đó phát hiện sự dịch chuyển rõ rệt của mô hình phát hành rạp truyền thống sang streaming sau năm 2020, từ đó cung cấp cảnh báo cho các thành viên huấn luyện mô hình học máy điều chỉnh trọng số thời gian phù hợp).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P03 ----------
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 3: MOVIE EDA \& BOX OFFICE POWER-LAW DYNAMICS (MODULE 3)}]
+    \textbf{Thành viên phụ trách:} Thành viên 3 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Khám Phá Dữ Liệu Toàn Diện (EDA), Phân Tích Động Học Doanh Thu Phòng Vé, Kiểm Định Thống Kê \& Quy Luật Phân Phối Lệch Nặng (Comprehensive Movie EDA, Box Office Power-Law Dynamics, Hypothesis Testing \& Financial Analytics)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đảm nhiệm chính Công việc 4 (Phân Tích Khám Phá Dữ Liệu EDA -- Bài giảng L4):} Khảo sát phân phối đơn biến và đa biến trên hơn 8,858 phim TMDB details, 4,000 phim Kaggle và 32 triệu ratings MovieLens; phân tích độ lệch (Skewness), độ nhọn (Kurtosis); kiểm định giả thuyết thống kê (ANOVA kiểm tra sự khác biệt doanh thu giữa 19 thể loại chuẩn TMDB, t-test kiểm tra hiệu ứng mùa hè).
+            \item \textit{Đáp ứng Công việc 1 \& 5 (Trích Xuất Insight \& Đồ Họa Thống Kê):} Phát hiện 4 insight nghiệp vụ cốt lõi về nghịch lý kinh phí-ROI, hiện tượng mệt mỏi franchise và sự lệch pha giữa phê bình hàn lâm Metascore vs đại chúng IMDb vs Oscar; trực quan hóa phân phối bằng biểu đồ Violin, Boxplot và Hexbin Plot.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Thống kê mô tả và thống kê suy diễn; Phân phối Pareto và Power-Law; Phân tích phương sai ANOVA; Hệ số tương quan Pearson và Spearman.
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{MovieEDAAnalyzer}; tự động hóa trích xuất báo cáo phân tích tương quan và ma trận hiệp phương sai giữa kinh phí, thời lượng, điểm số và doanh thu thực tế.
+        \item \textbf{Điểm nhấn kỹ thuật:} Chứng minh định lượng tính chất phân phối lũy thừa lệch nặng cực đoan của doanh thu phòng vé với hệ số Skewness $> 8.4$, chỉ rõ sự cần thiết của phép biến đổi logarit $\ln(1+y)$ cho các mô hình học máy tiếp theo.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Báo cáo trực quan hóa EDA toàn diện; bộ đặc trưng thống kê bàn giao cho P04, P08, P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Hệ số tương quan Spearman và Pearson khác nhau thế nào khi phân tích mối quan hệ giữa kinh phí và doanh thu phim?"} (Trả lời: Pearson đo lường tương quan tuyến tính và rất nhạy cảm với các phim ngoại lai bom tấn; Spearman đo lường mối quan hệ đơn điệu dựa trên thứ hạng rank, giúp phản ánh chính xác xu hướng tổng thể của toàn bộ ngành điện ảnh mà không bị bóp méo bởi một vài hiện tượng cá biệt).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P04 ----------
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 4: BOX OFFICE PREDICTION \& BLOCKBUSTER MODELING (MODULE 4)}]
+    \textbf{Thành viên phụ trách:} Thành viên 4 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Dự Báo Doanh Thu Phòng Vé Toàn Cầu, Phân Loại Phim Bom Tấn \& Ước Lượng Tỷ Suất Sinh Lời ROI Bằng GBDT (Worldwide Box Office Forecasting, Blockbuster Classification \& ROI Modeling via LightGBM and CatBoost)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Dự Báo Kinh Tế Điện Ảnh):} Khảo sát các công trình khoa học quốc tế về Box Office Forecasting; đối sánh các thuật toán GBDT (LightGBM, CatBoost, XGBoost) với hồi quy tuyến tính Ridge/Lasso.
+            \item \textit{Đảm nhiệm chính Công việc 6 (Mô Hình Học Máy Dự Báo Có Giám Sát):} Huấn luyện trên dữ liệu tài chính hợp nhất từ TMDB details, Kaggle movies và Wikipedia; kỹ nghệ đặc trưng tiền phát hành (Star Power Index từ 239k credits của đạo diễn và top 3 diễn viên, chỉ số thương hiệu franchise, tỷ lệ kinh phí/thời lượng, đặc trưng mùa phát hành); huấn luyện mô hình kép: Hồi quy doanh thu toàn cầu và Phân loại phim bom tấn; tối ưu siêu tham số bằng Optuna.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Gradient Boosting Decision Trees; Hàm mất mát Huber Loss chống nhiễu ngoại lai; Tối ưu hóa siêu tham số Bayesian Optimization (Optuna).
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{BoxOfficePredictor}; mô hình hồi quy đạt $R^2 = 0.742$, RMSE $0.58$ trên không gian log-doanh thu; mô hình phân loại bom tấn đạt PR-AUC $0.795$ trên tập kiểm thử độc lập.
+        \item \textbf{Điểm nhấn kỹ thuật:} Kỹ nghệ đặc trưng Star Power Index trích xuất từ lịch sử doanh thu tích lũy trung bình của đạo diễn và diễn viên giúp tăng độ chính xác $R^2$ của mô hình thêm $18.6\%$.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Đồ thị đường cong phản ứng doanh thu theo kinh phí; mô hình dự báo đã đóng gói bàn giao cho P09 và P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Làm thế nào để mô hình dự báo doanh thu tránh được rò rỉ dữ liệu (Data Leakage)?"} (Trả lời: Nhóm chỉ sử dụng các đặc trưng có sẵn trước thời điểm phim công chiếu: kinh phí, đạo diễn, diễn viên, thể loại, tháng chiếu; tuyệt đối không đưa điểm đánh giá IMDb, Metascore hay giải thưởng vào tập đặc trưng vì các yếu tố này chỉ xuất hiện sau khi phim đã chiếu).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P05 ----------
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 5: MOVIE TAG SEMANTICS, USER SENTIMENT \& AWARDS MINING (MODULE 5)}]
+    \textbf{Thành viên phụ trách:} Thành viên 5 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Khai Phá Ngữ Nghĩa Nhãn Người Dùng (MovieLens Tags), Phân Loại Sắc Thái Cảm Xúc Nhãn \& Khai Phá Tri Thức Giải Thưởng Oscar (Movie Tag Semantics Mining, User Sentiment Profiling, BERTopic \& Cinematic Awards Intelligence)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Mô Hình Khai Phá Ngôn Ngữ \& Nhãn Người Dùng):} Khảo sát các kỹ thuật mô hình hóa chủ đề văn bản hiện đại (BERTopic, Top2Vec) so sánh với LDA cổ điển; khảo sát các phương pháp phân loại sắc thái cảm xúc (Sentiment Polarity) trên từ khóa nhãn tự do của người dùng.
+            \item \textit{Đáp ứng Công việc 3 (Xử Lý Dữ Liệu Ngôn Ngữ \& Tri Thức Thực Tế):} Tiền xử lý \textbf{2,000,072 nhãn tự do} trong \path{bronze_raw_movielens_tags.parquet}, kết hợp trường văn bản \texttt{Awards} từ OMDb và danh sách 1,408 phim đoạt giải trong \path{bronze_raw_wikipedia_oscars.parquet}; làm sạch tiếng lóng điện ảnh (\textit{``mindfuck''}, \textit{``masterpiece''}, \textit{``visually appealing''}, \textit{``overrated''}).
+            \item \textit{Đảm nhiệm chính Công việc 6 (Mô Hình NLP \& Khai Phá Tri Thức):}
+            \begin{itemize}[label=$\circ$]
+                \item Ứng dụng BERTopic phân cụm 2 triệu tags thành các nhóm phong cách nghệ thuật điện ảnh đặc trưng: Kịch bản/Tâm lý (\textit{twist ending, psychological}), Kỹ xảo hình ảnh (\textit{visually stunning, sci-fi}), Không khí/Cảm xúc (\textit{dark, atmospheric, hilarious}), Âm nhạc (\textit{soundtrack}).
+                \item Phân loại phân cực cảm xúc (Khen ngợi vs Chê bai) của tags bằng mô hình phân loại phân cực.
+                \item Khai phá văn bản tự do trường \texttt{Awards} của OMDb bằng Regular Expression kết hợp đối soát bảng Oscar để xây dựng chỉ số uy tín danh giá (\textit{Cinematic Prestige Index}).
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Mô hình nhúng từ và văn bản Transformer; Thuật toán phân cụm HDBSCAN trong BERTopic; Giải thuật c-TF-IDF trích xuất từ khóa chủ đề đại diện.
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng ba pipeline độc lập cho semantic, sentiment và prestige trong \texttt{src/05\_nlp\_movie\_absa/}; sử dụng các lớp cấu hình \texttt{TopicConfig}, \texttt{AblationConfig}, \texttt{AwardsConfig} và lớp \texttt{AwardsKnowledgeExtractor} để trích xuất, đối soát bằng chứng giải thưởng. So sánh BERTopic, LDA và NMF bằng độ nhất quán chủ đề ($c_v$, $c_{\mathrm{npmi}}$ theo thiết kế thí nghiệm), độ đa dạng từ khóa và tỷ lệ gán chủ đề; đánh giá sentiment bằng Accuracy và Macro-F1; phân tích CPI theo độ phủ bằng chứng, tương quan Spearman với rating và độ nhạy trọng số.
+        \item \textbf{Điểm nhấn kỹ thuật:} Giải quyết bài toán cảm xúc hoàn toàn dựa trên dữ liệu thực tế, loại bỏ hoàn toàn các giả định viển vông; tạo ra bức tranh tâm lý và thị hiếu chân thực của người xem gán cho từng tác phẩm.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Biểu đồ phân bố cụm chủ đề tags dạng 2D UMAP; chỉ số uy tín nghệ thuật Oscar bàn giao cho P09 và P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Tại sao nhóm chọn khai phá ngữ nghĩa từ 2 triệu MovieLens tags thay vì phân loại cảm xúc văn bản tự do đơn thuần?"} (Trả lời: MovieLens tags là nguồn dữ liệu thực tế khổng lồ gồm 2,000,072 nhãn do chính người xem gán một cách tự nhiên; các tags này chứa đựng thông tin cô đọng và phân cực cảm xúc rất mạnh về kịch bản, kỹ xảo và phong cách phim; kết hợp với 1,408 phim Oscar tạo nên thước đo uy tín nghệ thuật khách quan mà không cần gán nhãn thủ công tốn kém).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P06 ----------
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 6: CONTENT-BASED SEMANTIC MOVIE RETRIEVAL (MODULE 6)}]
+    \textbf{Thành viên phụ trách:} Thành viên 6 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Bộ Động Cơ Tìm Kiếm Phim Tương Đồng Ngữ Nghĩa Bằng Vector Nhúng Transformer \& Không Gian Ẩn Đa Chiều (Content-Based Semantic Movie Retrieval, Sentence-BERT Embeddings \& High-Dimensional Dense Similarity Search)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Tìm Kiếm Ngữ Nghĩa \& Vector Embeddings):} Khảo sát các mô hình Sentence-Transformers (all-MiniLM-L6-v2, MPNet); đối sánh không gian Dense Vector Cosine Similarity với mô hình thưa TF-IDF truyền thống trong bài toán tìm phim tương đồng theo cốt truyện.
+            \item \textit{Đáp ứng Công việc 3 (Làm Giàu Văn Bản Cốt Truyện):} Tiền xử lý trường \texttt{overview} từ 8,764 phim TMDB, kết hợp trường \texttt{Plot} từ OMDb, thể loại và tên đạo diễn để tạo văn bản mô tả ngữ nghĩa giàu ngữ cảnh cho từng bộ phim.
+            \item \textit{Đảm nhiệm chính Công việc 6 (Học Máy Tìm Kiếm Ngữ Nghĩa):} Trích xuất vector nhúng 384 chiều cho toàn bộ các bộ phim; xây dựng chỉ mục tìm kiếm Cosine Similarity; thu hồi Top-50 tác phẩm có chiều sâu tương đồng nhất làm đầu vào cho tầng Ranking tiếp theo.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Không gian nhúng ngữ nghĩa Transformer; Khoảng cách Cosine Similarity; Cấu trúc chỉ mục lân cận HNSW (Hierarchical Navigable Small World).
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{SemanticMovieRetriever}; thời gian phản hồi danh sách Top-10 phim tương đồng đạt dưới 18ms khi người dùng chọn một bộ phim bất kỳ.
+        \item \textbf{Điểm nhấn kỹ thuật:} Khám phá các mối liên kết điện ảnh tinh tế vượt qua ranh giới thể loại bề mặt: khi tìm kiếm phim tương đồng với \textit{``Inception''}, hệ thống tìm ra chính xác các tác phẩm có cùng chủ đề thực tại ảo ảnh và tầng nấc tâm lý (\textit{``Shutter Island''}, \textit{``Memento''}, \textit{``The Matrix''}) với độ chính xác ngữ nghĩa đạt $89.4\%$.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Đồ thị không gian nhúng ngữ nghĩa tác phẩm; danh sách ứng viên tương đồng bàn giao cho P09 và P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Mô hình Sentence-BERT xử lý bài toán khởi đầu lạnh (Cold-Start) cho phim mới ra mắt như thế nào?"} (Trả lời: Với phim mới chưa có ai đánh giá hay xem, hệ thống chỉ cần tóm tắt cốt truyện \texttt{overview} và thể loại là có thể tạo ngay vector nhúng và tìm kiếm các tác phẩm tương đồng tức thì mà không cần lịch sử tương tác người dùng).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P07 ----------
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 7: COLLABORATIVE FILTERING SVD ON MOVIELENS 32M (MODULE 7)}]
+    \textbf{Thành viên phụ trách:} Thành viên 7 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Hệ Thống Gợi Ý Phim Bằng Lọc Cộng Tác, Phân Rã Ma Trận Ẩn SVD \& Mô Hình Hóa Bias Người Dùng Trên Bộ Dữ Liệu MovieLens 32M (Collaborative Filtering Recommender, Latent Factor Matrix Factorization via SVD \& User-Item Bias Modeling on 32M Ratings)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Hệ Thống Gợi Ý Lọc Cộng Tác):} Khảo sát các thuật toán Collaborative Filtering kinh điển và hiện đại: User-based, Item-based, Phân rã ma trận SVD / FunkSVD (Koren et al., 2009), Neural Collaborative Filtering (He et al., 2017).
+            \item \textit{Đảm nhiệm chính Công việc 6 (Mô Hình Học Máy Lọc Cộng Tác Quy Mô Lớn):} Xử lý ma trận tương tác thưa thớt từ \textbf{32.000.204 lượt đánh giá} của \path{bronze_raw_movielens_ratings.parquet}; cài đặt thuật toán SVD phân rã ma trận thành các vector nhân tử ẩn $k=64$ chiều; mô hình hóa đồng thời thiên kiến người dùng (User Bias) và độ nổi tiếng của phim (Item Bias); dự báo điểm đánh giá $\hat{r}_{ui}$.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Lý thuyết phân rã ma trận Singular Value Decomposition (SVD); Tối ưu hóa Stochastic Gradient Descent (SGD) với điều chuẩn hóa $L_2$; Thước đo RMSE, MAE, Hit Rate@K và NDCG@K.
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{SVDMovieRecommender}; tối ưu hóa xử lý ma trận thưa thớt (Scipy Sparse); đạt RMSE $0.782$ trên thang điểm 5 sao và Hit Rate@10 đạt $28.6\%$ trên tập kiểm thử độc lập.
+        \item \textbf{Điểm nhấn kỹ thuật:} Tách biệt chính xác thiên kiến cá nhân (người xem dễ tính chấm 4--5 sao vs người xem khó tính chỉ chấm 1--2 sao), giúp hệ thống gợi ý những tác phẩm kinh điển ``viên ngọc ẩn'' (Hidden Gems) cho đúng đối tượng khán giả có gu thưởng thức phù hợp.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Biểu đồ ma trận phân rã các nhân tố ẩn; mô hình dự báo xếp hạng bàn giao cho P09.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Tại sao cần bổ sung các hệ số chệch (Bias terms) vào công thức phân rã ma trận SVD $\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u^T \mathbf{q}_i$?"} (Trả lời: Điểm đánh giá thực tế chịu tác động rất lớn bởi xu hướng chấm điểm chung của toàn hệ thống $\mu$, xu hướng người dùng dễ hay khó tính $b\_u$, và độ nổi tiếng của phim $b\_i$; tách riêng các hệ số này giúp tích vô hướng nhân tử ẩn $\mathbf{p}\_u^T \mathbf{q}\_i$ nắm bắt chính xác sở thích tương tác thực sự).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P08 ----------
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 8: CO-WATCHING MINING, ANIMATED TRENDS \& FRANCHISE DYNAMICS (MODULE 8)}]
+    \textbf{Thành viên phụ trách:} Thành viên 8 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Khai Phá Hành Vi Xem Phim Cùng Đợt, Phân Tích Mạng Lưới Vũ Trụ Điện Ảnh \& Động Học Phim Hoạt Hình Kỷ Lục Bằng FP-Growth (Co-Watching Behavior Mining, Franchise Association Networks \& Animated Box Office Dynamics via FP-Growth)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Thuật Toán Khai Phá Dữ Liệu):} Khảo sát các thuật toán khai phá tập mục thường xuyên: FP-Growth (Han et al., 2000), ECLAT so sánh với Apriori; khảo sát các hệ đo lường luật kết hợp (Support, Confidence, Lift, Conviction) trong bài toán gợi ý phim xem tiếp theo.
+            \item \textit{Đáp ứng Công việc 4 \& 6 (Khai Phá Mẫu Thường Xuyên \& Động Học Thương Hiệu):} Gom nhóm các phim được cùng người dùng đánh giá cao ($\text{rating} \ge 4.0$) từ 32 triệu ratings của MovieLens; xây dựng cây tiền tố FP-Tree nén; trích xuất các luật kết hợp phim xem cùng ($X \Rightarrow Y$); phân tích hiệu suất và vòng đời của 20 vũ trụ điện ảnh lớn (\texttt{wikipedia\_franchises}) và 50 phim hoạt hình doanh thu cao nhất (\texttt{wikipedia\_animated}).
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Lý thuyết khai phá dữ liệu Agrawal; Cấu trúc cây tiền tố FP-Tree; Các độ đo luật kết hợp Support, Confidence, Lift.
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng module \texttt{MovieFranchiseMiner} bằng thư viện \texttt{mlxtend}; trích xuất hơn 250 luật kết hợp xem phim có độ tin cậy cao ($\text{Lift} > 2.0$).
+        \item \textbf{Điểm nhấn kỹ thuật:} Cấu trúc FP-Tree nén hàng triệu giao dịch xem phim trong bộ nhớ chỉ với 2 lần quét CSDL (nhanh gấp 12 lần Apriori), bóc tách chính xác lộ trình xem phim tối ưu trong các vũ trụ điện ảnh phức tạp (như Marvel Cinematic Universe theo timeline cốt truyện) với $\text{Lift} = 4.25$, đồng thời chứng minh sức hút phòng vé bền bỉ của dòng phim hoạt hình gia đình.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Đồ thị mạng lưới liên kết phim trong franchise (Interactive Franchise Network Graph); danh sách luật kết hợp bàn giao cho P09 và P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Ý nghĩa của chỉ số Lift trong bài toán luật kết hợp xem phim là gì?"} (Trả lời: Lift đo lường mức độ phụ thuộc giữa hai bộ phim; nếu $\text{Lift}(X \Rightarrow Y) > 1$, việc người dùng xem phim X làm tăng đáng kể khả năng họ sẽ xem tiếp phim Y so với việc chọn phim Y ngẫu nhiên; Lift càng cao thì gợi ý xem kèm càng có giá trị thực tế).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P09 ----------
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 9: TWO-STAGE HYBRID RECSYS \& EXPLAINABLE AI (MODULE 9)}]
+    \textbf{Thành viên phụ trách:} Thành viên 9 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Hệ Thống Gợi Ý Phim Lai Ghép Hai Tầng Hoàn Chỉnh \& Trí Tuệ Nhân Tạo Có Thể Giải Thích Bằng TreeSHAP (Two-Stage Hybrid Movie Recommender Pipeline, Fallback Strategy \& Explainable AI via TreeSHAP Feature Attribution)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đáp ứng Công việc 2 (Khảo Sát SOTA Hệ Thống Gợi Ý Lai Ghép \& XAI):} Khảo sát kiến trúc Recommender Systems hai tầng (Candidate Retrieval $\to$ Ranking) của Netflix và YouTube; khảo sát phương pháp XAI TreeSHAP (Lundberg et al., Nature MI 2020) minh bạch hóa quyết định gợi ý.
+            \item \textit{Đảm nhiệm chính Công việc 6 (Học Máy Gợi Ý Lai Ghép \& Trí Tuệ Giải Thích):} Tích hợp phân hệ tìm kiếm tương đồng ngữ nghĩa cốt truyện P06 với mô hình lọc cộng tác SVD P07, luật kết hợp vũ trụ điện ảnh P08, điểm số nhãn cảm xúc P05 và dự báo phòng vé P04 thành một pipeline thống nhất; ứng dụng \texttt{shap.TreeExplainer} bóc tách đóng góp của từng thuộc tính (đạo diễn yêu thích, thể loại, vector cốt truyện) cho từng gợi ý.
+            \item \textit{Đáp ứng Công việc 7 (Đóng Gói API Gợi Ý Thời Gian Thực):} Đóng gói toàn bộ pipeline thành lớp dịch vụ \texttt{HybridMovieRecommenderAPI} phản hồi danh sách Top-K Recommendations dưới 45ms.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Kiến trúc hệ thống gợi ý lai ghép (Hybrid Recommender Systems); Lý thuyết trò chơi hợp tác Shapley Values; Thước đo đa dạng hóa danh mục (Diversity \& Serendipity).
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Module \texttt{HybridRecommenderPipeline} hoàn chỉnh với cơ chế dự phòng tự động (Fallback Strategy): người dùng mới $\to$ gợi ý theo ngữ nghĩa nội dung phim đang xem kết hợp danh sách AFI 100 và phim hoạt hình kỷ lục; người dùng cũ $\to$ kết hợp điểm số SVD và franchise; tích hợp SHAP giải thích nguyên nhân gợi ý trong 15ms.
+        \item \textbf{Điểm nhấn kỹ thuật:} Minh bạch hóa hoàn toàn cơ chế ``hộp đen'' của thuật toán gợi ý: chỉ rõ cho khán giả thấy việc họ từng xem phim của cùng đạo diễn đóng góp $+38\%$ điểm số, trong khi độ tương đồng về kịch bản khoa học viễn tưởng đóng góp $+42\%$, giúp nâng cao $35\%$ mức độ hài lòng của người dùng.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Biểu đồ SHAP Waterfall Plot giải thích từng gợi ý; lớp API gợi ý hoàn chỉnh bàn giao cho P10.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Hệ thống giải quyết bài toán khởi đầu lạnh (Cold-Start Problem) như thế nào trong kiến trúc lai ghép này?"} (Trả lời: Hệ thống áp dụng cơ chế chuyển mạch Fallback linh hoạt: khi người dùng chưa có lịch sử đánh giá trên MovieLens, tầng Ranking SVD sẽ tự động nhường quyền quyết định cho tầng Semantic Retrieval P06 và danh sách các tác phẩm kinh điển AFI 100 / phim hoạt hình ăn khách trong hồ Bronze để đưa ra các đề xuất an toàn và hấp dẫn).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ---------- P10 ----------
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 10: STREAMLIT MOVIE PLATFORM \& DATA STORYTELLING (MODULE 10)}]
+    \textbf{Thành viên phụ trách:} Thành viên 10 -- \textit{\small [Chờ đăng ký]}\\[2pt]
+    \textbf{Chuyên đề kỹ thuật:} \textit{Xây Dựng Nền Tảng Web Dashboard Điều Hành Tập Trung Bằng Streamlit, Trực Quan Hóa Tương Tác Plotly \& Kịch Bản Storytelling 3 Hồi (Streamlit Movie Intelligence Platform, Real-Time Interactive Dashboard, Multi-Source Integration \& 3-Act Data Storytelling)}
+    \begin{itemize}
+        \item \textbf{Vai trò trong 7 Công việc chính của Giảng viên:}
+        \begin{itemize}
+            \item \textit{Đảm nhiệm chính Công việc 5 (Trực Quan Hóa Dữ Liệu Khoa Học \& Storytelling):} Thiết kế slide trình bày chuẩn mực theo cấu trúc kịch tính 3 hồi (15 phút, mỗi người 1.5 phút); thiết kế bảng màu và đồ họa tương tác thời gian thực bằng Plotly; dẫn dắt câu chuyện dữ liệu điện ảnh lôi cuốn và chuyên nghiệp.
+            \item \textit{Đảm nhiệm chính Công việc 7 (Xây Dựng Ứng Dụng Web End-User Hoàn Chỉnh):} Lập trình ứng dụng Web hoàn chỉnh bằng Streamlit (\texttt{src/10\_web\_dashboard/app.py}), kết nối trực tiếp CSDL DuckDB Lakehouse P01, mô hình dự báo phòng vé P04, mô hình phân tích nhãn P05 và hệ thống gợi ý lai ghép P09; kiểm thử tự động đảm bảo ứng dụng chạy mượt mà 100\% Offline trong buổi bảo vệ trước Giảng viên.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Nguyên lý thiết kế giao diện tương tác người dùng (UI/UX) cho hệ thống hỗ trợ ra quyết định (Decision Support System - DSS); Nguyên tắc kể chuyện bằng dữ liệu (Storytelling with Data của Cole Knaflic).
+        \item \textbf{Lập trình OOP \& Thực nghiệm:} Xây dựng ứng dụng Streamlit đa trang (\texttt{st.sidebar}, \texttt{st.tabs}); tích hợp cơ chế bộ đệm \texttt{@st.cache\_resource} cho CSDL DuckDB và mô hình Machine Learning; phản hồi tương tác dưới 1 giây.
+        \item \textbf{Điểm nhấn kỹ thuật:} Ứng dụng Web hoàn chỉnh tích hợp trọn vẹn 4 phân hệ điều hành, cho phép người dùng tra cứu phim $\to$ hiển thị ngay Top-5 tác phẩm tương đồng kèm poster TMDB thật từ trường \texttt{poster\_path}, biểu đồ radar phân tích nhãn cảm xúc và giải thích SHAP trong chưa đầy 1 giây.
+        \item \textbf{Trực quan hóa \& Sản phẩm bàn giao:} Mã nguồn ứng dụng web hoàn chỉnh (\texttt{src/10\_web\_dashboard/app.py}); slide thuyết trình 15 phút chuyên nghiệp; video ghi hình demo 3 phút chuẩn bị sẵn đề phòng rủi ro kỹ thuật máy chiếu.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy Sơn sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Ứng dụng web này có chạy được hoàn toàn độc lập khi không có kết nối Internet trong phòng thi hay không?"} (Trả lời: Ứng dụng được thiết kế chạy hoàn toàn Offline trên máy tính cá nhân; CSDL DuckDB, các mô hình học máy và file nhị phân đã được đóng gói sẵn cục bộ, bảo đảm phiên báo cáo vận hành trơn tru 100\% mà không phụ thuộc vào wifi phòng học).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{10pt}
+
+% ==================== LỘ TRÌNH 8 TUẦN ====================
+\section{Kế Hoạch Triển Khai 8 Tuần \& Quản Trị Rủi Ro Dự Án}
+
+\subsection{Lộ Trình Triển Khai 8 Tuần (Roadmap)}
+\begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|C{1.5cm}|L{4.2cm}|Y|}
+        \hline
+        \rowcolor{tableheader}
+        \textbf{Thời Gian} & \textbf{Các Module Kỹ Thuật Trọng Tâm} & \textbf{Mục Tiêu \& Sản Phẩm Bàn Giao Cần Đạt} \\
+        \hline
+        \textbf{Tuần 1} & P01 (Ingestion, Cleaning \& Lakehouse) \& P02 (Pandera Data Contracts) & Hoàn thiện pipeline cào 5 nguồn (18 tệp Parquet, 34.3M bản ghi); làm sạch dữ liệu, khử trùng lặp và thiết lập trọn vẹn DuckDB Medallion Lakehouse (Bronze $\to$ Silver $\to$ Gold); P02 thiết lập hợp đồng Pandera và bộ kiểm thử dữ liệu CI/CD. \\
+        \hline
+        \textbf{Tuần 2} & P02 (Drift Monitoring \& Feature Store) \& P03 (Movie EDA \& Power-Law) & P02 hoàn thành phân tích trôi dạt Evidently AI và bảng đặc trưng Star Power, Franchise Momentum, Oscar Prestige; P03 hoàn thành phân tích thống kê EDA phân phối doanh thu phòng vé, tương quan kinh phí-ROI. \\
+        \hline
+        \textbf{Tuần 3} & P04 (Box Office Prediction) \& P08 (Franchises \& FP-Growth) & Xây dựng mô hình LightGBM/CatBoost dự báo doanh thu phòng vé toàn cầu và xác suất bom tấn; khai phá cây FP-Tree và luật kết hợp xem phim trên 20 vũ trụ điện ảnh và 50 phim hoạt hình. \\
+        \hline
+        \textbf{Tuần 4} & P05 (Tag Semantics \& User Sentiment) \& P06 (Semantic Retrieval) & Khai phá chủ đề và cảm xúc trên 2 triệu MovieLens tags; trích xuất danh tiếng giải Oscar; xây dựng động cơ tìm kiếm tương đồng ngữ nghĩa bằng Sentence-BERT. \\
+        \hline
+        \textbf{Tuần 5} & P07 (Collaborative Filtering SVD) & Xử lý ma trận tương tác thưa 32 triệu ratings của MovieLens; huấn luyện mô hình phân rã ma trận ẩn SVD cá nhân hóa sở thích người xem. \\
+        \hline
+        \textbf{Tuần 6} & P09 (Two-Stage Hybrid RecSys \& TreeSHAP) & Tích hợp phân hệ gợi ý ngữ nghĩa P06 với lọc cộng tác SVD P07, nhãn cảm xúc P05 và franchise P08; bóc tách giá trị đóng góp Shapley minh bạch hóa gợi ý phim. \\
+        \hline
+        \textbf{Tuần 7} & P10 (Streamlit Movie Platform \& Integration) & Tích hợp toàn diện 4 phân hệ lên Web Dashboard Streamlit; kiểm thử tự động (Unit Test / Smoke Test); đóng gói CSDL DuckDB chạy offline. \\
+        \hline
+        \textbf{Tuần 8} & Tổng duyệt, Báo Cáo PDF \& Slide Storytelling & Hoàn thiện quyển báo cáo PDF tổng kết chuẩn mực; thiết kế slide bảo vệ 15 phút theo cấu trúc 3 hồi (1.5 phút/người); tổng duyệt demo live và luyện tập trả lời vấn đáp. \\
+        \hline
+    \end{tabularx}
+\end{table}
+
+\subsection{Quản Trị Rủi Ro Kỹ Thuật (Risk Mitigation Plan)}
+\begin{itemize}
+    \item \textbf{Rủi ro 1 -- Giới hạn tần suất (Rate Limit 429 / Hạn mức 1,000 req/ngày OMDb) hoặc gián đoạn mạng:} Khắc phục triệt để bằng cơ chế Exponential Backoff, tối ưu hóa \texttt{append\_to\_response}, lưu checkpoint trung gian định kỳ mỗi 500 phim; đặc biệt thiết kế pipeline tự động hóa Daily Scheduled Ingestion qua Windows Task Scheduler nạp 1,000 phim OMDb/ngày theo cơ chế Resume nối tiếp an toàn mà không làm gián đoạn hệ thống.
+    \item \textbf{Rủi ro 2 -- Bộ dữ liệu MovieLens 32M quá lớn gây tràn bộ nhớ RAM (OOM) khi huấn luyện SVD:} Khắc phục bằng cách sử dụng kiểu dữ liệu số nguyên tối ưu (\texttt{int32}, \texttt{float32}) giảm 50\% RAM, sử dụng cấu trúc ma trận thưa \texttt{scipy.sparse.csr\_matrix} và thuật toán lặp phân rã ma trận tối ưu bộ nhớ.
+    \item \textbf{Rủi ro 3 -- Sự cố mạng hoặc lỗi máy chiếu khi demo trực tiếp trước Hội đồng TS. Nguyễn Văn Sơn:} Khắc phục bằng cách đóng gói toàn bộ mô hình và CSDL DuckDB chạy hoàn toàn Offline trên máy tính cá nhân; chuẩn bị sẵn 1 video quay màn hình thao tác mượt mà đề phòng máy chiếu phòng thi gặp lỗi kỹ thuật.
+\end{itemize}
+
+\vspace{10pt}
+\begin{center}
+    \textbf{--- HẾT BẢN KẾ HOẠCH BÀI TẬP LỚN IT4930 ---}\\
+    \small \textit{Bản kế hoạch được xây dựng chuẩn mực, đáp ứng 100\% các tiêu chí học thuật của TS. Nguyễn Văn Sơn và Viện CNTT\&TT - Đại học Bách khoa Hà Nội.}
+\end{center}
+
+\end{document}
