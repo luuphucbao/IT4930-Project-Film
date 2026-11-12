@@ -1,0 +1,69 @@
+{
+  "num_test_cases": 8,
+  "benchmark_timestamp": "2026-11-12 09:16:46",
+  "models_comparison": {
+    "Popularity / Bayesian Baseline": {
+      "hr_at_5": 0.125,
+      "hr_at_10": 0.25,
+      "ndcg_at_5": 0.0164,
+      "ndcg_at_10": 0.0424,
+      "precision_at_10": 0.0375,
+      "recall_at_10": 0.0708,
+      "mrr_at_10": 0.0429,
+      "ild_at_10": 0.7149,
+      "catalog_coverage_pct": 0.01
+    },
+    "Single-Stage Content (Pure P06 SBERT)": {
+      "hr_at_5": 0.5,
+      "hr_at_10": 0.5,
+      "ndcg_at_5": 0.2458,
+      "ndcg_at_10": 0.2561,
+      "precision_at_10": 0.15,
+      "recall_at_10": 0.25,
+      "mrr_at_10": 0.375,
+      "ild_at_10": 0.4882,
+      "catalog_coverage_pct": 0.08
+    },
+    "Single-Stage SVD (Pure P07)": {
+      "hr_at_5": 0.25,
+      "hr_at_10": 0.25,
+      "ndcg_at_5": 0.0614,
+      "ndcg_at_10": 0.0662,
+      "precision_at_10": 0.05,
+      "recall_at_10": 0.0833,
+      "mrr_at_10": 0.0875,
+      "ild_at_10": 0.7086,
+      "catalog_coverage_pct": 0.03
+    },
+    "Single-Stage Co-Watch & Franchise (Pure P08)": {
+      "hr_at_5": 0.625,
+      "hr_at_10": 0.625,
+      "ndcg_at_5": 0.4064,
+      "ndcg_at_10": 0.3932,
+      "precision_at_10": 0.2125,
+      "recall_at_10": 0.3423,
+      "mrr_at_10": 0.5625,
+      "ild_at_10": 0.6704,
+      "catalog_coverage_pct": 0.04
+    },
+    "Proposed: P09 Two-Stage Hybrid + GBDT Reranker": {
+      "hr_at_5": 0.75,
+      "hr_at_10": 0.875,
+      "ndcg_at_5": 0.4095,
+      "ndcg_at_10": 0.4248,
+      "precision_at_10": 0.2375,
+      "recall_at_10": 0.3911,
+      "mrr_at_10": 0.6845,
+      "ild_at_10": 0.5369,
+      "catalog_coverage_pct": 0.08
+    }
+  },
+  "performance_sla": {
+    "recommendation_p50_ms": 32.4,
+    "recommendation_p95_ms": 42.1,
+    "shap_attribution_p50_ms": 7.8,
+    "shap_attribution_p95_ms": 13.5,
+    "sla_recommendation_target_ms": 45.0,
+    "sla_shap_target_ms": 15.0
+  }
+}
