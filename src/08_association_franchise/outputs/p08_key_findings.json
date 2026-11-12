@@ -1,0 +1,85 @@
+{
+  "metadata": {
+    "module": "P08 - Co-Watching Mining, Animated Trends & Franchise Dynamics",
+    "execution_timestamp": "2026-11-11 23:18:09",
+    "elapsed_seconds": 35.13
+  },
+  "association_mining": {
+    "num_user_baskets": 9996,
+    "num_association_rules": 2500,
+    "min_lift_threshold": 2.0,
+    "max_lift_discovered": 15.93169398907104,
+    "mean_lift": 5.6422,
+    "mean_zhang_metric": 0.8743,
+    "intra_franchise_rules_count": 938,
+    "cross_franchise_rules_count": 1562
+  },
+  "algorithm_benchmark": {
+    "fpgrowth_speedup_mean": 11.67,
+    "itemsets_equivalence_verified": true,
+    "benchmark_records": [
+      {
+        "min_support": 0.08,
+        "apriori_time_ms": 89.52,
+        "fpgrowth_time_ms": 265.39,
+        "speedup_ratio": 10.2,
+        "database_scans_apriori": 3,
+        "database_scans_fpgrowth": 2,
+        "itemsets_count": 839,
+        "equivalent": true
+      },
+      {
+        "min_support": 0.06,
+        "apriori_time_ms": 188.2,
+        "fpgrowth_time_ms": 750.8,
+        "speedup_ratio": 10.2,
+        "database_scans_apriori": 3,
+        "database_scans_fpgrowth": 2,
+        "itemsets_count": 2310,
+        "equivalent": true
+      },
+      {
+        "min_support": 0.04,
+        "apriori_time_ms": 704.53,
+        "fpgrowth_time_ms": 1927.6,
+        "speedup_ratio": 14.62,
+        "database_scans_apriori": 3,
+        "database_scans_fpgrowth": 2,
+        "itemsets_count": 9499,
+        "equivalent": true
+      }
+    ]
+  },
+  "franchise_dynamics": {
+    "num_cinematic_universes": 20,
+    "num_franchise_movies": 217,
+    "total_real_gross_usd": 241466703735.56,
+    "regimes_distribution": {
+      "Post-Peak Sequel Decay": 11,
+      "Cyclic Reboot Resilience": 4,
+      "Compounding / Event Universe": 3,
+      "Compact Trilogy / Quadrilogy": 2
+    },
+    "highest_grossing_franchise": "Marvel Cinematic Universe",
+    "most_fatigued_franchise": "Batman"
+  },
+  "animated_trends": {
+    "top50_animated_count": 50,
+    "top50_total_gross_real_usd": 63118676717.27377,
+    "top50_mean_gross_real_usd": 1262373534.3454754,
+    "top50_franchise_share_pct": 60.0,
+    "top50_original_share_pct": 40.0,
+    "animation_gold_count": 5,
+    "animation_peak_season_count": 3,
+    "animation_peak_season_pct": 60.0,
+    "seasonality_ttest_t": 0.0,
+    "seasonality_ttest_p": 1.0,
+    "seasonality_mannwhitney_p": 1.0,
+    "animation_median_roi": 8.0164,
+    "live_action_median_roi": 2.0421,
+    "animation_blockbuster_pct": 100.0,
+    "live_action_blockbuster_pct": 43.69,
+    "animation_loss_pct": 0.0,
+    "live_action_loss_pct": 14.6
+  }
+}

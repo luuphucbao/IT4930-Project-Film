@@ -11,6 +11,9 @@ kagglehub>=1.0.0
 scipy>=1.11.0
 matplotlib>=3.8
 numba>=0.59.1,<0.69
+mlxtend>=0.23.0
+networkx>=3.2.1
+plotly>=5.18.0
 
 # P04 (box office prediction)
 scikit-learn>=1.4.0
