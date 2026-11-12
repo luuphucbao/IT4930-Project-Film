@@ -32,6 +32,7 @@ data/**/.omdb_not_found.json
 Thumbs.db
 *.numbers
 .claude/
+AGENTS.md
 
 # P03 analysis table delivery
 !/src/03_eda_analytics/outputs/p03_analysis_table.parquet
@@ -55,6 +56,9 @@ src/02_data_quality/artifacts/
 # P06 generated local artifacts (corpus snapshot, embedding matrix, index meta)
 src/06_semantic_search/artifacts/
 
+# P04 local trained bundles
+src/04_box_office_prediction/artifacts/
+
 # Personal learning notes and local recovery backups (never publish)
 /private_notes/
 
@@ -63,6 +67,9 @@ src/05_nlp_movie_absa/outputs/
 
 # Reviewed P02 team delivery only (raw runs remain ignored)
 !/deliveries/p02/p02-release-02/p02-release-02-team.zip
+
+# P04 reviewed model delivery (local training artifacts remain ignored)
+!/deliveries/p04/p04-release-01/p04-release-01-team.zip
 
 src/07_collaborative_svd/artifacts/svd_model.npz
 

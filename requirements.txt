@@ -12,6 +12,15 @@ scipy>=1.11.0
 matplotlib>=3.8
 numba>=0.59.1,<0.69
 
+# P04 (box office prediction)
+scikit-learn>=1.4.0
+joblib>=1.3.0
+lightgbm>=4.3.0
+catboost>=1.2.0
+xgboost>=2.0.0
+optuna>=3.6.0
+seaborn>=0.13.0
+
 # P06 (semantic search). Install torch CPU-only first to avoid the ~2.5GB CUDA
 # wheel: pip install torch --index-url https://download.pytorch.org/whl/cpu
 sentence-transformers>=3.0.0

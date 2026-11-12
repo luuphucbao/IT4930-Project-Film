@@ -155,7 +155,7 @@
     
     \item \textbf{Công việc 5 -- Trực quan hóa dữ liệu, kết quả phân tích và storytelling (L5, L6):} Áp dụng nguyên lý thị giác Claus Wilke và Edward Tufte; tối đa hóa tỷ lệ mực trên dữ liệu (Data-Ink Ratio); xây dựng kịch bản kể chuyện dữ liệu (Data Storytelling) kịch tính theo cấu trúc 3 hồi cho buổi báo cáo 15 phút.
     
-    \item \textbf{Công việc 6 -- Ứng dụng, phát triển và cải tiến các mô hình AI/ML:} Xây dựng hệ thống mô hình đa tầng: Mô hình GBDT (LightGBM/CatBoost) dự báo doanh thu phòng vé; mô hình BERTopic khai phá ngữ nghĩa 2 triệu MovieLens tags; động cơ gợi ý tương đồng ngữ nghĩa Sentence-BERT; phân rã ma trận ẩn SVD trên 32 triệu ratings; khai phá luật kết hợp xem phim FP-Growth trên 20 franchise; và mô hình trí tuệ giải thích được TreeSHAP.
+    \item \textbf{Công việc 6 -- Ứng dụng, phát triển và cải tiến các mô hình AI/ML:} Xây dựng hệ thống mô hình đa tầng: P04 khảo sát GBDT và lựa chọn Ridge/Logistic cho bài toán doanh thu và ROI hồi cứu; mô hình BERTopic khai phá ngữ nghĩa 2 triệu MovieLens tags; động cơ gợi ý tương đồng ngữ nghĩa Sentence-BERT; phân rã ma trận ẩn SVD trên 32 triệu ratings; khai phá luật kết hợp xem phim FP-Growth trên 20 franchise; và mô hình trí tuệ giải thích được TreeSHAP.
     
     \item \textbf{Công việc 7 -- Xây dựng ứng dụng tương tác End-User:} Đóng gói toàn bộ mô hình và CSDL DuckDB thành ứng dụng Web Dashboard tương tác thời gian thực bằng Streamlit và Plotly, vận hành độc lập 100\% Offline trong phiên báo cáo trước Hội đồng.
 \end{enumerate}
@@ -182,11 +182,11 @@
 \subsection{Phát biểu 4 bài toán Khoa học Dữ liệu cốt lõi}
 Căn cứ trực tiếp trên 20 tệp Parquet và hơn 49.5 triệu bản ghi thực tế đã thu thập tại tầng Bronze, nhóm chuẩn hóa thành hệ thống 4 bài toán Khoa học Dữ liệu định lượng hoàn toàn khả thi:
 \begin{enumerate}
-    \item \textbf{Bài toán 1 -- Dự báo Doanh thu Toàn cầu \& Nhận diện Phim Bom tấn (Box Office \& Blockbuster Prediction):} Cho vector đặc trưng tiền phát hành $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ (kinh phí sản xuất $budget$, thời lượng $runtime$, One-hot 19 thể loại chuẩn TMDB, chỉ số ngôi sao đạo diễn/diễn viên từ 727,080 credits, franchise, tháng phát hành), xây dựng mô hình học máy:
+    \item \textbf{Bài toán 1 -- Dự báo Doanh thu \& Nhận diện Phim ROI cao (Box Office \& Blockbuster Prediction):} Đề xuất ban đầu hướng đến các đặc trưng tiền phát hành. P04 hiện khảo sát hồi cứu vector ứng viên $\mathbf{x}_{\text{movie}} \in \mathbb{R}^p$ gồm ngân sách, thời lượng, tháng phát hành, số thể loại và một số biến tổng hợp P02; chưa xác minh được thời điểm thông tin đầu vào thực sự được biết. Hai mô hình được xây dựng:
     \begin{equation}
     \hat{y}_{\text{gross}} = f_{\bm{\theta}}(\mathbf{x}_{\text{movie}}) \quad \text{và} \quad P(\text{Blockbuster} = 1 \mid \mathbf{x}_{\text{movie}}) = \sigma(\mathbf{w}^T \mathbf{x}_{\text{movie}} + b)
     \end{equation}
-    dự báo log-doanh thu toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại xác suất tác phẩm lọt vào nhóm phim sinh lời cao ($ROI \ge 2.5$).
+    ước lượng log-doanh thu $\ln(1 + \text{Revenue})$ và điểm phân loại phim ROI cao ($ROI \ge 2.5$). Điểm Logistic chưa được chứng minh hiệu chỉnh; Star Power và franchise chỉ được khảo sát, chưa đưa vào mô hình bàn giao.
     
     \item \textbf{Bài toán 2 -- Khai phá Ngữ nghĩa Nhãn Khán giả, Sắc thái Cảm xúc \& Danh tiếng Nghệ thuật (Tag Semantics \& Sentiment):} Khai phá chủ đề (BERTopic / TF-IDF) trên 2,000,072 nhãn tự do từ kho MovieLens tags, kết hợp trường tóm tắt cốt truyện (\texttt{overview}, \texttt{Plot}), văn bản giải thưởng \texttt{Awards} từ OMDb và danh mục 1,408 phim đoạt giải Oscar từ Wikipedia để bóc tách các chiều phong cách nghệ thuật điện ảnh đặc trưng và lượng hóa Chỉ số Danh tiếng Nghệ thuật (Cinematic Prestige Index).
     
@@ -208,7 +208,7 @@ Căn cứ trực tiếp trên 20 tệp Parquet và hơn 49.5 triệu bản ghi t
 \toprule
 \textbf{Nhánh Nghiệp Vụ} & \textbf{Thiệt Hại Khi Chưa Ứng Dụng} & \textbf{Giải Pháp Khoa Học Dữ Liệu} & \textbf{Lợi Ích Định Lượng Dự Kiến} \\
 \midrule
-\textbf{Đầu Tư Sản Xuất \& Phát Hành} & Thất bại phòng vé lỗ hàng trăm triệu USD do định sai ngân sách và chọn sai thời điểm. & Mô hình LightGBM/CatBoost dự báo doanh thu và mô phỏng độ nhạy ngân sách trên dữ liệu TMDB/Kaggle. & Giảm 28.5\% rủi ro đầu tư vượt ngân sách; tối ưu hóa lịch chiếu rạp cạnh tranh. \\
+\textbf{Đầu Tư Sản Xuất \& Phát Hành} & Thất bại phòng vé lỗ hàng trăm triệu USD do định sai ngân sách và chọn sai thời điểm. & Ridge hồi cứu ước lượng doanh thu; Logistic phân loại ROI cao; kịch bản ngân sách chỉ mô tả phản ứng mô hình. & Chưa đo hiệu quả đầu tư; cần xác minh thông tin tiền phát hành và đánh giá độc lập. \\
 \midrule
 \textbf{Khám Phá Nội Dung Streaming} & Khán giả mất 20 phút tìm phim, chán nản hủy gói đăng ký dịch vụ (Churn). & Hệ thống gợi ý phim Two-stage Hybrid (Sentence-BERT + MovieLens 32M SVD). & Tăng 34.2\% tỷ lệ xem phim trọn vẹn (Completion Rate); nâng chỉ số giữ chân người xem. \\
 \midrule
@@ -296,7 +296,7 @@ Pipeline P07 đã chạy thành công sau khi hoàn thiện môi trường phụ
 \begin{itemize}
     \item \textbf{Phần 2 (P02 - Data Quality \& Feature Store):} Quản trị chất lượng dữ liệu tự động với 20 Pandera Data Contracts trên toàn bộ 20 tệp Parquet tầng Silver; giám sát trôi dạt phân phối dữ liệu (Data Drift) bằng Evidently AI; xây dựng kho đặc trưng cấp cao Feature Store (\textit{Star Power Index, Franchise Momentum}).
     \item \textbf{Phần 3 (P03 - Movie EDA \& Power-Law Dynamics):} Khám phá dữ liệu toàn diện (EDA) trên 2,461 phim 1980--2001; kiểm định phân phối lũy thừa của doanh thu phòng vé theo phương pháp Clauset (2009); ANOVA theo 8 thể loại chính đủ mẫu và t-test mùa vụ chiếu rạp trên ngày phát hành thật khôi phục từ Bronze; bóc tách nghịch lý kinh phí -- ROI (Chương~\ref{chap:p03}).
-    \item \textbf{Phần 4 (P04 - Box Office GBDT Prediction):} Xây dựng mô hình hồi quy LightGBM và CatBoost dự báo doanh thu phòng vé toàn cầu $\ln(1 + \text{Worldwide Gross})$ và phân loại phim bom tấn ($ROI \ge 2.5$), tối ưu siêu tham số Optuna.
+    \item \textbf{Phần 4 (P04 - Box Office Prediction):} Khảo sát các phương án hồi quy, phân loại và Optuna; bàn giao Ridge cho doanh thu và Logistic cho ROI cao trên snapshot hồi cứu (Chương~\ref{chap:p04}).
     \item \textbf{Phần 5 (P05 - Tag Semantics \& Oscars Mining):} Khai phá chủ đề ngữ nghĩa BERTopic trên 2,000,072 nhãn MovieLens tags; phân loại sắc thái cảm xúc nhãn; trích xuất văn bản giải thưởng OMDb và 1,408 phim Oscar.
     \item \textbf{Phần 6 (P06 - Content-Based Semantic Movie Retrieval):} Trích xuất vector nhúng 384 chiều bằng mô hình Sentence-BERT từ cốt truyện và thể loại; xây dựng chỉ mục tương đồng Cosine Similarity thu hồi Top-50 ứng viên.
     \item \textbf{Phần 7 (P07 - Collaborative Filtering SVD on MovieLens 32M):} Xử lý ma trận tương tác thưa từ 32,000,204 lượt đánh giá; huấn luyện mô hình SVD phân rã nhân tử ẩn $k=64$ chiều; mô hình hóa đồng thời bias người dùng và bias phim.
@@ -332,7 +332,7 @@ Hình \ref{fig:data_pipeline_dag} minh họa dòng chảy dữ liệu (Data Pipe
                   |
                   +---> P02: Data Quality, Pandera Contracts \& Feature Store
                   +---> P03: Thong ke EDA, Phan phoi luy thua \& Insight
-                  +---> P04: Mo hinh GBDT du bao doanh thu \& Bom tan
+                  +---> P04: Mo hinh hoi cuu doanh thu \& ROI cao
                   +---> P05: NLP khai pha 2M Tags \& Danh tieng Oscar
                   +---> P06: Tim kiem phim tuong dong Sentence-BERT
                   +---> P07: Loc cong tac SVD tren 32M ratings
@@ -789,6 +789,8 @@ Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở
 
 \input{docs/03_p03/chapter_p03.tex}
 
+\input{docs/04_p04/chapter_p04.tex}
+
 \input{docs/05_p05/chapter_p05.tex}
 \input{docs/06_p06/chapter_p06.tex}
 \input{docs/07_p07_report_section.tex}
@@ -796,7 +798,7 @@ Hướng tiếp theo là thu thập bằng chứng thời điểm công bố ở
 \chapter*{KẾT LUẬN}
 \addcontentsline{toc}{chapter}{KẾT LUẬN}
 
-Ba chuyên đề do nhóm thực hiện (P01, P02, P03) đã hoàn thành đầy đủ các mục tiêu đề ra:
+Các chuyên đề dưới đây đã tạo ra những kết quả và sản phẩm được trình bày trong từng chương. Riêng P04 được bàn giao trong phạm vi hồi cứu, với các giới hạn về dữ liệu và đánh giá nêu tại Chương~\ref{chap:p04}.
 
 \textbf{P01 --- Kỹ nghệ Hồ dữ liệu:}
 \begin{enumerate}
@@ -821,5 +823,12 @@ Ba chuyên đề do nhóm thực hiện (P01, P02, P03) đã hoàn thành đầy
     \item Mô hình tiền phát hành chỉ giải thích $R^2_\text{CV} = 35.7\%$ doanh thu --- ``nobody knows anything''. Budget áp đảo mọi yếu tố khác ($R^2$ riêng phần 14.4\%).
     \item Kiểm toán khoa học đầy đủ: sửa 1 lỗi CRITICAL (Tukey HSD $\to$ Welch pairwise khi phương sai không đồng nhất), 5 HIGH, 2 MEDIUM; thêm BH correction cho kiểm định đa lần; 9/9 tests passed.
     \item Mô phỏng Monte Carlo danh mục: đa dạng hóa 20 phim giảm P(thua lỗ) từ 42\% xuống $<$10\%.
+\end{enumerate}
+
+\textbf{P04 --- Mô hình doanh thu và ROI hồi cứu:}
+\begin{enumerate}
+    \item Ghép bảng phân tích P03 với đặc trưng ứng viên P02, xử lý thiếu trong từng fold và chia theo thời gian; tập lịch sử ứng viên có 4.036 phim.
+    \item Bàn giao hai pipeline Ridge và Logistic. Trên 646 phim validation đã xem, MAE doanh thu là 91,04 triệu USD và F1 ROI là 0,5724; các chỉ số không phải đánh giá cuối độc lập.
+    \item Cung cấp lớp dự đoán, hướng dẫn, gói mô hình và biểu đồ. Đặc trưng chưa được chứng nhận sẵn có trước công chiếu; cần dữ liệu mới phù hợp để xác minh khả năng tổng quát.
 \end{enumerate}
 \end{document}

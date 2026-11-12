@@ -1,0 +1,9 @@
+# Cài requirements.txt ở thư mục gốc trước hoặc cài trực tiếp file này:
+scikit-learn>=1.4.0,<2.0.0
+joblib>=1.3.0
+lightgbm>=4.3.0
+catboost>=1.2.0
+xgboost>=2.0.0
+optuna>=3.6.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
