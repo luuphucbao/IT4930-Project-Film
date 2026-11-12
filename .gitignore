@@ -55,6 +55,12 @@ src/02_data_quality/artifacts/
 # P06 generated local artifacts (corpus snapshot, embedding matrix, index meta)
 src/06_semantic_search/artifacts/
 
+# P09 generated local cache and models
+src/09_hybrid_recommender/artifacts/p05_cache/
+src/09_hybrid_recommender/artifacts/*.npz
+src/09_hybrid_recommender/artifacts/*.joblib
+!src/09_hybrid_recommender/artifacts/p09_evaluation_metrics.json
+
 # Personal learning notes and local recovery backups (never publish)
 /private_notes/
 

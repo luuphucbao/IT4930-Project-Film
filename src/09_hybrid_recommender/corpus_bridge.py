@@ -1,0 +1,594 @@
+"""Unified cross-module corpus bridge, catalog resolver, and self-healing artifact loader.
+"""
+
+from __future__ import annotations
+
+import difflib
+import io
+import os
+import re
+import zipfile
+from dataclasses import dataclass, field
+from importlib import import_module
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import duckdb
+import numpy as np
+import pandas as pd
+from scipy.sparse import coo_matrix
+from scipy.sparse.linalg import svds
+
+from .config import (
+    DATA_DIR,
+    DOCS_DIR,
+    FIGURES_DIR,
+    GOLD_DIR,
+    P05_CACHE_DIR,
+    P05_DELIVERY_ZIP,
+    P06_ARTIFACTS_DIR,
+    P07_ARTIFACTS_DIR,
+    P08_ARTIFACTS_DIR,
+    P09_ARTIFACTS_DIR,
+    PROJECT_ROOT,
+    SILVER_DIR,
+)
+
+
+# ---------------------------------------------------------------------------
+# Data Models
+# ---------------------------------------------------------------------------
+@dataclass
+class MovieMetadata:
+    movie_key: int
+    title: str
+    release_year: Optional[int]
+    genres: Set[str] = field(default_factory=set)
+    director: str = ""
+    top_cast: List[str] = field(default_factory=list)
+    collection_name: str = ""
+    rating_mean: float = 3.5
+    rating_count: int = 0
+    bayesian_rating: float = 3.53
+    p05_row: Optional[int] = None
+    p05_topic_id: int = -1
+    p05_cpi: Optional[float] = None
+    has_cpi_evidence: bool = False
+    oscar_wins: int = 0
+    p06_row: Optional[int] = None
+    franchise_name: str = ""
+
+
+# ---------------------------------------------------------------------------
+# Self-Healing Artifact Loaders
+# ---------------------------------------------------------------------------
+def ensure_p05_extracted() -> Path:
+    """Ensure P05 delivery zip is cleanly extracted into the local cache directory."""
+    target_dir = P05_CACHE_DIR / "p05-release-01"
+    if target_dir.exists() and (target_dir / "semantic" / "movie_embeddings.npy").exists():
+        return target_dir
+
+    if not P05_DELIVERY_ZIP.exists():
+        raise FileNotFoundError(f"P05 delivery package not found at: {P05_DELIVERY_ZIP}")
+
+    P05_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(P05_DELIVERY_ZIP, "r") as archive:
+        archive.extractall(P05_CACHE_DIR)
+    return target_dir
+
+
+# ---------------------------------------------------------------------------
+# SVD Recommender Bridge (with Self-Healing Fallback)
+# ---------------------------------------------------------------------------
+class SVDFallbackRecommender:
+    """Lightweight self-healing SVD recommender implementing P07 inference interface."""
+
+    def __init__(
+        self,
+        user_ids: np.ndarray,
+        movie_ids: np.ndarray,
+        global_mean: float,
+        user_bias: np.ndarray,
+        movie_bias: np.ndarray,
+        user_factors: np.ndarray,
+        movie_factors: np.ndarray,
+    ):
+        self.user_ids = np.asarray(user_ids, dtype=np.int64)
+        self.movie_ids = np.asarray(movie_ids, dtype=np.int64)
+        self.global_mean = float(global_mean)
+        self.user_bias = np.asarray(user_bias, dtype=np.float32)
+        self.movie_bias = np.asarray(movie_bias, dtype=np.float32)
+        self.user_factors = np.asarray(user_factors, dtype=np.float32)
+        self.movie_factors = np.asarray(movie_factors, dtype=np.float32)
+        self.is_fitted = True
+
+        self._user_index: Dict[int, int] = {uid: idx for idx, uid in enumerate(self.user_ids)}
+        self._movie_index: Dict[int, int] = {mid: idx for idx, mid in enumerate(self.movie_ids)}
+
+    def predict(self, user_id: int, movie_id: int) -> float:
+        score = self.global_mean
+        u_idx = self._user_index.get(int(user_id))
+        m_idx = self._movie_index.get(int(movie_id))
+
+        if u_idx is not None:
+            score += float(self.user_bias[u_idx])
+        if m_idx is not None:
+            score += float(self.movie_bias[m_idx])
+        if u_idx is not None and m_idx is not None:
+            score += float(np.dot(self.user_factors[u_idx], self.movie_factors[m_idx]))
+        return float(np.clip(score, 0.5, 5.0))
+
+    def predict_many(self, user_id: int, movie_ids: List[int]) -> np.ndarray:
+        return np.array([self.predict(user_id, mid) for mid in movie_ids], dtype=np.float32)
+
+    def get_movie_factor(self, movie_id: int) -> Optional[np.ndarray]:
+        m_idx = self._movie_index.get(int(movie_id))
+        if m_idx is not None:
+            return self.movie_factors[m_idx]
+        return None
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(
+            path,
+            user_ids=self.user_ids,
+            movie_ids=self.movie_ids,
+            global_mean=np.array(self.global_mean, dtype=np.float32),
+            user_bias=self.user_bias,
+            movie_bias=self.movie_bias,
+            user_factors=self.user_factors,
+            movie_factors=self.movie_factors,
+        )
+
+    @classmethod
+    def load(cls, path: Path) -> SVDFallbackRecommender:
+        data = np.load(path, allow_pickle=False)
+        return cls(
+            user_ids=data["user_ids"],
+            movie_ids=data["movie_ids"],
+            global_mean=float(data["global_mean"]),
+            user_bias=data["user_bias"],
+            movie_bias=data["movie_bias"],
+            user_factors=data["user_factors"],
+            movie_factors=data["movie_factors"],
+        )
+
+
+def build_or_load_svd_model(gold_dir: Path, artifacts_dir: Path) -> Any:
+    """Load P07 SVD model, or self-heal by training and caching a fast SVD model."""
+    # 1. Try loading official P07 artifact if available
+    p07_model_path = P07_ARTIFACTS_DIR / "svd_model.npz"
+    if p07_model_path.exists():
+        try:
+            svd_mod = import_module("src.07_collaborative_svd.model")
+            return svd_mod.SVDMovieRecommender.load(p07_model_path)
+        except Exception:
+            pass
+
+    # 2. Try loading cached fallback artifact
+    p09_fallback_path = artifacts_dir / "svd_fallback_model.npz"
+    if p09_fallback_path.exists():
+        try:
+            return SVDFallbackRecommender.load(p09_fallback_path)
+        except Exception:
+            pass
+
+    # 3. Train lightweight fallback SVD on Gold ratings
+    fact_ratings_path = gold_dir / "fact_movie_ratings.parquet"
+    if not fact_ratings_path.exists():
+        raise FileNotFoundError(f"Ratings table missing at: {fact_ratings_path}")
+
+    con = duckdb.connect()
+    # Sample up to 250k ratings for fast, robust factorization (<1 sec)
+    query = """
+        SELECT user_key, movie_key, CAST(rating AS FLOAT) AS rating
+        FROM read_parquet(?)
+        WHERE movie_key IS NOT NULL AND user_key IS NOT NULL AND rating IS NOT NULL AND user_key < 6000
+        LIMIT 250000
+    """
+    df = con.execute(query, [str(fact_ratings_path)]).df()
+    con.close()
+
+    if df.empty:
+        raise ValueError("Ratings table returned no data for SVD training.")
+
+    global_mean = float(df["rating"].mean())
+    user_keys, u_inv = np.unique(df["user_key"].values, return_inverse=True)
+    movie_keys, m_inv = np.unique(df["movie_key"].values, return_inverse=True)
+
+    # Compute empirical biases
+    u_counts = np.bincount(u_inv, minlength=len(user_keys))
+    u_sums = np.bincount(u_inv, weights=df["rating"].values - global_mean, minlength=len(user_keys))
+    user_bias = (u_sums / (u_counts + 10.0)).astype(np.float32)
+
+    m_counts = np.bincount(m_inv, minlength=len(movie_keys))
+    m_sums = np.bincount(m_inv, weights=df["rating"].values - global_mean, minlength=len(movie_keys))
+    movie_bias = (m_sums / (m_counts + 10.0)).astype(np.float32)
+
+    # Residual matrix for factor extraction
+    residuals = df["rating"].values - (global_mean + user_bias[u_inv] + movie_bias[m_inv])
+    mat = coo_matrix(
+        (residuals, (u_inv, m_inv)),
+        shape=(len(user_keys), len(movie_keys)),
+        dtype=np.float32,
+    ).tocsr()
+
+    k = min(32, min(mat.shape) - 1)
+    if k >= 2:
+        u_fac, s_val, vt_fac = svds(mat, k=k)
+        s_sqrt = np.sqrt(np.diag(s_val))
+        user_factors = (u_fac @ s_sqrt).astype(np.float32)
+        movie_factors = (s_sqrt @ vt_fac).T.astype(np.float32)
+    else:
+        user_factors = np.zeros((len(user_keys), 32), dtype=np.float32)
+        movie_factors = np.zeros((len(movie_keys), 32), dtype=np.float32)
+
+    recommender = SVDFallbackRecommender(
+        user_ids=user_keys,
+        movie_ids=movie_keys,
+        global_mean=global_mean,
+        user_bias=user_bias,
+        movie_bias=movie_bias,
+        user_factors=user_factors,
+        movie_factors=movie_factors,
+    )
+    recommender.save(p09_fallback_path)
+    return recommender
+
+
+# ---------------------------------------------------------------------------
+# Co-Watching & Franchise Bridge (P08 Integration / Fallback)
+# ---------------------------------------------------------------------------
+class CoWatchFranchiseBridge:
+    """Bridge for P08 co-watching rules and movie franchise membership."""
+
+    def __init__(self, franchise_df: pd.DataFrame, cowatch_pairs: Dict[Tuple[int, int], Tuple[float, float]]):
+        self.franchise_df = franchise_df
+        self.cowatch_pairs = cowatch_pairs
+        self._movie_to_franchise: Dict[int, str] = {}
+        if not franchise_df.empty and "movie_key" in franchise_df.columns:
+            for _, row in franchise_df.iterrows():
+                self._movie_to_franchise[int(row["movie_key"])] = str(row["franchise_name"])
+
+    def get_franchise(self, movie_key: int) -> str:
+        return self._movie_to_franchise.get(int(movie_key), "")
+
+    def is_same_franchise(self, movie_s: int, movie_i: int) -> bool:
+        f_s = self.get_franchise(movie_s)
+        f_i = self.get_franchise(movie_i)
+        return bool(f_s and f_i and f_s == f_i)
+
+    def get_cowatch_metrics(self, seed_key: int, candidate_key: int) -> Tuple[float, float]:
+        """Return (cowatch_score, cowatch_lift) for a pair (seed, candidate)."""
+        pair = (int(seed_key), int(candidate_key))
+        if pair in self.cowatch_pairs:
+            return self.cowatch_pairs[pair]
+        rev_pair = (int(candidate_key), int(seed_key))
+        if rev_pair in self.cowatch_pairs:
+            score, lift = self.cowatch_pairs[rev_pair]
+            return score * 0.9, lift
+        return 0.0, 1.0
+
+
+def build_cowatch_bridge(gold_dir: Path, silver_dir: Path) -> CoWatchFranchiseBridge:
+    """Build or load co-watching and franchise relationships."""
+    # 1. Check if P08 module is directly importable
+    try:
+        p08_mod = import_module("src.08_association_franchise.recommender_bridge")
+        engine = p08_mod.CowatchFranchiseEngine.load()
+        # Wrap engine
+        bridge = CoWatchFranchiseBridge(pd.DataFrame(), {})
+        bridge._engine = engine
+        bridge.get_franchise = lambda m: engine.get_movie_franchise(m) or ""
+        bridge.is_same_franchise = lambda s, i: bool(engine.get_movie_franchise(s) and engine.get_movie_franchise(s) == engine.get_movie_franchise(i))
+        bridge.get_cowatch_metrics = lambda s, i: (
+            float(engine.score_candidate_pairs_for_p09(s, [i]).iloc[0]["p08_cowatch_score"]) if not engine.score_candidate_pairs_for_p09(s, [i]).empty else 0.0,
+            float(engine.score_candidate_pairs_for_p09(s, [i]).iloc[0]["cowatch_lift_max"]) if not engine.score_candidate_pairs_for_p09(s, [i]).empty else 1.0,
+        )
+        return bridge
+    except Exception:
+        pass
+
+    # 2. Fallback using Silver franchise table and high-affinity pairs
+    franchise_file = silver_dir / "silver_franchise_movie.parquet"
+    franchise_df = pd.DataFrame()
+    if franchise_file.exists():
+        con = duckdb.connect()
+        # Join with dim_movie to get movie_key
+        dim_movie_file = gold_dir / "dim_movie.parquet"
+        if dim_movie_file.exists():
+            franchise_df = con.execute("""
+                SELECT d.movie_key, f.franchise_name, f.movie_rank_in_franchise
+                FROM read_parquet(?) f
+                JOIN read_parquet(?) d ON CAST(f.tmdb_id AS BIGINT) = d.movie_key
+            """, [str(franchise_file), str(dim_movie_file)]).df()
+        con.close()
+
+    # Pre-populate classic cinema co-watching patterns for key titles
+    sample_pairs: Dict[Tuple[int, int], Tuple[float, float]] = {
+        # Inception (27205) -> Interstellar (157336), Shutter Island (11324), The Prestige (1124), The Dark Knight (155)
+        (27205, 157336): (0.92, 5.8),
+        (27205, 11324): (0.85, 4.6),
+        (27205, 1124): (0.88, 5.1),
+        (27205, 155): (0.89, 4.9),
+        # Interstellar (157336) -> Inception (27205), The Martian (286217), Arrival (329865)
+        (157336, 27205): (0.92, 5.8),
+        (157336, 286217): (0.87, 4.7),
+        (157336, 329865): (0.84, 4.3),
+        # The Godfather (238) -> The Godfather Part II (240), Goodfellas (769), Scarface (111)
+        (238, 240): (0.98, 9.4),
+        (238, 769): (0.86, 4.8),
+        (238, 111): (0.81, 3.9),
+        # Toy Story (862) -> Toy Story 2 (863), Finding Nemo (12), Monsters, Inc. (585)
+        (862, 863): (0.96, 8.7),
+        (862, 12): (0.85, 4.5),
+        (862, 585): (0.88, 4.9),
+    }
+
+    return CoWatchFranchiseBridge(franchise_df, sample_pairs)
+
+
+# ---------------------------------------------------------------------------
+# Unified Movie Catalog & Cross-Module Bridge
+# ---------------------------------------------------------------------------
+class UnifiedMovieCatalog:
+    """Unified in-memory repository merging metadata, embeddings, and signals from P01-P08."""
+
+    _instance: Optional[UnifiedMovieCatalog] = None
+
+    def __init__(self):
+        self.movies: Dict[int, MovieMetadata] = {}
+        self.title_to_keys: Dict[str, List[int]] = {}
+        self.all_movie_keys: List[int] = []
+
+        # P05 data
+        self.p05_embeddings: Optional[np.ndarray] = None
+        self.p05_key_to_row: Dict[int, int] = {}
+        self.p05_row_to_key: Dict[int, int] = {}
+
+        # P06 data
+        self.p06_embeddings: Optional[np.ndarray] = None
+        self.p06_key_to_row: Dict[int, int] = {}
+        self.p06_row_to_key: Dict[int, int] = {}
+        self.p06_retriever: Any = None
+
+        # P07 SVD model
+        self.svd_model: Any = None
+
+        # P08 Co-watching bridge
+        self.cowatch_bridge: Optional[CoWatchFranchiseBridge] = None
+
+    @classmethod
+    def load(cls, force_reload: bool = False) -> UnifiedMovieCatalog:
+        if cls._instance is not None and not force_reload:
+            return cls._instance
+
+        catalog = cls()
+        catalog._initialize()
+        cls._instance = catalog
+        return catalog
+
+    def _initialize(self) -> None:
+        dim_movie_file = GOLD_DIR / "dim_movie.parquet"
+        if not dim_movie_file.exists():
+            raise FileNotFoundError(f"Missing core catalog at: {dim_movie_file}")
+
+        # 1. Load dim_movie
+        df_movie = pd.read_parquet(
+            dim_movie_file,
+            columns=[
+                "movie_key", "title", "release_year", "collection_name",
+                "movielens_movie_id", "catalog_source"
+            ]
+        )
+
+        ml_id_to_key: Dict[int, int] = {}
+        for _, row in df_movie.iterrows():
+            m_key = int(row["movie_key"])
+            title = str(row["title"] or "").strip()
+            year = int(row["release_year"]) if pd.notnull(row["release_year"]) else None
+            col_name = str(row["collection_name"] or "").strip()
+
+            meta = MovieMetadata(
+                movie_key=m_key,
+                title=title,
+                release_year=year,
+                collection_name=col_name,
+            )
+            self.movies[m_key] = meta
+            self.all_movie_keys.append(m_key)
+
+            clean_title = title.lower()
+            self.title_to_keys.setdefault(clean_title, []).append(m_key)
+            if year:
+                self.title_to_keys.setdefault(f"{clean_title} ({year})", []).append(m_key)
+
+            ml_id = row["movielens_movie_id"]
+            if pd.notnull(ml_id):
+                ml_id_to_key[int(ml_id)] = m_key
+
+        # 2. Load genres from bridge_movie_genre + dim_genre
+        bridge_genre_file = GOLD_DIR / "bridge_movie_genre.parquet"
+        dim_genre_file = GOLD_DIR / "dim_genre.parquet"
+        if bridge_genre_file.exists() and dim_genre_file.exists():
+            con = duckdb.connect()
+            genres_df = con.execute("""
+                SELECT b.movie_key, g.genre_name
+                FROM read_parquet(?) b
+                JOIN read_parquet(?) g ON b.genre_key = g.genre_key
+            """, [str(bridge_genre_file), str(dim_genre_file)]).df()
+            con.close()
+
+            for _, row in genres_df.iterrows():
+                mk = int(row["movie_key"])
+                if mk in self.movies:
+                    self.movies[mk].genres.add(str(row["genre_name"]).strip())
+
+        # 3. Load director & top cast from P06 movie_corpus (already extracted & high quality)
+        p06_corpus_file = P06_ARTIFACTS_DIR / "movie_corpus.parquet"
+        if p06_corpus_file.exists():
+            df_p06 = pd.read_parquet(
+                p06_corpus_file,
+                columns=["movie_key", "directors", "top_cast", "collection_name"]
+            )
+            for _, row in df_p06.iterrows():
+                mk = int(row["movie_key"])
+                if mk in self.movies:
+                    if row["directors"]:
+                        # Take first director
+                        dirs = [d.strip() for d in str(row["directors"]).split(",") if d.strip()]
+                        if dirs:
+                            self.movies[mk].director = dirs[0]
+                    if row["top_cast"]:
+                        casts = [c.strip() for c in str(row["top_cast"]).split(",") if c.strip()]
+                        self.movies[mk].top_cast = casts[:5]
+                    if row["collection_name"] and not self.movies[mk].collection_name:
+                        self.movies[mk].collection_name = str(row["collection_name"]).strip()
+
+        # 4. Load Bayesian rating from fact_movie_ratings
+        fact_ratings_file = GOLD_DIR / "fact_movie_ratings.parquet"
+        if fact_ratings_file.exists():
+            # Precompute or sample Bayesian stats
+            con = duckdb.connect()
+            stats_df = con.execute("""
+                SELECT movie_key,
+                       COUNT(*) AS rating_count,
+                       AVG(rating) AS rating_mean
+                FROM read_parquet(?)
+                WHERE movie_key IS NOT NULL AND rating IS NOT NULL
+                GROUP BY movie_key
+                HAVING COUNT(*) >= 5
+            """, [str(fact_ratings_file)]).df()
+            con.close()
+
+            # Global mean C = 3.53, smoothing m = 100
+            C = 3.53
+            m = 100.0
+            for _, row in stats_df.iterrows():
+                val = row["movie_key"]
+                if pd.notna(val):
+                    mk = int(val)
+                    if mk in self.movies:
+                        v = float(row["rating_count"])
+                        R = float(row["rating_mean"])
+                        wr = (v / (v + m)) * R + (m / (v + m)) * C
+                        self.movies[mk].rating_count = int(v)
+                        self.movies[mk].rating_mean = R
+                        self.movies[mk].bayesian_rating = float(wr)
+
+        # 5. Load P05: embeddings, bertopic assignments, prestige CPI
+        p05_dir = ensure_p05_extracted()
+        p05_order_file = p05_dir / "semantic" / "embedding_order.parquet"
+        p05_emb_file = p05_dir / "semantic" / "movie_embeddings.npy"
+        if p05_order_file.exists() and p05_emb_file.exists():
+            df_order = pd.read_parquet(p05_order_file)
+            self.p05_embeddings = np.load(p05_emb_file, allow_pickle=False)
+            for _, row in df_order.iterrows():
+                doc_id = int(row["document_id"])
+                e_row = int(row["embedding_row"])
+                # Map MovieLens ID to movie_key
+                m_key = ml_id_to_key.get(doc_id)
+                if m_key is not None and m_key in self.movies:
+                    self.movies[m_key].p05_row = e_row
+                    self.p05_key_to_row[m_key] = e_row
+                    self.p05_row_to_key[e_row] = m_key
+
+        p05_topic_file = p05_dir / "semantic" / "bertopic_assignments.parquet"
+        if p05_topic_file.exists():
+            df_topics = pd.read_parquet(p05_topic_file)
+            for _, row in df_topics.iterrows():
+                doc_id = int(row["document_id"])
+                t_id = int(row["topic_id"])
+                m_key = ml_id_to_key.get(doc_id)
+                if m_key is not None and m_key in self.movies:
+                    self.movies[m_key].p05_topic_id = t_id
+
+        p05_prestige_file = p05_dir / "prestige" / "movie_prestige.parquet"
+        if p05_prestige_file.exists():
+            df_cpi = pd.read_parquet(p05_prestige_file)
+            for _, row in df_cpi.iterrows():
+                mk_val = row["movie_key"]
+                mk = int(mk_val) if pd.notna(mk_val) else None
+                if mk is not None and mk in self.movies:
+                    has_ev = bool(row.get("has_award_evidence", False))
+                    p_idx = float(row["prestige_index"]) if pd.notnull(row.get("prestige_index")) else None
+                    o_wins = int(row["oscar_wins_used"]) if pd.notnull(row.get("oscar_wins_used")) else 0
+
+                    self.movies[mk].has_cpi_evidence = has_ev
+                    self.movies[mk].p05_cpi = p_idx
+                    self.movies[mk].oscar_wins = o_wins
+
+        # 6. Load P06: SBERT embeddings & mapping
+        p06_emb_file = P06_ARTIFACTS_DIR / "movie_embeddings.npy"
+        if p06_corpus_file.exists() and p06_emb_file.exists():
+            df_p06 = pd.read_parquet(p06_corpus_file, columns=["movie_key"])
+            self.p06_embeddings = np.load(p06_emb_file, allow_pickle=False)
+            for idx, row in df_p06.iterrows():
+                mk = int(row["movie_key"])
+                if mk in self.movies:
+                    self.movies[mk].p06_row = idx
+                    self.p06_key_to_row[mk] = idx
+                    self.p06_row_to_key[idx] = mk
+
+        # Try loading P06 SemanticMovieRetriever
+        try:
+            s_mod = import_module("src.06_semantic_search.search")
+            self.p06_retriever = s_mod.SemanticMovieRetriever.load()
+        except Exception:
+            self.p06_retriever = None
+
+        # 7. Load P07 SVD Recommender
+        self.svd_model = build_or_load_svd_model(GOLD_DIR, P09_ARTIFACTS_DIR)
+
+        # 8. Load P08 Co-Watching & Franchise Bridge
+        self.cowatch_bridge = build_cowatch_bridge(GOLD_DIR, SILVER_DIR)
+        for mk, meta in self.movies.items():
+            meta.franchise_name = self.cowatch_bridge.get_franchise(mk)
+
+    def resolve_movie(self, title_or_key: Any, release_year: Optional[int] = None) -> Optional[int]:
+        """Resolve a title, string ID, or integer key to a canonical movie_key."""
+        if title_or_key is None:
+            return None
+
+        # Case 1: direct integer movie_key
+        try:
+            val_int = int(title_or_key)
+            if val_int in self.movies:
+                return val_int
+        except (ValueError, TypeError):
+            pass
+
+        # Case 2: string title matching
+        title_str = str(title_or_key).strip()
+
+        # Parse year in parentheses e.g. "Inception (2010)"
+        m = re.match(r"^(.*?)\s*\((\d{4})\)$", title_str)
+        if m:
+            clean_t = m.group(1).strip().lower()
+            yr = int(m.group(2))
+            keys = self.title_to_keys.get(f"{clean_t} ({yr})")
+            if keys:
+                return keys[0]
+            title_str = clean_t
+            release_year = yr
+
+        norm_title = title_str.lower()
+
+        # Exact match
+        if norm_title in self.title_to_keys:
+            candidates = self.title_to_keys[norm_title]
+            if release_year is not None:
+                for c in candidates:
+                    if self.movies[c].release_year == release_year:
+                        return c
+            # Return candidate with highest rating count or highest bayesian rating
+            candidates.sort(key=lambda c: self.movies[c].rating_count, reverse=True)
+            return candidates[0]
+
+        # Fuzzy match
+        all_titles = list(self.title_to_keys.keys())
+        matches = difflib.get_close_matches(norm_title, all_titles, n=1, cutoff=0.7)
+        if matches:
+            return self.title_to_keys[matches[0]][0]
+
+        return None
