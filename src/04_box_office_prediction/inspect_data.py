@@ -49,6 +49,7 @@ def parse_args(argv=None):
 def main(args=None):
     if args is None:
         args = parse_args()
+    config.resolve_inputs()
     if not config.P03_PATH.is_file():
         raise FileNotFoundError(f"Khong tim thay file: {config.P03_PATH}")
     df = pd.read_parquet(config.P03_PATH)

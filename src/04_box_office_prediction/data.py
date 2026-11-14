@@ -14,6 +14,26 @@ def load_raw_data(*, p03_path=None, p02_run=None):
     return df3, df2
 
 
+def open_gold_catalog(*, input_root=None, tables=None):
+    """Mở DuckDB trong bộ nhớ, đọc trực tiếp Gold Parquet, không sửa dữ liệu P01.
+
+    Dùng ``with open_gold_catalog() as connection`` để tự đóng kết nối.
+    Chỉ tạo views; không cần CSDL DuckDB chứa đường dẫn từ máy khác.
+    """
+    import duckdb
+    from . import config
+
+    paths = config.gold_table_paths(input_root, tables=tables)
+    connection = duckdb.connect(":memory:")
+    try:
+        for name, path in paths.items():
+            connection.read_parquet(str(path)).create_view(name)
+    except Exception:
+        connection.close()
+        raise
+    return connection
+
+
 def split_regression_data(
     X,
     y,

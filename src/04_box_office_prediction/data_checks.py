@@ -195,9 +195,11 @@ def validate_candidate_budgets(candidates):
 
 def identity_input_paths(input_root):
     """Các nguồn phụ được dùng để kiểm tra và cách ly định danh."""
+    from . import config
+
     root = Path(input_root)
     return {
-        "p03_suspects": root / "src" / "03_eda_analytics" / "extra" / "outputs" / "er_suspects.csv",
+        "p03_suspects": config.ensure_p03_suspects(root, require_exists=False),
         "silver_kaggle": root / "data" / "02_silver" / "silver_kaggle_movie.parquet",
         "gold_movies": root / "data" / "03_gold" / "dim_movie.parquet",
     }
@@ -224,14 +226,9 @@ def verify_identity_inputs(bundle_data, input_root):
 
 
 def report_suspects(merged, project_root):
-    suspects_path = (
-        project_root
-        / "src"
-        / "03_eda_analytics"
-        / "extra"
-        / "outputs"
-        / "er_suspects.csv"
-    )
+    from . import config
+
+    suspects_path = config.ensure_p03_suspects(project_root)
     suspects = pd.read_csv(suspects_path)
 
     flagged = merged[

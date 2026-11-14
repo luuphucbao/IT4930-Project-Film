@@ -35,7 +35,25 @@ Tại thư mục gốc repository, sau khi chuẩn bị môi trường và dữ 
 ./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q
 ```
 
-Requirements P04 ghi các phiên bản đã dùng trên máy phát triển. Gói suy luận đã cài và chạy trong venv Python 3.12.14 mới trên cùng máy Windows bằng wheel trong cache; chưa kiểm tra tải từ Internet hoặc cài trên máy và hệ điều hành khác.
+Requirements P04 khai báo dải phiên bản cho Python 3.10–3.12 và gồm phụ thuộc đọc Parquet, học máy, vẽ biểu đồ, kiểm thử. Môi trường đã huấn luyện bundle cũ được ghi riêng trong manifest bàn giao; dải phiên bản không bảo đảm tương thích mọi bundle pickle cũ.
+
+### Tiến độ sửa theo kế hoạch nhóm trưởng
+
+Bước 1: bỏ phụ thuộc vào tên run P02 cố định. Khi chạy mặc định, chương trình tìm bản P02 đã giải nén tại `src/02_data_quality/artifacts/p02-release-02/`, rồi `team-release-02/`; nếu chưa có thì giải nén ZIP bàn giao vào `artifacts/cache/p02-release-02/` của P04. Chỉ tự chọn khi tìm được một run. P03 ưu tiên `src/03_eda_analytics/outputs/p03_analysis_table.parquet`, dự phòng tại `deliveries/p03/p03-release-01/data/`.
+
+Đường dẫn tùy chỉnh qua `--p02-run` và `--p03-path` phải tồn tại; thiếu dữ liệu sẽ báo lỗi thay vì đổi sang snapshot mặc định. Consumer P02 và fingerprint dùng cùng đường dẫn đã định vị. Cơ chế này không thay đổi dữ liệu P01–P03 hay chứng nhận đặc trưng trước công chiếu.
+
+Danh sách `er_suspects.csv` ưu tiên `src/03_eda_analytics/extra/outputs/`, dự phòng `deliveries/p03/p03-release-01/data/` trong cùng snapshot. Cách ly định danh và fingerprint chọn cùng tệp. `data.open_gold_catalog()` tạo DuckDB trong bộ nhớ với sáu views đọc trực tiếp `data/03_gold/`: `dim_movie`, `bridge_movie_genre`, `dim_genre`, `bridge_movie_person`, `dim_person`, `dim_franchise`. Dùng context manager để đóng kết nối; thiếu bảng được báo rõ. Việc tạo đặc trưng từ các views thuộc bước 2.
+
+Nghiệm thu bước 1 trên Windows/Python 3.12.14: cài riêng `requirements-p04.txt` vào venv mới thành công, `pip check` không có xung đột, **174 test P04 đạt**. Mô phỏng chưa cài Optuna vẫn thu thập đủ 174 test. Bản sao mã nguồn cùng P03 và ZIP P02 (không có P02 giải nén sẵn) tự giải nén và đọc được **4.208 / 96.187 dòng**; đây là số của snapshot kiểm chứng, không phải điều kiện cố định trong mã nạp dữ liệu. Đã mở đọc cả sáu bảng Gold thật. Chưa chạy nghiệm thu trên Python 3.10/3.11 hay hệ điều hành khác.
+
+Lệnh kiểm tra dữ liệu đúng cú pháp, vì tên thư mục `04_box_office_prediction` bắt đầu bằng số:
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -c "import importlib; d=importlib.import_module('src.04_box_office_prediction.data'); a,b=d.load_raw_data(); print(len(a),len(b))"
+```
+
+Các bước tiếp theo: tích hợp đặc trưng đa nguồn vào huấn luyện; đánh giá mô hình và xác suất; nối P09/P10 với bundle thật; sửa biểu đồ và đồng bộ báo cáo. Hiện `run_all.py` còn biểu đồ dùng số ghi sẵn và đường PR/ROC dùng nhãn dự đoán; chưa dùng lệnh này để tái xuất báo cáo hoặc ghi đè gói bàn giao trước khi sửa các điểm đó.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 

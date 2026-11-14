@@ -406,6 +406,7 @@ def load_retrospective_study_data(*, train_only=False):
 
     from . import classification, config, data, data_checks
 
+    config.resolve_inputs()
     consumer = importlib.import_module("src.02_data_quality.consumer")
     consumer.inspect_handoff(config.P02_RUN)
     candidate_names = consumer.candidate_feature_names(config.P02_RUN)

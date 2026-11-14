@@ -7,6 +7,14 @@
 
 Xem [báo cáo kết quả P04](BAO_CAO_P04.md), [kết quả validation dạng JSON](ket_qua_validation.json), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương báo cáo LaTeX](chapter_p04.tex). JSON và các hình trong `figures/` được tạo từ bundle bàn giao trên validation hồi cứu.
 
+## Tiến độ sửa theo kế hoạch nhóm trưởng
+
+Đã nghiệm thu bước 1 trên Windows/Python 3.12.14 (môi trường và định vị dữ liệu): cài requirements P04 trong venv mới thành công, `pip check` không có xung đột, **174 test đạt**. Khi chặn import Optuna, pytest vẫn thu thập đủ 174 test. Bản sao mô phỏng repo mới với P03 và ZIP P02 tự giải nén, đọc được **4.208 / 96.187 dòng**; các số này chỉ mô tả snapshot hiện tại.
+
+P04 tự tìm bản P02 đã giải nén hoặc giải nén ZIP bàn giao vào cache riêng; không phụ thuộc tên run cố định. Bảng P03 và `er_suspects.csv` có nguồn dự phòng trong cùng snapshot. `open_gold_catalog()` mở sáu bảng Gold P01 trực tiếp từ Parquet qua DuckDB trong bộ nhớ, chuẩn bị cho bước đặc trưng. Nguồn tùy chỉnh bị thiếu sẽ báo lỗi, không thay bằng dữ liệu mặc định. Chưa nghiệm thu Python 3.10/3.11 hoặc hệ điều hành khác. Xem chi tiết trong [README mã nguồn](../../src/04_box_office_prediction/README.md).
+
+Các mô hình, kết quả và ZIP bàn giao bên dưới vẫn là phương án hồi cứu trước đợt sửa. Chưa kết luận các thay đổi prototype đáp ứng kế hoạch: `run_all.py` còn biểu đồ dùng số cố định và dùng nhãn dự đoán để vẽ PR/ROC; khoảng dự báo trong predictor chưa được kiểm định độ phủ. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật. Cần hoàn thiện đặc trưng, mô hình, tích hợp và kiểm thử trước khi tái xuất kết quả báo cáo.
+
 ## 1. Sản phẩm hiện có
 
 | File | Chức năng |
