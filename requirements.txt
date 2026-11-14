@@ -27,3 +27,4 @@ seaborn>=0.13.0
 # P06 (semantic search). Install torch CPU-only first to avoid the ~2.5GB CUDA
 # wheel: pip install torch --index-url https://download.pytorch.org/whl/cpu
 sentence-transformers>=3.0.0
+shap>=0.45.0,<1.0.0

@@ -1425,6 +1425,13 @@ if __name__ == "__main__":
     group.add_argument("--save-training-plan", action="store_true")
     group.add_argument("--run-revenue", action="store_true")
     group.add_argument("--prepare-features", action="store_true", help="Nghiem thu Commit 2: dac trung, CPI, lich su theo fold; khong train mo hinh.")
+    group.add_argument("--train-models", action="store_true", help="Commit 3: GBDT Huber, ROI da nguong, calibration, quantile va bundle ung vien.")
+    parser.add_argument("--trials", type=int, default=24, help="So Optuna trial moi ho hoi quy cho --train-models.")
+    parser.add_argument("--classifier-trials", type=int, default=12, help="So trial moi ho/moi nguong ROI.")
+    parser.add_argument("--linear-prior", action="store_true")
+    parser.add_argument("--class-priors", action="store_true")
+    parser.add_argument("--robust-selection", action="store_true")
+    parser.add_argument("--robust-thresholds", action="store_true")
     parser.add_argument(
         "--output", help="File bundle moi cho --save-training-plan, hoac thu muc moi cho --run-revenue/--prepare-features"
     )
@@ -1438,8 +1445,8 @@ if __name__ == "__main__":
                         help="Fold FIT_END:CHECK_START:CHECK_END; lap lai it nhat hai lan khi doi train.")
     parser.add_argument("--baseline-bundle", help="Bundle tin cay de so sanh tren cung validation voi --run-revenue.")
     args = parser.parse_args()
-    if args.output and not (args.save_training_plan or args.run_revenue or args.prepare_features):
-        parser.error("--output chi dung voi --save-training-plan, --run-revenue hoac --prepare-features")
+    if args.output and not (args.save_training_plan or args.run_revenue or args.prepare_features or args.train_models):
+        parser.error("--output chi dung voi --save-training-plan, --run-revenue, --prepare-features hoac --train-models")
     if args.baseline_bundle and not args.run_revenue:
         parser.error("--baseline-bundle chi dung voi --run-revenue")
     sources = (args.input_root, args.p03_path, args.p02_run)
@@ -1452,7 +1459,12 @@ if __name__ == "__main__":
                          test_end_year=args.test_end_year, fold_periods=args.fold_periods)
     except ValueError as exc:
         parser.error(str(exc))
-    if args.prepare_features:
+    if args.train_models:
+        from .models import train_models
+        train_models(args.output, trials=args.trials, classifier_trials=args.classifier_trials,
+                     linear_prior=args.linear_prior, class_priors=args.class_priors,
+                     robust_selection=args.robust_selection, robust_thresholds=args.robust_thresholds)
+    elif args.prepare_features:
         prepare_feature_report(args.output)
     elif args.feature_study:
         run_retrospective_feature_study()

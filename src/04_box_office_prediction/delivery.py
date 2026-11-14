@@ -42,6 +42,11 @@ def _git_provenance():
 
 def _release_bundle(source):
     """Chỉ giữ cấu hình dự đoán; bỏ đường dẫn và bảng thí nghiệm trong bundle gốc."""
+    if source.get("bundle_format_version") == 2:
+        return {key: source[key] for key in (
+            "bundle_format_version", "mode", "model_version", "feature_builder", "preprocessor",
+            "feature_columns", "transformed_feature_names", "explanation_background", "revenue",
+            "intervals", "roi_models", "budget_log_median", "data", "versions")}
     revenue = source["revenue"]
     roi = source["roi"]
     data = source.get("data", {})
@@ -71,7 +76,7 @@ def _release_bundle(source):
     return res
 
 
-def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, overwrite=False):
+def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, overwrite=False, selected=False):
     """Tạo ZIP và checksum ở thư mục mới từ một bundle joblib tin cậy.
 
     Không đọc dữ liệu huấn luyện, không đánh giá test và không sửa bundle đầu vào.
@@ -82,6 +87,10 @@ def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, ove
         raise FileExistsError(f"Thu muc da ton tai: {output_dir}")
     original = BoxOfficePredictor(bundle_path)
     source = original.bundle
+    if source.get("bundle_format_version") == 2:
+        return _build_enriched_delivery(original, output_dir, overwrite=overwrite, selected=selected)
+    if selected:
+        raise ValueError("Ban chon ban giao Commit 3 phai la bundle v2; truyen --bundle ro rang.")
     release = _release_bundle(source)
     output_dir.mkdir(parents=True, exist_ok=True)
     model_path = output_dir / "training_plan.joblib"
@@ -210,12 +219,104 @@ def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, ove
     return archive_path
 
 
+def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=False):
+    """Bundle v2 tự chứa runtime tối thiểu; kiểm tra round-trip trước khi ZIP."""
+    import io
+    output_dir.mkdir(parents=True, exist_ok=True)
+    payload = io.BytesIO()
+    release = _release_bundle(original.bundle)
+    joblib.dump(release, payload, compress=3)
+    model_bytes = payload.getvalue()
+    restored_bundle = joblib.load(io.BytesIO(model_bytes))
+    # Dùng đúng mẫu số và cùng bộ xử lý đã fit để kiểm tra việc lược bundle.
+    restored = BoxOfficePredictor.__new__(BoxOfficePredictor)
+    restored.bundle = restored_bundle
+    restored._validate_bundle()
+    example = {"year": release["data"]["train_end_year"], "budget_usd": 12_000_000,
+               "runtime_minutes": 110, "release_month": 6, "genre": "Action",
+               "mpaa": "PG-13", "country": "United States", "original_language": "en"}
+    if original.predict_one_raw(example) != restored.predict_one_raw(example):
+        raise ValueError("Ket qua bundle v2 sau dong goi khong khop.")
+    runtime_dir = Path(__file__).parent
+    predictor_bytes = (runtime_dir / "predictor.py").read_bytes()
+    report = original.bundle.get("report", {})
+    report_path = original.bundle_path.with_name("model_selection.json")
+    if report_path.is_file():
+        verified_report = json.loads(report_path.read_text(encoding="utf-8"))
+        if verified_report.get("verification", {}).get("bundle_sha256") == sha256(original.bundle_path):
+            report = verified_report
+    acceptance = report.get("acceptance", {})
+    manifest = {
+        "release_format_version": 2, "bundle_file": "training_plan.joblib",
+        "bundle_sha256": hashlib.sha256(model_bytes).hexdigest(),
+        "predictor_sha256": hashlib.sha256(predictor_bytes).hexdigest(),
+        "source_bundle_sha256": sha256(original.bundle_path),
+        "model_version": release["model_version"], "mode": "retrospective",
+        "data_split": release["data"], "training_versions": release["versions"],
+        "roi_definitions": {"breakeven": 0.0, "high_roi": 1.0, "blockbuster": 2.5},
+        "selection_status": "selected_for_group_handoff" if selected else "research_candidate",
+        "performance_acceptance": {key: acceptance.get(key) for key in (
+            "regression", "classification_all_thresholds", "performance_passed")},
+        "validation_metrics": {
+            "revenue": report.get("regression", {}).get("deployed_validation"),
+            "classification": {task: record.get("deployed_validation") for task, record in report.get("classification", {}).items()},
+        },
+        "remaining_performance_checks": [row for row in report.get("acceptance_comparisons", {}).get("checks", []) if not row["passed"]],
+        "tree_shap_output": "Actual tree raw output, before smearing, calibration and monotone projection.",
+        "limitations": report.get("limitations", []),
+    }
+    dependencies = "\n".join([
+        "numpy>=1.26.0,<3.0.0", "pandas>=2.2.0,<3.0.0", "scikit-learn>=1.4.0,<2.0.0",
+        "scipy>=1.12.0", "joblib>=1.3.2", "lightgbm>=4.3.0", "catboost>=1.2.3", "shap>=0.45.0,<1.0.0", ""])
+    readme = (
+        ("# Bàn giao P04 — mô hình được chọn, bundle v2\n\n" if selected else "# Bàn giao ứng viên P04 — bundle v2\n\n") +
+        "Kiểm tra SHA-256 ZIP rồi giải nén toàn bộ vào thư mục mới. Chỉ nạp joblib từ nguồn tin cậy.\n\n"
+        "```bash\npython -m pip install -r requirements-inference.txt\n```\n\n"
+        "```python\nfrom predictor import BoxOfficePredictor\n"
+        "p = BoxOfficePredictor('training_plan.joblib')\n"
+        f"movie = {example!r}\n"
+        "print(p.predict_one_raw(movie))\n"
+        "tree, X, names = p.get_tree_explainer_bundle('revenue')\n"
+        "# import shap; explanation = shap.TreeExplainer(tree)(X)\n```\n\n"
+        "Các namespace src/ trong ZIP là runtime đi kèm, không cần P01/P02/P03 hay dữ liệu gốc. "
+        "Ngân sách/doanh thu là USD danh nghĩa. year bắt buộc; năm chưa có CPI cần cpi_multiplier. "
+        "high_roi_score dùng ROI >= 1; prob_blockbuster dùng ROI >= 2.5. "
+        "expected_roi_pct là ROI suy ra từ doanh thu điểm, không phải mô hình lợi nhuận ròng. "
+        "Khoảng P10/P90 được đánh giá coverage thực nghiệm; không bảo đảm 80% cho tương lai. "
+        "SHAP giải thích raw output của cây, trước hiệu chỉnh. "
+        "Đây là mô hình hồi cứu. Việc chọn bàn giao không đồng nghĩa đạt toàn bộ tiêu chí hiệu năng; "
+        "xem performance_acceptance, validation_metrics và remaining_performance_checks trong manifest. "
+        "Các chỉ số và tiêu chí còn thiếu trong manifest được lấy từ báo cáo của chính bundle, "
+        "không gán sẵn theo một bộ dữ liệu.\n"
+    )
+    archive_path = output_dir / ARCHIVE_NAME
+    with zipfile.ZipFile(archive_path, "w" if overwrite else "x", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("training_plan.joblib", model_bytes)
+        archive.writestr("predictor.py", predictor_bytes)
+        archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False))
+        archive.writestr("README.md", readme)
+        archive.writestr("requirements-inference.txt", dependencies)
+        archive.writestr("src/__init__.py", "")
+        archive.writestr("src/04_box_office_prediction/__init__.py", "")
+        for name in ("models.py", "preprocessing.py", "history_audit.py"):
+            archive.write(runtime_dir / name, arcname="src/04_box_office_prediction/" + name)
+    with zipfile.ZipFile(archive_path) as archive:
+        if archive.testzip() is not None:
+            raise ValueError("ZIP v2 bi loi CRC.")
+    checksum = {"file": archive_path.name, "sha256": sha256(archive_path)}
+    (output_dir / (ARCHIVE_NAME + ".sha256.json")).write_text(json.dumps(checksum, indent=2) + "\n", encoding="utf-8")
+    (output_dir / "README.md").write_text(readme, encoding="utf-8")
+    return archive_path
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default=str(DEFAULT_BUNDLE), help="Bundle tin cay da huan luyen")
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT), help="Thu muc moi chua ban giao")
+    parser.add_argument("--overwrite", action="store_true", help="Cap nhat cac tep ban giao trong thu muc da co")
+    parser.add_argument("--selected", action="store_true", help="Danh dau la model duoc chon ban giao; khong thay gate hieu nang")
     args = parser.parse_args()
-    print(build_delivery(args.bundle, args.output_dir))
+    print(build_delivery(args.bundle, args.output_dir, overwrite=args.overwrite, selected=args.selected))
 
 
 if __name__ == "__main__":

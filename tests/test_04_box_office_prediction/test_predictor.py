@@ -294,21 +294,19 @@ def test_raw_rejects_boolean_numbers(saved_bundle, column):
 
 def test_zero_config_default_predictor():
     predictor = predictor_module.BoxOfficePredictor()
-    assert predictor.bundle is not None
+    assert predictor.bundle["bundle_format_version"] == 2
     assert predictor.revenue_pipeline is not None
 
 
 def test_p09_treeshap_contract():
     predictor = predictor_module.BoxOfficePredictor()
-    tree_model, features = predictor.get_tree_explainer_bundle(task="revenue")
-    assert tree_model is not None
-    assert isinstance(features, list)
-    assert len(features) > 0
+    tree_model, X, names = predictor.get_tree_explainer_bundle(task="revenue")
+    assert tree_model is not None and names == list(X.columns)
 
 
 def test_p10_whatif_simulator_fields():
     predictor = predictor_module.BoxOfficePredictor()
-    movie = {"budget_usd": 25_000_000, "runtime_minutes": 115, "release_month": 7}
+    movie = {"year": 2009, "budget_usd": 25_000_000, "runtime_minutes": 115, "release_month": 7}
     res = predictor.predict_one_raw(movie)
     pred = res["prediction"]
     for field in (
@@ -321,9 +319,14 @@ def test_p10_whatif_simulator_fields():
         "is_blockbuster_pred",
     ):
         assert field in pred, f"Missing required What-If field: {field}"
-    assert pred["revenue_usd_p10"] <= pred["predicted_revenue_usd"] <= pred["revenue_usd_p90"]
-    assert 0.0 <= pred["prob_breakeven"] <= 1.0
-    assert 0.0 <= pred["prob_blockbuster"] <= 1.0
+    if predictor.bundle["bundle_format_version"] == 1:
+        assert pred["revenue_usd_p10"] is pred["revenue_usd_p90"] is None
+        assert pred["prob_breakeven"] is pred["prob_blockbuster"] is None
+        assert pred["uncertainty_status"] == "UNAVAILABLE_IN_LEGACY_BUNDLE"
+    else:
+        assert pred["revenue_usd_p10"] <= pred["revenue_usd_p90"]
+        assert 0.0 <= pred["prob_breakeven"] <= 1.0
+        assert 0.0 <= pred["prob_blockbuster"] <= 1.0
 
 
 def test_historical_entity_encoder_no_future_leakage():

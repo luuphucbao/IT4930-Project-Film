@@ -1,5 +1,7 @@
 # Báo cáo P04: Dự báo doanh thu và phân loại phim có ROI cao
 
+> **Cập nhật Commit 3:** Bản bàn giao mặc định hiện là GBDT `commit3_classifier_baseline_guard`, RMSE log 0,7875; R² log 0,5982; F1 bom tấn 0,6275. Còn hai tiêu chí F1 chưa đạt. Xem [README hiện tại](README.md) và `selected_model`/`commit3_candidate` trong [JSON validation](ket_qua_validation.json). Nội dung bên dưới giữ kết quả bản trước Commit 3 làm đối chứng; cập nhật chương báo cáo/biểu đồ thuộc Commit 4–6.
+
 ## 1. Mục tiêu và phạm vi
 
 P04 xây dựng hai mô hình từ dữ liệu phim lịch sử: hồi quy doanh thu phòng vé và phân loại phim có tỷ suất sinh lời cao. Theo quy ước nhãn ROI trong dữ liệu nhóm, phim được xếp vào nhóm ROI cao khi:

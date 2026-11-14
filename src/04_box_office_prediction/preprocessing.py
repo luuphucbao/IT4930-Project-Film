@@ -5,7 +5,7 @@ import unicodedata
 
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, RegressorMixin, clone
 from sklearn.impute import SimpleImputer
 from sklearn.utils.validation import check_is_fitted
 
@@ -162,6 +162,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
         if not isinstance(X, pd.DataFrame) or X.empty or not X.index.is_unique or not X.columns.is_unique:
             raise ValueError("Can DataFrame raw khong rong, chi muc/cot duy nhat.")
         raw = X.copy()
+        if "release_month" not in raw:
+            raw["release_month"] = np.nan
         aliases = self.entity_aliases or {}
         ambiguous = self.ambiguous_names or set()
         for role in ("director", "star"):
@@ -214,3 +216,241 @@ def create_imputer(*, keep_empty=False):
         add_indicator=True,
         keep_empty_features=keep_empty,
     )
+
+
+class CPIAdjustedRegressor(RegressorMixin, BaseEstimator):
+    """Fit log doanh thu USD thực, predict log USD danh nghĩa cùng schema.
+
+    Hệ số đến từ metadata CPI đã chuẩn bị; không fit từ doanh thu validation.
+    TreeSHAP phải dùng estimator_ và nêu rõ đang giải thích USD thực.
+    """
+
+    def __init__(self, estimator):
+        self.estimator = estimator
+
+    @staticmethod
+    def _factors(X):
+        if not isinstance(X, pd.DataFrame) or "cpi_deflator_log" not in X:
+            raise ValueError("CPI regressor can DataFrame co cpi_deflator_log.")
+        factors = np.exp(X["cpi_deflator_log"].to_numpy(dtype=float))
+        if not np.isfinite(factors).all() or (factors <= 0).any():
+            raise ValueError("CPI factor khong hop le.")
+        return factors
+
+    def fit(self, X, y, sample_weight=None):
+        factors = self._factors(X)
+        target = np.log1p(revenue_to_real(np.expm1(np.asarray(y)), factors))
+        options = {} if sample_weight is None else {"sample_weight": sample_weight}
+        self.estimator_ = clone(self.estimator).fit(X, target, **options)
+        self.n_features_in_ = X.shape[1]
+        return self
+
+    def predict(self, X):
+        check_is_fitted(self, "estimator_")
+        predicted = np.maximum(self.estimator_.predict(X), 0)
+        return np.log1p(revenue_to_nominal(np.expm1(predicted), self._factors(X)))
+
+
+class BudgetResidualRegressor(RegressorMixin, BaseEstimator):
+    """Cây học phần dư log doanh thu sau khi trừ xu thế log ngân sách.
+
+    Thành phần ngân sách có hệ số cố định được chọn trong train OOF;
+    TreeSHAP giải thích phần dư của cây, không bao gồm thành phần này.
+    Không dùng doanh thu khi transform/suy luận.
+    """
+
+    def __init__(self, estimator, budget_slope=1.0):
+        self.estimator = estimator
+        self.budget_slope = budget_slope
+
+    def fit(self, X, y, sample_weight=None):
+        if not np.isfinite(self.budget_slope) or self.budget_slope < 0:
+            raise ValueError("He so ngan sach phai huu han, khong am.")
+        target = np.asarray(y) - self.budget_slope * X["budget_log1p"].to_numpy()
+        options = {} if sample_weight is None else {"sample_weight": sample_weight}
+        self.estimator_ = clone(self.estimator).fit(X, target, **options)
+        self.n_features_in_ = X.shape[1]
+        return self
+
+    def predict(self, X):
+        check_is_fitted(self, "estimator_")
+        return np.maximum(self.estimator_.predict(X) + self.budget_slope * X["budget_log1p"].to_numpy(), 0)
+
+
+class FinancialStackPreprocessor(TransformerMixin, BaseEstimator):
+    """Ghép score của hai model đã fit cho suy luận tầng thứ hai.
+
+    Tầng hai phải fit trên ma trận OOF sinh bởi các model prefix thời gian;
+    không dùng transform(X_train) của capsule này để huấn luyện tầng hai.
+    """
+
+    EXTRA = ("financial_classifier_logit", "financial_revenue_log_ratio")
+
+    def __init__(self, preprocessor, revenue_model, classifier, numeric_features,
+                 teacher_model=None, teacher_preprocessor=None):
+        self.preprocessor = preprocessor
+        self.revenue_model = revenue_model
+        self.classifier = classifier
+        self.numeric_features = numeric_features
+        self.teacher_model = teacher_model
+        self.teacher_preprocessor = teacher_preprocessor
+
+    def fit(self, X, y=None):
+        known = set(self.preprocessor.get_feature_names_out())
+        if not set(self.numeric_features).issubset(known):
+            raise ValueError("Stack features khong thuoc bo xu ly base.")
+        teacher = getattr(self, "teacher_model", None)
+        if (teacher is None) != (getattr(self, "teacher_preprocessor", None) is None):
+            raise ValueError("Teacher can ca model va preprocessor da fit.")
+        extra = ["financial_logistic_logit"] if teacher is not None else []
+        self.feature_names_out_ = np.asarray(list(self.numeric_features) + list(self.EXTRA) + extra, dtype=object)
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "feature_names_out_")
+        matrix = pd.DataFrame(self.preprocessor.transform(X), index=X.index,
+                              columns=self.preprocessor.get_feature_names_out())
+        result = matrix.loc[:, list(self.numeric_features)].copy()
+        probability = np.clip(self.classifier.predict_proba(matrix)[:, 1], 1e-6, 1-1e-6)
+        result[self.EXTRA[0]] = np.log(probability / (1-probability))
+        result[self.EXTRA[1]] = self.revenue_model.predict(matrix) - matrix.budget_log1p.to_numpy()
+        if getattr(self, "teacher_model", None) is not None:
+            teacher_X = pd.DataFrame(self.teacher_preprocessor.transform(X), index=X.index,
+                                     columns=self.teacher_preprocessor.get_feature_names_out())
+            p = np.clip(self.teacher_model.predict_proba(teacher_X)[:, 1], 1e-6, 1-1e-6)
+            result["financial_logistic_logit"] = np.log(p / (1-p))
+        return result
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "feature_names_out_")
+        return self.feature_names_out_.copy()
+
+
+class TemporalPriorPreprocessor(TransformerMixin, BaseEstimator):
+    """Thêm dự báo Ridge từ year < t làm đặc trưng cho cây, không trộn đầu ra.
+
+    Ridge của từng năm chỉ fit nhãn các năm trước. Phim mới sau cutoff dùng
+    Ridge toàn train. TreeSHAP vẫn giải thích đúng cây với ma trận mở rộng;
+    linear_prior là đặc trưng dẫn xuất, không phải một tác động nhân quả.
+    """
+
+    EXTRA = ("linear_prior_log_revenue", "linear_prior_log_ratio", "linear_prior_available")
+
+    TREE_EXTRA = ("tree_prior_log_revenue", "tree_prior_log_ratio", "tree_prior_available")
+
+    def __init__(self, alpha=10.0, class_priors=False, tree_priors=False, tree_parameters=None):
+        self.alpha = alpha
+        self.class_priors = class_priors
+        self.tree_priors = tree_priors
+        self.tree_parameters = tree_parameters
+
+    @staticmethod
+    def _years(X):
+        if "release_decade_trend" not in X:
+            raise ValueError("Temporal prior can release_decade_trend.")
+        return np.rint(X.release_decade_trend.to_numpy() * 10 + 1920).astype(int)
+
+    def _numeric(self, X):
+        return pd.DataFrame(self.imputer_.transform(X), index=X.index,
+                            columns=self.imputer_.get_feature_names_out())
+
+    def fit(self, X, y):
+        from sklearn.linear_model import Ridge, LogisticRegression
+        from sklearn.pipeline import make_pipeline
+        from sklearn.preprocessing import StandardScaler
+        from threadpoolctl import threadpool_limits
+        target = np.asarray(y, dtype=float)
+        if target.shape != (len(X),) or np.isinf(target).any() or (target[np.isfinite(target)] < 0).any() or not np.isfinite(target).any():
+            raise ValueError("Temporal prior can nhan log doanh thu hop le va khop X; NaN la nhan chua quan sat.")
+        observed = np.isfinite(target)
+        self.imputer_ = create_imputer(keep_empty=True).fit(X)
+        numeric = self._numeric(X)
+        # Không dùng các cột lịch sử phụ thuộc y cho mô hình prior: median
+        # toàn slice của chúng có thể đổi khi nhãn các năm sau thay đổi.
+        self.prior_columns_ = [name for name in numeric if "_prior_" not in name]
+        prior_input = numeric.loc[:, self.prior_columns_]
+        years = self._years(numeric)
+        self.cutoffs_ = np.unique(years)
+        self.models_ = {}
+        self.classifiers_ = {} if self.class_priors else None
+        self.tree_models_ = {} if self.tree_priors else None
+        if self.tree_priors:
+            from lightgbm import LGBMRegressor
+            parameters = dict(n_estimators=100, learning_rate=.04, num_leaves=7,
+                              min_child_samples=25, reg_lambda=5., objective="huber",
+                              alpha=.9, verbosity=-1, n_jobs=1, random_state=42)
+            parameters.update(self.tree_parameters or {})
+            tree = BudgetResidualRegressor(LGBMRegressor(**parameters), budget_slope=.75)
+        labels = [(target >= np.log1p(multiplier * np.expm1(numeric.budget_log1p.to_numpy()))).astype(int)
+                  for multiplier in (1.0, 2.0, 3.5)]
+        def fit_classifiers(mask):
+            return [(make_pipeline(StandardScaler(), LogisticRegression(C=1.0, solver="liblinear", max_iter=2000,
+                                                                         random_state=42)).fit(prior_input.loc[mask], lab[mask])
+                     if len(np.unique(lab[mask])) == 2 else float(np.mean(lab[mask]))) for lab in labels]
+        with threadpool_limits(limits=2):
+            for year in self.cutoffs_:
+                mask = (years < year) & observed
+                self.models_[int(year)] = (make_pipeline(StandardScaler(), Ridge(alpha=self.alpha)).fit(
+                    prior_input.loc[mask], target[mask]) if mask.sum() >= 10 else None)
+                if self.class_priors:
+                    self.classifiers_[int(year)] = fit_classifiers(mask) if mask.sum() >= 10 else None
+                if self.tree_priors:
+                    self.tree_models_[int(year)] = clone(tree).fit(prior_input.loc[mask], target[mask]) if mask.sum() >= 30 else None
+            self.final_model_ = make_pipeline(StandardScaler(), Ridge(alpha=self.alpha)).fit(prior_input.loc[observed], target[observed])
+            if self.class_priors:
+                self.final_classifiers_ = fit_classifiers(observed)
+            if self.tree_priors:
+                self.final_tree_model_ = clone(tree).fit(prior_input.loc[observed], target[observed]) if observed.sum() >= 30 else None
+        extra = list(self.EXTRA)
+        if self.class_priors:
+            extra += ["logistic_prior_breakeven", "logistic_prior_high_roi", "logistic_prior_blockbuster"]
+        if self.tree_priors:
+            extra += list(self.TREE_EXTRA)
+        self.feature_names_out_ = np.asarray(list(numeric) + extra, dtype=object)
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "final_model_")
+        numeric = self._numeric(X)
+        prior_input = numeric.loc[:, getattr(self, "prior_columns_", list(numeric))]
+        years = self._years(numeric)
+        prior = np.zeros(len(X))
+        available = np.zeros(len(X))
+        class_probabilities = np.full((len(X), 3), 0.5)
+        tree_prior, tree_available = np.zeros(len(X)), np.zeros(len(X))
+        for year in np.unique(years):
+            mask = years == year
+            # Với năm nằm giữa hai mốc đã fit, dùng snapshot đầu tiên >= year:
+            # snapshot đó chỉ có nhãn của năm nhỏ hơn mốc, không có phim giữa
+            # hai mốc vì cutoffs_ là toàn bộ năm xuất hiện trong train.
+            position = np.searchsorted(self.cutoffs_, year, side="left")
+            model = self.final_model_ if position == len(self.cutoffs_) else self.models_[int(self.cutoffs_[position])]
+            if model is not None:
+                prior[mask] = np.maximum(model.predict(prior_input.loc[mask]), 0)
+                available[mask] = 1
+            if getattr(self, "classifiers_", None) is not None:
+                classifiers = self.final_classifiers_ if position == len(self.cutoffs_) else self.classifiers_[int(self.cutoffs_[position])]
+                if classifiers is not None:
+                    for number, classifier in enumerate(classifiers):
+                        class_probabilities[mask, number] = (classifier if isinstance(classifier, float)
+                                                            else classifier.predict_proba(prior_input.loc[mask])[:, 1])
+            if getattr(self, "tree_models_", None) is not None:
+                tree = self.final_tree_model_ if position == len(self.cutoffs_) else self.tree_models_[int(self.cutoffs_[position])]
+                if tree is not None:
+                    tree_prior[mask] = tree.predict(prior_input.loc[mask])
+                    tree_available[mask] = 1
+        numeric[self.EXTRA[0]] = prior
+        numeric[self.EXTRA[1]] = np.where(available == 1, prior - numeric.budget_log1p.to_numpy(), 0)
+        numeric[self.EXTRA[2]] = available
+        if getattr(self, "classifiers_", None) is not None:
+            for number, task in enumerate(("breakeven", "high_roi", "blockbuster")):
+                numeric["logistic_prior_" + task] = class_probabilities[:, number]
+        if getattr(self, "tree_models_", None) is not None:
+            numeric[self.TREE_EXTRA[0]] = tree_prior
+            numeric[self.TREE_EXTRA[1]] = np.where(tree_available == 1, tree_prior - numeric.budget_log1p.to_numpy(), 0)
+            numeric[self.TREE_EXTRA[2]] = tree_available
+        return numeric
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "feature_names_out_")
+        return self.feature_names_out_.copy()

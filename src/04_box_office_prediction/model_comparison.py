@@ -42,7 +42,8 @@ def _compare_metrics(baseline, candidate):
     return checks, not_worse, not_worse and strictly_better
 
 
-def compare_bundles(baseline_path, candidate_path, features, target_log_revenue, roi_labels, metadata):
+def compare_bundles(baseline_path, candidate_path, features, target_log_revenue, roi_labels, metadata,
+                    *, candidate_features=None):
     """Đánh giá hai mô hình trên cùng phim; các chỉ mục phải trùng thứ tự.
 
     ``features`` là DataFrame đặc trưng P02, ``target_log_revenue`` và
@@ -91,6 +92,9 @@ def compare_bundles(baseline_path, candidate_path, features, target_log_revenue,
 
     models = {"baseline": BoxOfficePredictor(baseline_path),
               "candidate": BoxOfficePredictor(candidate_path)}
+    if candidate_features is not None:
+        if not isinstance(candidate_features, pd.DataFrame) or not candidate_features.index.equals(features.index):
+            raise ValueError("Dac trung ung vien phai khop chi muc validation goc.")
     metrics = {}
     train_ends = {}
     overlap_checks = {}
@@ -107,10 +111,16 @@ def compare_bundles(baseline_path, candidate_path, features, target_log_revenue,
             )
         except ValueError as exc:
             raise ValueError(f"Bundle {name}: {exc}") from exc
-        missing = set(model.feature_columns) - set(features.columns)
+        model_features = candidate_features if name == "candidate" and candidate_features is not None else features
+        missing = set(model.feature_columns) - set(model_features.columns)
         if missing:
             raise ValueError(f"Validation thieu cot cua {name}: {sorted(missing)}.")
-        prediction = model.predict(features.loc[:, model.feature_columns])
+        prediction = model.predict(model_features.loc[:, model.feature_columns])
+        # Bundle v1 dùng ROI >= 2.5 cho roi_score. V2 tách ba nhiệm vụ,
+        # high_roi là ROI >= 1.0 nên phải so cùng nhãn blockbuster >= 2.5.
+        if model.bundle["bundle_format_version"] == 2:
+            prediction["roi_score"] = prediction["prob_blockbuster"]
+            prediction["roi_high"] = prediction["is_blockbuster_pred"]
         if not prediction.index.equals(features.index):
             raise ValueError("Chi muc du doan khong khop validation.")
         predicted_usd = prediction["predicted_revenue_usd"].to_numpy(dtype=float)

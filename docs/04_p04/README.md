@@ -3,19 +3,78 @@
 **Chuyên đề:** Dự báo doanh thu phòng vé và phân loại phim sinh lời cao.  
 **Phụ trách:** Nguyễn Đức Nguyên — MSSV 202416305.
 
-**Trạng thái:** Đã tạo gói bàn giao P04 hồi cứu tại `deliveries/p04/p04-release-01/`; chưa đánh giá trên dữ liệu độc lập mới. Test hồi cứu đã được xem trong thử nghiệm trước.
+**Trạng thái:** Đã chọn bản GBDT `commit3_classifier_baseline_guard` để bàn giao tại `deliveries/p04/p04-release-01/`; `BoxOfficePredictor()` mặc định dùng bản này. Còn hai yêu cầu F1 chưa đạt. Chưa đánh giá trên dữ liệu độc lập mới; test hồi cứu đã được xem trong thử nghiệm trước.
 
-Xem [báo cáo kết quả P04](BAO_CAO_P04.md), [kết quả validation dạng JSON](ket_qua_validation.json), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương báo cáo LaTeX](chapter_p04.tex). JSON và các hình trong `figures/` được tạo từ bundle bàn giao trên validation hồi cứu.
+Kết quả bản mới nằm tại `selected_model` và `commit3_candidate` trong [JSON validation](ket_qua_validation.json). Các trường `revenue`/`roi` ngoài cùng, hình trong `figures/`, [báo cáo cũ](BAO_CAO_P04.md), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](chapter_p04.tex) vẫn mô tả bản trước Commit 3; cập nhật biểu đồ/chương báo cáo thuộc Commit 4–6.
 
 ## Tiến độ sửa theo kế hoạch nhóm trưởng
+
+### Commit 3 — cải thiện tiếp, còn hai so sánh F1 chưa đạt
+
+Đã kiểm chứng suy luận raw/numeric, TreeSHAP thật bốn nhiệm vụ và gói ZIP chạy độc lập ngoài repo. Trọng số được chọn nằm trong `src/04_box_office_prediction/artifacts/commit3_classifier_baseline_guard/` và đã đóng vào ZIP bàn giao. **238 test P04 đạt**, không warning với `-p no:cacheprovider`; xem `commit3_candidate.unit_tests` trong JSON.
+
+| Chỉ số validation | ZIP trước Commit 3 | Trước lượt cải thiện | Bản được chọn |
+| --- | ---: | ---: | ---: |
+| RMSE log doanh thu | 0,9000 | 0,8083 | 0,7875 |
+| R² log doanh thu | 0,4753 | 0,5768 | 0,5982 |
+| MAE (triệu USD) | 91,04 | 85,87 | 83,43 |
+| MdAPE | 48,03% | 43,67% | 45,21% |
+| MAPE | 81,61% | 103,63% | 84,91% |
+| F1 bom tấn | 0,5724 | 0,6372 | 0,6275 |
+| Average precision bom tấn | 0,5745 | 0,6823 | 0,6853 |
+| ROC-AUC bom tấn | 0,6559 | 0,7376 | 0,7435 |
+
+LightGBM Huber học phần dư sau `0.75 * log1p(budget)`, rồi cộng lại thành phần ngân sách khi suy luận. CatBoost được thử trọng số thời gian/nguồn. Các hệ số và ngưỡng chọn từ train OOF/forward train, không dùng nhãn validation để chọn; không đổi nhãn, split hoặc loại phim. Prior Ridge/Logistic chỉ học year < t. SHAP giải thích phần dư của cây, không bao gồm xu thế ngân sách và smearing.
+
+**Bảng đối chiếu số đạt 19/21 phép so sánh = 90,48%**, gồm 3 kiểm tra hồi quy và 18 so sánh AP/ROC-AUC/F1 với hai baseline ở ba ngưỡng ROI. Đây không phải độ chính xác dự đoán hay tỷ lệ hoàn thành toàn dự án. Hồi quy vượt Ridge và có p thô OOF=0,03734; kiểm định thăm dò sau nhiều lần chọn, chưa hiệu chỉnh đa so sánh, không xác nhận độc lập.
+
+Hai so sánh chưa đạt: F1 hòa vốn 0,9513 bằng toàn dương; F1 bom tấn 0,6275 dưới Logistic 0,6483. ROI ≥ 1 đạt cả sáu so sánh, F1=0,8267. `performance_passed=false`; bản này được người phụ trách chọn làm default với các giới hạn đã ghi nhận. Chưa hoàn thành toàn bộ nghiệm thu hiệu năng Commit 3. Không kết luận mọi chỉ số tốt hơn: MdAPE/F1 bom tấn kém ứng viên trước, MAPE/precision bom tấn vẫn kém ZIP trước Commit 3.
+
+Không nạp lại test. Validation được xem nhiều lần; phân bố thời gian và tỷ lệ nhãn khác train. Metadata/CPI vẫn mang tính snapshot hồi cứu. Khoảng quantile/CQR giữ từ nguồn, coverage validation 86,38%, không bảo đảm tương lai. Dashboard/P09 và biểu đồ/báo cáo chính chưa nối ứng viên; các phần đó thuộc Commit 4–6.
+
+Xem [JSON kết quả](ket_qua_validation.json): `commit3_candidate.acceptance_comparisons` liệt kê từng phép so sánh; `weight_study`/`revenue_target_study` ghi lựa chọn và `research_history` giữ đối chứng. Các trường `revenue`/`roi` cấp ngoài cùng vẫn thuộc ZIP bàn giao. [README mã nguồn](../../src/04_box_office_prediction/README.md#commit-3--ứng-viên-hiện-tại-và-nghiệm-thu) có lệnh tái lập/nghiệm thu và cách gọi ứng viên.
+
+### Lượt tối ưu mới nhất của Commit 3
+
+Đã thử ngưỡng sau Platt/PAV, ngưỡng theo nhóm ngân sách và 48 trial phân loại. Hai nhánh ngưỡng làm F1 hòa vốn giảm bị loại. Ứng viên mới chọn LightGBM cho hòa vốn: AP **0,95527 → 0,95644**, ROC-AUC **0,67264 → 0,67692**, Brier **0,09604 → 0,09073**. F1 vẫn bằng bản mốc; hồi quy, khoảng dự báo và đầu ra ROI cao/bom tấn giữ nguyên từng giá trị trên toàn bộ 646 phim validation.
+
+**19/21 phép so sánh vẫn đạt; chưa đạt 100%.** Các tiêu chí chưa đạt không bị đổi baseline hoặc đánh dấu pass. Đã sửa cách diễn giải nguồn: 26/1.604 là nhãn cohort `tmdb_historical` của P03; đối chiếu khóa/tên/năm trong Gold xác minh được **953 phim OOF / 1.617 phim train có catalog TMDB hỗ trợ**. Coverage catalog không chứng nhận thời điểm thông tin được biết. Xem `diagnostics`, `deep_refinement` trong [JSON kết quả](ket_qua_validation.json). Các nhánh kém hơn không được dùng thay bản đã chọn.
+
+Đã thử sâu hơn: prior doanh thu phi tuyến, OOF mở rộng 2.814 phim, stack tài chính, Logistic teacher với cây đơn điệu, trọng số và calibration theo catalog đã xác minh. Nhánh trọng số tăng AP/ROC hòa vốn lên **0,95722 / 0,68638**, nhưng Brier xấu hơn bản mốc (**0,09552 > 0,09073**). Nhánh calibration còn Brier 0,09208 và làm F1 bom tấn giảm còn **0,61761**. Các nhánh không vượt lựa chọn trong train hoặc làm giảm chỉ số được giữ làm đối chứng, không thay ứng viên mốc.
+
+Chốt thay thế mới bảo vệ AP/ROC/F1/Brier/log loss ở cả ba nhiệm vụ, cùng các tiêu chí nghiệm thu đang đạt. Tài chính P03 và Gold trùng giá trị trên 2.912 cặp phim trước cách ly định danh, `year <= 2001`; không có căn cứ sửa nhãn từ các bảng này để tăng F1. Việc trùng nhau không xác nhận độc lập tính đúng của nguồn. [README mã nguồn](../../src/04_box_office_prediction/README.md#nghiên-cứu-sâu-hơn-giữ-bản-mốc-hai-tiêu-chí-f1-vẫn-thiếu) ghi các nhánh và lệnh tái lập. Kết quả giữ lại vẫn là bảng ở trên; còn thiếu hai yêu cầu F1.
+
+### Dùng bản đã chọn sau khi clone
+
+```bash
+python -m pip install -r src/04_box_office_prediction/requirements-p04.txt
+```
+
+```python
+import importlib
+import shap
+
+P = importlib.import_module("src.04_box_office_prediction.predictor").BoxOfficePredictor
+p = P()
+print(p.predict_one_raw({"year": 2009, "budget_usd": 12_000_000,
+    "runtime_minutes": 110, "release_month": 6, "genre": "Action", "mpaa": "PG-13"}))
+tree, X, names = p.get_tree_explainer_bundle("revenue")
+explanation = shap.TreeExplainer(tree)(X)
+```
+
+Không cần giải nén hoặc có dữ liệu P01–P03 để suy luận. ZIP và model được kiểm tra checksum. Default ưu tiên ZIP, còn đường dẫn model tường minh chọn đúng file người gọi cung cấp. `year` bắt buộc; năm chưa có CPI trong bundle phải truyền `cpi_multiplier`. `high_roi_score`/`prob_high_roi` ứng với ROI ≥ 1; bom tấn dùng `prob_blockbuster` và `is_blockbuster_pred`.
+
+SHA model nguồn, SHA ZIP, trạng thái nghiệm thu và giới hạn nằm trong `selected_model`, `commit3_candidate` của JSON; manifest trong ZIP có cùng chỉ số và các tiêu chí còn thiếu. Các hướng dẫn và số liệu v1 phía dưới được giữ để tái lập lịch sử, không đại diện bản GBDT mới.
+
+### Commit 1–2
 
 Đã nghiệm thu bước 1 trên Windows/Python 3.12.14 (môi trường và định vị dữ liệu): cài requirements P04 trong venv mới thành công, `pip check` không có xung đột, **174 test đạt**. Khi chặn import Optuna, pytest vẫn thu thập đủ 174 test. Bản sao mô phỏng repo mới với P03 và ZIP P02 tự giải nén, đọc được **4.208 / 96.187 dòng**; các số này chỉ mô tả snapshot hiện tại.
 
 P04 tự tìm bản P02 đã giải nén hoặc giải nén ZIP bàn giao vào cache riêng; không phụ thuộc tên run cố định. Bảng P03 và `er_suspects.csv` có nguồn dự phòng trong cùng snapshot. `open_gold_catalog()` mở sáu bảng Gold P01 trực tiếp từ Parquet qua DuckDB trong bộ nhớ, chuẩn bị cho bước đặc trưng. Nguồn tùy chỉnh bị thiếu sẽ báo lỗi, không thay bằng dữ liệu mặc định. Chưa nghiệm thu Python 3.10/3.11 hoặc hệ điều hành khác. Xem chi tiết trong [README mã nguồn](../../src/04_box_office_prediction/README.md).
 
-Các mô hình, kết quả và ZIP bàn giao bên dưới vẫn là phương án hồi cứu trước đợt sửa. Chưa kết luận các thay đổi prototype đáp ứng kế hoạch: `run_all.py` còn biểu đồ dùng số cố định và dùng nhãn dự đoán để vẽ PR/ROC; khoảng dự báo trong predictor chưa được kiểm định độ phủ. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật. Cần hoàn thiện đặc trưng, mô hình, tích hợp và kiểm thử trước khi tái xuất kết quả báo cáo.
+Các số liệu nghiên cứu v1 bên dưới giữ làm đối chứng; mục 5 hướng dẫn ZIP v2 hiện tại. `run_all.py` còn biểu đồ dùng số cố định và dùng nhãn dự đoán để vẽ PR/ROC; chưa được dùng để công bố kết quả ứng viên. Predictor đã bỏ khoảng/xác suất suy từ sai số cố định của prototype: bundle cũ trả `None` cho phần này, bundle v2 dùng các mô hình/hiệu chỉnh đã huấn luyện. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật.
 
-Commit 2 đã bổ sung chế độ `experiments --prepare-features`: ghép metadata P03/Gold, mã hóa 19 thể loại cùng nhóm other, MPAA/thị trường, CPI năm gốc 2024 và encoder lịch sử nhân sự/hãng/franchise. Đây là bộ X mới để đánh giá ở Commit 3, chưa thay mô hình bàn giao. Snapshot có 74 cột, train 2.898 phim và validation 646; không đánh giá test. Thiếu thể loại giảm **43,58% → 0%**; mùa vụ còn **2 phim = 0,0690%**, đạt **<0,1%**. Một tháng được bổ sung từ AFI sau đối chiếu IMDb/tên/đạo diễn/năm, đánh dấu rõ là tháng phát hành Mỹ làm proxy cho thị trường Nhật đang thiếu; hai phim lệch năm vẫn giữ thiếu. Xem [bảng bằng chứng nguồn](release_date_evidence.csv) và [README mã nguồn — Commit 2](../../src/04_box_office_prediction/README.md#commit-2--đặc-trưng-đa-nguồn-và-lịch-sử).
+Commit 2 đã bổ sung chế độ `experiments --prepare-features`: ghép metadata P03/Gold, mã hóa 19 thể loại cùng nhóm other, MPAA/thị trường, CPI năm gốc 2024 và encoder lịch sử nhân sự/hãng/franchise. Bộ X này đã được dùng trong GBDT được chọn ở Commit 3. Snapshot có 74 cột, train 2.898 phim và validation 646; không đánh giá test. Thiếu thể loại giảm **43,58% → 0%**; mùa vụ còn **2 phim = 0,0690%**, đạt **<0,1%**. Một tháng được bổ sung từ AFI sau đối chiếu IMDb/tên/đạo diễn/năm, đánh dấu rõ là tháng phát hành Mỹ làm proxy cho thị trường Nhật đang thiếu; hai phim lệch năm vẫn giữ thiếu. Xem [bảng bằng chứng nguồn](release_date_evidence.csv) và [README mã nguồn — Commit 2](../../src/04_box_office_prediction/README.md#commit-2--đặc-trưng-đa-nguồn-và-lịch-sử).
 
 Encoder chỉ dùng phim train có `year < t`, kể cả khi biến đổi chính train, và không học từ validation khi transform. Đã chạy kiểm tra trên mọi phim train/từng năm: xóa hoặc thay đổi toàn bộ nhãn doanh thu từ năm t trở đi không làm đổi các thống kê lịch sử (sai khác 0); `acceptance_checks.passed=true` trong báo cáo local `artifacts/commit2_verified/feature_preparation.json`. Tên người trùng nhiều ID không bị ghép tùy ý; phim Silver phải khớp tên/năm để thêm franchise. CPI thực tế, lịch cạnh tranh và các snapshot metadata vẫn mang tính hồi cứu; chưa chứng nhận khả năng dùng trước công chiếu. **187 test P04 đạt**. Lỗi quyền ghi `%TEMP%` khi chạy test đã được xử lý bằng fixture tạm riêng trong artifacts P04. Chưa có chỉ số mô hình mới để kết luận cải thiện dự báo.
 
@@ -118,7 +177,7 @@ Một lệnh huấn luyện lại hai mô hình và tạo bundle, chỉ số cù
 ./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --run-revenue --output src/04_box_office_prediction/artifacts/revenue_run_moi
 ```
 
-Thư mục đầu ra gồm `training_plan.joblib`, `validation/` cho doanh thu và `roi_validation/` cho ROI; mỗi báo cáo có JSON, CSV và hình PNG. Không đánh giá test. Lệnh yêu cầu thư mục mới và không ghi đè: đổi tên thư mục cho mỗi lần chạy. Nếu lỗi giữa chừng, kết quả đã tạo được giữ lại để kiểm tra. Dữ liệu hoặc phiên bản thay đổi có thể làm mô hình, ngưỡng và chỉ số thay đổi. Để nạp bundle của lần chạy, truyền đường dẫn bundle vào `BoxOfficePredictor`; không truyền đường dẫn sẽ dùng `artifacts/training/training_plan.joblib`.
+Thư mục đầu ra gồm `training_plan.joblib`, `validation/` cho doanh thu và `roi_validation/` cho ROI; mỗi báo cáo có JSON, CSV và hình PNG. Không đánh giá test. Lệnh yêu cầu thư mục mới và không ghi đè: đổi tên thư mục cho mỗi lần chạy. Nếu lỗi giữa chừng, kết quả đã tạo được giữ lại để kiểm tra. Dữ liệu hoặc phiên bản thay đổi có thể làm mô hình, ngưỡng và chỉ số thay đổi. Để nạp bundle của lần chạy, truyền đường dẫn bundle vào `BoxOfficePredictor`; không truyền đường dẫn sẽ ưu tiên ZIP bàn giao có checksum, chỉ dùng local default khi không có ZIP.
 
 ### Khi nhóm cập nhật dữ liệu
 
@@ -188,71 +247,55 @@ Permutation importance và thử bỏ nhóm đặc trưng cho thấy mô hình p
 - [Bàn giao P02](../02_p02/README.md), [hợp đồng P02](../02_p02/03_handoff_contract.md): candidate features, nguồn và temporal audit.
 - [Bàn giao P03](../03_p03/README.md), [các vấn đề dữ liệu P03](../03_p03/P03_DATA_ISSUES.md): bảng phân tích và cảnh báo định danh.
 
-Star Power và franchise mới được khảo sát, chưa đưa vào mô hình. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Cần đối chiếu hợp đồng P02 và làm việc với nhóm trước khi thêm đặc trưng.
+ZIP cũ chưa dùng Star Power/franchise; ứng viên Commit 3 đã dùng encoder lịch sử Commit 2. Chưa chứng minh tác động riêng bằng ablation. Năm phát hành trước chưa chứng minh doanh thu lịch sử hay mapping đã sẵn có trước cutoff; franchise có độ phủ thấp. Vẫn cần đối chiếu hợp đồng P02 và xác minh nguồn trước khi dùng như dự báo tiền phát hành.
 
 Đánh giá trên dữ liệu độc lập mới khi có thể để kiểm tra khả năng tổng quát. Báo cáo cuối và biểu đồ của snapshot hiện tại được lưu trong thư mục tài liệu P04.
 
 ## 5. Sử dụng gói bàn giao P04
 
-Gói cục bộ tại `deliveries/p04/p04-release-01/` gồm `p04-release-01-team.zip`, file SHA-256 và README. ZIP chứa hai pipeline, `predictor.py`, yêu cầu thư viện và `manifest.json` với thông số, chỉ số validation, dấu vân tay nguồn và giới hạn. Không có dữ liệu phim gốc; đường dẫn máy phát triển đã được loại khỏi bản mô hình bàn giao. Bộ fingerprint chỉ bao phủ hai Parquet đầu vào, không bao phủ toàn bộ file đối chiếu định danh. P04 cung cấp hàm Python, chưa tạo HTTP API.
+`deliveries/p04/p04-release-01/` chứa ZIP bundle v2, SHA-256 và README. ZIP gồm LightGBM Huber, ba classifier ROI, bộ tiền xử lý/lịch sử đã fit, mô hình quantile, runtime và manifest. Không cần dữ liệu P01–P03 để suy luận; P04 cung cấp hàm Python, chưa cung cấp HTTP API.
 
-### Chuẩn bị gói
+### Nạp từ repo hoặc thư mục giải nén
 
-1. Kiểm tra ZIP và model bằng SHA-256 theo [README gói bàn giao](../../deliveries/p04/p04-release-01/README.md), rồi giải nén vào thư mục mới. Checksum phát hiện thay đổi nhưng không xác thực người gửi; chỉ nạp joblib từ nguồn tin cậy.
-2. Trong thư mục giải nén, cài `requirements-inference.txt` và dùng Python cùng phiên bản ghi ở `manifest.json`. Đã kiểm tra một venv mới Python 3.12.14 trên cùng máy Windows bằng wheel trong cache; chưa xác nhận tải từ Internet, cài trên máy hoặc hệ điều hành khác.
-3. Khi chỉ dự đoán bằng gói, không cần đọc bảng P01–P03. Nếu tự huấn luyện lại, cần P01 Silver/Gold, bảng phân tích và danh sách cảnh báo P03, cùng bàn giao P02 theo mục 4; snapshot khác có thể dẫn tới mô hình hoặc ngưỡng khác.
-
-Tạo lại gói từ bundle tin cậy bằng `./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.delivery`. Lệnh tạo thư mục mới, không ghi đè; dùng `--output-dir <thu-muc-moi>` để giữ bản trước. Gói hiện tại được kiểm tra trên cùng môi trường bằng cách giải nén và nạp độc lập, sau đó đối chiếu với bundle gốc trên 646 dòng validation.
-
-### Đầu vào cho một phim
-
-`predict_one_raw(movie)` nhận một mapping; mỗi trường có thể vắng mặt hoặc `None` khi chưa biết, nhưng không được thiếu toàn bộ. Không dùng `0` để thay giá trị chưa biết.
-
-| Trường | Giá trị khi có |
-| --- | --- |
-| `budget_usd` | Ngân sách danh nghĩa USD, số dương. |
-| `runtime_minutes` | Thời lượng tính bằng phút, số dương. |
-| `release_month` | Tháng phát hành chính xác, số nguyên 1–12. |
-| `genre_count`, `cast_count`, `director_count` | Số lượng đã quan sát, nguyên không âm. |
-| `lead_cast_count` | Số diễn viên chính có thứ tự 0–4, nguyên từ 0 đến 5. |
-| `competition_density_snapshot` | Số phim cạnh tranh theo định nghĩa P02, nguyên không âm; có thể thiếu. |
-
-Cột lạ, boolean thay cho số, giá trị vô cực hoặc sai miền bị từ chối. Hàm tự tính đặc trưng log ngân sách, ngân sách/phút và mùa theo P02; tháng không biết vẫn để thiếu. Tên phim và ID không đưa vào mapping: phía gọi giữ riêng `movie_key` nếu đã có, không tự suy từ tên hay index, và giữ thông tin snapshot khi ghép dữ liệu.
-
-### Gọi từ Python
-
-Ví dụ dưới đây chạy trong thư mục đã giải nén sau khi kiểm tra checksum và cài thư viện:
+Trong repo, dùng `BoxOfficePredictor()` theo ví dụ đầu tài liệu. Khi giải nén ZIP vào thư mục mới, cài `requirements-inference.txt`, rồi chạy:
 
 ```python
 import json
-
 from predictor import BoxOfficePredictor
 
-predictor = BoxOfficePredictor("training_plan.joblib")
-
-movie = {
-    "budget_usd": 12_000_000,
-    "runtime_minutes": 110,
-    "release_month": 6,
-    "genre_count": 2,
-    "cast_count": 10,
-    "director_count": 1,
-    "lead_cast_count": 5,
-    "competition_density_snapshot": None,
-}
-result = predictor.predict_one_raw(movie)
-print(json.dumps(result, ensure_ascii=False, allow_nan=False, indent=2))
+p = BoxOfficePredictor("training_plan.joblib")
+movie = {"year": 2009, "budget_usd": 12_000_000,
+         "runtime_minutes": 110, "release_month": 6,
+         "genre": "Action", "mpaa": "PG-13"}
+print(json.dumps(p.predict_one_raw(movie), ensure_ascii=False, allow_nan=False, indent=2))
 ```
 
-Với bundle hiện tại, ví dụ giả định trên trả doanh thu khoảng **28,49 triệu USD**, điểm Logistic khoảng **0,4982** và `roi_high = true` ở ngưỡng **0,2511**; đặc trưng cạnh tranh được báo thiếu. Đây là ví dụ kiểm tra cách gọi, không phải đánh giá độ chính xác. Do hai mô hình độc lập, ROI suy từ doanh thu dự đoán và ngân sách trong ví dụ khoảng **1,37**, dưới 2,5, dù mô hình phân loại dự đoán ROI cao. Phía giao diện cần hiển thị rõ hai kết quả được tính riêng, không coi điểm Logistic là xác suất đã được hiệu chỉnh.
+Kiểm tra SHA-256 ZIP theo file checksum trước khi nạp; manifest còn ghi hash model. Chỉ dùng joblib từ nguồn tin cậy. Đã kiểm tra bản sao chỉ có runtime/ZIP, không có model local hoặc dữ liệu nguồn, trên môi trường Windows hiện tại; chưa xác nhận mọi hệ điều hành hoặc phiên bản thư viện.
 
-Kết quả có `schema_version: 1`, cùng các trường:
+### Đầu vào
 
-- `prediction.predicted_revenue_usd`: doanh thu dự đoán USD danh nghĩa; `predicted_log_revenue` là giá trị log và `revenue_clipped_at_zero` cho biết khi giá trị USD được đặt về 0.
-- `prediction.roi_score`, `roi_score_type`, `roi_threshold`, `roi_high`: điểm, loại điểm, ngưỡng và nhãn. Điểm Logistic chưa chứng minh hiệu chỉnh; điểm từ hồi quy không phải xác suất. Nhãn ROI được dự đoán bởi mô hình riêng.
-- `prediction.budget_imputed`, `prediction.missing_feature_count` và `missing_features`: cảnh báo ngân sách thiếu và các **tên đặc trưng P02** được điền thiếu.
-- `prediction.mode` là `retrospective`; `pre_release_features_verified` là `false`. Giao diện cần giữ thông tin này khi hiển thị, không giới thiệu kết quả như dự báo trước công chiếu đã xác minh.
+| Trường | Quy ước |
+| --- | --- |
+| `year` | Bắt buộc, năm phát hành nguyên. |
+| `budget_usd` | Ngân sách USD danh nghĩa, số dương khi biết. |
+| `runtime_minutes`, `release_month` | Phút dương; tháng nguyên 1–12 khi biết. |
+| `genre`, `mpaa`, `country`, `original_language` | Metadata trước công chiếu; thiếu thì giữ thiếu. |
+| `director`, `star`, `company`, `franchise_name` | Thông tin nhân sự/hãng/franchise để encoder đã fit tra lịch sử; thực thể mới dùng fallback đã học. |
+| `cpi_multiplier` | Bắt buộc khi năm nằm ngoài bảng CPI trong bundle; không tự giả định CPI mới. |
 
-Dữ liệu đầu vào sai gây `TypeError` hoặc `ValueError`; thiếu bundle gây `FileNotFoundError`. Phía gọi quyết định cách thông báo lỗi cho người dùng. Batch dùng `predict_raw(DataFrame)`, trả DataFrame giữ index. Kết quả phụ thuộc dữ liệu và bundle; `schema_version: 1` mô tả đầu ra của gói P04 này.
+Các đặc trưng số lượng và cạnh tranh vẫn được hỗ trợ; xem raw contract trong `predictor.py`. Không thay giá trị chưa biết bằng 0. Dữ liệu sai miền, boolean thay cho số hoặc trường không hỗ trợ bị từ chối. Giao diện giữ tên phim/ID ngoài model và hiển thị cảnh báo thiếu đặc trưng.
 
-Điểm ROI cao không phải xác suất hòa vốn. Gói hiện chưa có mô hình riêng dự đoán xác suất hòa vốn hoặc ước tính ROI liên tục đã được kiểm định.
+### Đầu ra và P09/P10
+
+Đầu ra `schema_version=2` có:
+
+- `revenue_usd` / `predicted_revenue_usd`: doanh thu danh nghĩa USD; `revenue_usd_p10`, `revenue_usd_p90`: khoảng dự báo thực nghiệm.
+- `prob_breakeven`: ROI ≥ 0; `prob_high_roi` / `high_roi_score`: ROI ≥ 1; `prob_blockbuster`: ROI ≥ 2,5. `is_high_roi` và `is_blockbuster_pred` dùng ngưỡng đã chọn trong train.
+- `expected_roi_pct`: ROI tính từ doanh thu dự đoán điểm và ngân sách, chưa phải kỳ vọng lợi nhuận ròng hoặc đầu ra độc lập được kiểm định.
+- `missing_features`, `missing_feature_count`, `model_version` và trạng thái `retrospective`; `pre_release_features_verified=false`.
+
+Ba classifier và hồi quy là các mô hình riêng, nên nhãn ROI không bắt buộc khớp ROI tính từ doanh thu điểm. Batch dùng `predict_raw(DataFrame)` và giữ index. Cận dự báo không bảo đảm coverage tương lai. Hai tiêu chí F1 chưa đạt được ghi trong manifest; việc chọn bàn giao không thay trạng thái nghiệm thu.
+
+P09 gọi `tree, X, names = p.get_tree_explainer_bundle("revenue")`, rồi dùng `shap.TreeExplainer(tree)(X)`. Các task khác: `breakeven`, `roi` / `high_roi`, `blockbuster`. SHAP hồi quy giải thích phần dư cây trước smearing, không bao gồm thành phần xu thế ngân sách; SHAP phân loại giải thích raw margin trước calibration/PAV.
+
+Đóng gói model tin cậy bằng `python -m src.04_box_office_prediction.delivery --bundle <model.joblib> --output-dir <thu-muc-moi> --selected`. Chỉ thêm `--overwrite` khi chủ động cập nhật thư mục bàn giao hiện có. Muốn huấn luyện lại cần snapshot P01–P03 đồng bộ theo các mục trên; không tự thay bản được chọn bằng kết quả thử nghiệm.
