@@ -133,62 +133,194 @@ def select_historical_candidates(merged, hold_keys, *, end_year):
 
 
 def enrich_candidate_dataframe(df):
-    """Làm giàu và vá lỗi thiếu nhân tạo cho tập candidate từ P03/Gold."""
-    res = df.copy()
-    if "release_month" in res.columns:
-        month = pd.to_numeric(res["release_month"], errors="coerce").fillna(6.0)
-        sin_val = np.sin(2 * np.pi * month / 12.0)
-        cos_val = np.cos(2 * np.pi * month / 12.0)
-        is_summer = month.isin([5, 6, 7]).astype(float)
+    """Tính đặc trưng Commit 2 mà không điền giả tháng/thời lượng bị thiếu."""
+    from .preprocessing import enrich_static_features
 
-        if "release_month_sin" in res.columns:
-            res["release_month_sin"] = res["release_month_sin"].fillna(sin_val).astype(float)
-        else:
-            res["release_month_sin"] = sin_val
+    result = df.copy()
+    features = enrich_static_features(df)
+    for name in features:
+        result[name] = features[name]
+    return result
 
-        if "release_month_cos" in res.columns:
-            res["release_month_cos"] = res["release_month_cos"].fillna(cos_val).astype(float)
-        else:
-            res["release_month_cos"] = cos_val
 
-        if "is_summer_release" in res.columns:
-            res["is_summer_release"] = res["is_summer_release"].fillna(is_summer).astype(float)
-        else:
-            res["is_summer_release"] = is_summer
+def load_cpi_reference(input_root, *, base_year=2024):
+    """Đọc bảng CPI đã bàn giao trong mã P03, không import module có side effect."""
+    import ast
+    from pathlib import Path
 
-        res["is_holiday_release"] = month.isin([11, 12]).astype(float)
+    path = Path(input_root) / "src/03_eda_analytics/config.py"
+    assignments = {}
+    for node in ast.parse(path.read_text(encoding="utf-8-sig")).body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id in {"CPI_U", "BASE_CPI_YEAR"}:
+                    assignments[target.id] = ast.literal_eval(node.value)
+    values = assignments.get("CPI_U", {})
+    if base_year not in values or any(not np.isfinite(v) or v <= 0 for v in values.values()):
+        raise ValueError("Bang CPI P03 khong hop le hoac thieu nam goc P04.")
+    return values, assignments.get("BASE_CPI_YEAR"), path
 
-    if "runtime_min" in res.columns:
-        if "runtime_minutes" in res.columns:
-            res["runtime_minutes"] = res["runtime_minutes"].fillna(res["runtime_min"]).astype(float)
-        else:
-            res["runtime_minutes"] = res["runtime_min"].astype(float)
 
-    if "budget_per_minute" in res.columns and "budget" in res.columns and "runtime_minutes" in res.columns:
-        budget_num = pd.to_numeric(res["budget"], errors="coerce").fillna(0.0)
-        runtime_num = pd.to_numeric(res["runtime_minutes"], errors="coerce").fillna(100.0).clip(lower=1.0)
-        calc_bpm = budget_num / runtime_num
-        res["budget_per_minute"] = res["budget_per_minute"].fillna(calc_bpm).astype(float)
+def apply_release_date_evidence(frame, movies, evidence_path):
+    """Fill missing months only after IMDb/title/director/year checks.
 
-    standard_genres = [
-        "Action", "Adventure", "Animation", "Comedy", "Crime", "Documentary",
-        "Drama", "Family", "Fantasy", "History", "Horror", "Music",
-        "Mystery", "Romance", "Science Fiction", "Thriller", "War", "Western", "TV Movie"
-    ]
-    if "genre" in res.columns or "primary_genre_tmdb" in res.columns:
-        g_series = res["genre"].fillna("") if "genre" in res.columns else pd.Series("", index=res.index)
-        if "primary_genre_tmdb" in res.columns:
-            g_series = g_series.astype(str) + " " + res["primary_genre_tmdb"].fillna("").astype(str)
-        for g in standard_genres:
-            col_name = "genre_" + g.lower().replace(" ", "_")
-            res[col_name] = g_series.str.contains(g, case=False, na=False).astype(float)
+    A different release market is an explicit model proxy, not a correction
+    to P03's original date. Evidence never changes year, labels or splits.
+    Rows with different years are retained in the audit and not applied.
+    """
+    from pathlib import Path
+    from .preprocessing import normalize_entity
 
-    if "country" in res.columns:
-        res["is_us_production"] = (res["country"].fillna("") == "United States").astype(float)
-    if "year" in res.columns:
-        res["year_norm"] = ((pd.to_numeric(res["year"], errors="coerce").fillna(2000.0) - 1920.0) / 100.0).astype(float)
+    result = frame.copy()
+    result["release_month_market_proxy"] = 0.0
+    audit = {"applied": [], "rejected": []}
+    path = Path(evidence_path)
+    if not path.is_file():
+        return result, audit
+    evidence = pd.read_csv(path, dtype=str)
+    required = {"imdb_id", "title", "director", "release_date", "market", "source_url", "checked_on"}
+    if not required.issubset(evidence) or evidence.imdb_id.isna().any() or evidence.imdb_id.duplicated().any():
+        raise ValueError("Release-date evidence must have unique IMDb IDs and full provenance.")
+    if evidence[list(required)].isna().any().any():
+        raise ValueError("Release-date evidence has missing provenance.")
+    imdb_map = movies.set_index("movie_key").imdb_id
+    for item in evidence.itertuples():
+        date = pd.to_datetime(item.release_date, format="%Y-%m-%d", errors="raise")
+        matches = result.index[result.movie_key.map(imdb_map).eq(item.imdb_id) & result.release_month.isna()]
+        if len(matches) != 1:
+            continue
+        index = matches[0]
+        row = result.loc[index]
+        title_ok = normalize_entity(row.title) == normalize_entity(item.title)
+        director_ok = normalize_entity(row.get("director", "")) == normalize_entity(item.director)
+        if not title_ok or not director_ok or row.year != date.year:
+            audit["rejected"].append({"imdb_id": item.imdb_id, "reason": "title_director_or_year_mismatch",
+                                      "dataset_year": int(row.year), "source_year": int(date.year),
+                                      "source_url": item.source_url})
+            continue
+        original_market = row.get("release_country")
+        market_proxy = pd.isna(original_market) or normalize_entity(original_market) != normalize_entity(item.market)
+        result.loc[index, "release_month"] = float(date.month)
+        result.loc[index, "release_month_market_proxy"] = float(market_proxy)
+        audit["applied"].append({"imdb_id": item.imdb_id, "movie_key": int(row.movie_key),
+                                 "title": item.title, "release_date": item.release_date,
+                                 "source_market": item.market, "original_market": original_market if pd.notna(original_market) else None,
+                                 "market_proxy": bool(market_proxy), "source_url": item.source_url})
+    return result, audit
 
-    return res
+
+def attach_source_metadata(frame, *, input_root, p02_run):
+    """Ghép thuộc tính Gold/P03, không dùng tổng doanh thu franchise hay rating.
+
+    Trả raw records và tham số snapshot cho PreReleaseFeatureBuilder. Chỉ
+    ánh xạ tên người sang person_key nếu duy nhất. Franchise silver phải
+    khớp cả tên phim và năm; tmdb_id sai không được dùng trực tiếp.
+    """
+    from pathlib import Path
+    from . import config
+    from .preprocessing import normalize_entity, text_tokens
+
+    root = Path(input_root)
+    gold = config.gold_table_paths(root)
+    movies = pd.read_parquet(gold["dim_movie"])
+    genres = pd.read_parquet(gold["bridge_movie_genre"]).merge(
+        pd.read_parquet(gold["dim_genre"]), on="genre_key", validate="many_to_one")
+    people = pd.read_parquet(gold["dim_person"], columns=["person_key", "person_name"])
+    people["normalized"] = people.person_name.map(normalize_entity)
+    unique = people.groupby("normalized").person_key.nunique()
+    aliases = people[people.normalized.isin(unique[unique.eq(1)].index)].drop_duplicates("normalized")
+    aliases = {row.normalized: f"person:{row.person_key}" for row in aliases.itertuples()}
+    ambiguous = set(unique[unique.gt(1)].index)
+    # Lọc bridge theo phim cần dùng trước khi join nhân sự.
+    credits = pd.read_parquet(gold["bridge_movie_person"])
+    credits = credits.loc[credits.movie_key.isin(frame.movie_key)]
+    directors = credits.loc[credits.credit_type.str.casefold().eq("crew") & credits.job.fillna("").str.casefold().eq("director")]
+    stars = credits.loc[credits.credit_type.str.casefold().eq("cast") & credits.credit_order.between(0, 2)]
+    maps = {}
+    for role, subset in (("director", directors), ("star", stars)):
+        maps[role] = subset.groupby("movie_key").person_key.agg(lambda s: tuple(sorted({f"person:{key}" for key in s}))).to_dict()
+    result = frame.copy()
+    genre_map = genres.groupby("movie_key").genre_name.agg(lambda s: tuple(sorted(set(s.dropna()))))
+    result["genres_gold"] = result.movie_key.map(genre_map)
+    movie_map = movies.set_index("movie_key")
+    result["original_language"] = result.movie_key.map(movie_map.original_language)
+    if "runtime_minutes" not in result:
+        result["runtime_minutes"] = np.nan
+    result["runtime_minutes"] = result.runtime_minutes.combine_first(result.get("runtime_min", pd.Series(np.nan, index=result.index))).combine_first(result.movie_key.map(movie_map.runtime).where(lambda s: s > 0))
+    # Ngày 01/01 của MovieLens thường là placeholder; không dùng làm tháng thật.
+    exact_month = pd.to_datetime(movie_map.release_date).dt.month.where(~movie_map.catalog_source.eq("movielens_archive"))
+    result["release_month"] = result.get("release_month", pd.Series(np.nan, index=result.index)).combine_first(result.movie_key.map(exact_month))
+    result, release_evidence = apply_release_date_evidence(
+        result, movies, root / "docs/04_p04/release_date_evidence.csv",
+    )
+    cast_counts = credits.loc[credits.credit_type.str.casefold().eq("cast")].groupby("movie_key").person_key.nunique()
+    director_counts = directors.groupby("movie_key").person_key.nunique()
+    for name, counts in (("cast_count", cast_counts), ("director_count", director_counts), ("lead_cast_count", stars.groupby("movie_key").person_key.nunique())):
+        current = result.get(name, pd.Series(np.nan, index=result.index))
+        result[name] = current.where(current.notna(), result.movie_key.map(counts).astype(float))
+    for role in ("director", "star"):
+        def entities(row):
+            raw = text_tokens(row.get(role))
+            fallback = {aliases.get(normalize_entity(name), "name:" + normalize_entity(name)) for name in raw if normalize_entity(name) not in ambiguous}
+            return tuple(sorted(set(maps[role].get(row.movie_key, ())) | fallback))
+        result[role + "_entities"] = result.apply(entities, axis=1)
+    result["studio_entities"] = result.get("company", pd.Series(None, index=result.index, dtype=object)).map(lambda value: tuple(sorted({"studio:" + normalize_entity(name) for name in text_tokens(value)})))
+    franchises = pd.read_parquet(gold["dim_franchise"], columns=["franchise_key", "franchise_name"])
+    franchise_aliases = {int(row.franchise_key): "franchise:" + normalize_entity(row.franchise_name) for row in franchises.itertuples()}
+    membership = {}
+    def add(key, name):
+        membership.setdefault(key, set()).add("franchise:" + normalize_entity(name))
+    trusted = Path(p02_run) / "features/trusted_franchise_membership.parquet"
+    if trusted.is_file():
+        for row in pd.read_parquet(trusted, columns=["movie_key", "franchise_name"]).itertuples():
+            add(row.movie_key, row.franchise_name)
+    silver = root / "data/02_silver/silver_franchise_movie.parquet"
+    rejected = 0
+    if silver.is_file():
+        # Dùng đúng tên/năm, không coi tmdb_id của nguồn Silver là đã xác minh.
+        catalog = movies[["movie_key", "title", "release_year"]].rename(columns={"release_year": "year"})
+        catalog = pd.concat([catalog[~catalog.movie_key.isin(frame.movie_key)], frame[["movie_key", "title", "year"]]])
+        catalog["normalized"] = catalog.title.map(normalize_entity)
+        keys = catalog.groupby(["normalized", "year"]).movie_key.agg(lambda s: tuple(set(s)))
+        for row in pd.read_parquet(silver, columns=["title_source", "release_year", "franchise_name"]).itertuples():
+            matches = keys.get((normalize_entity(row.title_source), row.release_year), ())
+            if len(matches) == 1:
+                add(matches[0], row.franchise_name)
+            else:
+                rejected += 1
+    for row in result.itertuples():
+        key = getattr(row, "franchise_key", np.nan)
+        if pd.notna(key) and int(key) in franchise_aliases:
+            membership.setdefault(row.movie_key, set()).add(franchise_aliases[int(key)])
+        collection = movie_map.collection_id.get(row.movie_key)
+        if pd.notna(collection):
+            membership.setdefault(row.movie_key, set()).add(f"collection:{int(collection)}")
+    result["franchise_entities"] = result.movie_key.map(lambda key: tuple(sorted(membership.get(key, ()))))
+    # Lịch phát hành từ metadata, không đọc nhãn doanh thu của validation/test.
+    calendar = movies.loc[~movies.catalog_source.eq("movielens_archive"), ["movie_key", "release_year", "release_date"]].copy()
+    calendar["year"] = calendar.release_year
+    calendar["release_month"] = pd.to_datetime(calendar.release_date).dt.month
+    calendar = pd.concat([calendar.loc[~calendar.movie_key.isin(result.movie_key), ["movie_key", "year", "release_month"]], result[["movie_key", "year", "release_month"]]])
+    calendar = calendar.dropna().drop_duplicates("movie_key")
+    maximum_year = result.year.max()
+    calendar = calendar.loc[calendar.year.le(maximum_year)]
+    counts = calendar.groupby(["year", "release_month"]).movie_key.nunique().to_dict()
+    result["competition_density"] = [max(counts[(y, m)] - 1, 0) if pd.notna(m) and (y, m) in counts else np.nan for y, m in zip(result.year, result.release_month)]
+    annual_cpi, p03_base, cpi_path = load_cpi_reference(root)
+    factors = result.year.map({year: annual_cpi[2024] / value for year, value in annual_cpi.items()})
+    if factors.isna().any():
+        raise ValueError("Snapshot co nam chua co CPI; can cap nhat bang CPI ro rang.")
+    if "budget_real" in result and p03_base is not None:
+        expected = result.budget * result.year.map({year: annual_cpi[p03_base] / value for year, value in annual_cpi.items()})
+        if not np.allclose(result.budget_real, expected, rtol=1e-6, equal_nan=True):
+            raise ValueError("budget_real P03 khong khop CPI/nam goc da khai bao.")
+    result["cpi_multiplier"] = factors
+    # Chỉ các trường này được phép đi vào transformer; loại mọi nhãn/rating.
+    columns = ["movie_key", "year", "release_month", "release_month_market_proxy", "budget", "runtime_minutes", "genre", "primary_genre_tmdb", "genres_gold", "mpaa", "country", "company", "original_language", "cast_count", "director_count", "lead_cast_count", "competition_density", "cpi_multiplier", "director", "star", "director_entities", "star_entities", "studio_entities", "franchise_entities"]
+    raw = result.reindex(columns=columns)
+    parameters = {"annual_cpi": annual_cpi, "entity_aliases": aliases, "ambiguous_names": ambiguous, "release_calendar": calendar[["movie_key", "year", "release_month"]].to_dict("records")}
+    provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "franchise_sources": ["P03.franchise_key", "P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
+    return raw, parameters, provenance
 
 
 def make_regression_inputs(frame, candidate_names, *, enrich=False):

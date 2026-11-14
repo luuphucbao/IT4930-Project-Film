@@ -31,6 +31,25 @@ def make_pipeline(model, *, scale=False):
     return Pipeline(steps)
 
 
+def make_enriched_pipeline(model, *, feature_parameters, scale=False):
+    """Pipeline hồi quy Commit 2: fit encoder và imputer lại trong mỗi fold.
+
+    y phải là log1p doanh thu. Với phân loại, fit builder bằng y_reg train
+    trước rồi fit classifier bằng y_class; không dùng nhãn 0/1 làm doanh thu.
+    """
+    from .preprocessing import PreReleaseFeatureBuilder
+    from sklearn.base import is_classifier
+
+    if is_classifier(model):
+        raise ValueError("Encoder lich su can y_reg log doanh thu, khong nhan nhan phan loai 0/1.")
+
+    steps = [("features", PreReleaseFeatureBuilder(**feature_parameters)),
+             ("imputer", create_imputer(keep_empty=True))]
+    if scale:
+        steps.append(("scaler", StandardScaler()))
+    return Pipeline(steps + [("model", model)])
+
+
 def build_models():
     """Tạo các mô hình sẵn có và báo thư viện chưa được cài."""
     regression = {
@@ -398,8 +417,12 @@ def study_candidate_features(
     return results, pd.DataFrame(evaluations), fitted_models
 
 
-def load_retrospective_study_data(*, train_only=False):
-    """Tải dữ liệu P02/P03; train_only chỉ đọc các năm train của bảng P03."""
+def load_retrospective_study_data(*, train_only=False, enriched=False):
+    """Tải P02/P03 trong cutoff; enriched thêm raw X và context ở cuối tuple.
+
+    Context chứa tham số builder, nguồn và X cũ để so độ thiếu; tránh lưu
+    mapping lớn trong DataFrame.attrs vì pandas sao chép attrs khi slicing.
+    """
     import contextlib
     import importlib
     import io
@@ -431,21 +454,127 @@ def load_retrospective_study_data(*, train_only=False):
     )
     data_checks.validate_candidate_budgets(candidates)
     X, y_reg, metadata = data.make_regression_inputs(candidates, candidate_names)
+    if enriched:
+        original = X.copy()
+        X, parameters, provenance = data.attach_source_metadata(
+            candidates, input_root=config.INPUT_ROOT, p02_run=config.P02_RUN,
+        )
+        feature_context = {"parameters": parameters, "provenance": provenance, "original_features": original}
     y_class = classification.create_high_roi_labels(candidates)
     train = metadata["year"].le(config.TRAIN_END_YEAR)
     if train_only:
         if not train.any():
             raise ValueError("Train rong.")
-        return X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train]
+        result = (X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train])
+        return result + (feature_context,) if enriched else result
     valid = metadata["year"].between(config.TRAIN_END_YEAR + 1, config.VALIDATION_END_YEAR)
     if not train.any() or not valid.any():
         raise ValueError("Train hoac validation rong.")
 
-    return (
+    result = (
         X.loc[train], y_reg.loc[train], y_class.loc[train], metadata.loc[train],
         X.loc[valid], y_reg.loc[valid], y_class.loc[valid], metadata.loc[valid],
         hold_keys,
     )
+    return result + (feature_context,) if enriched else result
+
+
+def prepare_feature_report(output_dir=None):
+    """Nghiệm thu Commit 2, không huấn luyện/chọn mô hình hay đánh giá test.
+
+    Builder được fit lại theo từng fold. Bundle đặc trưng là artifact chuẩn
+    bị cho Commit 3; không thay ZIP hay bundle dự báo đã bàn giao.
+    """
+    import hashlib
+    import json
+    from pathlib import Path
+    import joblib
+    from . import config, data_checks
+    from .preprocessing import PreReleaseFeatureBuilder
+
+    output = Path(output_dir) if output_dir else config.PROJECT_ROOT / "src/04_box_office_prediction/artifacts/feature_preparation"
+    if output.exists():
+        raise FileExistsError(f"Thu muc da ton tai: {output}; chon --output moi.")
+    (train, target, labels, train_meta, valid, _, _, valid_meta, _, context) = load_retrospective_study_data(enriched=True)
+    parameters = context["parameters"]
+    original = context["original_features"]
+    fold_rows = []
+    for end, start, stop in config.FOLD_PERIODS:
+        fit, check = train.year.le(end), train.year.between(start, stop)
+        if not fit.any() or not check.any():
+            raise ValueError("Fold dac trung khong du du lieu.")
+        builder = PreReleaseFeatureBuilder(**parameters).fit(train.loc[fit], target.loc[fit])
+        transformed = builder.transform(train.loc[check])
+        data_checks.validate_enriched_features(transformed)
+        fold_rows.append({"fit_end": end, "check_start": start, "check_end": stop,
+                          "fit_count": int(fit.sum()), "check_count": int(check.sum()),
+                          "history_max_year": builder.history_.max_training_year_})
+    builder = PreReleaseFeatureBuilder(**parameters).fit(train, target)
+    train_features, valid_features = builder.transform(train), builder.transform(valid)
+    data_checks.validate_enriched_features(train_features)
+    data_checks.validate_enriched_features(valid_features)
+    coverage = data_checks.enriched_feature_coverage(
+        original, train_features, valid_features, train_meta, valid_meta,
+    )
+    fingerprints = {}
+    paths = {"p03": config.P03_PATH, "p02": config.P02_RUN / "features/p04_candidate_features.parquet",
+             "cpi_reference": config.INPUT_ROOT / "src/03_eda_analytics/config.py",
+             **config.gold_table_paths(config.INPUT_ROOT)}
+    paths["p03_suspects"] = config.ensure_p03_suspects(config.INPUT_ROOT)
+    for name, path in (("release_date_evidence", config.INPUT_ROOT / "docs/04_p04/release_date_evidence.csv"),
+                       ("silver_franchise", config.INPUT_ROOT / "data/02_silver/silver_franchise_movie.parquet"),
+                       ("trusted_franchise", config.P02_RUN / "features/trusted_franchise_membership.parquet")):
+        if path.is_file():
+            paths[name] = path
+    for name, path in paths.items():
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(block)
+        fingerprints[name] = digest.hexdigest()
+    seasonal_columns = ["release_month_sin", "release_month_cos", "is_summer_release", "is_holiday_release"]
+    genre_columns = [name for name in train_features if name.startswith(("genre_", "primary_genre_"))]
+    seasonal_rates = (train_features[seasonal_columns].isna().mean() * 100).to_dict()
+    genre_rates = (train_features[genre_columns].isna().mean() * 100).to_dict()
+    seasonal_missing = float(max(seasonal_rates.values()))
+    from .history_audit import verify_temporal_invariance
+    temporal_check = verify_temporal_invariance(train, target, smoothing=builder.smoothing)
+    report = {"stage": "commit_2_feature_preparation", "mode": "retrospective",
+              "test_loaded": False, "pre_release_verified": False,
+              "feature_count": len(train_features.columns), "counts": {"train": len(train), "validation": len(valid)},
+              "target": "log1p(nominal_revenue)", "inflation_mode": "2024_real_budget_and_deflator_features",
+              "provenance": context["provenance"], "input_sha256": fingerprints,
+              "folds": fold_rows, "coverage": coverage,
+              "acceptance_checks": {"seasonal_missing_below_0_1_percent": seasonal_missing < 0.1,
+                                    "seasonal_missing_pct": seasonal_missing,
+                                    "seasonal_missing_by_column_pct": seasonal_rates,
+                                    "genre_missing_below_0_1_percent": max(genre_rates.values()) < 0.1,
+                                    "genre_missing_by_column_pct": genre_rates,
+                                    "missing_month_movie_keys": train.loc[train.release_month.isna(), "movie_key"].astype(int).tolist(),
+                                    "temporal_invariance": temporal_check},
+              "notes": ["CPI la bang snapshot P03, khong phai CPI du bao duoc biet tai moi cutoff.",
+                        "Competition la mat do lich phat hanh hoi cuu trong catalog; khong chung nhan lich da duoc cong bo truoc phat hanh.",
+                        "Ten nguoi trung nhieu person_key bi loai khoi name fallback; ten chua co ID van la lien ket ung vien.",
+                        "is_franchise_film=0 chi la chua tim thay lien ket, khong chung minh phim doc lap.",
+                        "Train history chi dung year < t; transform validation khong them doanh thu validation vao lich su.",
+                        "Chua danh gia/chon lai mo hinh; bundle du bao cu duoc giu nguyen."]}
+    report["acceptance_checks"]["passed"] = bool(
+        report["acceptance_checks"]["seasonal_missing_below_0_1_percent"]
+        and report["acceptance_checks"]["genre_missing_below_0_1_percent"]
+        and temporal_check["passed"])
+    output.mkdir(parents=True)
+    joblib.dump({"stage": "features_only", "feature_builder": builder,
+                 "raw_train": train, "target_log_nominal": target, "roi_labels": labels,
+                 "train_features": train_features, "validation_features": valid_features,
+                 "report": report}, output / "feature_preparation.joblib")
+    (output / "feature_preparation.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(json.dumps({key: value for key, value in report.items() if key != "coverage"}, ensure_ascii=False, indent=2))
+    monitored = {"release_month_sin", "release_month_cos", "is_summer_release", "genre_count", "runtime_minutes", "budget_per_minute", "competition_density", "director_prior_mean_rev_log1p", "star_prior_mean_rev_log1p", "franchise_prior_rev_log1p"}
+    print(pd.DataFrame([row for row in coverage if row["cohort"] == "all" and row["feature"] in monitored]).to_string(index=False))
+    print(f"Artifacts: {output}")
+    if not report["acceptance_checks"]["passed"]:
+        raise ValueError(f"Commit 2 chua dat tieu chi nghiem thu; xem {output / 'feature_preparation.json'}")
+    return report
 
 
 def run_retrospective_feature_study():
@@ -1295,8 +1424,9 @@ if __name__ == "__main__":
     group.add_argument("--training-plan", action="store_true")
     group.add_argument("--save-training-plan", action="store_true")
     group.add_argument("--run-revenue", action="store_true")
+    group.add_argument("--prepare-features", action="store_true", help="Nghiem thu Commit 2: dac trung, CPI, lich su theo fold; khong train mo hinh.")
     parser.add_argument(
-        "--output", help="File bundle moi cho --save-training-plan, hoac thu muc moi cho --run-revenue"
+        "--output", help="File bundle moi cho --save-training-plan, hoac thu muc moi cho --run-revenue/--prepare-features"
     )
     parser.add_argument("--input-root", help="Thu muc goc nguon P01/P03 dong bo, co data/ va src/.")
     parser.add_argument("--p03-path", help="Duong dan parquet bang phan tich P03.")
@@ -1308,8 +1438,8 @@ if __name__ == "__main__":
                         help="Fold FIT_END:CHECK_START:CHECK_END; lap lai it nhat hai lan khi doi train.")
     parser.add_argument("--baseline-bundle", help="Bundle tin cay de so sanh tren cung validation voi --run-revenue.")
     args = parser.parse_args()
-    if args.output and not (args.save_training_plan or args.run_revenue):
-        parser.error("--output chi dung voi --save-training-plan hoac --run-revenue")
+    if args.output and not (args.save_training_plan or args.run_revenue or args.prepare_features):
+        parser.error("--output chi dung voi --save-training-plan, --run-revenue hoac --prepare-features")
     if args.baseline_bundle and not args.run_revenue:
         parser.error("--baseline-bundle chi dung voi --run-revenue")
     sources = (args.input_root, args.p03_path, args.p02_run)
@@ -1322,7 +1452,9 @@ if __name__ == "__main__":
                          test_end_year=args.test_end_year, fold_periods=args.fold_periods)
     except ValueError as exc:
         parser.error(str(exc))
-    if args.feature_study:
+    if args.prepare_features:
+        prepare_feature_report(args.output)
+    elif args.feature_study:
         run_retrospective_feature_study()
     elif args.history_study:
         run_retrospective_history_study()

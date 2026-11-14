@@ -337,3 +337,42 @@ def test_historical_entity_encoder_no_future_leakage():
     res2 = ha.compute_cross_cohort_star_power(sub_modified, ".")
     keys_pre_2005 = sub.loc[sub["year"] < 2005, "movie_key"]
     pd.testing.assert_frame_equal(res1.loc[keys_pre_2005], res2.loc[keys_pre_2005])
+
+
+def test_commit2_predict_raw_uses_saved_feature_builder(tmp_path):
+    from sklearn.linear_model import Ridge, LogisticRegression
+    preprocessing = importlib.import_module("src.04_box_office_prediction.preprocessing")
+    raw = pd.DataFrame({
+        "movie_key": range(6), "year": range(1990, 1996), "budget_usd": [100., 120., 150., 200., 250., 300.],
+        "runtime_minutes": [100.] * 6, "release_month": [5, 6, 7, 8, 9, 10],
+        "genre": ["Drama"] * 6, "director": ["One Director"] * 6, "star": ["One Actor"] * 6,
+    })
+    target = pd.Series(np.log1p([200., 500., 100., 800., 300., 1000.]))
+    cpi = {year: 100. + year - 1990 for year in range(1990, 1997)} | {2024: 200.}
+    builder = preprocessing.PreReleaseFeatureBuilder(annual_cpi=cpi).fit(raw, target)
+    features = builder.transform(raw)
+    revenue = experiments.make_pipeline(Ridge(), scale=True)
+    roi = experiments.make_pipeline(LogisticRegression(max_iter=1000), scale=True)
+    # Giữ các cột hoàn toàn thiếu để schema của bundle ổn định.
+    revenue.set_params(imputer=preprocessing.create_imputer(keep_empty=True))
+    roi.set_params(imputer=preprocessing.create_imputer(keep_empty=True))
+    revenue.fit(features, target)
+    roi.fit(features, [0, 1, 0, 1, 0, 1])
+    path = tmp_path / "enriched.joblib"
+    joblib.dump({"bundle_format_version": 1, "mode": "retrospective", "feature_builder": builder,
+                 "revenue": {"pipeline": revenue, "feature_columns": list(features), "target": "log1p(revenue)"},
+                 "roi": {"pipeline": roi, "feature_columns": list(features), "method": "logistic",
+                         "score_type": "xac_suat_logistic", "threshold": .5, "budget_log_median": float(features.budget_log1p.median())}}, path)
+    predictor = predictor_module.BoxOfficePredictor(path)
+    movie = {"year": 1996, "budget_usd": 400., "runtime_minutes": 100., "release_month": 6,
+             "genre": "Drama", "director": "One Director", "star": "One Actor"}
+    prepared = predictor.prepare_raw_features(movie)
+    expected = builder.transform(pd.DataFrame([movie]))
+    pd.testing.assert_frame_equal(prepared, expected.astype(float))
+    assert prepared.director_prior_films_count.iloc[0] == 6
+    assert np.isfinite(predictor.predict_one_raw(movie)["prediction"]["predicted_revenue_usd"])
+    with pytest.raises(ValueError, match="hop dong"):
+        predictor.predict_raw(dict(movie, revenue=999999.))
+    with pytest.raises(ValueError, match="Thieu CPI"):
+        predictor.predict_raw(dict(movie, year=2030))
+    assert np.isfinite(predictor.predict_raw(dict(movie, year=2030, cpi_multiplier=.9)).predicted_revenue_usd.iloc[0])

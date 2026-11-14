@@ -51,6 +51,7 @@ class BoxOfficePredictor:
 
     def _validate_bundle(self):
         bundle = self.bundle
+        self.feature_builder = bundle.get("feature_builder") if isinstance(bundle, dict) else None
         if not isinstance(bundle, dict) or bundle.get("bundle_format_version") != 1:
             raise ValueError("Bundle P04 khong dung dinh dang hoac phien ban 1.")
         if bundle.get("mode") != "retrospective":
@@ -178,6 +179,24 @@ class BoxOfficePredictor:
         ứng một phim; DataFrame được giữ nguyên index. Đầu vào và kết quả vẫn
         thuộc phạm vi hồi cứu, chưa chứng nhận dữ liệu có trước công chiếu.
         """
+        if self.feature_builder is not None:
+            if isinstance(movies, Mapping):
+                raw = pd.DataFrame([movies])
+            elif isinstance(movies, pd.DataFrame):
+                raw = movies.copy()
+            else:
+                raise TypeError("Dau vao phai la mapping hoac DataFrame.")
+            allowed = set(RAW_INPUT_COLUMNS) | {
+                "movie_key", "year", "genre", "genres_gold", "primary_genre_tmdb", "mpaa",
+                "country", "company", "original_language", "director", "star", "franchise_name",
+                "director_entities", "star_entities", "studio_entities", "franchise_entities",
+                "competition_density", "cpi_multiplier", "release_month_market_proxy",
+            }
+            if set(raw.columns) - allowed:
+                raise ValueError(f"Cot raw khong thuoc hop dong Commit 2: {sorted(set(raw.columns) - allowed)}")
+            if "budget_usd" not in raw or "year" not in raw:
+                raise ValueError("Bundle Commit 2 can budget_usd va year.")
+            return self._prepare_features(self.feature_builder.transform(raw))
         if isinstance(movies, Mapping):
             raw = pd.DataFrame([movies])
         elif isinstance(movies, pd.DataFrame):

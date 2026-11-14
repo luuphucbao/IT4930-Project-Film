@@ -15,6 +15,10 @@ P04 tự tìm bản P02 đã giải nén hoặc giải nén ZIP bàn giao vào c
 
 Các mô hình, kết quả và ZIP bàn giao bên dưới vẫn là phương án hồi cứu trước đợt sửa. Chưa kết luận các thay đổi prototype đáp ứng kế hoạch: `run_all.py` còn biểu đồ dùng số cố định và dùng nhãn dự đoán để vẽ PR/ROC; khoảng dự báo trong predictor chưa được kiểm định độ phủ. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật. Cần hoàn thiện đặc trưng, mô hình, tích hợp và kiểm thử trước khi tái xuất kết quả báo cáo.
 
+Commit 2 đã bổ sung chế độ `experiments --prepare-features`: ghép metadata P03/Gold, mã hóa 19 thể loại cùng nhóm other, MPAA/thị trường, CPI năm gốc 2024 và encoder lịch sử nhân sự/hãng/franchise. Đây là bộ X mới để đánh giá ở Commit 3, chưa thay mô hình bàn giao. Snapshot có 74 cột, train 2.898 phim và validation 646; không đánh giá test. Thiếu thể loại giảm **43,58% → 0%**; mùa vụ còn **2 phim = 0,0690%**, đạt **<0,1%**. Một tháng được bổ sung từ AFI sau đối chiếu IMDb/tên/đạo diễn/năm, đánh dấu rõ là tháng phát hành Mỹ làm proxy cho thị trường Nhật đang thiếu; hai phim lệch năm vẫn giữ thiếu. Xem [bảng bằng chứng nguồn](release_date_evidence.csv) và [README mã nguồn — Commit 2](../../src/04_box_office_prediction/README.md#commit-2--đặc-trưng-đa-nguồn-và-lịch-sử).
+
+Encoder chỉ dùng phim train có `year < t`, kể cả khi biến đổi chính train, và không học từ validation khi transform. Đã chạy kiểm tra trên mọi phim train/từng năm: xóa hoặc thay đổi toàn bộ nhãn doanh thu từ năm t trở đi không làm đổi các thống kê lịch sử (sai khác 0); `acceptance_checks.passed=true` trong báo cáo local `artifacts/commit2_verified/feature_preparation.json`. Tên người trùng nhiều ID không bị ghép tùy ý; phim Silver phải khớp tên/năm để thêm franchise. CPI thực tế, lịch cạnh tranh và các snapshot metadata vẫn mang tính hồi cứu; chưa chứng nhận khả năng dùng trước công chiếu. **187 test P04 đạt**. Lỗi quyền ghi `%TEMP%` khi chạy test đã được xử lý bằng fixture tạm riêng trong artifacts P04. Chưa có chỉ số mô hình mới để kết luận cải thiện dự báo.
+
 ## 1. Sản phẩm hiện có
 
 | File | Chức năng |

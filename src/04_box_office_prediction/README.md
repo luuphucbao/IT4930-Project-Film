@@ -53,7 +53,43 @@ Lệnh kiểm tra dữ liệu đúng cú pháp, vì tên thư mục `04_box_offi
 ./.venv/Scripts/python.exe -X utf8 -c "import importlib; d=importlib.import_module('src.04_box_office_prediction.data'); a,b=d.load_raw_data(); print(len(a),len(b))"
 ```
 
-Các bước tiếp theo: tích hợp đặc trưng đa nguồn vào huấn luyện; đánh giá mô hình và xác suất; nối P09/P10 với bundle thật; sửa biểu đồ và đồng bộ báo cáo. Hiện `run_all.py` còn biểu đồ dùng số ghi sẵn và đường PR/ROC dùng nhãn dự đoán; chưa dùng lệnh này để tái xuất báo cáo hoặc ghi đè gói bàn giao trước khi sửa các điểm đó.
+### Commit 2 — đặc trưng đa nguồn và lịch sử
+
+Đã có chế độ `experiments --prepare-features` dùng P03, Gold và membership P02, đọc P03 chỉ đến cuối validation. Bộ đặc trưng phiên bản mới gồm 74 cột trên snapshot hiện tại; không cố định số phim khi dữ liệu thay đổi. Các cột doanh thu, lợi nhuận, ROI, rating và tổng doanh thu franchise không được đưa vào X.
+
+| Nhóm | Quy tắc |
+| --- | --- |
+| Mùa vụ | `sin/cos(2*pi*month/12)`, Hè 5–7, Lễ 11–12; tính nhất quán lại cho toàn bộ dữ liệu mới. Bundle cũ giữ quy ước P02 `month-1`, Hè 5–8. Không dùng ngày 01/01 placeholder của MovieLens làm tháng thật. |
+| Thể loại | Hợp nhất Gold bridge với P03, 19 cờ TMDB và primary genre. Có cờ `other` cho Biography/nhãn ngoài TMDB, không tự đổi Biography thành Drama. `genre_count` đếm các thể loại được quan sát, không bảo đảm danh sách nguồn đầy đủ. |
+| Metadata | MPAA G/PG, PG-13, R, Other và missing; cờ Mỹ, tiếng Anh, hãng lớn dựa trên taxonomy tên đã khai báo. Không biết ngôn ngữ/hãng thì giữ thiếu. |
+| CPI | P03 dùng năm gốc **2001**, P04 mới dùng **2024** từ bảng CPI của P03. Giữ mục tiêu log doanh thu danh nghĩa; thêm `budget_real_log1p`, `cpi_deflator_log`, `release_decade_trend`. `budget_per_minute` dùng USD thực 2024/phút. Có hàm chuyển tiền thực/danh nghĩa hai chiều; năm ngoài bảng cần hệ số CPI rõ ràng. |
+| Cạnh tranh | Đếm các phim khác cùng năm/tháng trong lịch P03/Gold có tháng thực, loại chính phim đó. Đây là mật độ catalog hồi cứu, không phải bằng chứng lịch phát hành đã được công bố trước dự báo. |
+| Lịch sử | `HistoricalEntityEncoder.fit(X_train, y_reg_log)` lưu thống kê theo năm; `transform` chỉ tra năm `< t`, không cập nhật từ validation. Sức hút nhân sự/hãng dùng trung bình log doanh thu có làm trơn về trung bình lịch sử trước t; star hit rate dùng ROI ≥ 1. Số phim lịch sử được lấy trung bình theo các thực thể có mặt trong một phim. |
+| Định danh | Tên nhân sự chuẩn hóa chỉ nối với person_key nếu duy nhất; tên trùng nhiều khóa bị loại khỏi fallback. Tên chưa có ID vẫn là liên kết ứng viên. Franchise lấy membership P02, khóa P03, collection Gold và Silver khớp duy nhất tên phim + năm; không tin trực tiếp tmdb_id của Silver. Không tìm thấy liên kết không chứng minh phim độc lập. |
+
+`PreReleaseFeatureBuilder` là transformer sklearn, dùng được trong `make_enriched_pipeline()` để fit lại lịch sử/imputer/scaler trong mỗi fold hồi quy. Với phân loại, phải fit builder trên **log doanh thu train**, sau đó fit classifier trên nhãn ROI; không truyền nhãn 0/1 cho encoder doanh thu. `load_retrospective_study_data(enriched=True)` trả raw X và context ở cuối tuple; context chứa tham số builder và thông tin nguồn. Bộ nạp mặc định vẫn phục vụ baseline cũ để so sánh ở Commit 3.
+
+Bundle mới có thể lưu builder train tại khóa `feature_builder`; khi đó `BoxOfficePredictor.predict_raw()` dùng cùng builder, nhận thêm `year`, thể loại, MPAA, tên nhân sự/hãng/franchise hoặc khóa thực thể đã phân giải. `year` và `budget_usd` là bắt buộc trong chế độ mới. Bundle cũ vẫn dùng hợp đồng raw cũ. Cột nhãn như `revenue` bị từ chối.
+
+Nghiệm thu snapshot: train 2.898, validation 646. Tất cả các cột mùa vụ còn **2/2.898 = 0,0690%** thiếu, đạt **<0,1%**; tất cả cột thể loại/primary genre **0% thiếu**, thời lượng và ngân sách trên phút **0% thiếu**. Không xóa ba phim từng thiếu tháng và không đổi năm/nhãn/chia tập để đạt ngưỡng.
+
+Phần bổ sung nguồn nằm trong [`release_date_evidence.csv`](../../docs/04_p04/release_date_evidence.csv). AFI ghi ngày phát hành Mỹ của *Five Days One Summer* là [7/11/1982](https://catalog.afi.com/Film/56780-FIVE-DAYS-ONE-SUMMER). Chương trình chỉ bổ sung khi khớp IMDb từ Gold, tên, đạo diễn và năm P03. P03 đang thiếu tháng ở thị trường Nhật; tháng Mỹ được dùng **như proxy khác thị trường**, được đánh dấu `release_month_market_proxy=1`, không khẳng định đó là tháng phát hành tại Nhật. Hai bản ghi AFI còn lại cho *O.C. and Stiggs* (1987 so với P03 1985) và *The House on Carroll Street* (1988 so với P03 1987) bị từ chối vì khác năm, tiếp tục giữ thiếu. Bảng bằng chứng có ngày đối chiếu, thị trường, URL nguồn và được lưu hash trong báo cáo; không có movie_key cố định trong mã nạp.
+
+Kiểm tra chống rò rỉ được chạy trên **toàn bộ 2.898 phim train, tại từng năm t**: thay đổi toàn bộ nhãn năm ≥ t hoặc xóa các nhãn đó (NaN), fit lại encoder rồi đối chiếu từng thống kê lịch sử. Mọi kết quả bất biến, sai khác bằng 0. Unit test kiểm tra thêm trường hợp xóa cả dòng tương lai và không còn nhãn quá khứ nào. Encoder bỏ qua nhãn không quan sát được khi fit, không coi nhãn mất là doanh thu bằng 0. Các cột lịch sử vẫn thiếu khi không có phim trước hoặc chưa phân giải được thực thể; imputer học trong fold xử lý những trường hợp này. Chưa có kết luận mô hình tốt hơn trước Commit 3.
+
+Chạy nghiệm thu (thư mục output phải mới):
+
+```bash
+./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction/test_data_pipeline.py tests/test_04_box_office_prediction/test_predictor.py -q -p no:cacheprovider
+./.venv/Scripts/python.exe -X utf8 -m src.04_box_office_prediction.experiments --prepare-features --output src/04_box_office_prediction/artifacts/commit2_check
+./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q -p no:cacheprovider
+```
+
+Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu theo tập/cohort, các fold, kiểm tra nghiệm thu, SHA-256 nguồn), `feature_preparation.joblib` (builder và ma trận phục vụ Commit 3). Báo cáo ghi `acceptance_checks.passed=true` khi đạt cả hai tiêu chí; nếu không đạt thì chương trình báo lỗi sau khi lưu báo cáo để đối chiếu. Thư mục `commit2_verified/` là lần chạy kiểm chứng hiện tại. Chỉ nạp joblib tin cậy. Không sửa ZIP bàn giao, mô hình, hình hoặc số liệu validation cũ. Kết quả test mới nhất: **187 passed**, gồm kiểm thử nhãn cùng năm/tương lai, cold start, serialization, CPI và raw inference.
+
+Trên Windows từng gặp `PermissionError [WinError 5]` trong thư mục `%TEMP%/pytest-of-*` do quyền sở hữu thư mục tạm. Fixture `tests/test_04_box_office_prediction/conftest.py` chỉ chuyển `tmp_path` của test P04 vào `artifacts/pytest_tmp/` có quyền ghi, tạo thư mục riêng cho mỗi case và dọn sau test. Không thay vị trí tạm của các bộ test khác.
+
+Các bước tiếp theo: đánh giá mô hình và xác suất; nối P09/P10 với bundle thật; sửa biểu đồ và đồng bộ báo cáo. Hiện `run_all.py` còn biểu đồ dùng số ghi sẵn và đường PR/ROC dùng nhãn dự đoán; chưa dùng lệnh này để tái xuất báo cáo hoặc ghi đè gói bàn giao trước khi sửa các điểm đó.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 
