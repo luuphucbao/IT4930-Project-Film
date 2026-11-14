@@ -1,3 +1,1 @@
-"""
-Unit and integration tests for Module 08: Co-Watching Mining, Animated Trends & Franchise Dynamics
-"""
+"""Test tự động của P08 (src/08_association_franchise)."""

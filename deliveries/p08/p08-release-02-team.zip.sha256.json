@@ -1,0 +1,9 @@
+{
+  "archive": "p08-release-02-team.zip",
+  "sha256": "976c6b069584fe0abe01d82ef1a1d29d7322991e18def1b4ee0f3c9b9a147b72",
+  "size_bytes": 4722959,
+  "run_id": "p08-20261114T144948Z",
+  "manifest_sha256": "cd4659355dfc37cae33c5dccb7f53914711579b95758352d0b7972a973b2ffd3",
+  "created": "2026-11-14",
+  "source_branch": "08-association-franchise"
+}

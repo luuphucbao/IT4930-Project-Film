@@ -1,244 +1,130 @@
+"""Lớp đọc kết quả P08 cho P09 (gợi ý) và P10 (web). Chỉ đọc các bảng trong outputs/, không chạy lại khai phá.
+
+    import importlib
+    engine_mod = importlib.import_module("src.08_association_franchise.engine")
+    engine = engine_mod.CowatchFranchiseEngine.load()
+    engine.recommend_cowatched([155], top_k=10)                    # phim hay được thích cùng phim 155
+    engine.score_candidate_pairs_for_p09([155, 272], [49026, 671]) # điểm cho từng phim ứng viên
+    engine.get_franchise_summary_for_p10()                         # bảng 20 franchise
+
+Mọi khóa phim là movie_key. Một luật X => Y "áp dụng được" cho một người dùng khi mọi phim trong X đều nằm
+trong các phim người đó đã thích; chỉ dùng luật có vế phải đúng 1 phim (giống evaluate_recsys.py).
 """
-Cowatch and Franchise Inference Engine
-Fast lookup and recommendation API for P09 (Two-Stage Hybrid RecSys) and P10 (Streamlit Platform).
-"""
-from pathlib import Path
-from typing import Dict, List, Optional, Set, Union
-import numpy as np
+from collections import defaultdict
+
 import pandas as pd
 
-from .config import (
-    OUTPUT_FRANCHISE_METRICS,
-    OUTPUT_RULES_PARQUET,
-    OUTPUT_SEQUEL_TRAJECTORIES,
-)
-from .data_loader import load_movie_metadata
+from .config import OUTPUT_DIR
+from .franchise_dynamics import common_franchises, franchise_sets
+
+RECOMMEND_COLUMNS = ["movie_key", "title", "cowatch_score", "max_lift", "mean_confidence", "zhang_metric",
+                     "is_same_franchise", "n_rules"]
+P09_COLUMNS = ["movie_key", "cowatch_lift_max", "cowatch_conf_mean", "same_franchise_bonus", "p08_cowatch_score"]
 
 
 class CowatchFranchiseEngine:
-    """
-    Lightweight inference engine consuming P08 association rules & franchise metrics.
-    Zero-config initialization for downstream integration.
-    """
-
-    def __init__(
-        self,
-        rules_df: Optional[pd.DataFrame] = None,
-        franchise_metrics_df: Optional[pd.DataFrame] = None,
-        movie_metadata: Optional[Dict[int, Dict]] = None,
-    ):
-        self.rules_df = rules_df if rules_df is not None else pd.DataFrame()
-        self.franchise_metrics_df = (
-            franchise_metrics_df if franchise_metrics_df is not None else pd.DataFrame()
-        )
-        self.movie_metadata = movie_metadata or {}
-
-        # Index rules by antecedent movie_key for O(1) lookup
-        self._antecedent_index: Dict[int, List[Dict]] = {}
-        self._reindex_rules()
-
-    def _reindex_rules(self):
-        """Build fast in-memory inverted index: antecedent_key -> list of rules."""
-        self._antecedent_index.clear()
-        if self.rules_df.empty:
-            return
-
-        for _, r in self.rules_df.iterrows():
-            ant_keys = r["antecedent_keys"]
-            if isinstance(ant_keys, str):
-                keys = [int(x) for x in ant_keys.split(",") if x.strip()]
-            elif isinstance(ant_keys, (list, tuple, set, frozenset)):
-                keys = [int(x) for x in ant_keys]
-            else:
-                continue
-
-            con_keys = r["consequent_keys"]
-            if isinstance(con_keys, str):
-                c_keys = [int(x) for x in con_keys.split(",") if x.strip()]
-            elif isinstance(con_keys, (list, tuple, set, frozenset)):
-                c_keys = [int(x) for x in con_keys]
-            else:
-                continue
-
-            rule_entry = {
-                "antecedent_keys": keys,
-                "consequent_keys": c_keys,
-                "antecedent_title": r.get("antecedent_title", ""),
-                "consequent_title": r.get("consequent_title", ""),
-                "support": float(r["support"]),
-                "confidence": float(r["confidence"]),
-                "lift": float(r["lift"]),
-                "zhang_metric": float(r.get("zhang_metric", 0.0)),
-                "is_same_franchise": bool(r.get("is_same_franchise", False)),
-                "rule_category": r.get("rule_category", "thematic_cowatch"),
-            }
-
-            for k in keys:
-                if k not in self._antecedent_index:
-                    self._antecedent_index[k] = []
-                self._antecedent_index[k].append(rule_entry)
+    def __init__(self, rules, franchise_metrics, franchise_movies):
+        """rules: bảng p08_association_rules; franchise_metrics: p08_franchise_metrics;
+        franchise_movies: p08_sequel_trajectories (cần cột movie_key, franchise_name)."""
+        self.rules_df = rules
+        self.franchise_metrics_df = franchise_metrics
+        matched = franchise_movies[franchise_movies["movie_key"].notna()]
+        self._franchises_of = franchise_sets(matched)      # movie_key -> tập tên franchise
+        self._titles = {}
+        self._by_consequent = defaultdict(list)            # phim Y -> các luật X => Y
+        single = rules[rules["consequent_keys"].apply(len) == 1]
+        for row in single.itertuples():
+            y = int(row.consequent_keys[0])
+            self._by_consequent[y].append({
+                "antecedent": frozenset(int(k) for k in row.antecedent_keys),
+                "lift": float(row.lift), "confidence": float(row.confidence),
+                "zhang_metric": float(row.zhang_metric),
+            })
+        if "antecedent_titles" in rules:
+            for keys_col, titles_col in (("antecedent_keys", "antecedent_titles"),
+                                         ("consequent_keys", "consequent_titles")):
+                for keys, titles in zip(rules[keys_col], rules[titles_col]):
+                    self._titles.update(zip((int(k) for k in keys), titles))
 
     @classmethod
-    def load(
-        cls,
-        rules_path: Optional[Union[str, Path]] = None,
-        franchise_metrics_path: Optional[Union[str, Path]] = None,
-    ) -> "CowatchFranchiseEngine":
+    def load(cls, output_dir=OUTPUT_DIR):
+        """Nạp từ src/08_association_franchise/outputs/ (có sẵn sau khi clone repo)."""
+        return cls(pd.read_parquet(output_dir / "p08_association_rules.parquet"),
+                   pd.read_parquet(output_dir / "p08_franchise_metrics.parquet"),
+                   pd.read_parquet(output_dir / "p08_sequel_trajectories.parquet"))
+
+    # --- tra cứu ---------------------------------------------------------
+
+    def get_association_rules(self):
+        """Toàn bộ luật X => Y kèm 6 độ đo (support, confidence, lift, leverage, conviction, zhang_metric)."""
+        return self.rules_df
+
+    def get_movie_franchise(self, movie_key):
+        """Tên franchise của phim theo mapping tin cậy P02 (nhiều franchise thì nối bằng " / "); None nếu không có."""
+        names = self._franchises_of.get(int(movie_key))
+        return " / ".join(sorted(names)) if names else None
+
+    def _same_franchise(self, movie_key, liked):
+        return any(common_franchises([movie_key, k], self._franchises_of) for k in liked)
+
+    def _firing_rules(self, movie_key, liked):
+        return [r for r in self._by_consequent.get(int(movie_key), ()) if r["antecedent"] <= liked]
+
+    # --- cho P09 ---------------------------------------------------------
+
+    def recommend_cowatched(self, seed_movie_keys, top_k=20, include_intra_franchise=True):
+        """Các phim hay được thích cùng các phim trong `seed_movie_keys`, xếp theo cowatch_score giảm dần.
+
+        cowatch_score = max_lift = Lift lớn nhất trong các luật áp dụng được cho phim đó (đúng điểm đã được
+        đánh giá trong recsys_eval). mean_confidence là trung bình Confidence của các luật đó; zhang_metric
+        lấy của luật có Lift lớn nhất. Phim không có luật nào thì không xuất hiện.
         """
-        Load precomputed rules and metrics from output directory.
-        """
-        r_path = Path(rules_path) if rules_path else OUTPUT_RULES_PARQUET
-        f_path = Path(franchise_metrics_path) if franchise_metrics_path else OUTPUT_FRANCHISE_METRICS
-
-        rules_df = pd.DataFrame()
-        if r_path.exists():
-            rules_df = pd.read_parquet(r_path)
-
-        metrics_df = pd.DataFrame()
-        if f_path.exists():
-            metrics_df = pd.read_parquet(f_path)
-
-        meta = load_movie_metadata()
-        return cls(rules_df=rules_df, franchise_metrics_df=metrics_df, movie_metadata=meta)
-
-    def recommend_cowatched(
-        self,
-        seed_movie_keys: List[int],
-        top_k: int = 20,
-        include_intra_franchise: bool = True,
-    ) -> pd.DataFrame:
-        """
-        Recommend movies frequently co-watched with the given seed movies.
-        Returns candidates ranked by combined CowatchScore.
-        """
-        candidate_scores: Dict[int, Dict] = {}
-        seeds_set = set(seed_movie_keys)
-
-        for s in seed_movie_keys:
-            rules = self._antecedent_index.get(s, [])
-            for r in rules:
-                for c_key in r["consequent_keys"]:
-                    if c_key in seeds_set:
-                        continue
-                    if not include_intra_franchise and r["is_same_franchise"]:
-                        continue
-
-                    conf = r["confidence"]
-                    lift = r["lift"]
-                    zhang = r["zhang_metric"]
-                    # Composite score: confidence * log(1 + lift) * (1 + max(0, zhang))
-                    step_score = conf * float(np.log1p(lift)) * (1.0 + max(0.0, zhang))
-                    if r["is_same_franchise"]:
-                        step_score *= 1.25  # Franchise continuity bonus
-
-                    if c_key not in candidate_scores:
-                        meta = self.movie_metadata.get(c_key, {})
-                        candidate_scores[c_key] = {
-                            "movie_key": c_key,
-                            "title": meta.get("title", f"Movie {c_key}"),
-                            "release_year": meta.get("release_year"),
-                            "franchise_name": meta.get("franchise_name"),
-                            "cowatch_score": 0.0,
-                            "max_lift": 0.0,
-                            "mean_confidence": [],
-                            "zhang_metric": zhang,
-                            "is_same_franchise": r["is_same_franchise"],
-                            "rule_category": r["rule_category"],
-                        }
-
-                    entry = candidate_scores[c_key]
-                    entry["cowatch_score"] += step_score
-                    entry["max_lift"] = max(entry["max_lift"], lift)
-                    entry["mean_confidence"].append(conf)
-                    if r["is_same_franchise"]:
-                        entry["is_same_franchise"] = True
-
-        if not candidate_scores:
-            return pd.DataFrame(columns=[
-                "movie_key", "title", "release_year", "franchise_name",
-                "cowatch_score", "max_lift", "mean_confidence",
-                "zhang_metric", "is_same_franchise", "rule_category",
-            ])
-
-        records = []
-        for c_key, item in candidate_scores.items():
-            records.append({
-                "movie_key": c_key,
-                "title": item["title"],
-                "release_year": item["release_year"],
-                "franchise_name": item["franchise_name"],
-                "cowatch_score": round(item["cowatch_score"], 4),
-                "max_lift": round(item["max_lift"], 4),
-                "mean_confidence": round(float(np.mean(item["mean_confidence"])), 4),
-                "zhang_metric": round(item["zhang_metric"], 4),
-                "is_same_franchise": item["is_same_franchise"],
-                "rule_category": item["rule_category"],
+        liked = frozenset(int(k) for k in seed_movie_keys)
+        rows = []
+        for movie in self._by_consequent:
+            if movie in liked:
+                continue
+            fired = self._firing_rules(movie, liked)
+            if not fired:
+                continue
+            same = self._same_franchise(movie, liked)
+            if same and not include_intra_franchise:
+                continue
+            best = max(fired, key=lambda r: r["lift"])
+            rows.append({
+                "movie_key": movie, "title": self._titles.get(movie),
+                "cowatch_score": best["lift"], "max_lift": best["lift"],
+                "mean_confidence": sum(r["confidence"] for r in fired) / len(fired),
+                "zhang_metric": best["zhang_metric"], "is_same_franchise": same, "n_rules": len(fired),
             })
+        out = pd.DataFrame(rows, columns=RECOMMEND_COLUMNS)
+        out = out.sort_values(["cowatch_score", "mean_confidence", "movie_key"], ascending=[False, False, True])
+        return out.head(top_k).reset_index(drop=True)
 
-        df_out = pd.DataFrame(records)
-        df_out = df_out.sort_values(by="cowatch_score", ascending=False).head(top_k).reset_index(drop=True)
-        return df_out
+    def score_candidate_pairs_for_p09(self, user_history_keys, candidate_movie_keys):
+        """Mỗi phim ứng viên một dòng, giữ đúng thứ tự đưa vào. Phim không có luật áp dụng được nhận 0.
 
-    def score_candidate_pairs_for_p09(
-        self,
-        user_history_keys: List[int],
-        candidate_movie_keys: List[int],
-    ) -> pd.DataFrame:
+        cowatch_lift_max     : Lift lớn nhất của các luật áp dụng được (0 nếu không có)
+        cowatch_conf_mean    : trung bình Confidence của các luật đó (0 nếu không có)
+        same_franchise_bonus : 1.0 nếu ứng viên cùng franchise với ít nhất một phim trong lịch sử, ngược lại 0.0
+        p08_cowatch_score    : Confidence lớn nhất của các luật đó, nằm trong [0, 1]
         """
-        API for P09 (Two-Stage Hybrid Recommender):
-        Evaluates co-watching association strength between a user's watched items and candidate items.
-        """
-        user_seeds = set(user_history_keys)
-        # Identify franchises present in user history
-        user_franchises = {
-            self.movie_metadata.get(k, {}).get("franchise_name")
-            for k in user_seeds
-        } - {None}
-
-        results = []
-        for cand in candidate_movie_keys:
-            cand_fran = self.movie_metadata.get(cand, {}).get("franchise_name")
-            has_same_fran = bool(cand_fran and cand_fran in user_franchises)
-
-            matching_lifts = []
-            matching_confs = []
-            matching_zhangs = []
-
-            for u_k in user_history_keys:
-                rules = self._antecedent_index.get(u_k, [])
-                for r in rules:
-                    if cand in r["consequent_keys"]:
-                        matching_lifts.append(r["lift"])
-                        matching_confs.append(r["confidence"])
-                        matching_zhangs.append(r["zhang_metric"])
-
-            if matching_lifts:
-                max_lift = float(max(matching_lifts))
-                mean_conf = float(np.mean(matching_confs))
-                mean_zhang = float(np.mean(matching_zhangs))
-                # Base cowatch score
-                base_score = mean_conf * float(np.log1p(max_lift)) * (1.0 + max(0.0, mean_zhang))
-            else:
-                max_lift = 0.0
-                mean_conf = 0.0
-                mean_zhang = 0.0
-                base_score = 0.0
-
-            fran_bonus = 0.50 if has_same_fran else 0.0
-            p08_score = base_score + fran_bonus
-
-            results.append({
-                "movie_key": cand,
-                "title": self.movie_metadata.get(cand, {}).get("title", f"Movie {cand}"),
-                "cowatch_lift_max": round(max_lift, 4),
-                "cowatch_conf_mean": round(mean_conf, 4),
-                "cowatch_zhang_mean": round(mean_zhang, 4),
-                "same_franchise_bonus": fran_bonus,
-                "p08_cowatch_score": round(p08_score, 4),
+        liked = frozenset(int(k) for k in user_history_keys)
+        rows = []
+        for movie in candidate_movie_keys:
+            movie = int(movie)
+            fired = self._firing_rules(movie, liked)
+            rows.append({
+                "movie_key": movie,
+                "cowatch_lift_max": max((r["lift"] for r in fired), default=0.0),
+                "cowatch_conf_mean": sum(r["confidence"] for r in fired) / len(fired) if fired else 0.0,
+                "same_franchise_bonus": 1.0 if self._same_franchise(movie, liked - {movie}) else 0.0,
+                "p08_cowatch_score": max((r["confidence"] for r in fired), default=0.0),
             })
+        return pd.DataFrame(rows, columns=P09_COLUMNS)
 
-        return pd.DataFrame(results)
+    # --- cho P10 ---------------------------------------------------------
 
-    def get_franchise_summary_for_p10(self) -> pd.DataFrame:
-        """API for P10: returns precomputed 20 franchise metrics."""
-        return self.franchise_metrics_df.copy()
+    def get_franchise_summary_for_p10(self):
+        """Bảng 20 franchise (p08_franchise_metrics): doanh thu, Sequel Decay, điểm MovieLens, luật nội bộ."""
+        return self.franchise_metrics_df

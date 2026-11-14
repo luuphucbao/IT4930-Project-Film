@@ -1,157 +1,120 @@
+"""Bước 4: xu hướng 50 phim hoạt hình có doanh thu cao nhất (Wikipedia).
+
+Chạy từ thư mục gốc repo:
+    python -m src.08_association_franchise.animated_trends
 """
-Animated Box Office Trends & Family Franchise Dynamics
-Analyzes the 50 highest-grossing animated films, dual-peak seasonality, and franchise dominance.
-"""
-from typing import Dict, List, Optional, Tuple
 import duckdb
 import numpy as np
 import pandas as pd
-from scipy import stats
 
-from .config import (
-    BRIDGE_GENRE_PATH,
-    DIM_GENRE_PATH,
-    DIM_MOVIE_PATH,
-    FACT_FINANCIALS_PATH,
-    OUTPUT_ANIMATED_BENCHMARKS,
-    adjust_inflation,
-)
-from .franchise_resolver import resolve_animated_benchmarks
+from .config import DIM_MOVIE_PATH, FACT_MOVIE_RATINGS_PATH, SILVER_DIR
+from .franchise_dynamics import load_trusted
+
+BENCHMARKS_PATH = SILVER_DIR / "silver_wikipedia_benchmarks.parquet"
+SEASON_MONTHS = [5, 6, 7, 11, 12]    # mùa phim hoạt hình: hè (5-7) và cuối năm (11-12)
 
 
-# Known animated franchises / sequel indicators in Top 50
-FRANCHISE_ANIMATED_KEYWORDS = [
-    "toy story", "shrek", "despicable me", "minions", "frozen",
-    "ice age", "finding dory", "incredibles 2", "super mario",
-    "inside out 2", "sing 2", "kung fu panda", "madagascar",
-    "how to train your dragon", "spider-man: across the spider-verse",
-    "puss in boots", "moana 2", "cars 2", "cars 3", "monsters university",
-    "secret life of pets 2", "hotel transylvania", "croods",
-]
+def load_animated():
+    """50 phim hoạt hình, mỗi phim một dòng. Các cột:
 
-
-def analyze_animated_trends(
-    con: Optional[duckdb.DuckDBPyConnection] = None,
-) -> Tuple[pd.DataFrame, Dict]:
+    rank, title, release_year, worldwide_gross_usd, peak (hạng cao nhất, lấy từ cột notes),
+    movie_key (NULL nếu không khớp dim_movie), release_month (NULL nếu thiếu hoặc là ngày giả 01/01),
+    is_franchise, franchise_source, ml_n_ratings, ml_avg_rating.
     """
-    Analyze the 50 highest-grossing animated films and the full animated cohort in Gold.
+    trusted, _ = load_trusted()
+    con = duckdb.connect()
+    con.register("trusted", trusted)
+    # Join dim_movie phải có CẢ khóa lẫn năm: nếu chỉ dùng khóa thì "Inside Out 2" (2024) bị nối
+    # với một tập phim truyền hình năm 2009, "Ne Zha" (2019) bị nối với phim năm 2006.
+    movies = con.execute("""
+        SELECT a.rank, a.title_source AS title, a.release_year,
+               a.benchmark_metric_usd AS worldwide_gross_usd,
+               TRY_CAST(a.notes AS INTEGER) AS peak,
+               m.movie_key,
+               CASE WHEN m.release_date IS NULL
+                      OR (month(m.release_date) = 1 AND day(m.release_date) = 1)
+                    THEN NULL ELSE month(m.release_date) END AS release_month,
+               m.collection_name IS NOT NULL AS has_collection,
+               m.movie_key IN (SELECT movie_key FROM trusted) AS in_p02_mapping
+        FROM read_parquet(?) a
+        LEFT JOIN read_parquet(?) m
+               ON m.movie_key = a.tmdb_id AND m.release_year = a.release_year
+        WHERE a.benchmark_type = 'animated'
+        ORDER BY a.rank
+    """, [str(BENCHMARKS_PATH), str(DIM_MOVIE_PATH)]).df()
+
+    # Ghi rõ nguồn của cờ franchise: mapping P02 (tin cậy) hay chỉ có collection_name của TMDB
+    movies["in_p02_mapping"] = movies["in_p02_mapping"].fillna(False).astype(bool)
+    movies["has_collection"] = movies["has_collection"].fillna(False).astype(bool)
+    movies["is_franchise"] = movies["in_p02_mapping"] | movies["has_collection"]
+    movies["franchise_source"] = np.where(movies["in_p02_mapping"], "p02_mapping",
+                                          np.where(movies["has_collection"], "tmdb_collection", None))
+
+    ratings = con.execute("""
+        SELECT movie_key, count(*) AS ml_n_ratings, avg(rating) AS ml_avg_rating
+        FROM read_parquet(?) WHERE movie_key IS NOT NULL   -- bỏ lượt chưa ánh xạ, kẻo pandas ghép NULL với NULL
+        GROUP BY movie_key
+    """, [str(FACT_MOVIE_RATINGS_PATH)]).df()
+    movies = movies.merge(ratings, on="movie_key", how="left")
+    return movies.drop(columns=["in_p02_mapping", "has_collection"])
+
+
+def overall_ml_avg():
+    """Rating trung bình của TOÀN BỘ MovieLens (mốc so sánh, khoảng 3.53)."""
+    return duckdb.connect().execute("SELECT avg(rating) FROM read_parquet(?)",
+                                    [str(FACT_MOVIE_RATINGS_PATH)]).fetchone()[0]
+
+
+def add_decade(trends):
+    """Thêm cột `decade` = thập kỷ của phim: 1994 -> 1990, 2019 -> 2010, 2005 -> 2000."""
+    trends["decade"] = trends["release_year"] // 10 * 10
+    return trends
+
+
+def season_share(trends):
+    """% doanh thu của các phim ra mắt trong mùa hè (tháng 5-7) hoặc cuối năm (tháng 11-12).
+
+    Chỉ tính trên phim CÓ release_month (khoảng 35 phim; phim thiếu tháng bỏ ra).
+    Trả về số trong khoảng 0-1:  tổng doanh thu phim thuộc mùa / tổng doanh thu mọi phim có tháng.
     """
-    close_con = False
-    if con is None:
-        con = duckdb.connect()
-        close_con = True
+    known = trends[trends["release_month"].notna()]
+    in_season = known["release_month"].isin(SEASON_MONTHS)
+    total = known["worldwide_gross_usd"].sum()
+    if total == 0:
+        return
+    return known.loc[in_season, "worldwide_gross_usd"].sum()/total
 
-    try:
-        # 1. Resolve Top 50 Animated benchmarks
-        df_bench = resolve_animated_benchmarks(con)
 
-        # Classify Franchise/Sequel vs Original IP
-        is_franchise_list = []
-        decade_list = []
-        for _, r in df_bench.iterrows():
-            t_src = str(r["title_source"]).lower()
-            is_fran = any(kw in t_src for kw in FRANCHISE_ANIMATED_KEYWORDS)
-            is_franchise_list.append(is_fran)
+def decade_summary(trends):
+    """Mỗi thập kỷ một dòng: n_films (số phim) và median_gross (doanh thu trung vị).
 
-            y = r["release_year"]
-            if pd.notna(y):
-                y_int = int(y)
-                dec = f"{(y_int // 10) * 10}s"
-            else:
-                dec = "Unknown"
-            decade_list.append(dec)
+    Trả về DataFrame có 3 cột: decade, n_films, median_gross.
+    """
+    trends = add_decade(trends)
+    return trends.groupby("decade").agg(n_films=("title", "size"),
+                                        median_gross=("worldwide_gross_usd", "median")).reset_index()
 
-        df_bench["is_franchise_or_sequel"] = is_franchise_list
-        df_bench["release_decade"] = decade_list
 
-        # 2. Seasonality and Financial Performance from Gold Lakehouse
-        q_financials = f"""
-        SELECT 
-            m.movie_key,
-            m.title,
-            m.release_year,
-            EXTRACT(MONTH FROM m.release_date) AS release_month,
-            f.budget,
-            f.revenue,
-            f.roi,
-            CASE 
-                WHEN g.genre_name = 'Animation' THEN 'Animation'
-                ELSE 'Live-Action'
-            END AS movie_type
-        FROM '{FACT_FINANCIALS_PATH}' f
-        JOIN '{DIM_MOVIE_PATH}' m ON f.movie_key = m.movie_key
-        JOIN '{BRIDGE_GENRE_PATH}' b ON f.movie_key = b.movie_key
-        JOIN '{DIM_GENRE_PATH}' g ON b.genre_key = g.genre_key
-        WHERE f.revenue > 0 AND f.budget > 100000
-        """
-        df_fin = con.execute(q_financials).df().drop_duplicates(subset=["movie_key"])
+def main():
+    trends = load_animated()
+    print(f"Phim hoạt hình: {len(trends)} dòng, {trends['movie_key'].notna().sum()} khớp dim_movie, "
+          f"{trends['release_month'].notna().sum()} có tháng phát hành dùng được, "
+          f"{trends['ml_n_ratings'].notna().sum()} có ratings MovieLens")
 
-        df_anim = df_fin[df_fin["movie_type"] == "Animation"].copy()
-        df_live = df_fin[df_fin["movie_type"] == "Live-Action"].copy()
+    trends = add_decade(trends)
+    share = season_share(trends)
+    by_decade = decade_summary(trends)
 
-        # Seasonality flags: Summer (5, 6, 7) & Holiday (11, 12)
-        df_anim["is_summer"] = df_anim["release_month"].isin([5, 6, 7])
-        df_anim["is_holiday"] = df_anim["release_month"].isin([11, 12])
-        df_anim["is_peak_family_season"] = df_anim["is_summer"] | df_anim["is_holiday"]
+    print("\nTheo thập kỷ:")
+    print(by_decade.to_string(index=False))
+    n_known = trends["release_month"].notna().sum()
+    print(f"\n% doanh thu rơi vào tháng 5-7 và 11-12: {share:.1%} (mẫu {n_known} phim; kế hoạch gốc: 58.3%)")
 
-        # Dual-peak test
-        anim_peak = df_anim[df_anim["is_peak_family_season"]]["revenue"].dropna()
-        anim_offpeak = df_anim[~df_anim["is_peak_family_season"]]["revenue"].dropna()
-
-        if len(anim_peak) > 5 and len(anim_offpeak) > 5:
-            t_stat, p_val = stats.ttest_ind(np.log10(anim_peak), np.log10(anim_offpeak), equal_var=False)
-            u_stat, u_pval = stats.mannwhitneyu(anim_peak, anim_offpeak)
-        else:
-            t_stat, p_val, u_stat, u_pval = 0.0, 1.0, 0.0, 1.0
-
-        # Comparative statistics: Animation vs Live-Action
-        anim_roi = df_anim["roi"].dropna()
-        live_roi = df_live["roi"].dropna()
-
-        anim_median_roi = float(np.median(anim_roi)) if len(anim_roi) > 0 else 0.0
-        live_median_roi = float(np.median(live_roi)) if len(live_roi) > 0 else 0.0
-
-        anim_blockbuster_pct = float(np.mean(anim_roi >= 2.5)) * 100.0 if len(anim_roi) > 0 else 0.0
-        live_blockbuster_pct = float(np.mean(live_roi >= 2.5)) * 100.0 if len(live_roi) > 0 else 0.0
-
-        anim_loss_pct = float(np.mean(anim_roi < 0)) * 100.0 if len(anim_roi) > 0 else 0.0
-        live_loss_pct = float(np.mean(live_roi < 0)) * 100.0 if len(live_roi) > 0 else 0.0
-
-        # Top 50 Franchise share
-        franchise_share_pct = float(np.mean(df_bench["is_franchise_or_sequel"])) * 100.0
-
-        findings = {
-            "top50_animated_count": len(df_bench),
-            "top50_total_gross_real_usd": float(np.sum(df_bench["worldwide_gross_real_usd"].dropna())),
-            "top50_mean_gross_real_usd": float(np.mean(df_bench["worldwide_gross_real_usd"].dropna())),
-            "top50_franchise_share_pct": round(franchise_share_pct, 2),
-            "top50_original_share_pct": round(100.0 - franchise_share_pct, 2),
-            "animation_gold_count": len(df_anim),
-            "animation_peak_season_count": int(np.sum(df_anim["is_peak_family_season"])),
-            "animation_peak_season_pct": round(float(np.mean(df_anim["is_peak_family_season"])) * 100.0, 2),
-            "seasonality_ttest_t": round(float(t_stat), 4),
-            "seasonality_ttest_p": round(float(p_val), 4),
-            "seasonality_mannwhitney_p": round(float(u_pval), 4),
-            "animation_median_roi": round(anim_median_roi, 4),
-            "live_action_median_roi": round(live_median_roi, 4),
-            "animation_blockbuster_pct": round(anim_blockbuster_pct, 2),
-            "live_action_blockbuster_pct": round(live_blockbuster_pct, 2),
-            "animation_loss_pct": round(anim_loss_pct, 2),
-            "live_action_loss_pct": round(live_loss_pct, 2),
-        }
-
-        # Save deliverables
-        df_bench.to_parquet(OUTPUT_ANIMATED_BENCHMARKS, index=False)
-        return df_bench, findings
-    finally:
-        if close_con:
-            con.close()
+    rated = trends["ml_avg_rating"].dropna()
+    print(f"Rating MovieLens trung bình của {len(rated)} phim hoạt hình có ratings: {rated.mean():.2f} "
+          f"(toàn bộ MovieLens: {overall_ml_avg():.2f})")
+    print("\nNguồn cờ franchise:", trends["franchise_source"].value_counts(dropna=False).to_dict())
 
 
 if __name__ == "__main__":
-    print("Analyzing animated trends...")
-    df_bench, findings = analyze_animated_trends()
-    print(f"Top 50 animated benchmarks resolved: {len(df_bench)} films.")
-    print("Franchise share:", findings["top50_franchise_share_pct"], "%")
-    print("Animation median ROI:", findings["animation_median_roi"], "vs Live-Action:", findings["live_action_median_roi"])
-    print("Animation loss rate:", findings["animation_loss_pct"], "% vs Live-Action:", findings["live_action_loss_pct"], "%")
+    main()
