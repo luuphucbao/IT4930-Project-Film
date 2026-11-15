@@ -110,8 +110,8 @@ $R^2$ log không phải phần trăm phim dự đoán đúng. MAE nhạy với p
 \caption{Validation: average precision (AP), ROC-AUC, F1 và Brier.}
 \begin{tabular}{llrrrr}\toprule Nhãn & Mô hình & AP & ROC & F1 & Brier \\ \midrule
 $\mathrm{ROI}\ge 0$ & lightgbm & 0.9564 & 0.6769 & 0.9513 & 0.0907 \\
-$\mathrm{ROI}\ge 1$ & catboost & 0.8385 & 0.6890 & 0.8267 & 0.2132 \\
-$\mathrm{ROI}\ge 2.5$ & catboost & 0.6853 & 0.7435 & 0.6275 & 0.2041 \\
+$\mathrm{ROI}\ge 1$ & catboost & 0.8383 & 0.6889 & 0.8267 & 0.2133 \\
+$\mathrm{ROI}\ge 2.5$ & catboost & 0.6851 & 0.7431 & 0.6275 & 0.2041 \\
 \bottomrule\end{tabular}
 \end{table}
 AP là average precision, không đồng nhất với diện tích PR tính hình thang. Tỷ lệ dương hòa vốn 90,71\% khiến baseline luôn dương cũng đạt F1 0,9513. F1 hòa vốn của bản chọn bằng baseline; F1 bom tấn 0,6275 thấp hơn Logistic 0,6483. Nhiệm vụ ROI $\ge1$ đạt cả sáu so sánh.
@@ -133,7 +133,7 @@ Random Forest & 1.0086 & 0.3411 & 53.93 & 0.6654 \\
 XGBoost & 0.8805 & 0.4978 & 48.09 & 0.6448 \\
 LightGBM & 0.8060 & 0.5792 & 43.94 & 0.6633 \\
 CatBoost & 1.7149 & -0.9050 & 48.32 & 0.6822 \\
-Selected GBDT & 0.7875 & 0.5982 & 45.21 & 0.6853 \\
+Selected GBDT & 0.7875 & 0.5982 & 45.21 & 0.6851 \\
 \bottomrule\end{tabular}
 \end{table}
 Hai hàng Ridge/Huber dùng Logistic cho cột AP; không giả định HuberClassifier. Các họ benchmark đứng trước một số hiệu chỉnh USD, trong khi Selected GBDT gồm hiệu chỉnh của bản bàn giao. CatBoost hồi quy là cấu hình khác hai CatBoost phân loại. Không xem bảng là phép thử chỉ thay một yếu tố hay kết luận tối ưu toàn cục.
@@ -191,7 +191,7 @@ Pipeline một lệnh gồm định vị/kiểm định, đặc trưng/kiểm to
 
 API gồm \texttt{predict}, \texttt{predict\_raw}, \texttt{predict\_one\_raw} và \texttt{get\_tree\_explainer\_bundle}. Mặc định đọc ZIP đã chọn, không cần nguồn. Raw yêu cầu năm/ngân sách; năm chưa có CPI cần hệ số phù hợp. API số nhận 11 cột P02 cũ nhưng metadata thiếu có thể giảm chất lượng.
 
-252 test đạt, warning được coi là lỗi: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; runtime mới không đổi trọng số. Hash không xác thực nguồn pickle.
+293 test P04/P10 đạt, warning được coi là lỗi: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; runtime mới không đổi trọng số. Hash không xác thực nguồn pickle.
 
 Dashboard Phân hệ 3 đã nạp ZIP P04, trả USD, P10/P90, ROI và ba xác suất thật. TreeSHAP giải thích phần dư log của phim nhập; đường cong ngân sách chạy model thật. Không thay trọng số. P09 nhận cây/X/tên cột theo README.
 
@@ -207,3 +207,44 @@ Tham khảo phương pháp từ LightGBM (2017), CatBoost (2018), XGBoost (2016)
 \item ROI thiếu nhiều khoản chi và chia sẻ doanh thu; không phải lợi nhuận ròng hay khuyến nghị đầu tư.
 \end{enumerate}
 Hướng tiếp theo là thống nhất protocol, bổ sung chứng cứ point-in-time và tập độc lập, tối ưu trong train rồi đồng bộ model/JSON/hình/báo cáo/ZIP. Chưa có bằng chứng mới thì giữ nguyên các giới hạn.
+
+
+\clearpage
+\section{Sửa đầu vào dashboard và profile thiếu metadata}
+Form cơ bản cũ thiếu credits và chỉ nhận một thể loại. Trên cùng 646 phim validation, MdAPE tăng từ 45,21\% (đặc trưng đầy đủ) lên 79,66\% (nhập cơ bản). Vì vậy test tích hợp API không đủ để kết luận chất lượng dự báo khi thiếu metadata.
+
+Catalog mới nạp metadata P01--P03, không đọc doanh thu/ROI làm đặc trưng; doanh thu thật được đọc riêng sau dự đoán để đối chiếu. Chặn khóa franchise chưa xác minh: The Dark Knight có khóa fact 3 trỏ nhầm Star Wars, trong khi P02/Silver xác nhận Batman. Chỉ nhận membership có chứng cứ và collection Gold, fit lại lịch sử trên train. Trọng số cây đầy đủ không đổi; RMSE log 0,7875 và MdAPE 45,21\% giữ nguyên. AP/ROC/Brier ROI thay đổi nhỏ; bảng ROI đã cập nhật. Các baseline/OOF cũ vẫn là nghiên cứu lịch sử.
+
+\subsection{Huấn luyện và kết quả profile nhập thiếu}
+Profile riêng không sử dụng số đếm credits hay lịch sử nhân sự/franchise. Ba view metadata của mỗi phim train ở cùng fold; không phải ba phim độc lập. Có 2898 phim train và 1604 phim OOF, hai view kiểm định tạo 3208 dự đoán. Bốn cấu hình LightGBM Huber được chọn bằng RMSE log OOF; cấu hình chốt có 180 cây, 15 lá, learning rate 0,035 và xu thế ngân sách hệ số 1,0. Smearing, Platt, ngưỡng và khoảng quantile học từ train/OOF, không fit validation.
+
+\begin{table}[H]\centering\small
+\caption{Cùng 646 phim validation: model đầy đủ nhận thiếu đầu vào so với profile học riêng.}
+\begin{tabular}{lrr}\toprule Chỉ số basic & Trước sửa & Profile mới \\ \midrule
+RMSE log & 1,7242 & 0,8920 \\
+$R^2$ log & -0,9258 & 0,4846 \\
+MAE (triệu USD) & 156,06 & 90,10 \\
+MdAPE (\%) & 79,66 & 47,22 \\
+F1 hòa vốn & 0,8869 & 0,9513 \\
+F1 ROI $\ge1$ & 0,1800 & 0,8233 \\
+F1 bom tấn & 0,1672 & 0,5074 \\ \bottomrule
+\end{tabular}
+\end{table}
+Basic gồm năm, ngân sách, tháng, thời lượng và thể loại chính. Khi thiếu cả thời lượng, MdAPE giảm 78,87\% xuống 46,71\%. F1 hòa vốn mới vẫn bằng baseline đoán toàn dương. Brier ba nhiệm vụ cải thiện, nhưng AP ROI cao basic giảm 0,75174 xuống 0,75165, AP bom tấn giảm 0,57961 xuống 0,57848. Không khẳng định mọi chỉ số cùng tăng. Coverage P10/P90 basic 78,33\%, minimal 76,63\%; chưa bảo đảm danh nghĩa 80\% cho nguồn mới.
+
+\clearpage
+\subsection{Đối chiếu phim thật và cách bàn giao}
+\begin{table}[H]\centering\small
+\caption{Doanh thu triệu USD; input không chứa doanh thu thật.}
+\begin{tabular}{lrrrr}\toprule Phim & Thực tế & Form cũ & Sparse mới & Catalog \\ \midrule
+The Dark Knight & 1008,48 & 74,60 & 501,67 & 544,18 \\
+Avatar & 2923,71 & 89,71 & 510,48 & 751,90 \\
+Iron Man & 585,17 & 69,64 & 260,30 & 441,04 \\
+Finding Nemo & 940,34 & 44,98 & 246,48 & 336,76 \\ \bottomrule
+\end{tabular}
+\end{table}
+Các phim trên minh họa hạn chế ở đuôi doanh thu lớn, không thay thế đánh giá toàn tập. The Dark Knight vẫn bị dự báo thấp đáng kể; không cam kết doanh thu mới đúng hoặc hiệu quả đầu tư thực tế.
+
+ZIP mang cả hai profile. API chọn profile bằng \texttt{for\_input\_profile}; dashboard dùng complete cho catalog, sparse cho nhập mới thiếu credits. Đường cong ngân sách và TreeSHAP dùng đúng profile. Bảng thiếu đầu vào chỉ đếm trường được profile sử dụng, không giả lập sức mạnh nghệ sĩ hay số diễn viên.
+
+Pipeline một lệnh tạo/tái sử dụng profile với checksum, fingerprint nguồn/code và khóa train. Chưa biết franchise được giữ thiếu, khác xác nhận không thuộc franchise. Các bản sao metadata không vượt sang fold khác. Sáu hình 300 DPI đã đồng bộ; biểu đồ what-if dùng sparse vì thiếu credits. Lượt kiểm thử sau sửa đầu vào có 293 test đạt; bằng chứng kiểm tra cuối được ghi trong JSON. Những kết quả validation vẫn là thực nghiệm phát triển đã được xem nhiều lần, không phải đánh giá độc lập mới.

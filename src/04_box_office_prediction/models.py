@@ -714,6 +714,8 @@ def train_models(output_dir=None, *, trials=24, classifier_trials=12, linear_pri
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--attach-sparse-input", type=Path, help="Attach a verified sparse profile without replacing the full-feature model.")
+    parser.add_argument("--sparse-input", action="store_true", help="Train a separate missing-metadata profile using forward train folds.")
     parser.add_argument("--trials", type=int, default=24)
     parser.add_argument("--classifier-trials", type=int, default=12)
     parser.add_argument("--linear-prior", action="store_true", help="Them Ridge du bao tu cac nam truoc lam dac trung cay.")
@@ -750,7 +752,11 @@ def main():
         parser.error("Native teacher chi dung voi refine-financial-stack.")
     if args.reference_bundle and not args.verify_bundle:
         parser.error("Reference bundle chi dung voi verify-bundle.")
-    if args.refine_catalog_decisions:
+    if args.attach_sparse_input:
+        attach_sparse_input_profile(args.attach_sparse_input, args.output)
+    elif args.sparse_input:
+        train_sparse_input_profile(args.output)
+    elif args.refine_catalog_decisions:
         refine_catalog_decisions(args.refine_catalog_decisions, args.output, retrain=args.catalog_reweight,
                                  recalibrate=args.catalog_calibrate)
     elif args.refine_financial_stack:
@@ -2517,6 +2523,263 @@ def refine_catalog_decisions(bundle_path, output_dir, *, retrain=False, recalibr
     (output / "model_selection.json").write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     print("CATALOG DECISION SAFETY", json.dumps(report["catalog_decision_study"] | {"tasks": list(studies)}), flush=True)
     print("ACCEPTANCE", json.dumps(report["acceptance"]), flush=True)
+    return bundle, report
+
+
+
+def train_sparse_input_profile(output_dir, *, reference=None):
+    """Select a small GBDT profile for manual inputs; no validation labels used for selection.
+
+    Three metadata views of each TRAIN movie simulate complete/basic/minimal
+    input. They are weighted equally, not treated as independent new films.
+    The published full-feature model is never overwritten by this experiment.
+    """
+    from copy import deepcopy
+    from sklearn.compose import ColumnTransformer
+    from lightgbm import LGBMRegressor, LGBMClassifier
+    from catboost import CatBoostClassifier
+    from threadpoolctl import threadpool_limits
+    from . import config
+    from .experiments import load_retrospective_study_data
+    from .predictor import BoxOfficePredictor
+    output = Path(output_dir)
+    if output.exists():
+        raise FileExistsError(f"Choose a new sparse-profile output directory: {output}")
+    output.mkdir(parents=True)
+    reference = BoxOfficePredictor() if reference is None else reference
+    raw, y, _, meta, raw_v, y_v, _, meta_v, _, context = load_retrospective_study_data(enriched=True)
+    builder = PreReleaseFeatureBuilder(**context["parameters"]).fit(raw, y)
+
+    def views(records):
+        basic = pd.DataFrame({"year": records.year, "budget_usd": records.budget,
+                              "release_month": records.release_month, "runtime_minutes": records.runtime_minutes,
+                              "genre": records.primary_genre_tmdb}, index=records.index)
+        minimal = basic.drop(columns="runtime_minutes")
+        return [builder.transform(records), builder.transform(basic), builder.transform(minimal)]
+
+    train_views, valid_views = views(raw), views(raw_v)
+    # Credits, identity histories and coverage proxies are intentionally excluded.
+    core = [name for name in train_views[0] if name in {
+        "budget_log1p", "runtime_minutes", "release_month_sin", "release_month_cos",
+        "is_summer_release", "is_holiday_release", "budget_real_log1p", "cpi_deflator_log",
+        "release_decade_trend", "is_us_production", "is_english_primary", "is_major_studio"
+    } or name.startswith(("genre_", "primary_genre_", "mpaa_"))]
+
+    def preprocessing():
+        return ColumnTransformer([("core", create_imputer(keep_empty=True), core)],
+                                 verbose_feature_names_out=False).set_output(transform="pandas")
+
+    folds = []
+    for stop, start, end in config.FOLD_PERIODS:
+        fit, check = meta.year.le(stop), meta.year.between(start, end)
+        augmented = pd.concat([view.loc[fit] for view in train_views])
+        check_views = pd.concat([view.loc[check] for view in train_views[1:]])
+        processor = preprocessing().fit(augmented)
+        folds.append({"fit_index": raw.index[fit], "check_index": np.tile(raw.index[check], 2),
+                      "Xfit": processor.transform(augmented), "Xcheck": processor.transform(check_views),
+                      "yfit": np.tile(y.loc[fit].to_numpy(), 3), "ycheck": np.tile(y.loc[check].to_numpy(), 2),
+                      "start": start, "end": end})
+    actual = np.concatenate([fold["ycheck"] for fold in folds])
+    oof_keys = np.concatenate([fold["check_index"] for fold in folds])
+    candidates, studies = {}, []
+    with threadpool_limits(limits=1):
+        for slope in (.75, 1.0):
+            for leaves in (7, 15):
+                model = BudgetResidualRegressor(LGBMRegressor(
+                    objective="huber", alpha=.9, n_estimators=180, learning_rate=.035,
+                    num_leaves=leaves, min_child_samples=40, reg_lambda=10.,
+                    verbosity=-1, n_jobs=1, random_state=42), budget_slope=slope)
+                prediction = np.concatenate([clone(model).fit(f["Xfit"], f["yfit"]).predict(f["Xcheck"]) for f in folds])
+                key = f"huber_slope{slope}_leaves{leaves}"
+                score = regression_metrics(actual, prediction)
+                studies.append({"name": key, **score})
+                candidates[key] = (model, prediction)
+                print("SPARSE OOF", key, json.dumps(score), flush=True)
+        winner = min(studies, key=lambda row: (row["rmse_log"], row["mdape_pct"]))["name"]
+        estimator, oof = candidates[winner]
+        # Monetary correction chosen with TRAIN OOF only; validation is not a selector.
+        raw_factor = float(np.mean(np.exp(actual - oof)))
+        smear_study = [{"power": power, "factor": raw_factor ** power,
+                        **regression_metrics(actual, oof + power * np.log(raw_factor))}
+                       for power in (0., .25, .5, 1.)]
+        smear_choice = min(smear_study, key=lambda row: (row["mae_usd"], row["rmse_log"]))
+        processor = preprocessing().fit(pd.concat(train_views))
+        matrices = [processor.transform(view) for view in train_views]
+        augmented = pd.concat(matrices)
+        augmented_y = np.tile(y.to_numpy(), 3)
+        fitted = clone(estimator).fit(augmented, augmented_y)
+        quantiles, quantile_oof = {}, {}
+        for alpha in (.1, .9):
+            q = LGBMRegressor(objective="quantile", alpha=alpha, n_estimators=180,
+                              learning_rate=.035, num_leaves=7, min_child_samples=40,
+                              reg_lambda=10., verbosity=-1, n_jobs=1, random_state=42)
+            quantile_oof[alpha] = np.concatenate([clone(q).fit(f["Xfit"], f["yfit"]).predict(f["Xcheck"]) for f in folds])
+            quantiles[alpha] = clone(q).fit(augmented, augmented_y)
+        low, high = quantile_oof[.1], quantile_oof[.9]
+        correction = max(0., float(np.quantile(np.maximum(np.minimum(low, high) - actual,
+                                                          actual - np.maximum(low, high)), .8, method="higher")))
+        roi_models, classification_studies = {}, {}
+        for task, cutoff in ROI_TASKS.items():
+            labels = pd.Series((y.to_numpy() >= np.log1p((1 + cutoff) * raw.budget)).astype(int), index=raw.index)
+            oof_labels = labels.loc[oof_keys].to_numpy()
+            options = {
+                "lightgbm": LGBMClassifier(n_estimators=160, learning_rate=.035, num_leaves=7,
+                    min_child_samples=40, reg_lambda=10., verbosity=-1, n_jobs=1, random_state=42),
+                "catboost": CatBoostClassifier(iterations=250, learning_rate=.035, depth=3,
+                    l2_leaf_reg=10., verbose=False, allow_writing_files=False, thread_count=1, random_seed=42),
+            }
+            choices = {}
+            for family, classifier in options.items():
+                probabilities = np.concatenate([
+                    clone(classifier).fit(f["Xfit"], np.tile(labels.loc[f["fit_index"]].to_numpy(), 3))
+                    .predict_proba(f["Xcheck"])[:, 1] for f in folds])
+                choices[family] = probabilities
+            family = max(choices, key=lambda name: average_precision_score(oof_labels, choices[name]))
+            calibrator = fit_platt(choices[family], oof_labels)
+            threshold = select_f1_threshold(oof_labels, calibrated_probability(calibrator, choices[family]))
+            classifier = clone(options[family]).fit(augmented, np.tile(labels.to_numpy(), 3))
+            roi_models[task] = {"model": classifier, "calibrator": calibrator, "threshold": threshold,
+                                "family": family, "roi_cutoff": cutoff, "threshold_policy": "train_oof_f1"}
+            classification_studies[task] = {"selected": family,
+                "train_oof_ap": {name: float(average_precision_score(oof_labels, proba)) for name, proba in choices.items()},
+                "threshold": threshold}
+            print("SPARSE CLASS", task, family, flush=True)
+    bundle = deepcopy(reference.bundle)
+    bundle.pop("sparse_input_model", None)
+    from . import data_checks
+    from .delivery import sha256
+    bundle["data"] = {
+        "train_end_year": config.TRAIN_END_YEAR,
+        "validation_end_year": config.VALIDATION_END_YEAR,
+        "test_end_year": config.TEST_END_YEAR,
+        "fold_periods": config.FOLD_PERIODS,
+        "training_movie_keys": data_checks.training_key_evidence(meta.movie_key),
+        "counts": {"train": len(raw), "validation": len(raw_v)},
+        "p03_analysis": {"sha256": sha256(config.P03_PATH)},
+        "p02_candidate_features": {"sha256": sha256(config.P02_RUN / "features/p04_candidate_features.parquet")},
+        "test_used_for_training_or_this_evaluation": False,
+    }
+    bundle.update(feature_builder=builder, preprocessor=processor,
+                  model_version=reference.bundle["model_version"] + "/sparse-input-v1",
+                  transformed_feature_names=list(augmented), explanation_background=augmented.iloc[:32].copy(),
+                  feature_columns=list(train_views[0]), roi_models=roi_models,
+                  intervals={"lower_model": quantiles[.1], "upper_model": quantiles[.9], "correction_log": correction})
+    bundle["revenue"] = {"model": fitted, "tree_model": fitted.estimator_, "family": "lightgbm",
+                         "target": "log1p(revenue)", "tree_target": f"log1p(revenue) - {fitted.budget_slope} * log1p(budget)",
+                         "budget_slope": fitted.budget_slope, "smearing_factor": smear_choice["factor"]}
+    candidate = BoxOfficePredictor.__new__(BoxOfficePredictor)
+    candidate.bundle = bundle
+    candidate._validate_bundle()
+    validation = {}
+    for name, features in zip(("complete", "basic", "minimal"), valid_views):
+        predicted = candidate.predict(features)
+        baseline = reference.predict(features)
+        measured = {"candidate": regression_metrics(y_v, predicted.revenue_log1p),
+                    "reference": regression_metrics(y_v, baseline.revenue_log1p), "classification": {}, "reference_classification": {}}
+        for task, cutoff in ROI_TASKS.items():
+            truth = (y_v.to_numpy() >= np.log1p((1 + cutoff) * raw_v.budget)).astype(int)
+            column = {"breakeven": "prob_breakeven", "high_roi": "high_roi_score", "blockbuster": "prob_blockbuster"}[task]
+            measured["classification"][task] = classification_metrics(truth, predicted[column], roi_models[task]["threshold"])
+            measured["reference_classification"][task] = classification_metrics(
+                truth, baseline[column], reference.bundle["roi_models"][task]["threshold"])
+        validation[name] = measured
+        print("SPARSE VALIDATION", name, json.dumps(measured), flush=True)
+    report = {"scope": "Separate manual-input profile; full-feature model is preserved.",
+              "training_movies": len(raw), "validation_movies": len(raw_v),
+              "unique_oof_movies": int(len(np.unique(oof_keys))), "oof_input_views_per_movie": 2,
+              "training_views_per_movie": 3, "core_features": core, "selection": "minimum train forward OOF RMSElog",
+              "regression_study": studies, "selected": winner, "smearing_study": smear_study,
+              "smearing": smear_choice, "classification_study": classification_studies,
+              "validation": validation, "source_metadata_audit": context["provenance"],
+              "test_evaluated": False, "validation_used_for_training_or_hyperparameter_selection": False,
+              "limitations": ["Validation previously inspected; no new independent evaluation.",
+                              "All metadata variants of a film remain in its own temporal fold.",
+                              "Money calibration and thresholds use the same train OOF used for development."]}
+    report["input_source_sha256"] = sparse_input_source_fingerprints()
+    joblib.dump(bundle, output / "training_plan.joblib", compress=3)
+    (output / "model_selection.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    return bundle, report
+
+
+
+def sparse_input_source_fingerprints():
+    from . import config
+    from .delivery import sha256
+    config.resolve_inputs()
+    paths = [config.P03_PATH, config.P02_RUN / "features/p04_candidate_features.parquet",
+             config.INPUT_ROOT / "src/03_eda_analytics/config.py",
+             config.INPUT_ROOT / "docs/04_p04/release_date_evidence.csv"]
+    paths += list((config.INPUT_ROOT / "data/03_gold").glob("*.parquet"))
+    return {(str(path.relative_to(config.INPUT_ROOT)) if path.is_relative_to(config.INPUT_ROOT)
+             else "external/" + path.name): sha256(path) for path in paths if path.is_file()}
+
+
+def attach_sparse_input_profile(profile_path, output_path):
+    """Keep full-model weights and add a separately validated manual-input bundle."""
+    from copy import deepcopy
+    from .predictor import BoxOfficePredictor
+    from .delivery import _release_bundle
+    profile_path, output_path = Path(profile_path), Path(output_path)
+    if output_path.exists():
+        raise FileExistsError(f"Choose a new output bundle: {output_path}")
+    profile = BoxOfficePredictor(profile_path)
+    report = json.loads(profile_path.with_name("model_selection.json").read_text(encoding="utf-8"))
+    reference = BoxOfficePredictor()
+    if profile.bundle["data"]["training_movie_keys"] != reference.bundle["data"]["training_movie_keys"]:
+        raise ValueError("Sparse profile and full model have different training movie keys.")
+    if report.get("input_source_sha256") != sparse_input_source_fingerprints():
+        raise ValueError("Sparse profile source fingerprint changed; train the profile again.")
+    validate_sparse_profile_report(report)
+    # This is a development release gate on repeatedly viewed validation, not a new independent test.
+    bundle = deepcopy(reference.bundle)
+    bundle["sparse_input_model"] = _release_bundle(profile.bundle)
+    bundle["report"] = reference.bundle.get("report", {})
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, output_path, compress=3)
+    print("ATTACHED SPARSE INPUT PROFILE", output_path, flush=True)
+    return bundle
+
+
+
+def validate_sparse_profile_report(report):
+    """Development gate for manual revenue; not a claim that every ROI metric improves."""
+    for name in ("basic", "minimal"):
+        metrics = report["validation"][name]
+        if any(not np.isfinite(metrics["candidate"][key])
+               or metrics["candidate"][key] >= metrics["reference"][key]
+               for key in ("rmse_log", "mae_usd", "mdape_pct")):
+            raise ValueError("Sparse profile does not improve protected manual revenue metrics; no automatic release.")
+
+
+def ensure_sparse_input_profile(reference, cache_directory):
+    """Checksum-verified cache tied to input files, training keys and profile code."""
+    import hashlib
+    import tempfile
+    from .delivery import sha256
+    source = sparse_input_source_fingerprints()
+    code = {name: sha256(Path(__file__).parent / name)
+            for name in ("models.py", "preprocessing.py", "data.py", "predictor.py")}
+    evidence = {"sources": source, "code": code,
+                "training_keys": reference.bundle["data"]["training_movie_keys"]}
+    key = hashlib.sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest()
+    cache = Path(cache_directory)
+    cache.mkdir(parents=True, exist_ok=True)
+    manifest_path = cache / "sparse_profile_cache.json"
+    if manifest_path.is_file():
+        cached = json.loads(manifest_path.read_text(encoding="utf-8"))
+        model_path = cache / cached["relative_model_path"]
+        if (model_path.resolve().is_relative_to(cache.resolve()) and cached.get("key") == key
+                and model_path.is_file() and sha256(model_path) == cached.get("sha256")):
+            report = json.loads(model_path.with_name("model_selection.json").read_text(encoding="utf-8"))
+            validate_sparse_profile_report(report)
+            return joblib.load(model_path), report
+    # Train in a fresh child directory; interrupted runs cannot be mistaken for a complete cache.
+    stage = Path(tempfile.mkdtemp(prefix="sparse-", dir=cache)) / "profile"
+    bundle, report = train_sparse_input_profile(stage, reference=reference)
+    validate_sparse_profile_report(report)
+    model_path = stage / "training_plan.joblib"
+    manifest_path.write_text(json.dumps({"key": key, "sha256": sha256(model_path),
+        "relative_model_path": str(model_path.relative_to(cache))}, indent=2)+"\n", encoding="utf-8")
     return bundle, report
 
 

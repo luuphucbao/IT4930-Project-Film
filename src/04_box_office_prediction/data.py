@@ -34,6 +34,46 @@ def open_gold_catalog(*, input_root=None, tables=None):
     return connection
 
 
+def load_inference_catalog(*, p03_path=None, p02_run=None, input_root=None):
+    """Build catalog inputs from metadata only; never read financial targets.
+
+    Keep labels outside this path, including when a dashboard later displays
+    actual revenue for a selected movie. Snapshot counts and titles are not fixed.
+    """
+    import pyarrow.parquet as pq
+    from . import config, data_checks
+
+    source = config.ensure_p03_path(p03_path)
+    run = config.ensure_p02_run(p02_run)
+    root = config.INPUT_ROOT if input_root is None else input_root
+    allowed = ["movie_key", "title", "year", "cohort", "release_month", "budget", "runtime_min",
+               "genre", "primary_genre_tmdb", "mpaa", "country", "company",
+               "director", "star", "franchise_key"]
+    columns = [name for name in allowed if name in pq.read_schema(source).names]
+    frame = pd.read_parquet(source, columns=columns)
+    candidates = pd.read_parquet(run / "features/p04_candidate_features.parquet")
+    if frame.movie_key.duplicated().any() or candidates.movie_key.duplicated().any():
+        raise ValueError("Catalog P04 có movie_key trùng; không tự chọn bản ghi.")
+    from pathlib import Path
+    root = Path(root)
+    suspects = pd.read_csv(config.ensure_p03_suspects(root), usecols=["movie_key"])
+    kaggle = pd.read_parquet(root / "data/02_silver/silver_kaggle_movie.parquet", columns=["tmdb_id"])
+    quarantined = (frame.movie_key.isin(suspects.movie_key)
+                   & frame.movie_key.isin(kaggle.tmdb_id.dropna()) & frame.cohort.eq("archive"))
+    quarantine_count = int(quarantined.sum())
+    frame = frame.loc[~quarantined].copy()
+    merged = frame.merge(candidates, on="movie_key", how="left", validate="one_to_one",
+                         suffixes=("", "_p02"))
+    data_checks.validate_candidate_budgets(merged)
+    raw, _, provenance = attach_source_metadata(merged, input_root=root, p02_run=run)
+    provenance["identity_quarantine_rows"] = quarantine_count
+    raw = raw.rename(columns={"budget": "budget_usd"})
+    # No membership found in a snapshot is not proof of a standalone film.
+    raw["franchise_known"] = raw.franchise_entities.map(bool).astype(int)
+    metadata = frame[["movie_key", "title", "year"]].copy()
+    return metadata, raw, provenance
+
+
 def split_regression_data(
     X,
     y,
@@ -288,10 +328,15 @@ def attach_source_metadata(frame, *, input_root, p02_run):
                 add(matches[0], row.franchise_name)
             else:
                 rejected += 1
+    unverified_franchise_keys = 0
     for row in result.itertuples():
         key = getattr(row, "franchise_key", np.nan)
         if pd.notna(key) and int(key) in franchise_aliases:
-            membership.setdefault(row.movie_key, set()).add(franchise_aliases[int(key)])
+            # Gold fact keys are not a verified membership bridge. Accept only
+            # a name already corroborated by P02 or exact Silver title/year.
+            proposed = franchise_aliases[int(key)]
+            if proposed not in membership.get(row.movie_key, set()):
+                unverified_franchise_keys += 1
         collection = movie_map.collection_id.get(row.movie_key)
         if pd.notna(collection):
             membership.setdefault(row.movie_key, set()).add(f"collection:{int(collection)}")
@@ -319,7 +364,7 @@ def attach_source_metadata(frame, *, input_root, p02_run):
     columns = ["movie_key", "year", "release_month", "release_month_market_proxy", "budget", "runtime_minutes", "genre", "primary_genre_tmdb", "genres_gold", "mpaa", "country", "company", "original_language", "cast_count", "director_count", "lead_cast_count", "competition_density", "cpi_multiplier", "director", "star", "director_entities", "star_entities", "studio_entities", "franchise_entities"]
     raw = result.reindex(columns=columns)
     parameters = {"annual_cpi": annual_cpi, "entity_aliases": aliases, "ambiguous_names": ambiguous, "release_calendar": calendar[["movie_key", "year", "release_month"]].to_dict("records")}
-    provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "franchise_sources": ["P03.franchise_key", "P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
+    provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "unverified_franchise_keys_ignored": unverified_franchise_keys, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "franchise_sources": ["P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
     return raw, parameters, provenance
 
 

@@ -201,7 +201,12 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
     def transform(self, X):
         check_is_fitted(self, "history_")
         raw = self.prepare_records(X)
-        result = pd.concat([enrich_static_features(raw, annual_cpi=self.annual_cpi, base_year=self.base_year), self.history_.transform(raw)], axis=1)
+        history = self.history_.transform(raw)
+        if "franchise_known" in raw:
+            unknown = numeric_column(raw, "franchise_known").ne(1)
+            columns = [name for name in history if name.startswith("franchise_prior_") or name == "is_franchise_film"]
+            history.loc[unknown, columns] = np.nan
+        result = pd.concat([enrich_static_features(raw, annual_cpi=self.annual_cpi, base_year=self.base_year), history], axis=1)
         return result.reindex(columns=self.feature_names_out_)
 
     def get_feature_names_out(self, input_features=None):

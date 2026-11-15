@@ -276,7 +276,7 @@ Phân tích toàn diện 4.208 phim (2.588 phim archive 1980--2001 dùng cho suy
 
 \textbf{Nhiệm vụ chính:} Nhận và kiểm định nguồn P01--P03; tái dựng đặc trưng tĩnh/lịch sử; chia thời gian; so sánh và tối ưu hữu hạn hồi quy doanh thu, ba nhiệm vụ ROI; cung cấp API, giải thích và gói tiêu thụ cho P09/P10.
 
-\textbf{Đầu vào \& Bàn giao:} Bảng phân tích P03, candidates P02, metadata Gold P01. Đầu ra gồm GBDT đã chọn, \texttt{BoxOfficePredictor}, pipeline một lệnh, JSON thực nghiệm, sáu biểu đồ 300 DPI, ZIP/checksum, 252 test đạt trong môi trường ghi nhận và chương báo cáo P04.
+\textbf{Đầu vào \& Bàn giao:} Bảng phân tích P03, candidates P02, metadata Gold P01. Đầu ra gồm GBDT đầy đủ và profile nhập thiếu metadata, \texttt{BoxOfficePredictor}, pipeline một lệnh, JSON thực nghiệm, sáu biểu đồ 300 DPI, ZIP/checksum, kiểm thử P04/dashboard và chương báo cáo P04. Profile nhập thiếu giảm MdAPE từ 79,66\% xuống 47,22\% trên cùng 646 phim validation.
 
 \textbf{Giải pháp kỹ thuật:} Backfill mùa vụ/thể loại; đặc trưng CPI; lịch sử nghệ sĩ/studio/franchise chỉ dùng năm trước với shrinkage; 74 cột đầu vào và 95 cột cho cây; LightGBM Huber phần dư ngân sách; LightGBM/CatBoost phân loại, calibration và ngưỡng train OOF; TreeSHAP trên cây thật.
 

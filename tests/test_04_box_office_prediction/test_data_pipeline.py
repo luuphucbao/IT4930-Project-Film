@@ -199,12 +199,14 @@ def test_source_metadata_joins_gold_and_rejects_bad_franchise_ids(tmp_path):
     silver.parent.mkdir(parents=True)
     pd.DataFrame({"tmdb_id": [1], "title_source": ["Wrong Movie"], "release_year": [1980], "franchise_name": ["Bad Series"]}).to_parquet(silver)
     frame = pd.DataFrame({"movie_key": [1], "year": [1980], "title": ["Movie One"], "budget": [100.], "budget_real": [100 * 177.1 / 82.4], "release_month": [7.], "director": ["Unique Person"], "star": ["Same Name"], "genre": ["Adventure"], "primary_genre_tmdb": ["Adventure"]})
+    frame["franchise_key"] = 1  # A fact FK alone is not verified membership.
     raw, parameters, provenance = data_module.attach_source_metadata(frame, input_root=tmp_path, p02_run=tmp_path / "p02")
     assert raw.director_entities.iloc[0] == ("person:7",)
     assert raw.star_entities.iloc[0] == ("person:7",)  # Gold ID giữ, tên trùng bị loại.
     assert raw.franchise_entities.iloc[0] == ()
     assert raw.runtime_minutes.iloc[0] == 90
     assert raw.cpi_multiplier.iloc[0] == pytest.approx(314.4 / 82.4)
+    assert provenance["unverified_franchise_keys_ignored"] == 1
     assert provenance["silver_franchise_rows_unmatched_or_ambiguous"] == 1
     assert provenance["ambiguous_person_names"] == 1
     features = preprocessing.enrich_static_features(raw, annual_cpi=parameters["annual_cpi"])
@@ -461,3 +463,16 @@ def test_model_comparison_rejects_overlapping_train_and_validation(sample_data):
             X_train.loc[overlap], y_reg_train.loc[overlap], y_train.loc[overlap],
             n_trials=1,
         )
+
+
+def test_unknown_franchise_is_not_a_negative_label(raw_feature_movies):
+    builder = preprocessing.PreReleaseFeatureBuilder().fit(raw_feature_movies, np.log1p([100, 200, 300, 400, 500]))
+    movie = raw_feature_movies.iloc[[-1]].copy()
+    movie["franchise_entities"] = [()]
+    movie["franchise_known"] = 0
+    unknown = builder.transform(movie)
+    assert np.isnan(unknown.is_franchise_film.iloc[0])
+    assert np.isnan(unknown.franchise_prior_films_count.iloc[0])
+    movie["franchise_known"] = 1
+    confirmed_absent = builder.transform(movie)
+    assert confirmed_absent.is_franchise_film.iloc[0] == 0

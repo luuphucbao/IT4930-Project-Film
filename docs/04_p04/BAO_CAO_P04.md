@@ -2,7 +2,7 @@
 
 **Sinh viên:** Nguyễn Đức Nguyên - **MSSV:** 202416305.
 
-**Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00`.
+**Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1`.
 
 **Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `commit3_candidate`, `pipeline`, `commit5_verification` và `commit6_verification`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
 
@@ -84,8 +84,8 @@ Khoảng quantile LightGBM + CQR OOF có coverage danh nghĩa 80%, coverage vali
 | Nhiệm vụ | Họ mô hình | AP | ROC-AUC | F1 | Brier |
 | --- | --- | ---: | ---: | ---: | ---: |
 | breakeven (ROI ≥ 0) | lightgbm | 0.9564 | 0.6769 | 0.9513 | 0.0907 |
-| high_roi (ROI ≥ 1) | catboost | 0.8385 | 0.6890 | 0.8267 | 0.2132 |
-| blockbuster (ROI ≥ 2.5) | catboost | 0.6853 | 0.7435 | 0.6275 | 0.2041 |
+| high_roi (ROI ≥ 1) | catboost | 0.8383 | 0.6889 | 0.8267 | 0.2133 |
+| blockbuster (ROI ≥ 2.5) | catboost | 0.6851 | 0.7431 | 0.6275 | 0.2041 |
 
 AP là average precision, khác diện tích PR tính bằng quy tắc hình thang. Mỗi nhiệm vụ có tỷ lệ dương khác nhau; F1 hòa vốn cao chịu ảnh hưởng của tỷ lệ dương 90,71%. Baseline luôn dương cũng đạt F1 0,9513. F1 bom tấn 0,6275 còn thấp hơn Logistic 0,6483. Nhãn ROI ≥ 1 đạt cả sáu so sánh với hai baseline.
 
@@ -102,7 +102,7 @@ AP là average precision, khác diện tích PR tính bằng quy tắc hình tha
 | XGBoost | 0.8805 | 0.4978 | 48.09 | 0.6448 |
 | LightGBM | 0.8060 | 0.5792 | 43.94 | 0.6633 |
 | CatBoost | 1.7149 | -0.9050 | 48.32 | 0.6822 |
-| Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6853 |
+| Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6851 |
 
 Nguồn: `pipeline.model_comparison`. Hai hàng Ridge/Huber dùng **Logistic** cho cột phân loại, không có bộ HuberClassifier giả định. Dự đoán benchmark họ mô hình đứng trước một số hiệu chỉnh USD, còn Selected GBDT gồm các hiệu chỉnh bàn giao; không coi bảng này là thí nghiệm chỉ thay một yếu tố. CatBoost ở đây là cấu hình hồi quy riêng, không phải kết quả của hai CatBoost phân loại.
 
@@ -175,3 +175,46 @@ README đã theo khung bốn phần; ba ví dụ P02/P10/P09 đã chạy trên b
 Phạm vi tài liệu P04 đã hoàn thành. Không tính các cảnh báo bố cục của thành viên khác thành lỗi riêng của P04. Theo yêu cầu khôi phục Chương 1 về `main`, các đoạn tổng quan dùng chung còn nhắc Ridge/Logistic cũ được giữ nguyên; khi trình bày bản hiện tại phải dùng hồ sơ P04, Chương P04 và JSON. Cần nhóm trưởng thống nhất cập nhật các đoạn tổng quan đó trong báo cáo chung.
 
 Hai lượt `pdflatex` kết thúc mã 0, không lỗi LaTeX, glyph thiếu hoặc tham chiếu `??`. Riêng chương P04 không cảnh báo tràn và đã kiểm tra bố cục qua ảnh render. **Toàn báo cáo còn 14 cảnh báo tràn ngang, 4 tràn dọc ở các phần khác**. Người phụ trách chọn giữ đúng phạm vi P04, nên không sửa các phần đó và không tuyên bố đạt tiêu chí 0 tràn trên toàn PDF. Không huấn luyện lại hoặc sửa chỉ số mô hình trong công việc tài liệu.
+
+
+## 10. Sửa đầu vào dashboard và huấn luyện profile thiếu metadata
+
+Lần đối chiếu The Dark Knight phát hiện form cũ chỉ nhận một thể loại và thiếu credits/lịch sử. Cùng model, đầu vào đầy đủ dự báo 544,18 triệu USD, đầu vào cơ bản chỉ 74,60 triệu USD; doanh thu snapshot là 1.008,48 triệu USD. Trên 646 phim, MdAPE của cách nhập cơ bản là 79,66%, khác rõ chỉ số 45,21% của đặc trưng đầy đủ. Test tích hợp trước đó chứng minh API khớp giao diện, chưa chứng minh khả năng chịu thiếu metadata.
+
+### 10.1. Sửa nguồn và thống nhất đường đi đặc trưng
+
+Catalog mới chỉ đọc các cột metadata được phép từ P03, ghép P02/Gold và áp dụng cách ly định danh; số dòng thay đổi theo nguồn. Doanh thu thật được đọc qua hàm riêng sau dự đoán, không nằm trong raw record/ma trận. Dữ liệu hiện tại có 4.194 phim sau cách ly 14 dòng; đây là số snapshot, không hardcode. Form mới hỗ trợ nhiều thể loại và các số đếm credits đã biết; trường không biết giữ thiếu.
+
+Không sử dụng trực tiếp `P03.franchise_key` để suy ra membership: The Dark Knight có khóa 3 trong fact, nhưng dimension khóa 3 là Star Wars. Chỉ nhận tên từ P02 đã xác minh, Silver khớp tên/năm và collection Gold; bỏ qua 63 khóa fact chưa được đối chiếu trong catalog hiện tại. Nhãn Star Wars đã được loại khỏi phim này. Lịch sử đầy đủ được fit lại chỉ bằng 2.898 phim train, giữ nguyên trọng số cây/preprocessor/calibration. RMSE/MdAPE doanh thu đầy đủ giữ nguyên; AP/ROC/Brier ROI thay đổi rất nhỏ và đã cập nhật bảng 5.2. Các benchmark đối chứng và OOF trước sửa vẫn là nghiên cứu lịch sử, không tự nhận đã tái huấn luyện chúng.
+
+### 10.2. Profile dành cho phim nhập mới thiếu credits
+
+Không gán median rồi giả rằng credits đã quan sát. Thay vào đó, train một profile GBDT riêng chỉ dùng ngân sách, thời lượng, CPI/năm, mùa vụ, thể loại và metadata tĩnh phù hợp. Không dùng credits hay lịch sử nhân sự/franchise trong profile này; nhóm đó vẫn được sử dụng trong profile đầy đủ. Mỗi phim train có ba view complete/basic/minimal; cùng nhãn và cùng fold thời gian. Không tăng số phim độc lập: train vẫn 2.898 phim, OOF 1.604 phim, hai view kiểm định tạo 3.208 dự đoán.
+
+So sánh bốn cấu hình LightGBM Huber trong ba fold train; chọn RMSE log OOF thấp nhất: hệ số xu thế ngân sách 1,0, 15 lá, 180 cây, learning rate 0,035, min child 40, L2 10. Smearing chọn bằng MAE train OOF; CatBoost cho ba nhiệm vụ ROI được chọn bằng AP OOF so với LightGBM. Platt, ngưỡng F1 và hiệu chỉnh khoảng quantile đều học trong train/OOF. Validation không dùng để fit; được xem lại để kiểm tra phát hành, nên không là đánh giá độc lập.
+
+| Đầu vào / chỉ số | Trước sửa | Profile mới |
+| --- | ---: | ---: |
+| Basic: RMSE log | 1,7242 | 0,8920 |
+| Basic: R² log | -0,9258 | 0,4846 |
+| Basic: MAE triệu USD | 156,06 | 90,10 |
+| Basic: MdAPE | 79,66% | 47,22% |
+| Minimal: RMSE log | 1,7166 | 0,8932 |
+| Minimal: MdAPE | 78,87% | 46,71% |
+
+Basic là năm/ngân sách/tháng/thời lượng/thể loại chính; minimal thiếu cả thời lượng. Các số là kết quả cùng 646 phim, không so đầu vào khác nhau để tạo mức cải thiện. Phân loại basic: F1 hòa vốn 0,8869 → 0,9513; ROI ≥ 1 từ 0,1800 → 0,8233; bom tấn 0,1672 → 0,5074. Brier cả ba giảm, nhưng AP ROI ≥ 1 giảm 0,75174 → 0,75165 và AP bom tấn giảm 0,57961 → 0,57848. Minimal AP ROI ≥ 1 cũng giảm 0,75695 → 0,75134. Không kết luận mọi chỉ số cùng tốt lên.
+
+| Phim | Doanh thu snapshot (triệu USD) | Form cũ | Profile basic mới | Catalog đầy đủ |
+| --- | ---: | ---: | ---: | ---: |
+| The Dark Knight | 1.008,48 | 74,60 | 501,67 | 544,18 |
+| Avatar | 2.923,71 | 89,71 | 510,48 | 751,90 |
+| Iron Man | 585,17 | 69,64 | 260,30 | 441,04 |
+| Finding Nemo | 940,34 | 44,98 | 246,48 | 336,76 |
+
+Đây là minh họa lỗi còn lớn ở các phim doanh thu cực cao, không phải lựa chọn bốn phim để thay đánh giá toàn tập. Khoảng P10/P90 mới có coverage basic 78,33%, minimal 76,63%, thấp hơn danh nghĩa 80%; độ rộng trung bình lần lượt 256,08 và 238,94 triệu USD. Không cam kết doanh thu thật nằm trong khoảng hay dự đoán tương lai chính xác hơn.
+
+### 10.3. Bàn giao và kiểm tra
+
+ZIP chứa cả profile complete và sparse; `BoxOfficePredictor().for_input_profile("sparse")` chạy không cần nguồn. Dashboard mặc định cho chọn phim có sẵn; chỉ metadata đi vào dự đoán, doanh thu thật hiển thị sau đó. Nhập mới thiếu credits tự chọn sparse; SHAP và đường cong ngân sách dùng cùng profile, không giải thích nhầm model. Đã bỏ theme Plotly tự đổi màu chữ gây khó đọc trên nền sáng.
+
+`run_all.py` tạo/tái sử dụng sparse profile có checksum/fingerprint nguồn, code và khóa train. Pipeline không cố định danh sách phim, số dòng hoặc ngân sách để làm khớp doanh thu. Sáu hình 300 DPI đã cập nhật; biểu đồ what-if dùng sparse profile vì kịch bản thiếu credits. Số liệu và bằng chứng mới ở `input_repair` trong JSON. Lượt bộ kiểm thử sau sửa đầu vào ghi nhận 293 passed; các kiểm tra cuối sau đóng gói được ghi riêng, không coi số test là độ chính xác mô hình.

@@ -68,7 +68,7 @@ print(result[["revenue_usd", "high_roi_score", "prob_blockbuster"]])
 ```python
 import importlib
 Predictor = importlib.import_module("src.04_box_office_prediction.predictor").BoxOfficePredictor
-p = Predictor()
+p = Predictor().for_input_profile("sparse")  # Thiếu credits: dùng profile đã học riêng.
 movie = {
     "year": 2009, "budget_usd": 25_000_000, "runtime_minutes": 115,
     "release_month": 7, "genre": "Action, Adventure", "mpaa": "PG-13",
@@ -78,7 +78,7 @@ response = p.predict_one_raw(movie)
 print(response["prediction"])
 ```
 
-Thay ngân sách và gọi lại cho cùng metadata để khảo sát phản ứng của mô hình. Không diễn giải đường cong thành hiệu quả đầu tư nhân quả. Với năm chưa có CPI trong bundle, phải truyền `cpi_multiplier` có nguồn rõ ràng; không tự thay bằng năm đã biết.
+Thay ngân sách và gọi lại cho cùng metadata để khảo sát phản ứng của mô hình. Profile `sparse` không sử dụng số đếm credits hoặc lịch sử nhân sự/franchise; profile mặc định `complete` nhận bộ đặc trưng đầy đủ. Không diễn giải đường cong thành hiệu quả đầu tư nhân quả. Với năm chưa có CPI trong bundle, phải truyền `cpi_multiplier` có nguồn rõ ràng; không tự thay bằng năm đã biết.
 
 ### c. TreeSHAP cho P09
 
@@ -154,7 +154,29 @@ Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác
 
 `_init_box_office_simulator()` trong `src/10_web_dashboard/data_gateway.py` nạp `BoxOfficePredictor()` một lần từ ZIP có checksum, không fit model khi mở web. `simulate_box_office()` trả dự báo và ba xác suất từ P04; giao diện `subsystem3_box_office_simulator.py` dùng tên nhân sự/franchise để tra lịch sử đã fit, không đổi điểm sức mạnh 0–1 thành đặc trưng. Mặc định minh họa năm 2009 và để metadata chưa biết ở trạng thái thiếu. Năm ngoài bảng CPI phải có hệ số do người dùng cung cấp. Preset là kịch bản giả định, không phải phim hoặc hiệu quả đầu tư đã xác minh.
 
-Chạy `python -m streamlit run src/10_web_dashboard/app.py`, chọn **Phân hệ 3**, nhập metadata và bấm **Dự đoán bằng model P04**. Kết quả gồm USD, P10–P90, ROI, ba xác suất, model version và số đặc trưng thiếu. Đường cong ngân sách chạy batch inference với cùng metadata/năm. Waterfall có giá trị nền, sáu đóng góp lớn và tổng phần còn lại; tổng khớp đầu ra cây phần dư log, không phải USD cuối. Không có gói/model hợp lệ thì hiển thị lỗi, không thay bằng dữ liệu giả.
+Chạy `python -m streamlit run src/10_web_dashboard/app.py`, chọn **Phân hệ 3** và bấm **Nạp lại model và metadata P04** sau khi cập nhật bản bàn giao. Có hai cách:
+
+1. **Chọn phim có sẵn:** tìm tên/năm, ví dụ The Dark Knight (2008), rồi bấm **Dự đoán phim đã chọn**. Chương trình nạp metadata đầy đủ từ P01–P03; doanh thu thật được đọc riêng sau dự đoán để hiển thị sai số. Không đưa doanh thu/ROI/rating vào đặc trưng.
+2. **Nhập phim / kịch bản mới:** nhập năm/ngân sách/thể loại, bổ sung nhiều thể loại và metadata nếu biết. Nếu thiếu số đếm credits, dùng profile `sparse` học riêng bằng train; không giả số diễn viên. Nếu có đủ số đếm đã xác minh, dùng `complete`. Không biết franchise được giữ thiếu, khác với xác nhận phim không thuộc franchise.
+
+Kết quả gồm USD, P10–P90, ROI, ba xác suất, profile/model version và các trường thiếu thực sự được profile sử dụng. Đường cong ngân sách và SHAP dùng cùng profile với dự báo điểm. Waterfall có giá trị nền, sáu đóng góp lớn và tổng phần còn lại; tổng khớp đầu ra cây phần dư log, không phải USD cuối. Không có gói/model hợp lệ thì hiển thị lỗi, không thay bằng dữ liệu giả.
+
+### Sửa chất lượng đầu vào và profile nhập thiếu metadata
+
+Nguồn số liệu mới: `input_repair` trong JSON. Trên cùng 646 phim validation, với đầu vào cơ bản chỉ gồm năm, ngân sách, tháng, thời lượng và thể loại chính:
+
+| Chỉ số | Model đầy đủ nhận đầu vào thiếu trước sửa | Profile nhập thiếu mới |
+| --- | ---: | ---: |
+| RMSE log | 1,7242 | 0,8920 |
+| R² log | -0,9258 | 0,4846 |
+| MAE (triệu USD) | 156,06 | 90,10 |
+| MdAPE | 79,66% | 47,22% |
+
+Profile `complete` giữ RMSE log 0,7875 và MdAPE 45,21%; không dùng profile rút gọn để thay model đầy đủ. Đã chặn khóa franchise chưa đối chiếu, ví dụ The Dark Knight không còn bị gắn Star Wars, và fit lại lịch sử chỉ trên train. Sửa nguồn làm AP/ROC/Brier đầy đủ thay đổi rất nhỏ; không tuyên bố mọi chỉ số đều tốt hơn. Một số AP của profile nhập thiếu cũng giảm nhẹ so với model cũ nhận đầu vào thiếu, trong khi F1/Brier và sai số doanh thu cải thiện.
+
+Profile mới chọn trong bốn cấu hình LightGBM Huber qua ba fold thời gian. Ba cách che metadata của mỗi phim chỉ là augmentation của cùng phim, không tăng số phim độc lập; các bản sao không đi sang fold khác. Smearing, calibration, ngưỡng và hiệu chỉnh khoảng dự báo chỉ học từ train/OOF. Coverage P10–P90 trên validation: 78,33% cho đầu vào cơ bản, 76,63% khi thiếu cả thời lượng; không bảo đảm coverage 80% trên dữ liệu mới.
+
+`run_all.py` tự tạo/tái sử dụng profile có checksum và fingerprint nguồn/code. Có thể nghiên cứu riêng bằng `python -m src.04_box_office_prediction.models --sparse-input --output <thu-muc-moi>`; sau nghiệm thu, `--attach-sparse-input <bundle-profile> --output <bundle-moi>` gắn profile mà không thay trọng số cây đầy đủ. Bundle và ZIP mang cả hai profile, đọc được khi không có dữ liệu nguồn; catalog cần nguồn P01–P03 tại máy.
 
 Kiểm thử tích hợp bằng `python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider`: lượt kết hợp đạt **288 test**, gồm bảy test P04 mới trong suite dashboard. Luồng form và điều hướng `app.py` tới Phân hệ 3 được kiểm tra bằng Streamlit `AppTest`; kiểm tra luồng trang không đồng nghĩa chứng nhận chất lượng dự báo trên phim tương lai. Sau khi thay đổi form phải bấm Dự đoán lại; kết quả giữ từ lần bấm gần nhất và xóa khi lần dự đoán mới bị lỗi.
 

@@ -105,6 +105,7 @@ def run_platform_audit() -> dict:
         primary_genre="Sci-Fi",
         year=2009,
         release_month=7,
+        input_profile="sparse",
     )
     gauge_fig = build_blockbuster_gauge(sim_res["blockbuster_prob"])
     wf_box_fig = build_box_office_waterfall(
@@ -113,7 +114,8 @@ def run_platform_audit() -> dict:
         pred_log=sim_res["pred_log_rev"],
     )
     sens_fig = build_budget_roi_curve(
-        budget_usd=150_000_000, genre="Science Fiction", gateway=gateway, movie=sim_res["raw_movie"]
+        budget_usd=150_000_000, genre="Science Fiction", gateway=gateway,
+        movie=sim_res["raw_movie"], input_profile=sim_res["input_profile"]
     )
     t_sub3 = (time.perf_counter() - t0) * 1000.0
     print(f"  -> Phân Hệ 3 hoàn tất trong {t_sub3:.2f} ms | Doanh thu kỳ vọng: ${sim_res['predicted_revenue_usd']/1e6:.1f}M | ROI: {sim_res['roi_pct']:.1f}%")

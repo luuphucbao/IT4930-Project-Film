@@ -40,3 +40,9 @@ Biểu đồ phần dư theo thập kỷ/thể loại giúp chẩn đoán cohort
 ## 5. Điều kiện để kết luận mạnh hơn
 
 Ưu tiên bằng chứng thời điểm ghi nhận, mapping đáng tin cậy và tập đánh giá độc lập mới. Định trước cách chọn/chỉ số/cutoff, thực hiện ablation cùng split và không học từ validation/test. Cho tới khi có bằng chứng, giữ nguyên hai tiêu chí F1 chưa đạt và các giới hạn hồi cứu. [Báo cáo P04](BAO_CAO_P04.md) trình bày số liệu; [README](README.md) mô tả API và cách chạy.
+
+## 6. Đánh giá khi giao diện thiếu metadata
+
+Chỉ số trên đặc trưng đầy đủ không đại diện cho form nhập ít thông tin. Bản sửa `input-repair-v1` đánh giá riêng các view complete/basic/minimal của cùng phim. Các bản sao metadata chỉ ở trong phần train của chính fold đó; không coi augmentation là tăng số phim độc lập. Chọn cấu hình và học hiệu chỉnh từ train/OOF, kiểm tra phát hành trên validation đã được xem nhiều lần.
+
+Profile rút gọn loại số đếm credits và lịch sử nhân sự/franchise để giảm phụ thuộc vào các proxy mà người dùng chưa có. Profile đầy đủ vẫn phục vụ catalog và các đầu vào đã xác minh. Đây là thay đổi hợp đồng và quy trình huấn luyện có kiểm chứng, không phải thay số dự đoán bằng doanh thu thật. Đánh giá đồng thời sai số USD/log, F1, AP, Brier và coverage; cải thiện một số chỉ số không chứng minh mọi mặt tốt hơn hoặc hiệu quả đầu tư nhân quả. Bảng số liệu mới và các đánh đổi nằm trong mục 10 của báo cáo và `input_repair` trong JSON.

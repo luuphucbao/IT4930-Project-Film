@@ -3,11 +3,11 @@
   "delivery_archive": "p04-release-01-team.zip",
   "selected_model": {
     "study": "commit3_classifier_baseline_guard",
-    "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
+    "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1",
     "archive": "deliveries/p04/p04-release-01/p04-release-01-team.zip",
-    "archive_sha256": "e606ef7cc0040e9c05c21f99c7a4c32260ae7dcc5ff0bb3599fd330287348233",
-    "source_bundle_sha256": "c4e92abe3bf8df580ed78f4474242920b8eeadc7e46d546cc7ea3889bc44edfc",
-    "release_model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
+    "archive_sha256": "54a4924b8307eb5ac1eb59ee3a595349171c3b5f6840ac8a7fe05113049c6b35",
+    "source_bundle_sha256": "e3488a77d2c3f35f5fa219a9f3877f8b64b5a3cd1502966bfc9fe20e8334b89d",
+    "release_model_sha256": "f8d0e8bce48b2e1b33f9766f3a7272c65236753b3dd743944cc383d6e7137d41",
     "default_predictor_uses_selected_model": true,
     "performance_acceptance_passed": false,
     "all_commit3_gates_passed": false,
@@ -32,7 +32,8 @@
     ],
     "mode": "retrospective",
     "pre_release_verified": false,
-    "independent_test_evaluation_performed": false
+    "independent_test_evaluation_performed": false,
+    "comparison_scope": "Compared with originally recorded baseline scores; baseline models not refitted after source correction."
   },
   "revenue": {
     "split": "validation",
@@ -64,9 +65,9 @@
         "fn": 30,
         "tp": 235
       },
-      "average_precision": 0.6852921509553188,
-      "pr_auc_trapezoidal": 0.6844614808610173,
-      "roc_auc": 0.7435348883276383
+      "average_precision": 0.6851289869405305,
+      "pr_auc_trapezoidal": 0.6843015099271779,
+      "roc_auc": 0.7431387114346556
     },
     "baseline_always_high": {
       "precision": 0.4102167182662539,
@@ -1903,11 +1904,11 @@
           "positive_fraction": 0.6996904024767802
         },
         "deployed_validation": {
-          "pr_auc_average_precision": 0.8385254248864304,
-          "roc_auc": 0.6889882310008211,
+          "pr_auc_average_precision": 0.838260658041668,
+          "roc_auc": 0.6888513821731594,
           "f1": 0.8267419962335216,
-          "brier": 0.21318553004599144,
-          "log_loss": 0.6122255246347232,
+          "brier": 0.2132798239829398,
+          "log_loss": 0.6124788729329662,
           "threshold": null,
           "positive_fraction": 0.6996904024767802
         },
@@ -2421,11 +2422,11 @@
           "positive_fraction": 0.4102167182662539
         },
         "deployed_validation": {
-          "pr_auc_average_precision": 0.6852921509553188,
-          "roc_auc": 0.7435348883276383,
+          "pr_auc_average_precision": 0.6851289869405305,
+          "roc_auc": 0.7431387114346556,
           "f1": 0.6275033377837116,
-          "brier": 0.2040645687143822,
-          "log_loss": 0.5951563301768316,
+          "brier": 0.2041127139331619,
+          "log_loss": 0.5952414622753218,
           "threshold": null,
           "positive_fraction": 0.4102167182662539
         },
@@ -2534,7 +2535,8 @@
       "Robust thresholds assume class-conditional score stability across train-cohort prior scenarios; future label shift may violate this.",
       "Additional weight selection reuses train OOF; repeated validation is exploratory. Quantile models remain from source bundle.",
       "Revenue TreeSHAP explains budget-residual tree output; fixed budget trend is added separately. ROI and quantile models retained from source.",
-      "Additional classifier/threshold search reuses train OOF; reported p remains exploratory; validation repeatedly inspected."
+      "Additional classifier/threshold search reuses train OOF; reported p remains exploratory; validation repeatedly inspected.",
+      "Post-repair comparisons retain originally recorded baseline scores; prior OOF/tuning studies remain historical selection evidence, not new independent validation."
     ],
     "threshold_refined_at_utc": "2026-11-14T13:24:32.778573+00:00",
     "research_history": [
@@ -3194,13 +3196,13 @@
         {
           "name": "high_roi.pr_auc_average_precision>logistic",
           "passed": true,
-          "candidate": 0.8385254248864304,
+          "candidate": 0.838260658041668,
           "baseline": 0.8227572234749975
         },
         {
           "name": "high_roi.roc_auc>logistic",
           "passed": true,
-          "candidate": 0.6889882310008211,
+          "candidate": 0.6888513821731594,
           "baseline": 0.676865705683788
         },
         {
@@ -3212,13 +3214,13 @@
         {
           "name": "high_roi.pr_auc_average_precision>always_positive",
           "passed": true,
-          "candidate": 0.8385254248864304,
+          "candidate": 0.838260658041668,
           "baseline": 0.6996904024767802
         },
         {
           "name": "high_roi.roc_auc>always_positive",
           "passed": true,
-          "candidate": 0.6889882310008211,
+          "candidate": 0.6888513821731594,
           "baseline": 0.5
         },
         {
@@ -3230,13 +3232,13 @@
         {
           "name": "blockbuster.pr_auc_average_precision>logistic",
           "passed": true,
-          "candidate": 0.6852921509553188,
+          "candidate": 0.6851289869405305,
           "baseline": 0.6753269969831837
         },
         {
           "name": "blockbuster.roc_auc>logistic",
           "passed": true,
-          "candidate": 0.7435348883276383,
+          "candidate": 0.7431387114346556,
           "baseline": 0.7412568711929877
         },
         {
@@ -3248,13 +3250,13 @@
         {
           "name": "blockbuster.pr_auc_average_precision>always_positive",
           "passed": true,
-          "candidate": 0.6852921509553188,
+          "candidate": 0.6851289869405305,
           "baseline": 0.4102167182662539
         },
         {
           "name": "blockbuster.roc_auc>always_positive",
           "passed": true,
-          "candidate": 0.7435348883276383,
+          "candidate": 0.7431387114346556,
           "baseline": 0.5
         },
         {
@@ -4418,7 +4420,7 @@
       "warnings": 0,
       "note": "Includes selected ZIP default despite an existing local model, real TreeSHAP, raw/numeric and standalone round-trip; independent of unmet performance gates."
     },
-    "description": "Bản GBDT được người phụ trách chọn bàn giao; dùng mặc định qua ZIP, giữ nguyên trọng số baseline_guard và hai tiêu chí F1 chưa đạt.",
+    "description": "Complete-profile tree/preprocessor/calibration weights retained; temporal history refit on clean TRAIN memberships. Separate sparse profile for incomplete manual inputs.",
     "optimization_attempts": [
       {
         "name": "commit3_decisions_checked",
@@ -4917,7 +4919,9 @@
       "mean_absolute_log_error_candidate": 0.6022309031816802,
       "mean_absolute_log_error_baseline": 0.6877674322160727,
       "role": "Supplementary comparison on repeatedly inspected validation; does not replace the train OOF gate."
-    }
+    },
+    "source_repaired_at_utc": "2026-11-15T14:02:37.314274+00:00",
+    "baseline_retrained_after_input_repair": false
   },
   "pipeline": {
     "fingerprint": "543426ccec20b20a5261c508feb5d125edbcbfea986b62d42b1ff13235126b24",
@@ -10461,13 +10465,8 @@
           },
           "classification_method": "Dummy",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.8924303585767202,
-            "r2_log": -0.004488445045137679,
-            "mae_usd": 61924546.15513112,
-            "mdape_pct": 81.72676672042142
-          },
-          "train_oof_blockbuster_ap": 0.21170774473696757
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "Ridge",
@@ -10501,13 +10500,8 @@
           },
           "classification_method": "Logistic shared linear baseline",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.27615807291045,
-            "r2_log": 0.5432126411662145,
-            "mae_usd": 45843721.24061649,
-            "mdape_pct": 61.41498575540451
-          },
-          "train_oof_blockbuster_ap": 0.4434798621639781
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "Huber",
@@ -10541,36 +10535,31 @@
           },
           "classification_method": "Logistic shared linear baseline",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.3005872327824863,
-            "r2_log": 0.525556932352578,
-            "mae_usd": 44463034.99047431,
-            "mdape_pct": 60.8383435172983
-          },
-          "train_oof_blockbuster_ap": 0.4434798621639781
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "Random Forest",
           "metrics": {
             "rmse_log": 1.0085926218463006,
-            "r2_log": 0.3410617957074771,
-            "mdape_pct": 53.930600208801295,
+            "r2_log": 0.34106179570747686,
+            "mdape_pct": 53.93060020880138,
             "average_precision": 0.66544342680775
           },
           "ci95": {
             "rmse_log": {
-              "low": 0.9546817272679863,
-              "high": 1.0623052019461439,
+              "low": 0.9546817272679864,
+              "high": 1.062305201946144,
               "valid_repeats": 500
             },
             "r2_log": {
-              "low": 0.21493095706792523,
-              "high": 0.4144480100715235,
+              "low": 0.21493095706792514,
+              "high": 0.41444801007152327,
               "valid_repeats": 500
             },
             "mdape_pct": {
               "low": 50.049461554185655,
-              "high": 59.21914836437479,
+              "high": 59.219148364374654,
               "valid_repeats": 500
             },
             "average_precision": {
@@ -10581,36 +10570,31 @@
           },
           "classification_method": "Random Forest",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.2611287897029853,
-            "r2_log": 0.553908433728289,
-            "mae_usd": 43109871.86047728,
-            "mdape_pct": 60.31209059117306
-          },
-          "train_oof_blockbuster_ap": 0.4285039809587048
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "XGBoost",
           "metrics": {
-            "rmse_log": 0.8804646120006486,
-            "r2_log": 0.4978460017459869,
-            "mdape_pct": 48.08519234692735,
+            "rmse_log": 0.937279290347082,
+            "r2_log": 0.43094904474104423,
+            "mdape_pct": 50.9158721763442,
             "average_precision": 0.6447568227607852
           },
           "ci95": {
             "rmse_log": {
-              "low": 0.8396871352034387,
-              "high": 0.9214488186168668,
+              "low": 0.8741623921586693,
+              "high": 0.99557589877803,
               "valid_repeats": 500
             },
             "r2_log": {
-              "low": 0.40096658741527075,
-              "high": 0.5578780976975113,
+              "low": 0.3414069601756268,
+              "high": 0.48513789103769317,
               "valid_repeats": 500
             },
             "mdape_pct": {
-              "low": 45.82587490784433,
-              "high": 50.02592317753864,
+              "low": 47.03342910651152,
+              "high": 54.91605075331238,
               "valid_repeats": 500
             },
             "average_precision": {
@@ -10621,13 +10605,8 @@
           },
           "classification_method": "XGBoost",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.2617135219498519,
-            "r2_log": 0.5534946701266716,
-            "mae_usd": 42058699.726893716,
-            "mdape_pct": 58.0861715673313
-          },
-          "train_oof_blockbuster_ap": 0.4505217551317473
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "LightGBM",
@@ -10661,13 +10640,8 @@
           },
           "classification_method": "LightGBM",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.266884930681035,
-            "r2_log": 0.5498269696257168,
-            "mae_usd": 41402442.97176925,
-            "mdape_pct": 60.83084550615605
-          },
-          "train_oof_blockbuster_ap": 0.4604483648729795
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "CatBoost",
@@ -10701,13 +10675,8 @@
           },
           "classification_method": "CatBoost",
           "selection": "GBDT parameters tuned on temporal train OOF; other families fixed comparison configurations.",
-          "train_oof_regression": {
-            "rmse_log": 1.3806316963609575,
-            "r2_log": 0.46536078345754284,
-            "mae_usd": 47103906.7118168,
-            "mdape_pct": 64.3609063164755
-          },
-          "train_oof_blockbuster_ap": 0.47029440588552723
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         },
         {
           "model": "Selected GBDT",
@@ -10715,7 +10684,7 @@
             "rmse_log": 0.7875415962095749,
             "r2_log": 0.5982460850959758,
             "mdape_pct": 45.2145808234792,
-            "average_precision": 0.6852921509553188
+            "average_precision": 0.6851289869405305
           },
           "ci95": {
             "rmse_log": {
@@ -10734,20 +10703,15 @@
               "valid_repeats": 500
             },
             "average_precision": {
-              "low": 0.6441782744109171,
-              "high": 0.7363711044178515,
+              "low": 0.6426731993429292,
+              "high": 0.7386972362174767,
               "valid_repeats": 500
             }
           },
           "classification_method": "Selected calibrated GBDT + PAV",
           "selection": "Frozen chosen model; includes smearing and classifier calibration.",
-          "train_oof_regression": {
-            "rmse_log": 1.2556299727653106,
-            "r2_log": 0.5577900802431852,
-            "mae_usd": 41041089.6882912,
-            "mdape_pct": 58.24658482068281
-          },
-          "train_oof_blockbuster_ap": 0.47144287860406286
+          "train_oof_regression": null,
+          "train_oof_blockbuster_ap": null
         }
       ],
       "method": "Paired resampling of whole validation years, percentile 95% CI",
@@ -10768,7 +10732,8 @@
         "PR-AUC chart uses average precision for the same blockbuster ROI >= 2.5 labels.",
         "Ridge and Huber rows share Logistic classification, not invented Huber/Ridge classifiers.",
         "Benchmark family predictions precede optional smearing; Selected GBDT includes production corrections.",
-        "OOF residuals precede smearing; tuning shares these folds and is exploratory."
+        "OOF residuals precede smearing; tuning shares these folds and is exploratory.",
+        "After input repair, selected GBDT predictions updated; other fitted comparison families and OOF are historical cached studies, not re-tuned."
       ]
     },
     "feature_importance": {
@@ -11529,7 +11494,7 @@
           299.9994,
           299.9994
         ],
-        "sha256": "b6d877c6e02a5ae455ef2511ff3207425ac3e3171d48fade0d9f3a4d8a6f0b87"
+        "sha256": "4a2628a0bc25b99685d6de9da87e7b99b9232f9d3f164f8773e33b6e518fcf27"
       },
       {
         "file": "validation_roi.png",
@@ -11541,7 +11506,7 @@
           299.9994,
           299.9994
         ],
-        "sha256": "5bde0eb43d0774ffcbf104bcb9bd423d5d5e1de03be1e3d223ee94fb738b6821"
+        "sha256": "ec81c0b37bca9418eaabd6fc22807fb7d6993e457462c37be107ebc0adf40946"
       },
       {
         "file": "budget_response_example.png",
@@ -11553,7 +11518,7 @@
           299.9994,
           299.9994
         ],
-        "sha256": "b7e9e1208e4bc94b5cb064c81650a25e6da14d762962c602d356f4ce2cddb5b6"
+        "sha256": "48a996b75c4ecb0ac36ff90372e6769b22acc0878b79a63c7e0dc1c26ae1cf91"
       },
       {
         "file": "model_comparison_benchmark.png",
@@ -11565,7 +11530,7 @@
           299.9994,
           299.9994
         ],
-        "sha256": "ca2129c233f7901abf49cc7473d152a3cf58e90f3b9f9360e1f70ad96e08e4dd"
+        "sha256": "840294ae5b49fe876094a6482dd099479f6d99624b390787edbc95a86a976945"
       },
       {
         "file": "feature_importance_drivers.png",
@@ -11706,7 +11671,8 @@
       "archive_sha256": "f3b5dab7901090a86e5b45c1f1f082d51191866fc9da1b79b251044a0494c09b",
       "standalone_zip_and_tree_shap_verified": true,
       "test_evaluated": false
-    }
+    },
+    "snapshot_note": "Training-search/cache and OOF fields are historical evidence. Selected validation plots/metrics refreshed after input repair; current packaging and tests are in input_repair."
   },
   "legacy_pre_commit4": {
     "revenue": {
@@ -12069,29 +12035,29 @@
     },
     "pdf": {
       "file": "BaoCao_TongKet_IT4930.pdf",
-      "pages": 96,
+      "pages": 98,
       "p04_physical_pages": [
         52,
-        62
+        64
       ],
       "p04_printed_pages": [
         46,
-        56
+        58
       ],
-      "p04_pages_visually_reviewed": 11,
-      "sha256": "4692b82e403b8420e3c7c3c25c9665f22ceb2ce5b9e02f0c12cfdace848452ad"
+      "p04_pages_visually_reviewed": 13,
+      "sha256": "a018d81dd89ec8414a52eedb0624bcca353fa16975ce4757c42a6277bf596ef6"
     },
     "figure_count": 6,
     "model_weights_changed": false,
     "model_performance_re_evaluated": false,
     "document_sha256": {
-      "docs/04_p04/README.md": "6f8bbe4a055ef2c2ba7190b1920ed9cfd94e74eac4e45249daa9bf4eb4eeb255",
-      "docs/04_p04/BAO_CAO_P04.md": "221a44d2e8c62f606d47077d73eb53fe68eba9d7e781152999a5436fe0a070eb",
-      "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "e385d2c1fb22581b2a4c4ce1adac36ff6d8fc9f05b4ae5b8fad15b304a5a86a9",
-      "docs/04_p04/chapter_p04.tex": "6e552f3ea8480e28d26ce111e82ef881458daddd45614290d098c545139825ea",
-      "BaoCao_TongKet_IT4930.tex": "45e5367f7950e1650f9b669246eaeac75b3338cd0815e89616b01cbcf20eb0df",
-      "deliveries/p04/p04-release-01/README.md": "7034b60cbbb0f520dd1ed6141c7b999e6b8df9fa8eabc93b0d08b0d233dc5bed",
-      "src/04_box_office_prediction/README.md": "8c6abe43346cb365c0cbf9f9d0261fa79c4a10d05bc6b66a87ce2b8d6fbbc0aa"
+      "BaoCao_TongKet_IT4930.tex": "a1b92708feb1149cd6b32ece4531b5b4a658be866663ad5c41ba3b59aaeb14b5",
+      "docs/04_p04/README.md": "43eb2b8e61f8514dd8ba4fdf69e66d14bf0f1f8bc905833607f935d86085a357",
+      "docs/04_p04/BAO_CAO_P04.md": "d18cb2a0355bd8c696ecfd74bfdb137657f6496ca17cc6f5337943f4d1cc06f1",
+      "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "c62b977a17f2a3c3785c828ed858871321d8e89c81e0d10ebecbb072fa236303",
+      "docs/04_p04/chapter_p04.tex": "39ff315b6b017db54b0200baa7a771847d7d0710219ab8ed38f68f961a1ad654",
+      "deliveries/p04/p04-release-01/README.md": "6de2b787943ecb1637f061733052403a8bbb54b3e51934a4035fad3ad61bcf39",
+      "src/04_box_office_prediction/README.md": "3e114c14a5aa924e1a6489c96c9f98f7823ea577ce783609bb4d6af4733c3d92"
     },
     "documentation_followup": {
       "checked_at": "2026-11-15T04:23:41.594615+00:00",
@@ -12108,7 +12074,8 @@
       "model_retrained": false,
       "unit_tests_rerun": false
     },
-    "latest_document_update_at": "2026-11-15T12:53:16.963485+00:00"
+    "latest_document_update_at": "2026-11-15T14:38:07.505725+00:00",
+    "historical_scope_note": "Original commit-6 model-training statements describe that documentation-only step. Current model/training verification is input_repair.final_verification; file fingerprints/PDF below refreshed after input repair."
   },
   "dashboard_integration": {
     "verified_at": "2026-11-15T12:53:16.963485+00:00",
@@ -12188,5 +12155,921 @@
       "tests/test_10_web_dashboard/test_p10_web_dashboard.py": "47cd3ebbcdc49e4aa112fae241dbdfdac6f121638d5bf0d6fc23115894a2a7d7"
     },
     "publication_status": "Consult Git history and the remote feature/p04-box-office-prediction branch for publication status."
+  },
+  "input_repair": {
+    "updated_at": "2026-11-15T14:03:33.380754+00:00",
+    "reference_commit": "1cd3ab7",
+    "complete_before_repair": {
+      "version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
+      "regression": {
+        "rmse_log": 0.7875415962095749,
+        "r2_log": 0.5982460850959758,
+        "mae_usd": 83426638.65254776,
+        "mdape_pct": 45.2145808234792
+      },
+      "classification": {
+        "breakeven": {
+          "pr_auc_average_precision": 0.9564410957306353,
+          "roc_auc": 0.676919795221843,
+          "f1": 0.9512987012987013,
+          "brier": 0.09073363120106168,
+          "log_loss": 0.323890566690263,
+          "threshold": null,
+          "positive_fraction": 0.9071207430340558
+        },
+        "high_roi": {
+          "pr_auc_average_precision": 0.8385254248864304,
+          "roc_auc": 0.6889882310008211,
+          "f1": 0.8267419962335216,
+          "brier": 0.21318553004599144,
+          "log_loss": 0.6122255246347232,
+          "threshold": null,
+          "positive_fraction": 0.6996904024767802
+        },
+        "blockbuster": {
+          "pr_auc_average_precision": 0.6852921509553188,
+          "roc_auc": 0.7435348883276383,
+          "f1": 0.6275033377837116,
+          "brier": 0.2040645687143822,
+          "log_loss": 0.5951563301768316,
+          "threshold": null,
+          "positive_fraction": 0.4102167182662539
+        }
+      }
+    },
+    "complete_after_repair": {
+      "regression": {
+        "rmse_log": 0.7875415962095749,
+        "r2_log": 0.5982460850959758,
+        "mae_usd": 83426638.65254776,
+        "mdape_pct": 45.2145808234792
+      },
+      "classification": {
+        "breakeven": {
+          "pr_auc_average_precision": 0.9564410957306353,
+          "roc_auc": 0.676919795221843,
+          "f1": 0.9512987012987013,
+          "brier": 0.09073363120106168,
+          "log_loss": 0.323890566690263,
+          "threshold": null,
+          "positive_fraction": 0.9071207430340558
+        },
+        "high_roi": {
+          "pr_auc_average_precision": 0.838260658041668,
+          "roc_auc": 0.6888513821731594,
+          "f1": 0.8267419962335216,
+          "brier": 0.2132798239829398,
+          "log_loss": 0.6124788729329662,
+          "threshold": null,
+          "positive_fraction": 0.6996904024767802
+        },
+        "blockbuster": {
+          "pr_auc_average_precision": 0.6851289869405305,
+          "roc_auc": 0.7431387114346556,
+          "f1": 0.6275033377837116,
+          "brier": 0.2041127139331619,
+          "log_loss": 0.5952414622753218,
+          "threshold": null,
+          "positive_fraction": 0.4102167182662539
+        }
+      }
+    },
+    "sparse_input_profile": {
+      "scope": "Separate manual-input profile; full-feature model is preserved.",
+      "training_movies": 2898,
+      "validation_movies": 646,
+      "unique_oof_movies": 1604,
+      "oof_input_views_per_movie": 2,
+      "training_views_per_movie": 3,
+      "core_features": [
+        "budget_log1p",
+        "runtime_minutes",
+        "release_month_sin",
+        "release_month_cos",
+        "is_summer_release",
+        "is_holiday_release",
+        "genre_count",
+        "genre_action",
+        "primary_genre_action",
+        "genre_adventure",
+        "primary_genre_adventure",
+        "genre_animation",
+        "primary_genre_animation",
+        "genre_comedy",
+        "primary_genre_comedy",
+        "genre_crime",
+        "primary_genre_crime",
+        "genre_documentary",
+        "primary_genre_documentary",
+        "genre_drama",
+        "primary_genre_drama",
+        "genre_family",
+        "primary_genre_family",
+        "genre_fantasy",
+        "primary_genre_fantasy",
+        "genre_history",
+        "primary_genre_history",
+        "genre_horror",
+        "primary_genre_horror",
+        "genre_music",
+        "primary_genre_music",
+        "genre_mystery",
+        "primary_genre_mystery",
+        "genre_romance",
+        "primary_genre_romance",
+        "genre_science_fiction",
+        "primary_genre_science_fiction",
+        "genre_thriller",
+        "primary_genre_thriller",
+        "genre_war",
+        "primary_genre_war",
+        "genre_western",
+        "primary_genre_western",
+        "genre_tv_movie",
+        "primary_genre_tv_movie",
+        "genre_other",
+        "primary_genre_other",
+        "mpaa_g_pg",
+        "mpaa_pg13",
+        "mpaa_r",
+        "mpaa_other",
+        "mpaa_missing",
+        "is_us_production",
+        "is_english_primary",
+        "is_major_studio",
+        "budget_real_log1p",
+        "cpi_deflator_log",
+        "release_decade_trend"
+      ],
+      "selection": "minimum train forward OOF RMSElog",
+      "regression_study": [
+        {
+          "name": "huber_slope0.75_leaves7",
+          "rmse_log": 1.3196350264983683,
+          "r2_log": 0.5115582247202702,
+          "mae_usd": 43351049.19354922,
+          "mdape_pct": 60.89222696387233
+        },
+        {
+          "name": "huber_slope0.75_leaves15",
+          "rmse_log": 1.32012553950941,
+          "r2_log": 0.5111950461613872,
+          "mae_usd": 43377160.48570064,
+          "mdape_pct": 61.01198092591229
+        },
+        {
+          "name": "huber_slope1.0_leaves7",
+          "rmse_log": 1.32473164882613,
+          "r2_log": 0.5077780727445038,
+          "mae_usd": 42981608.84837406,
+          "mdape_pct": 61.21418946444124
+        },
+        {
+          "name": "huber_slope1.0_leaves15",
+          "rmse_log": 1.317897747841694,
+          "r2_log": 0.5128434299423613,
+          "mae_usd": 43028263.43199574,
+          "mdape_pct": 61.42933242227968
+        }
+      ],
+      "selected": "huber_slope1.0_leaves15",
+      "smearing_study": [
+        {
+          "power": 0.0,
+          "factor": 1.0,
+          "rmse_log": 1.317897747841694,
+          "r2_log": 0.5128434299423613,
+          "mae_usd": 43028263.43199574,
+          "mdape_pct": 61.42933242227968
+        },
+        {
+          "power": 0.25,
+          "factor": 1.1126766773958177,
+          "rmse_log": 1.3383035145734306,
+          "r2_log": 0.4976407893328405,
+          "mae_usd": 43367454.193843335,
+          "mdape_pct": 62.37149543016807
+        },
+        {
+          "power": 0.5,
+          "factor": 1.2380493884205965,
+          "rmse_log": 1.3667688758541083,
+          "r2_log": 0.4760434265021698,
+          "mae_usd": 44583283.205311656,
+          "mdape_pct": 65.45772929012139
+        },
+        {
+          "power": 1.0,
+          "factor": 1.5327662881686133,
+          "rmse_log": 1.445840933285152,
+          "r2_log": 0.41366453417737725,
+          "mae_usd": 49881422.269376285,
+          "mdape_pct": 75.12697307345718
+        }
+      ],
+      "smearing": {
+        "power": 0.0,
+        "factor": 1.0,
+        "rmse_log": 1.317897747841694,
+        "r2_log": 0.5128434299423613,
+        "mae_usd": 43028263.43199574,
+        "mdape_pct": 61.42933242227968
+      },
+      "classification_study": {
+        "breakeven": {
+          "selected": "catboost",
+          "train_oof_ap": {
+            "lightgbm": 0.7750720468499651,
+            "catboost": 0.7840909725529529
+          },
+          "threshold": 0.39274069800496547
+        },
+        "high_roi": {
+          "selected": "catboost",
+          "train_oof_ap": {
+            "lightgbm": 0.5869612361207253,
+            "catboost": 0.5984824043472481
+          },
+          "threshold": 0.3046679461923669
+        },
+        "blockbuster": {
+          "selected": "catboost",
+          "train_oof_ap": {
+            "lightgbm": 0.36714270863390286,
+            "catboost": 0.38439112207134873
+          },
+          "threshold": 0.2543272639792781
+        }
+      },
+      "validation": {
+        "complete": {
+          "candidate": {
+            "rmse_log": 0.9031258614274863,
+            "r2_log": 0.4716646473529832,
+            "mae_usd": 90664355.48313159,
+            "mdape_pct": 47.82348531781218
+          },
+          "reference": {
+            "rmse_log": 0.7875415962095749,
+            "r2_log": 0.5982460850959758,
+            "mae_usd": 83426638.65254776,
+            "mdape_pct": 45.2145808234792
+          },
+          "classification": {
+            "breakeven": {
+              "pr_auc_average_precision": 0.9164933305272647,
+              "roc_auc": 0.5538395904436859,
+              "f1": 0.9512987012987013,
+              "brier": 0.0923775333549682,
+              "log_loss": 0.337840262248669,
+              "threshold": 0.39274069800496547,
+              "positive_fraction": 0.9071207430340558
+            },
+            "high_roi": {
+              "pr_auc_average_precision": 0.7404911697911319,
+              "roc_auc": 0.5691428701760788,
+              "f1": 0.8233151183970856,
+              "brier": 0.23172363744418753,
+              "log_loss": 0.6557697745852326,
+              "threshold": 0.3046679461923669,
+              "positive_fraction": 0.6996904024767802
+            },
+            "blockbuster": {
+              "pr_auc_average_precision": 0.5794472426943057,
+              "roc_auc": 0.6554845738622295,
+              "f1": 0.5804511278195489,
+              "brier": 0.24286718597250115,
+              "log_loss": 0.6811884675065888,
+              "threshold": 0.2543272639792781,
+              "positive_fraction": 0.4102167182662539
+            }
+          }
+        },
+        "basic": {
+          "candidate": {
+            "rmse_log": 0.8920127159351806,
+            "r2_log": 0.48458719358134605,
+            "mae_usd": 90100290.07726538,
+            "mdape_pct": 47.221700882874515
+          },
+          "reference": {
+            "rmse_log": 1.7242311188807855,
+            "r2_log": -0.9257684719128161,
+            "mae_usd": 156058770.91014788,
+            "mdape_pct": 79.65970600906813
+          },
+          "classification": {
+            "breakeven": {
+              "pr_auc_average_precision": 0.9231490844997468,
+              "roc_auc": 0.5661120591581342,
+              "f1": 0.9512987012987013,
+              "brier": 0.09491219627920164,
+              "log_loss": 0.34608590009566786,
+              "threshold": 0.39274069800496547,
+              "positive_fraction": 0.9071207430340558
+            },
+            "high_roi": {
+              "pr_auc_average_precision": 0.751649636127812,
+              "roc_auc": 0.5848063589088587,
+              "f1": 0.8233151183970856,
+              "brier": 0.2557996897580662,
+              "log_loss": 0.7051534029906449,
+              "threshold": 0.3046679461923669,
+              "positive_fraction": 0.6996904024767802
+            },
+            "blockbuster": {
+              "pr_auc_average_precision": 0.5784796988785772,
+              "roc_auc": 0.6578913484870995,
+              "f1": 0.507399577167019,
+              "brier": 0.25603491789638855,
+              "log_loss": 0.713704837807974,
+              "threshold": 0.2543272639792781,
+              "positive_fraction": 0.4102167182662539
+            }
+          },
+          "reference_classification": {
+            "breakeven": {
+              "pr_auc_average_precision": 0.8993780036708742,
+              "roc_auc": 0.47896757679180885,
+              "f1": 0.8869412795793163,
+              "brier": 0.48922072432140307,
+              "log_loss": 1.2878228232199114,
+              "threshold": 0.12053449029785879,
+              "positive_fraction": 0.9071207430340558
+            },
+            "high_roi": {
+              "pr_auc_average_precision": 0.7517373289510508,
+              "roc_auc": 0.5808890612170423,
+              "f1": 0.18003913894324852,
+              "brier": 0.5116787756261161,
+              "log_loss": 1.4390612127412352,
+              "threshold": 0.30101357058458705,
+              "positive_fraction": 0.6996904024767802
+            },
+            "blockbuster": {
+              "pr_auc_average_precision": 0.5796127789865945,
+              "roc_auc": 0.6545139404744218,
+              "f1": 0.16722408026755853,
+              "brier": 0.3349837543406138,
+              "log_loss": 1.0440895193494828,
+              "threshold": 0.2107734350998715,
+              "positive_fraction": 0.4102167182662539
+            }
+          },
+          "examples": [
+            {
+              "title": "The Dark Knight",
+              "actual": 1008480528.9999985,
+              "sparse_prediction": 501669825.520074,
+              "reference_prediction": 74603271.67792839
+            },
+            {
+              "title": "Avatar",
+              "actual": 2923706025.999998,
+              "sparse_prediction": 510477720.31849194,
+              "reference_prediction": 89707952.17615134
+            },
+            {
+              "title": "Iron Man",
+              "actual": 585174222.000001,
+              "sparse_prediction": 260303742.92501003,
+              "reference_prediction": 69643336.21900423
+            },
+            {
+              "title": "Finding Nemo",
+              "actual": 940335535.999999,
+              "sparse_prediction": 246484274.03553864,
+              "reference_prediction": 44975745.01279608
+            }
+          ]
+        },
+        "minimal": {
+          "candidate": {
+            "rmse_log": 0.8932389790359764,
+            "r2_log": 0.4831691282857129,
+            "mae_usd": 90666199.13879043,
+            "mdape_pct": 46.70877353170021
+          },
+          "reference": {
+            "rmse_log": 1.7165658967785944,
+            "r2_log": -0.9086841828725722,
+            "mae_usd": 155298426.93549174,
+            "mdape_pct": 78.86794537911477
+          },
+          "classification": {
+            "breakeven": {
+              "pr_auc_average_precision": 0.9225282002368815,
+              "roc_auc": 0.5649175199089875,
+              "f1": 0.9512987012987013,
+              "brier": 0.0948850534693761,
+              "log_loss": 0.3459614122480721,
+              "threshold": 0.39274069800496547,
+              "positive_fraction": 0.9071207430340558
+            },
+            "high_roi": {
+              "pr_auc_average_precision": 0.7513374802320267,
+              "roc_auc": 0.5840137761153179,
+              "f1": 0.8233151183970856,
+              "brier": 0.25708628304352615,
+              "log_loss": 0.7077988854209752,
+              "threshold": 0.3046679461923669,
+              "positive_fraction": 0.6996904024767802
+            },
+            "blockbuster": {
+              "pr_auc_average_precision": 0.5754040858715957,
+              "roc_auc": 0.6604565938691627,
+              "f1": 0.4768211920529801,
+              "brier": 0.25873884838327454,
+              "log_loss": 0.7207705299635871,
+              "threshold": 0.2543272639792781,
+              "positive_fraction": 0.4102167182662539
+            }
+          },
+          "reference_classification": {
+            "breakeven": {
+              "pr_auc_average_precision": 0.8997562689375647,
+              "roc_auc": 0.47635096700796364,
+              "f1": 0.9086251067463706,
+              "brier": 0.5056427659759363,
+              "log_loss": 1.3274656458917877,
+              "threshold": 0.12053449029785879,
+              "positive_fraction": 0.9071207430340558
+            },
+            "high_roi": {
+              "pr_auc_average_precision": 0.7569503465823263,
+              "roc_auc": 0.5947278989143328,
+              "f1": 0.144,
+              "brier": 0.5135740141023609,
+              "log_loss": 1.4371064236936864,
+              "threshold": 0.30101357058458705,
+              "positive_fraction": 0.6996904024767802
+            },
+            "blockbuster": {
+              "pr_auc_average_precision": 0.5739222324033969,
+              "roc_auc": 0.6613727529341851,
+              "f1": 0.12371134020618557,
+              "brier": 0.3371741610727789,
+              "log_loss": 1.0392261355889887,
+              "threshold": 0.2107734350998715,
+              "positive_fraction": 0.4102167182662539
+            }
+          },
+          "examples": [
+            {
+              "title": "The Dark Knight",
+              "actual": 1008480528.9999985,
+              "sparse_prediction": 473834202.3766648,
+              "reference_prediction": 76345799.58835179
+            },
+            {
+              "title": "Avatar",
+              "actual": 2923706025.999998,
+              "sparse_prediction": 494119245.99152184,
+              "reference_prediction": 93710963.43466513
+            },
+            {
+              "title": "Iron Man",
+              "actual": 585174222.000001,
+              "sparse_prediction": 258885350.17069256,
+              "reference_prediction": 65338486.5913616
+            },
+            {
+              "title": "Finding Nemo",
+              "actual": 940335535.999999,
+              "sparse_prediction": 250226140.44007713,
+              "reference_prediction": 47183270.851656795
+            }
+          ]
+        }
+      },
+      "source_metadata_audit": {
+        "p03_cpi_base_year": 2001,
+        "p04_cpi_base_year": 2024,
+        "cpi_source": "src\\03_eda_analytics\\config.py",
+        "ambiguous_person_names": 9237,
+        "silver_franchise_rows_unmatched_or_ambiguous": 90,
+        "unverified_franchise_keys_ignored": 30,
+        "competition_calendar_rows": 3746,
+        "release_date_evidence": {
+          "applied": [
+            {
+              "imdb_id": "tt0083947",
+              "movie_key": 89571,
+              "title": "Five Days One Summer",
+              "release_date": "1982-11-07",
+              "source_market": "United States",
+              "original_market": "Japan",
+              "market_proxy": true,
+              "source_url": "https://catalog.afi.com/Film/56780-FIVE-DAYS-ONE-SUMMER"
+            }
+          ],
+          "rejected": [
+            {
+              "imdb_id": "tt0089715",
+              "reason": "title_director_or_year_mismatch",
+              "dataset_year": 1985,
+              "source_year": 1987,
+              "source_url": "https://catalog.afi.com/Film/57770-O-C-AND-STIGGS"
+            },
+            {
+              "imdb_id": "tt0095333",
+              "reason": "title_director_or_year_mismatch",
+              "dataset_year": 1987,
+              "source_year": 1988,
+              "source_url": "https://catalog.afi.com/Film/58779-THE-HOUSE-ON-CARROLL-STREET"
+            }
+          ]
+        },
+        "franchise_sources": [
+          "P02.trusted_franchise_membership",
+          "Silver exact title/year",
+          "Gold.collection_id"
+        ],
+        "availability": "retrospective_snapshot_unverified"
+      },
+      "test_evaluated": false,
+      "validation_used_for_training_or_hyperparameter_selection": false,
+      "limitations": [
+        "Validation previously inspected; no new independent evaluation.",
+        "All metadata variants of a film remain in its own temporal fold.",
+        "Money calibration and thresholds use the same train OOF used for development."
+      ],
+      "input_source_sha256": {
+        "src\\03_eda_analytics\\outputs\\p03_analysis_table.parquet": "7cff27e523195c4b8629a1065e0e014b65118ca19fee369414fcdd60755ba0e0",
+        "src\\02_data_quality\\artifacts\\team-release-02\\delivery-656d7637f5714ca081ff\\features\\p04_candidate_features.parquet": "5b4c79b569481510c976f67ef2683fb71688354d35611d9567a3daa2cb403b5c",
+        "src\\03_eda_analytics\\config.py": "7c6ab2141e951580ce96a7d46f50759bd93c2b52b6b39084b0793b45430335c5",
+        "docs\\04_p04\\release_date_evidence.csv": "4d05fbeb687a1bf1fb889807241043750a8d8d838c689befdd1bb2964cbfce24",
+        "data\\03_gold\\bridge_movie_genre.parquet": "50f764e3c634aa7ee56b70076ce4afe7ab67fbc595561c05618753eb52c2d28f",
+        "data\\03_gold\\bridge_movie_person.parquet": "93ddcf3d27289e79a3e06dea743748019c6269600694ab2dcb904035882f7c78",
+        "data\\03_gold\\dim_date.parquet": "912e03be66754a2b9c5e445cb53a72f0a0f154221e339169a20249f56e9bc30c",
+        "data\\03_gold\\dim_franchise.parquet": "0d113a4ffae97a94aefe648cf5d8722a1a699c4c7128c1d193f14b45c5fe582c",
+        "data\\03_gold\\dim_genre.parquet": "4d0d05b1e99574ccab4abc3df9b8da89181a9b694d6cdc30c41e9651aaf22d78",
+        "data\\03_gold\\dim_movie.parquet": "e725b2ad2a9de02c90c4a2d6d1749bac4f1c8f2182578f48f7b69a1ce4d483f2",
+        "data\\03_gold\\dim_person.parquet": "bfe434fa38996d0d19f6ce2d30c0d550284d3316dce4f87926b5c08fb1748d71",
+        "data\\03_gold\\dim_user.parquet": "34a7c8de7f93f8303fb674de325fb5433a03edded16b0866c87f4fd834c2fbf4",
+        "data\\03_gold\\fact_box_office_financials.parquet": "aad8490e9b8cff7f4bd8d9d849200930d5b936e03c1a658fb440c313012c97d0",
+        "data\\03_gold\\fact_movie_ratings.parquet": "47cbc7c95144bbdb8b49acc42c86a93d038f7b6647d1d3e3a41cb22c7c73ec62"
+      },
+      "intervals": {
+        "basic": {
+          "nominal_coverage": 0.8,
+          "empirical_coverage": 0.7832817337461301,
+          "mean_width_usd": 256079408.4561791
+        },
+        "minimal": {
+          "nominal_coverage": 0.8,
+          "empirical_coverage": 0.7662538699690402,
+          "mean_width_usd": 238937721.41754773
+        }
+      },
+      "complete_profile_preserved": {
+        "rmse_log": 0.7875415962095749,
+        "mdape_pct": 45.2145808234792,
+        "mae_usd": 83426638.65254776
+      },
+      "catalog_examples": [
+        {
+          "movie_key": 155,
+          "title": "The Dark Knight",
+          "actual": 1008480528.9999985,
+          "catalog_prediction": 544184626.6217189,
+          "franchise_entities": [
+            "collection:263",
+            "franchise:batman"
+          ],
+          "missing_count": 3
+        },
+        {
+          "movie_key": 19995,
+          "title": "Avatar",
+          "actual": 2923706025.999998,
+          "catalog_prediction": 751897925.3058858,
+          "franchise_entities": [
+            "collection:87096",
+            "franchise:avatar"
+          ],
+          "missing_count": 4
+        },
+        {
+          "movie_key": 1726,
+          "title": "Iron Man",
+          "actual": 585174222.000001,
+          "catalog_prediction": 441038987.819668,
+          "franchise_entities": [
+            "collection:131292",
+            "franchise:marvel cinematic universe"
+          ],
+          "missing_count": 4
+        },
+        {
+          "movie_key": 12,
+          "title": "Finding Nemo",
+          "actual": 940335535.999999,
+          "catalog_prediction": 336761377.6382448,
+          "franchise_entities": [
+            "collection:137697"
+          ],
+          "missing_count": 5
+        }
+      ]
+    },
+    "metadata_audit": {
+      "p03_cpi_base_year": 2001,
+      "p04_cpi_base_year": 2024,
+      "cpi_source": "src\\03_eda_analytics\\config.py",
+      "ambiguous_person_names": 9237,
+      "silver_franchise_rows_unmatched_or_ambiguous": 90,
+      "unverified_franchise_keys_ignored": 30,
+      "competition_calendar_rows": 3746,
+      "release_date_evidence": {
+        "applied": [
+          {
+            "imdb_id": "tt0083947",
+            "movie_key": 89571,
+            "title": "Five Days One Summer",
+            "release_date": "1982-11-07",
+            "source_market": "United States",
+            "original_market": "Japan",
+            "market_proxy": true,
+            "source_url": "https://catalog.afi.com/Film/56780-FIVE-DAYS-ONE-SUMMER"
+          }
+        ],
+        "rejected": [
+          {
+            "imdb_id": "tt0089715",
+            "reason": "title_director_or_year_mismatch",
+            "dataset_year": 1985,
+            "source_year": 1987,
+            "source_url": "https://catalog.afi.com/Film/57770-O-C-AND-STIGGS"
+          },
+          {
+            "imdb_id": "tt0095333",
+            "reason": "title_director_or_year_mismatch",
+            "dataset_year": 1987,
+            "source_year": 1988,
+            "source_url": "https://catalog.afi.com/Film/58779-THE-HOUSE-ON-CARROLL-STREET"
+          }
+        ]
+      },
+      "franchise_sources": [
+        "P02.trusted_franchise_membership",
+        "Silver exact title/year",
+        "Gold.collection_id"
+      ],
+      "availability": "retrospective_snapshot_unverified"
+    },
+    "full_tree_weights_retrained": false,
+    "complete_temporal_history_refit_on_train_only": true,
+    "sparse_profile_trained": true,
+    "test_evaluated": false,
+    "figures_refreshed": [
+      "validation_revenue.png",
+      "validation_roi.png",
+      "budget_response_example.png",
+      "model_comparison_benchmark.png",
+      "feature_importance_drivers.png",
+      "residual_cohort_diagnostics.png"
+    ],
+    "historical_benchmark_source": "src\\04_box_office_prediction\\artifacts\\pipeline\\1f2bed8bfa8ee25eb8017d56cf8a8f0120bbd4cc6d8208b8f7cb5269a8a9d239\\benchmark-5f9d96458308889b30ad9a8f278e3aa2.joblib",
+    "limitations": [
+      "Repeated validation, no new independent test.",
+      "Manual revenue and F1/Brier improve, but a few AP/ROC metrics decrease slightly; do not claim all metrics improve.",
+      "Full feature models preserve revenue metrics; source corrections slightly change ROI ranking/calibration.",
+      "Existing benchmark baselines and OOF are prior studies; only selected validation predictions are refreshed."
+    ],
+    "unit_tests": {
+      "passed": 293,
+      "failed": 0,
+      "exit_code": 0,
+      "duration_seconds": 282.08,
+      "command": "python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider",
+      "note": "Full suite before final metadata-only report/packaging refresh; final smoke checks recorded separately."
+    },
+    "catalog_counts": {
+      "available_rows": 4194,
+      "identity_quarantine_rows": 14,
+      "meaning": "Snapshot only; not fixed loader requirements.",
+      "unverified_franchise_keys_ignored": 63
+    },
+    "sparse_core_model_dimensions": {
+      "raw_schema": 74,
+      "tree_features": 107
+    },
+    "complete_history_refit_check": {
+      "reference": {
+        "rmse_log": 0.7875415962095749,
+        "r2_log": 0.5982460850959758,
+        "mae_usd": 83426638.65254776,
+        "mdape_pct": 45.2145808234792
+      },
+      "clean_history": {
+        "rmse_log": 0.7875415962095749,
+        "r2_log": 0.5982460850959758,
+        "mae_usd": 83426638.65254776,
+        "mdape_pct": 45.2145808234792
+      },
+      "classification": {
+        "breakeven": {
+          "reference": {
+            "pr_auc_average_precision": 0.9564410957306353,
+            "roc_auc": 0.676919795221843,
+            "f1": 0.9512987012987013,
+            "brier": 0.09073363120106168,
+            "log_loss": 0.323890566690263,
+            "threshold": 0.12053449029785879,
+            "positive_fraction": 0.9071207430340558
+          },
+          "clean_history": {
+            "pr_auc_average_precision": 0.9564410957306353,
+            "roc_auc": 0.676919795221843,
+            "f1": 0.9512987012987013,
+            "brier": 0.09073363120106168,
+            "log_loss": 0.323890566690263,
+            "threshold": 0.12053449029785879,
+            "positive_fraction": 0.9071207430340558
+          }
+        },
+        "high_roi": {
+          "reference": {
+            "pr_auc_average_precision": 0.8384034612418041,
+            "roc_auc": 0.6889540187939057,
+            "f1": 0.8267419962335216,
+            "brier": 0.21320635783232866,
+            "log_loss": 0.6122905533824304,
+            "threshold": 0.30101357058458705,
+            "positive_fraction": 0.6996904024767802
+          },
+          "clean_history": {
+            "pr_auc_average_precision": 0.838260658041668,
+            "roc_auc": 0.6888513821731594,
+            "f1": 0.8267419962335216,
+            "brier": 0.2132798239829398,
+            "log_loss": 0.6124788729329662,
+            "threshold": 0.30101357058458705,
+            "positive_fraction": 0.6996904024767802
+          }
+        },
+        "blockbuster": {
+          "reference": {
+            "pr_auc_average_precision": 0.6851839121930435,
+            "roc_auc": 0.7431684247016292,
+            "f1": 0.6275033377837116,
+            "brier": 0.20408551405614023,
+            "log_loss": 0.5951846522045037,
+            "threshold": 0.2107734350998715,
+            "positive_fraction": 0.4102167182662539
+          },
+          "clean_history": {
+            "pr_auc_average_precision": 0.6851289869405305,
+            "roc_auc": 0.7431387114346556,
+            "f1": 0.6275033377837116,
+            "brier": 0.2041127139331619,
+            "log_loss": 0.5952414622753218,
+            "threshold": 0.2107734350998715,
+            "positive_fraction": 0.4102167182662539
+          }
+        }
+      }
+    },
+    "standalone_delivery": {
+      "standalone_zip_round_trip": true,
+      "tree_shap": {
+        "revenue": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 3.552713678800501e-15
+        },
+        "breakeven": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 1.3322676295501878e-15
+        },
+        "roi": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 7.771561172376096e-16
+        },
+        "blockbuster": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 3.3306690738754696e-15
+        }
+      },
+      "archive_sha256": "54a4924b8307eb5ac1eb59ee3a595349171c3b5f6840ac8a7fe05113049c6b35",
+      "model_sha256": "f8d0e8bce48b2e1b33f9766f3a7272c65236753b3dd743944cc383d6e7137d41",
+      "sparse_tree_shap": {
+        "revenue": {
+          "passed": true,
+          "features": 107
+        },
+        "breakeven": {
+          "passed": true,
+          "features": 107
+        },
+        "roi": {
+          "passed": true,
+          "features": 107
+        },
+        "blockbuster": {
+          "passed": true,
+          "features": 107
+        }
+      },
+      "scope": "Isolated Python -I in extracted ZIP, same installed environment, no source datasets."
+    },
+    "profiles": {
+      "complete": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1",
+      "sparse": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/sparse"
+    },
+    "publication_status": "Publication is tracked by the repository Git history and remote branch; verification results describe this release snapshot.",
+    "dataset_scope": "Train/validation targets used for training and development scoring. Catalog reads metadata for all supported years, with actual revenue read separately only after a selected-film prediction.",
+    "final_unit_tests": {
+      "passed": 293,
+      "failed": 0,
+      "warnings": 0,
+      "exit_code": 0,
+      "duration_seconds": 209.45,
+      "command": "python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider"
+    },
+    "full_app_smoke": {
+      "full_app_entrypoint": "src/10_web_dashboard/app.py",
+      "reload_button_passed": true,
+      "catalog": {
+        "prediction": 544184626.6217189,
+        "actual_display_only": 1008480529.0,
+        "profile": "complete",
+        "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1"
+      },
+      "manual": {
+        "prediction": 501669825.520074,
+        "profile": "sparse",
+        "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/sparse"
+      },
+      "exceptions": 0,
+      "metrics": 4
+    },
+    "final_verification": {
+      "checked_at": "2026-11-15T14:38:07.505725+00:00",
+      "complete_components_unchanged": {
+        "revenue": true,
+        "preprocessor": true,
+        "roi_models": true,
+        "intervals": true
+      },
+      "zip_crc_sha256_and_runtime_match": true,
+      "readme_inside_outside_zip_match": true,
+      "figures_300dpi_and_copies_match": true,
+      "local_markdown_targets_exist": true,
+      "document_sha256": {
+        "BaoCao_TongKet_IT4930.tex": "a1b92708feb1149cd6b32ece4531b5b4a658be866663ad5c41ba3b59aaeb14b5",
+        "docs/04_p04/README.md": "43eb2b8e61f8514dd8ba4fdf69e66d14bf0f1f8bc905833607f935d86085a357",
+        "docs/04_p04/BAO_CAO_P04.md": "d18cb2a0355bd8c696ecfd74bfdb137657f6496ca17cc6f5337943f4d1cc06f1",
+        "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "c62b977a17f2a3c3785c828ed858871321d8e89c81e0d10ebecbb072fa236303",
+        "docs/04_p04/chapter_p04.tex": "39ff315b6b017db54b0200baa7a771847d7d0710219ab8ed38f68f961a1ad654",
+        "deliveries/p04/p04-release-01/README.md": "6de2b787943ecb1637f061733052403a8bbb54b3e51934a4035fad3ad61bcf39",
+        "src/04_box_office_prediction/README.md": "3e114c14a5aa924e1a6489c96c9f98f7823ea577ce783609bb4d6af4733c3d92"
+      },
+      "code_sha256": {
+        "src/04_box_office_prediction/data.py": "0738cbb78fe08ec2d14281b47a1242c1d805c13d6e4dd644aabf8775c3268f5f",
+        "src/04_box_office_prediction/models.py": "08acd45abdde315802247bfc8eaab9209c74887748ad8d4f4c06ddae5c5a3681",
+        "src/04_box_office_prediction/predictor.py": "07865b4101fed5ec0823ecd9b0c2754d1cdb5c721da85c386a3097c61fd89304",
+        "src/04_box_office_prediction/preprocessing.py": "cc45a4946bc8f424ab3dccddf863bd954c55faef319a85c6ab8c00194f828b59",
+        "src/04_box_office_prediction/delivery.py": "b90b600254a30501e6159d001bdbe688a99ec1ceb1b07a53b78d56ed489c637a",
+        "src/04_box_office_prediction/run_all.py": "8f3b920ff96da4439c0d09001297004c8759ccbfc18268cf470f13c3dcbccd7e",
+        "src/10_web_dashboard/data_gateway.py": "40c336ed33f7a66c17b2b7c9def22ab38567c9b9725c7bf4642344d3206828b9",
+        "src/10_web_dashboard/subsystem3_box_office_simulator.py": "985043195376b9867da035829cfebcfc8dee9d6311c85be7d01ec48e627c3d1a",
+        "src/10_web_dashboard/run_pipeline.py": "8a7563f68a89bde69ec6c803c3308fb40512fe82014858341c861980d113fff9",
+        "tests/test_04_box_office_prediction/test_data_pipeline.py": "df12d68c737fe3e85d5fe25b80be0a38b4070fe9cedd0128387344fbaec902cd",
+        "tests/test_10_web_dashboard/test_p10_web_dashboard.py": "e359d3b252487e326fec92b78a9a605c2ae5d4af18c5440b1c612f043e47e909"
+      },
+      "latex": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "pages": 98,
+        "p04_physical_pages": [
+          52,
+          64
+        ],
+        "p04_printed_pages": [
+          46,
+          58
+        ],
+        "p04_pages_reviewed": 13,
+        "p04_overfull": 0,
+        "undefined_references": 0,
+        "other_chapters_preserved": true,
+        "whole_report_overfull_hbox": 14,
+        "whole_report_overfull_vbox": 4
+      },
+      "pdf_sha256": "a018d81dd89ec8414a52eedb0624bcca353fa16975ce4757c42a6277bf596ef6"
+    },
+    "complete_interval_recheck": {
+      "empirical_coverage": 0.8637770897832817,
+      "count": 646,
+      "nominal_coverage": 0.8,
+      "mean_width_usd": 284663859.17330503
+    }
   }
 }

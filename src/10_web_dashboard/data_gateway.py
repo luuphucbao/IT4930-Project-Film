@@ -265,12 +265,16 @@ class PlatformDataGateway:
         self.box_office_error = None
         self.box_office_model = None
         self.box_office_explainer = None
+        self._p04_profiles = {}
+        self._p04_explainers = {}
         try:
             predictor = import_module("src.04_box_office_prediction.predictor").BoxOfficePredictor()
             tree, _, _ = predictor.get_tree_explainer_bundle(task="revenue")
             self.box_office_explainer = shap.TreeExplainer(tree)
             self.box_office_model = tree
             self.box_office_predictor = predictor
+            self._p04_profiles["complete"] = predictor
+            self._p04_explainers["complete"] = self.box_office_explainer
         except Exception as exc:
             # Other subsystems remain usable; simulator displays the actual load failure.
             self.box_office_error = f"{type(exc).__name__}: {exc}"
@@ -348,6 +352,11 @@ class PlatformDataGateway:
         country: str | None = None,
         original_language: str | None = None,
         cpi_multiplier: float | None = None,
+        franchise_known: int | None = None,
+        cast_count: int | None = None,
+        director_count: int | None = None,
+        lead_cast_count: int | None = None,
+        input_profile: str = "complete",
     ) -> Dict[str, Any]:
         """Predict with P04 and explain the same movie's residual tree, in natural log units."""
         predictor = self.box_office_predictor
@@ -363,11 +372,72 @@ class PlatformDataGateway:
             "original_language": original_language or None,
             "cpi_multiplier": cpi_multiplier,
         }
+        for name, value in (("franchise_known", franchise_known), ("cast_count", cast_count),
+                            ("director_count", director_count), ("lead_cast_count", lead_cast_count)):
+            if value is not None:
+                movie[name] = value
+        return self.simulate_box_office_record(movie, input_profile=input_profile)
+
+    def get_box_office_catalog(self):
+        """Lazily rebuild metadata inputs when a source snapshot changes."""
+        data = import_module("src.04_box_office_prediction.data")
+        config = import_module("src.04_box_office_prediction.config")
+        config.resolve_inputs()
+        sources = [config.P03_PATH, config.P02_RUN / "features/p04_candidate_features.parquet"]
+        sources += list((config.INPUT_ROOT / "data/03_gold").glob("*.parquet"))
+        sources += list((config.INPUT_ROOT / "data/02_silver").glob("*franchise*.parquet"))
+        sources += [config.ensure_p03_suspects(config.INPUT_ROOT),
+                    config.INPUT_ROOT / "data/02_silver/silver_kaggle_movie.parquet",
+                    config.INPUT_ROOT / "src/03_eda_analytics/config.py",
+                    config.INPUT_ROOT / "docs/04_p04/release_date_evidence.csv",
+                    config.P02_RUN / "features/trusted_franchise_membership.parquet"]
+        signature = tuple((str(path), path.stat().st_size, path.stat().st_mtime_ns)
+                          for path in sources if path.is_file())
+        if getattr(self, "_p04_catalog_signature", None) != signature:
+            self._p04_catalog = data.load_inference_catalog()
+            self._p04_catalog_signature = signature
+        return self._p04_catalog
+
+    def simulate_box_office_catalog(self, movie_key):
+        """Look up metadata by exact key; targets are never part of inference."""
+        metadata, records, provenance = self.get_box_office_catalog()
+        selected = records.loc[records.movie_key.eq(movie_key)]
+        if len(selected) != 1:
+            raise ValueError("Chọn đúng một movie_key có trong catalog hiện tại.")
+        movie = selected.iloc[0].to_dict()
+        result = self.simulate_box_office_record(movie)
+        result["catalog_title"] = metadata.loc[metadata.movie_key.eq(movie_key), "title"].iloc[0]
+        result["catalog_movie_key"] = int(movie_key)
+        result["metadata_provenance"] = provenance
+        return result
+
+    def get_box_office_actual_revenue(self, movie_key):
+        """Display-only lookup, deliberately separate from catalog feature preparation."""
+        config = import_module("src.04_box_office_prediction.config")
+        rows = pd.read_parquet(config.ensure_p03_path(), columns=["revenue"],
+                               filters=[("movie_key", "==", int(movie_key))])
+        if len(rows) != 1 or pd.isna(rows.revenue.iloc[0]) or rows.revenue.iloc[0] <= 0:
+            return None
+        return float(rows.revenue.iloc[0])
+
+    def get_box_office_predictor(self, profile="complete"):
+        if self.box_office_predictor is None:
+            raise RuntimeError(f"Không nạp được model P04: {self.box_office_error}")
+        if profile not in self._p04_profiles:
+            self._p04_profiles[profile] = self.box_office_predictor.for_input_profile(profile)
+        return self._p04_profiles[profile]
+
+    def simulate_box_office_record(self, movie, *, input_profile="complete"):
+        """Shared inference path for catalog records and manually entered metadata."""
+        predictor = self.get_box_office_predictor(input_profile)
+        # The P04 raw contract rejects revenue, ROI, votes and other target fields.
         response = predictor.predict_one_raw(movie)
         prediction = response["prediction"]
         features = predictor.prepare_raw_features(movie)
         tree, matrix, names = predictor.get_tree_explainer_bundle(task="revenue", features=features)
-        explanation = self.box_office_explainer(matrix)
+        if input_profile not in self._p04_explainers:
+            self._p04_explainers[input_profile] = shap.TreeExplainer(tree)
+        explanation = self._p04_explainers[input_profile](matrix)
         values = np.asarray(explanation.values)[0]
         base = float(np.asarray(explanation.base_values).reshape(-1)[0])
         tree_output = float(tree.predict(matrix)[0])
@@ -379,9 +449,13 @@ class PlatformDataGateway:
             for name, value in zip(names, values)
         ]
         breakdown.sort(key=lambda item: abs(item["shap_value"]), reverse=True)
+        columns_used = (predictor.bundle["preprocessor"].transformers_[0][2]
+                        if input_profile == "sparse" else predictor.feature_columns)
         return {
             **prediction,
-            "budget_usd": float(budget_usd), "raw_movie": movie,
+            "budget_usd": float(movie["budget_usd"]), "raw_movie": movie,
+            "input_profile": input_profile, "used_feature_count": matrix.shape[1],
+            "budget_slope": predictor.bundle["revenue"].get("budget_slope", 0.75),
             "pred_rev_usd": prediction["revenue_usd"],
             "roi_pct": prediction["expected_roi_pct"],
             "breakeven_prob": prediction["prob_breakeven"],
@@ -392,6 +466,8 @@ class PlatformDataGateway:
             "shap_breakdown": breakdown, "response": response,
             "shap_scope": "Phần dư ln(1 + doanh thu), trước xu thế ngân sách và smearing",
             "missing_features": features.columns[features.iloc[0].isna()].tolist(),
+            "missing_used_features": [name for name in columns_used if pd.isna(features.iloc[0][name])],
+            "input_feature_count": len(columns_used),
         }
 
 

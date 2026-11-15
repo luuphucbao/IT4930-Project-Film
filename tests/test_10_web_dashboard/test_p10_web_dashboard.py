@@ -452,11 +452,14 @@ view.render_subsystem3_view(st.session_state.gateway)
 """, default_timeout=60)
     app.run()
     assert not app.exception
+    app.radio[0].set_value("Nhập phim / kịch bản mới").run()
+    assert not app.exception
     app.button[-1].click().run()
     assert not app.exception
     assert not app.error
     assert len(app.metric) == 4
-    assert app.session_state['p04_result']['model_version'] == p04_gateway.box_office_predictor.bundle['model_version']
+    profile = app.session_state['p04_result']['input_profile']
+    assert app.session_state['p04_result']['model_version'] == p04_gateway.get_box_office_predictor(profile).bundle['model_version']
     first = app.session_state['p04_result']['revenue_usd']
     app.slider(key='p04_budget').set_value(25_000_000)
     app.button[-1].click().run()
@@ -469,3 +472,105 @@ view.render_subsystem3_view(st.session_state.gateway)
     assert not app.exception
     assert app.error
     assert 'p04_result' not in app.session_state
+
+
+def test_p04_catalog_has_no_targets_and_correct_franchise(p04_gateway, monkeypatch):
+    real_read = pd.read_parquet
+    reads = []
+    def inspect_read(path, *args, **kwargs):
+        if str(path).endswith("p03_analysis_table.parquet"):
+            columns = kwargs.get("columns")
+            assert columns is not None
+            assert not set(columns) & {"revenue", "revenue_real", "roi", "profit", "is_blockbuster", "imdb_votes", "vote_count"}
+            reads.append(columns)
+        return real_read(path, *args, **kwargs)
+    monkeypatch.setattr(pd, "read_parquet", inspect_read)
+    module = importlib.import_module("src.04_box_office_prediction.data")
+    metadata, records, provenance = module.load_inference_catalog()
+    assert reads
+    assert not set(records) & {"revenue", "revenue_real", "roi", "profit", "is_blockbuster"}
+    p04_gateway._p04_catalog = (metadata, records, provenance)
+    # Verify the real known incident without fixing any prediction to a target amount.
+    key = metadata.loc[metadata.title.eq("The Dark Knight") & metadata.year.eq(2008), "movie_key"].iloc[0]
+    row = records.loc[records.movie_key.eq(key)].iloc[0]
+    assert "franchise:star wars" not in row.franchise_entities
+    assert "franchise:batman" in row.franchise_entities
+    assert len(row.genres_gold) > 1
+    assert row.cast_count > 0
+    actual = p04_gateway.simulate_box_office_record(row.to_dict())
+    expected = p04_gateway.box_office_predictor.predict_raw(records.loc[records.movie_key.eq(key)]).iloc[0]
+    assert actual["revenue_usd"] == pytest.approx(expected.revenue_usd)
+    assert "actual_revenue_usd" not in actual
+
+
+def test_p04_catalog_streamlit_prediction(p04_gateway):
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_string("""
+import importlib
+import streamlit as st
+module = importlib.import_module('src.10_web_dashboard.data_gateway')
+view = importlib.import_module('src.10_web_dashboard.subsystem3_box_office_simulator')
+if 'gateway' not in st.session_state:
+    gw = module.PlatformDataGateway.__new__(module.PlatformDataGateway)
+    gw._init_box_office_simulator()
+    st.session_state.gateway = gw
+view.render_subsystem3_view(st.session_state.gateway)
+""", default_timeout=90)
+    app.run()
+    assert not app.exception
+    app.selectbox[0].select(155).run()
+    app.button[-1].click().run()
+    assert not app.exception
+    assert not app.error
+    result = app.session_state['p04_result']
+    assert result['catalog_movie_key'] == 155
+    assert result['actual_revenue_usd'] > 0
+    assert 'revenue' not in result['raw_movie']
+    assert 'actual_revenue_usd' not in result['raw_movie']
+    assert len(app.metric) == 4
+
+
+def test_p04_sparse_profile_matches_api_and_curve(p04_gateway):
+    sim = p04_gateway.simulate_box_office(185e6, "Action", 7, year=2008,
+                                        runtime_minutes=152, input_profile="sparse", franchise_known=0)
+    p = p04_gateway.box_office_predictor.for_input_profile("sparse")
+    expected = p.predict_one_raw(sim["raw_movie"])["prediction"]
+    assert sim["input_profile"] == "sparse"
+    assert sim["revenue_usd"] == pytest.approx(expected["revenue_usd"])
+    assert sim["base_value_log"] + sum(x["shap_value"] for x in sim["shap_breakdown"]) == pytest.approx(sim["tree_output_log"])
+    curve = sub3.build_budget_roi_curve(185e6, "Action", gateway=p04_gateway,
+                                      movie=sim["raw_movie"], input_profile="sparse")
+    assert curve.data[4].y[0] == pytest.approx(sim["revenue_usd"] / 1e6)
+    assert sim["input_feature_count"] < len(p.feature_columns)
+    assert "cast_count" not in sim["missing_used_features"]
+    assert "cast_count" not in p.bundle["preprocessor"].transformers_[0][2]
+
+
+def test_p04_sparse_cache_rejects_modified_payload(tmp_path, monkeypatch):
+    models = importlib.import_module("src.04_box_office_prediction.models")
+    delivery = importlib.import_module("src.04_box_office_prediction.delivery")
+    import joblib
+    calls = []
+    class Reference:
+        bundle = {"data": {"training_movie_keys": {"scheme": "test", "hashes": ["one"]}}}
+    def train(output, **kwargs):
+        calls.append(output)
+        output.mkdir(parents=True)
+        payload = {"marker": len(calls)}
+        metrics = {"candidate": {"rmse_log": 1., "mae_usd": 1., "mdape_pct": 1.},
+                   "reference": {"rmse_log": 2., "mae_usd": 2., "mdape_pct": 2.}}
+        report = {"validation": {"basic": metrics, "minimal": metrics}}
+        joblib.dump(payload, output / "training_plan.joblib")
+        (output / "model_selection.json").write_text(json.dumps(report), encoding="utf-8")
+        return payload, report
+    monkeypatch.setattr(models, "train_sparse_input_profile", train)
+    monkeypatch.setattr(models, "sparse_input_source_fingerprints", lambda: {"source": "stable"})
+    first, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    second, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    assert first == second
+    assert len(calls) == 1
+    manifest = json.loads((tmp_path / "sparse_profile_cache.json").read_text())
+    (tmp_path / manifest["relative_model_path"]).write_bytes(b"corrupt")
+    third, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    assert len(calls) == 2
+    assert third != first

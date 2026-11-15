@@ -135,6 +135,18 @@ class BoxOfficePredictor:
             transformed = self._transform_v2(frame) if task == "revenue" else self._transform_classifier_v2(roi_task, frame)
         return model, transformed, list(transformed.columns)
 
+    def for_input_profile(self, profile="complete"):
+        """Explicitly choose a fitted input profile; never invent missing credits."""
+        if profile == "complete":
+            return self
+        if profile != "sparse" or not self.bundle.get("sparse_input_model"):
+            raise ValueError("Gói P04 chưa có profile nhập thiếu metadata; cần huấn luyện và đóng gói sparse-input.")
+        result = type(self).__new__(type(self))
+        result.bundle_path = self.bundle_path
+        result.bundle = self.bundle["sparse_input_model"]
+        result._validate_bundle()
+        return result
+
     def _validate_v2(self):
         bundle = self.bundle
         if bundle.get("mode") != "retrospective":
@@ -296,13 +308,13 @@ class BoxOfficePredictor:
                 "movie_key", "year", "genre", "genres_gold", "primary_genre_tmdb", "mpaa",
                 "country", "company", "original_language", "director", "star", "franchise_name",
                 "director_entities", "star_entities", "studio_entities", "franchise_entities",
-                "competition_density", "cpi_multiplier", "release_month_market_proxy",
+                "competition_density", "cpi_multiplier", "release_month_market_proxy", "franchise_known",
             }
             if set(raw.columns) - allowed:
                 raise ValueError(f"Cot raw khong thuoc hop dong Commit 2: {sorted(set(raw.columns) - allowed)}")
             if "budget_usd" not in raw or "year" not in raw:
                 raise ValueError("Bundle Commit 2 can budget_usd va year.")
-            numeric_names = set(RAW_INPUT_COLUMNS) | {"year", "competition_density", "cpi_multiplier", "release_month_market_proxy"}
+            numeric_names = set(RAW_INPUT_COLUMNS) | {"year", "competition_density", "cpi_multiplier", "release_month_market_proxy", "franchise_known"}
             for name in numeric_names.intersection(raw.columns):
                 if raw[name].map(lambda value: isinstance(value, (bool, np.bool_))).any():
                     raise ValueError("Truong so khong nhan boolean.")
@@ -322,6 +334,8 @@ class BoxOfficePredictor:
                         raise ValueError(f"{name} phai la so nguyen khong am.")
             if "release_month_market_proxy" in raw and not raw.release_month_market_proxy.dropna().isin([0, 1]).all():
                 raise ValueError("release_month_market_proxy phai la 0/1.")
+            if "franchise_known" in raw and not raw.franchise_known.dropna().isin([0, 1]).all():
+                raise ValueError("franchise_known phai la 0/1.")
             if "release_month" in raw:
                 months = raw.release_month.dropna()
                 if ((months % 1 != 0) | ~months.between(1, 12)).any():

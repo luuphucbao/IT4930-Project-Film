@@ -371,10 +371,11 @@ def generate_extended_publication_figures(predictor, features, target, metadata,
     budgets = np.geomspace(max(float(np.quantile(budget,.05)), 1.), float(np.quantile(budget,.95)), 60)
     fig, axes = plt.subplots(1,2,figsize=(12,5),layout="constrained")
     scenarios = (("Summer commercial", "Action|Adventure", 6, "PG-13"), ("Winter independent drama", "Drama", 2, "R"))
+    scenario_predictor = predictor.for_input_profile("sparse") if predictor.bundle.get("sparse_input_model") else predictor
     for color, (name, genre, month, mpaa) in zip(COLORS, scenarios):
         raw = pd.DataFrame({"year": year, "budget_usd": budgets, "runtime_minutes": 110,
                             "release_month": month, "genre": genre, "mpaa": mpaa, "country": "United States", "original_language": "en"})
-        response = predictor.predict_raw(raw)
+        response = scenario_predictor.predict_raw(raw)
         axes[0].plot(budgets/1e6,response.revenue_usd/1e6,color=color,label=name)
         axes[0].fill_between(budgets/1e6,response.revenue_usd_p10/1e6,response.revenue_usd_p90/1e6,color=color,alpha=.14)
         axes[1].plot(budgets/1e6,response.prob_high_roi,color=color,label=name+": ROI >= 1")
@@ -384,7 +385,8 @@ def generate_extended_publication_figures(predictor, features, target, metadata,
     axes[1].set(xlabel="Production budget, million USD",ylabel="Calibrated probability",ylim=(0,1),title="Separate ROI classifiers")
     for ax in axes:
         ax.legend(fontsize=7)
-    fig.suptitle(f"What-if scenarios, year {year} | other metadata unknown | not causal budget effects")
+    profile_name = "sparse-input profile" if predictor.bundle.get("sparse_input_model") else "complete profile"
+    fig.suptitle(f"What-if scenarios, year {year} | {profile_name} | not causal budget effects")
     _save(fig,figures_dir,FIGURES[2])
 
     fig, axes = plt.subplots(2,2,figsize=(13,9),layout="constrained")
@@ -536,6 +538,9 @@ def run_all_pipeline(*, overwrite=True, trials=24, classifier_trials=12, bootstr
     print("[4/6] Luu model va bang du doan that",flush=True)
     output.mkdir(parents=True,exist_ok=True)
     bundle=deepcopy(selected.bundle)
+    print("[4/6] Kiem tra/huan luyen profile nhap thieu metadata tu train", flush=True)
+    sparse_bundle, sparse_report = models.ensure_sparse_input_profile(selected, cache / "sparse_profile")
+    bundle["sparse_input_model"] = delivery._release_bundle(sparse_bundle)
     bundle["data"]["pipeline_fingerprint"]=fingerprint
     bundle["data"]["input_sha256"]=inputs
     bundle["report"]=report
@@ -561,7 +566,7 @@ def run_all_pipeline(*, overwrite=True, trials=24, classifier_trials=12, bootstr
         "training_fingerprint":training_key,"training_cache_sha256":delivery.sha256(training_file),
         "training_search":training_report,
         "publication_settings":{"bootstrap_repeats":bootstrap,"permutation_repeats":permutation_repeats,"seed":42},
-        "feature_audit":audit,"challenger_acceptance":training_report["acceptance"],"release_guard":guard,
+        "feature_audit":audit,"sparse_input_profile":sparse_report,"challenger_acceptance":training_report["acceptance"],"release_guard":guard,
         "model_comparison":comparison,"feature_importance":importance,"scenarios":scenarios,"figures":figure_checks,
         "counts":{"train":len(raw),"validation":len(valid_raw),"quarantined_keys":len(hold_keys)},
         "test_loaded":False,"pre_release_verified":False,"overwrite":overwrite,

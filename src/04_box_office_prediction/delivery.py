@@ -43,10 +43,13 @@ def _git_provenance():
 def _release_bundle(source):
     """Chỉ giữ cấu hình dự đoán; bỏ đường dẫn và bảng thí nghiệm trong bundle gốc."""
     if source.get("bundle_format_version") == 2:
-        return {key: source[key] for key in (
+        release = {key: source[key] for key in (
             "bundle_format_version", "mode", "model_version", "feature_builder", "preprocessor",
             "feature_columns", "transformed_feature_names", "explanation_background", "revenue",
             "intervals", "roi_models", "budget_log_median", "data", "versions")}
+        if source.get("sparse_input_model"):
+            release["sparse_input_model"] = _release_bundle(source["sparse_input_model"])
+        return release
     revenue = source["revenue"]
     roi = source["roi"]
     data = source.get("data", {})
@@ -265,6 +268,12 @@ def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=
         "tree_shap_output": "Actual tree raw output, before smearing, calibration and monotone projection.",
         "limitations": report.get("limitations", []),
     }
+    if release.get("sparse_input_model"):
+        manifest["input_profiles"] = {
+            "complete": release["model_version"],
+            "sparse": release["sparse_input_model"]["model_version"],
+            "selection": "Explicit metadata profile, not selection using a movie's revenue.",
+        }
     dependencies = "\n".join([
         "numpy>=1.26.0,<3.0.0", "pandas>=2.2.0,<3.0.0", "scikit-learn>=1.4.0,<2.0.0",
         "scipy>=1.12.0", "joblib>=1.3.2", "lightgbm>=4.3.0", "catboost>=1.2.3", "shap>=0.45.0,<1.0.0", ""])
@@ -344,15 +353,31 @@ for task in ('revenue','breakeven','roi','blockbuster'):
     error=float(np.max(np.abs(e.values.sum(axis=1)+e.base_values-margin)))
     np.testing.assert_allclose(e.values.sum(axis=1)+e.base_values,margin,atol=1e-6,rtol=1e-6)
     checks[task]={'passed':True,'movies':len(X),'max_abs_additivity_error':error}
-print(json.dumps({'prediction':p.predict_one_raw(movie),'tree_shap':checks},allow_nan=False))
+result={'prediction':p.predict_one_raw(movie),'tree_shap':checks}
+if p.bundle.get('sparse_input_model'):
+    sparse=p.for_input_profile('sparse')
+    sparse_checks={}
+    for task in ('revenue','breakeven','roi','blockbuster'):
+        tree,X,names=sparse.get_tree_explainer_bundle(task)
+        X=X.iloc[:3]
+        e=shap.TreeExplainer(tree)(X)
+        margin=tree.predict(X,raw_score=True) if hasattr(tree,'booster_') else np.asarray(tree.predict(X,prediction_type='RawFormulaVal')).reshape(-1)
+        np.testing.assert_allclose(e.values.sum(axis=1)+e.base_values,margin,atol=1e-6,rtol=1e-6)
+        sparse_checks[task]={'passed':True,'features':len(names)}
+    result['sparse_prediction']=sparse.predict_one_raw(movie)
+    result['sparse_tree_shap']=sparse_checks
+print(json.dumps(result,allow_nan=False))
 """
         result=subprocess.run([sys.executable,"-I","-X","utf8","-c",script,json.dumps(movie)],
             cwd=root,capture_output=True,text=True,encoding="utf-8",check=True)
         evidence=json.loads(result.stdout)
         if evidence["prediction"]!=predictor.predict_one_raw(movie):
             raise ValueError("Ket qua ZIP standalone khong khop model nguon.")
+        if predictor.bundle.get("sparse_input_model") and evidence.get("sparse_prediction") != predictor.for_input_profile("sparse").predict_one_raw(movie):
+            raise ValueError("Sparse profile trong ZIP khong khop model nguon.")
     return {"standalone_zip_round_trip":True,"tree_shap":evidence["tree_shap"],
             "archive_sha256":sha256(archive_path),"model_sha256":manifest["bundle_sha256"],
+            "sparse_tree_shap": evidence.get("sparse_tree_shap"),
             "scope":"Isolated Python -I in extracted ZIP, same installed environment, no source datasets."}
 
 

@@ -4,7 +4,7 @@
 
 ## Dashboard Phân hệ 3
 
-Đã nối model P04 thật vào `data_gateway.py` và `subsystem3_box_office_simulator.py`; lượt kiểm thử kết hợp có **288 test P04/P10 đạt**. Chạy `./.venv/Scripts/python.exe -m streamlit run src/10_web_dashboard/app.py`, chọn Phân hệ 3 và bấm Dự đoán sau khi nhập thông tin. Dữ liệu năm/metadata, CPI, giá trị thiếu và phạm vi TreeSHAP được mô tả trong [README bàn giao](../../docs/04_p04/README.md). Trọng số mô hình và 19/21 phép so sánh hiệu năng giữ nguyên.
+Đã nối model P04 thật vào `data_gateway.py` và `subsystem3_box_office_simulator.py`. Chạy `./.venv/Scripts/python.exe -m streamlit run src/10_web_dashboard/app.py`, chọn Phân hệ 3 và bấm **Nạp lại model và metadata P04**. Chế độ **Chọn phim có sẵn** nạp metadata thật; chế độ nhập mới dùng profile `sparse` khi thiếu credits. Luồng mới giảm MdAPE của đầu vào cơ bản từ **79,66% xuống 47,22%**; profile đầy đủ giữ **45,21%**. Trọng số cây đầy đủ không đổi, lịch sử franchise được fit lại từ train sạch. Một số AP/ROC thay đổi nhỏ; xem `input_repair` trong JSON, không hiểu kết quả này là mọi chỉ số cùng tăng.
 
 ## Commit 6 — tài liệu và chương báo cáo hiện tại
 
@@ -273,7 +273,7 @@ BoxOfficePredictor = importlib.import_module(
     "src.04_box_office_prediction.predictor"
 ).BoxOfficePredictor
 
-predictor = BoxOfficePredictor()
+predictor = BoxOfficePredictor().for_input_profile("sparse")
 movie = {
     "year": 2009,
     "budget_usd": 12_000_000,  # USD danh nghĩa; số minh họa
