@@ -309,6 +309,53 @@ def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=
     return archive_path
 
 
+def verify_standalone_delivery(archive_path, predictor, movie):
+    """Kiểm tra ZIP và TreeSHAP trong Python -I, không thấy dữ liệu repo."""
+    import sys
+    import tempfile
+    archive_path = Path(archive_path)
+    expected = json.loads(archive_path.with_name(archive_path.name + ".sha256.json").read_text(encoding="utf-8"))
+    if expected["sha256"] != sha256(archive_path):
+        raise ValueError("Checksum ZIP ban giao khong khop.")
+    with tempfile.TemporaryDirectory(prefix="verify-", dir=archive_path.parent) as tmp:
+        root = Path(tmp).resolve()
+        if not root.is_relative_to(archive_path.parent.resolve()):
+            raise ValueError("Thu muc kiem tra phai nam trong staging ban giao.")
+        with zipfile.ZipFile(archive_path) as archive:
+            for member in archive.infolist():
+                if not (root/member.filename).resolve().is_relative_to(root):
+                    raise ValueError("Duong dan ngoai ZIP staging.")
+            manifest=json.loads(archive.read("manifest.json"))
+            if hashlib.sha256(archive.read("training_plan.joblib")).hexdigest()!=manifest["bundle_sha256"]:
+                raise ValueError("Checksum model trong ZIP khong khop.")
+            archive.extractall(root)
+        script = """
+import sys,json,shap,numpy as np
+sys.path.insert(0,'.')
+from predictor import BoxOfficePredictor
+p=BoxOfficePredictor('training_plan.joblib')
+movie=json.loads(sys.argv[1])
+checks={}
+for task in ('revenue','breakeven','roi','blockbuster'):
+    tree,X,names=p.get_tree_explainer_bundle(task)
+    X=X.iloc[:3]
+    e=shap.TreeExplainer(tree)(X)
+    margin=tree.predict(X,raw_score=True) if hasattr(tree,'booster_') else np.asarray(tree.predict(X,prediction_type='RawFormulaVal')).reshape(-1)
+    error=float(np.max(np.abs(e.values.sum(axis=1)+e.base_values-margin)))
+    np.testing.assert_allclose(e.values.sum(axis=1)+e.base_values,margin,atol=1e-6,rtol=1e-6)
+    checks[task]={'passed':True,'movies':len(X),'max_abs_additivity_error':error}
+print(json.dumps({'prediction':p.predict_one_raw(movie),'tree_shap':checks},allow_nan=False))
+"""
+        result=subprocess.run([sys.executable,"-I","-X","utf8","-c",script,json.dumps(movie)],
+            cwd=root,capture_output=True,text=True,encoding="utf-8",check=True)
+        evidence=json.loads(result.stdout)
+        if evidence["prediction"]!=predictor.predict_one_raw(movie):
+            raise ValueError("Ket qua ZIP standalone khong khop model nguon.")
+    return {"standalone_zip_round_trip":True,"tree_shap":evidence["tree_shap"],
+            "archive_sha256":sha256(archive_path),"model_sha256":manifest["bundle_sha256"],
+            "scope":"Isolated Python -I in extracted ZIP, same installed environment, no source datasets."}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default=str(DEFAULT_BUNDLE), help="Bundle tin cay da huan luyen")

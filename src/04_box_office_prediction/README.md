@@ -2,6 +2,28 @@
 
 **Trạng thái:** Đã chọn `commit3_classifier_baseline_guard` làm bản bàn giao GBDT hồi cứu. `BoxOfficePredictor()` mặc định nạp ZIP được nhóm bàn giao; chưa đánh giá trên dữ liệu độc lập mới.
 
+## Commit 4 — chạy toàn bộ bằng một lệnh
+
+Từ thư mục gốc, dùng Python trong venv đã cài `requirements-p04.txt`:
+
+```bash
+./.venv/Scripts/python.exe -m src.04_box_office_prediction.run_all
+```
+
+Pipeline tìm/giải nén nguồn → kiểm định và kiểm toán thời gian → temporal CV/Optuna và benchmark → lưu model/JSON → xuất sáu hình 300 DPI → tạo ZIP/checksum. Chạy lại mặc định ghi đè đầu ra, không phát sinh `FileExistsError`. Checkpoint huấn luyện có checksum và fingerprint nguồn/cấu hình/code/phiên bản; thay phần vẽ hình không phải chạy lại Optuna. Dùng `--force-retrain` để chạy lại toàn bộ. `--trials`, `--classifier-trials`, `--bootstrap`, `--permutation-repeats` điều chỉnh khối lượng tính toán; mặc định lần lượt 24, 12, 500, 20.
+
+Đầu ra tại `artifacts/training/`: `training_plan.joblib`, `model_selection.json`, hai CSV dự đoán validation và `pipeline_summary.json`. Đây là file sinh tại máy. Kết quả chia sẻ nằm trong `docs/04_p04/ket_qua_validation.json`, sáu PNG ở cả `docs/04_p04/figures/` lẫn `outputs/figures/`, và ZIP tại `deliveries/p04/p04-release-01/`. Mục `pipeline` trong JSON chứa provenance, kiểm toán, Optuna, benchmark, bootstrap, importance và kiểm tra ảnh. Nguồn mới tự chạy lại; số dòng không bị cố định trong code.
+
+Mô hình mới chỉ thay bản cùng snapshot khi giữ được các chỉ số hồi quy, AP/ROC/F1/Brier/log loss của ba nhiệm vụ và các tiêu chí đã đạt, đồng thời có cải thiện. Đây là chốt phát hành trên validation đã xem nhiều lần, không phải đánh giá độc lập. Pipeline không nạp test. Benchmark có bảy họ mô hình; Ridge/Huber dùng Logistic cho cột AP và được ghi rõ. CI bootstrap theo năm có số khối nhỏ; permutation không phải trọng số nhân quả. Chẩn đoán phần dư chưa thay thế phép thử ablation CPI/thể loại.
+
+Nghiệm thu: chạy lệnh hai lần, mỗi lần phải mã thoát 0 và `HOAN TAT 6/6`; kiểm tra sáu PNG ở hai nơi cùng checksum/300 DPI. Gói ZIP được chạy bằng Python `-I`, so dự đoán với nguồn và kiểm tra tính cộng TreeSHAP bốn nhiệm vụ. Kiểm thử riêng:
+
+```bash
+./.venv/Scripts/python.exe -m pytest tests/test_04_box_office_prediction -q -p no:cacheprovider
+```
+
+Kiểm tra nội bộ Commit 4: **244 test pass**, không warning; hai lượt pipeline liên tiếp mã thoát 0; dự đoán 646 phim validation giống bản đã chọn. Bằng chứng ở `pipeline.acceptance_verification` trong JSON validation. Số test 238 tại mục Commit 3 bên dưới là kết quả của thời điểm đó.
+
 ## Commit 3 — bản được chọn và nghiệm thu
 
 Model nguồn ở `artifacts/commit3_classifier_baseline_guard/`; bản dùng khi clone nằm trong `deliveries/p04/p04-release-01/p04-release-01-team.zip`, kèm checksum và runtime. Không cần có artifacts huấn luyện để suy luận. **238 test P04 đạt**, không warning với `-p no:cacheprovider`; xem `commit3_candidate.unit_tests` trong JSON validation.
@@ -41,7 +63,7 @@ Raw/numeric, TreeSHAP bốn nhiệm vụ và ZIP chạy ngoài repo đã đượ
 ./.venv/Scripts/python.exe -u -X utf8 -m src.04_box_office_prediction.models --refine-revenue-target src/04_box_office_prediction/artifacts/reproduce_weighted/training_plan.joblib --output src/04_box_office_prediction/artifacts/reproduce_residual
 ```
 
-`model_selection.json` ghi cấu hình, chỉ số và từng phép so sánh trong `acceptance_comparisons`. Xem [JSON validation](../../docs/04_p04/ket_qua_validation.json), mục `selected_model`, `commit3_candidate` và `research_history`. Hai trường `revenue`/`roi` ở cấp ngoài cùng, biểu đồ và các báo cáo cũ vẫn thuộc bản trước Commit 3; được giữ làm đối chứng. Cập nhật toàn bộ biểu đồ/chương báo cáo theo kế hoạch ở Commit 4–6.
+`model_selection.json` ghi cấu hình, chỉ số và từng phép so sánh trong `acceptance_comparisons`. Xem [JSON validation](../../docs/04_p04/ket_qua_validation.json), mục `selected_model`, `commit3_candidate`, `pipeline` và `research_history` bên trong report. Hai trường `revenue`/`roi` ngoài cùng cùng sáu biểu đồ đã đồng bộ với bản đang bàn giao. Kết quả cũ ở `legacy_pre_commit4`; phần thân báo cáo/chương LaTeX cũ cần đồng bộ tại bước báo cáo cuối.
 
 ### Lượt tối ưu bảo vệ kết quả đã đạt
 
@@ -191,7 +213,7 @@ Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu th
 
 Trên Windows từng gặp `PermissionError [WinError 5]` trong thư mục `%TEMP%/pytest-of-*` do quyền sở hữu thư mục tạm. Fixture `tests/test_04_box_office_prediction/conftest.py` chỉ chuyển `tmp_path` của test P04 vào `artifacts/pytest_tmp/` có quyền ghi, tạo thư mục riêng cho mỗi case và dọn sau test. Không thay vị trí tạm của các bộ test khác.
 
-Các bước tiếp theo: đánh giá mô hình và xác suất; nối P09/P10 với bundle thật; sửa biểu đồ và đồng bộ báo cáo. Hiện `run_all.py` còn biểu đồ dùng số ghi sẵn và đường PR/ROC dùng nhãn dự đoán; chưa dùng lệnh này để tái xuất báo cáo hoặc ghi đè gói bàn giao trước khi sửa các điểm đó.
+Các bước tiếp theo: nối P09/P10 với bundle thật và đồng bộ chương báo cáo. `run_all.py` đã dùng số liệu thực nghiệm, nhãn ROI thật, ghi đè an toàn khi chạy lại và xuất sáu biểu đồ như mục Commit 4 phía trên. Hai tiêu chí F1 còn thiếu không được đổi thành pass khi đóng gói.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 

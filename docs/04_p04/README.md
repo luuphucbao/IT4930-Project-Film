@@ -5,9 +5,36 @@
 
 **Trạng thái:** Đã chọn bản GBDT `commit3_classifier_baseline_guard` để bàn giao tại `deliveries/p04/p04-release-01/`; `BoxOfficePredictor()` mặc định dùng bản này. Còn hai yêu cầu F1 chưa đạt. Chưa đánh giá trên dữ liệu độc lập mới; test hồi cứu đã được xem trong thử nghiệm trước.
 
-Kết quả bản mới nằm tại `selected_model` và `commit3_candidate` trong [JSON validation](ket_qua_validation.json). Các trường `revenue`/`roi` ngoài cùng, hình trong `figures/`, [báo cáo cũ](BAO_CAO_P04.md), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](chapter_p04.tex) vẫn mô tả bản trước Commit 3; cập nhật biểu đồ/chương báo cáo thuộc Commit 4–6.
+Kết quả đang bàn giao nằm tại `selected_model`, `commit3_candidate` và các trường `revenue`/`roi` ngoài cùng trong [JSON validation](ket_qua_validation.json). Sáu hình trong `figures/` đã cập nhật theo mô hình này. Kết quả cũ được giữ tại `legacy_pre_commit4`; phần thân [báo cáo cũ](BAO_CAO_P04.md), [tổng quan nghiên cứu](TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](chapter_p04.tex) còn là đối chứng lịch sử, cần đồng bộ ở bước báo cáo cuối.
 
 ## Tiến độ sửa theo kế hoạch nhóm trưởng
+
+### Commit 4 — pipeline một lệnh và sáu biểu đồ thực nghiệm
+
+Chạy từ thư mục gốc, sau khi cài `requirements-p04.txt`:
+
+```bash
+./.venv/Scripts/python.exe -m src.04_box_office_prediction.run_all
+```
+
+Lệnh thực hiện đủ sáu bước: tìm/giải nén dữ liệu, kiểm định và kiểm toán lịch sử, temporal CV/Optuna, lưu phương án, xuất hình, đóng gói ZIP và SHA-256. Mặc định cho phép ghi đè. Chạy lại cùng nguồn/cấu hình/code dùng checkpoint có checksum; đổi dữ liệu hoặc code huấn luyện sẽ huấn luyện lại. `--force-retrain` buộc tính lại; `--no-overwrite` từ chối ghi đè.
+
+Các đầu ra để nghiệm thu:
+
+- `src/04_box_office_prediction/artifacts/training/`: `training_plan.joblib`, `model_selection.json`, `validation_predictions.csv`, `roi_predictions.csv` và `pipeline_summary.json` (sinh tại máy, không đưa lên Git).
+- `ket_qua_validation.json` → `pipeline`: nguồn và fingerprint, kiểm toán, quá trình tìm tham số, so sánh bảy họ mô hình, bootstrap 95%, gain/permutation và quyết định giữ/thay mô hình.
+- `figures/` và `src/04_box_office_prediction/outputs/figures/`: sáu PNG giống nhau, kiểm tra metadata 300 DPI và kích thước pixel.
+- `deliveries/p04/p04-release-01/`: ZIP cập nhật cùng checksum; pipeline kiểm tra suy luận và TreeSHAP bốn nhiệm vụ bằng runtime giải nén chạy độc lập.
+
+PR/ROC dùng nhãn ROI thật; ngưỡng lấy từ train. Khoảng benchmark bootstrap theo khối năm validation, không phải các lượt huấn luyện độc lập. What-if và chẩn đoán phần dư không chứng minh tác động nhân quả hoặc lợi ích riêng của CPI/thể loại. Chốt thay thế bảo vệ các chỉ số của bản đã chọn, nhưng sử dụng validation đã xem nhiều lần nên vẫn là kiểm tra hồi cứu. Pipeline không nạp test.
+
+Kiểm tra nội bộ: **244 test pass**, không warning; hai lượt pipeline liên tiếp mã thoát 0. Cả 646 dòng dự đoán validation giữ nguyên so với bản đã chọn trước Commit 4. Xem `pipeline.acceptance_verification` trong JSON; đây là bằng chứng kiểm tra tại môi trường hiện tại, chờ người phụ trách tự nghiệm thu.
+
+Tự nghiệm thu: chạy lệnh trên **hai lần**, kiểm tra cả hai kết thúc `HOAN TAT 6/6`, mã thoát 0; mở sáu ảnh và JSON để đối chiếu. Kiểm thử code chạy riêng:
+
+```bash
+./.venv/Scripts/python.exe -m pytest tests/test_04_box_office_prediction -q -p no:cacheprovider
+```
 
 ### Commit 3 — cải thiện tiếp, còn hai so sánh F1 chưa đạt
 
@@ -30,7 +57,7 @@ LightGBM Huber học phần dư sau `0.75 * log1p(budget)`, rồi cộng lại t
 
 Hai so sánh chưa đạt: F1 hòa vốn 0,9513 bằng toàn dương; F1 bom tấn 0,6275 dưới Logistic 0,6483. ROI ≥ 1 đạt cả sáu so sánh, F1=0,8267. `performance_passed=false`; bản này được người phụ trách chọn làm default với các giới hạn đã ghi nhận. Chưa hoàn thành toàn bộ nghiệm thu hiệu năng Commit 3. Không kết luận mọi chỉ số tốt hơn: MdAPE/F1 bom tấn kém ứng viên trước, MAPE/precision bom tấn vẫn kém ZIP trước Commit 3.
 
-Không nạp lại test. Validation được xem nhiều lần; phân bố thời gian và tỷ lệ nhãn khác train. Metadata/CPI vẫn mang tính snapshot hồi cứu. Khoảng quantile/CQR giữ từ nguồn, coverage validation 86,38%, không bảo đảm tương lai. Dashboard/P09 và biểu đồ/báo cáo chính chưa nối ứng viên; các phần đó thuộc Commit 4–6.
+Không nạp lại test. Validation được xem nhiều lần; phân bố thời gian và tỷ lệ nhãn khác train. Metadata/CPI vẫn mang tính snapshot hồi cứu. Khoảng quantile/CQR giữ từ nguồn, coverage validation 86,38%, không bảo đảm tương lai. Biểu đồ đã đồng bộ ở Commit 4; tích hợp Dashboard/P09 và chương báo cáo còn thuộc các bước sau.
 
 Xem [JSON kết quả](ket_qua_validation.json): `commit3_candidate.acceptance_comparisons` liệt kê từng phép so sánh; `weight_study`/`revenue_target_study` ghi lựa chọn và `research_history` giữ đối chứng. Các trường `revenue`/`roi` cấp ngoài cùng vẫn thuộc ZIP bàn giao. [README mã nguồn](../../src/04_box_office_prediction/README.md#commit-3--ứng-viên-hiện-tại-và-nghiệm-thu) có lệnh tái lập/nghiệm thu và cách gọi ứng viên.
 
@@ -72,7 +99,7 @@ SHA model nguồn, SHA ZIP, trạng thái nghiệm thu và giới hạn nằm tr
 
 P04 tự tìm bản P02 đã giải nén hoặc giải nén ZIP bàn giao vào cache riêng; không phụ thuộc tên run cố định. Bảng P03 và `er_suspects.csv` có nguồn dự phòng trong cùng snapshot. `open_gold_catalog()` mở sáu bảng Gold P01 trực tiếp từ Parquet qua DuckDB trong bộ nhớ, chuẩn bị cho bước đặc trưng. Nguồn tùy chỉnh bị thiếu sẽ báo lỗi, không thay bằng dữ liệu mặc định. Chưa nghiệm thu Python 3.10/3.11 hoặc hệ điều hành khác. Xem chi tiết trong [README mã nguồn](../../src/04_box_office_prediction/README.md).
 
-Các số liệu nghiên cứu v1 bên dưới giữ làm đối chứng; mục 5 hướng dẫn ZIP v2 hiện tại. `run_all.py` còn biểu đồ dùng số cố định và dùng nhãn dự đoán để vẽ PR/ROC; chưa được dùng để công bố kết quả ứng viên. Predictor đã bỏ khoảng/xác suất suy từ sai số cố định của prototype: bundle cũ trả `None` cho phần này, bundle v2 dùng các mô hình/hiệu chỉnh đã huấn luyện. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật.
+Các số liệu nghiên cứu v1 bên dưới giữ làm đối chứng; mục 5 hướng dẫn ZIP v2 hiện tại. `run_all.py` đã thay số liệu minh họa bằng dự đoán và nhãn thật của mô hình đang bàn giao. Predictor đã bỏ khoảng/xác suất suy từ sai số cố định của prototype: bundle cũ trả `None` cho phần này, bundle v2 dùng các mô hình/hiệu chỉnh đã huấn luyện. Dashboard và P09 còn dùng mô hình phòng vé thay thế, chưa nối bundle P04 thật.
 
 Commit 2 đã bổ sung chế độ `experiments --prepare-features`: ghép metadata P03/Gold, mã hóa 19 thể loại cùng nhóm other, MPAA/thị trường, CPI năm gốc 2024 và encoder lịch sử nhân sự/hãng/franchise. Bộ X này đã được dùng trong GBDT được chọn ở Commit 3. Snapshot có 74 cột, train 2.898 phim và validation 646; không đánh giá test. Thiếu thể loại giảm **43,58% → 0%**; mùa vụ còn **2 phim = 0,0690%**, đạt **<0,1%**. Một tháng được bổ sung từ AFI sau đối chiếu IMDb/tên/đạo diễn/năm, đánh dấu rõ là tháng phát hành Mỹ làm proxy cho thị trường Nhật đang thiếu; hai phim lệch năm vẫn giữ thiếu. Xem [bảng bằng chứng nguồn](release_date_evidence.csv) và [README mã nguồn — Commit 2](../../src/04_box_office_prediction/README.md#commit-2--đặc-trưng-đa-nguồn-và-lịch-sử).
 

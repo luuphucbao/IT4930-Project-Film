@@ -161,11 +161,96 @@ def test_selected_delivery_preserves_unmet_acceptance_and_reports_model_metrics(
     assert manifest["performance_acceptance"]["performance_passed"] is False
     assert manifest["validation_metrics"]["revenue"]["rmse_log"] == .9
     assert manifest["remaining_performance_checks"] == [{"name": "f1>baseline", "passed": False}]
+    predictor=predictor_module.BoxOfficePredictor(path)
+    evidence=delivery.verify_standalone_delivery(archive,predictor,{"year":2003,"budget_usd":12_000_000,"runtime_minutes":110,"release_month":6})
+    assert evidence["standalone_zip_round_trip"]
+    assert all(row["passed"] for row in evidence["tree_shap"].values())
 
 
 def test_v2_missing_explicit_bundle_does_not_silently_load_release(tmp_path):
     with pytest.raises(FileNotFoundError):
         predictor_module.BoxOfficePredictor(tmp_path / "not-created.joblib")
+
+
+def test_pipeline_roi_truth_comes_from_finance_and_report_uses_matching_head(bundle_v2):
+    run = importlib.import_module("src.04_box_office_prediction.run_all")
+    selection = importlib.import_module("src.04_box_office_prediction.classification_selection")
+    path, raw, features, y, _ = bundle_v2
+    p = predictor_module.BoxOfficePredictor(path)
+    labels = run.roi_targets(y, features)
+    meta = pd.DataFrame({"movie_key": raw.movie_key, "year": raw.year, "title": "Fixture"})
+    table = selection.roi_validation_table(p, features, labels["blockbuster"], meta, task="blockbuster")
+    output = p.predict(features)
+    np.testing.assert_array_equal(labels["blockbuster"], (np.expm1(y) >= 3.5 * raw.budget_usd).astype(int))
+    np.testing.assert_array_equal(table.roi_score, output.prob_blockbuster)
+    np.testing.assert_array_equal(table.predicted_roi_high, output.is_blockbuster_pred.astype(int))
+    np.testing.assert_array_equal(table.actual_roi_high, labels["blockbuster"])
+
+
+def test_publication_figures_use_real_predictions_bootstrap_and_both_output_checks(bundle_v2, tmp_path):
+    run = importlib.import_module("src.04_box_office_prediction.run_all")
+    fi = importlib.import_module("src.04_box_office_prediction.feature_importance")
+    path, raw, features, y, _ = bundle_v2
+    p = predictor_module.BoxOfficePredictor(path)
+    pred = p.predict(features)
+    targets = run.roi_targets(y, features)
+    bank = {"families": {"Selected GBDT": {"log_revenue": pred.predicted_log_revenue.to_numpy(),
+        "probability": pred.prob_blockbuster.to_numpy(), "classification_method": "Fixture tree", "selection": "Test only"}},
+        "actual_log": y.to_numpy(), "blockbuster_labels": targets["blockbuster"].to_numpy(), "years": raw.year.to_numpy(),
+        "oof": {"years": raw.year.to_numpy(), "actual_log": y.to_numpy(), "predicted_log": pred.predicted_log_revenue.to_numpy()}, "notes": ["Synthetic test, not model evaluation"]}
+    comparison = run.bootstrap_benchmark(bank, repeats=20)
+    assert comparison == run.bootstrap_benchmark(bank, repeats=20)
+    assert comparison["rows"][0]["metrics"]["rmse_log"] == pytest.approx(models.regression_metrics(y,pred.predicted_log_revenue)["rmse_log"])
+    importance = fi.publication_importance(p, features, y, n_repeats=2)
+    meta = pd.DataFrame({"year": raw.year}, index=raw.index)
+    run.generate_extended_publication_figures(p,features,y,meta,tmp_path,bank=bank,comparison=comparison,importance=importance)
+    images = run.validate_figure_files(tmp_path)
+    assert {r["file"] for r in images} == set(run.FIGURES)
+    assert all(abs(r["dpi"][0]-300)<1 for r in images)
+
+
+def test_pipeline_cache_fingerprint_changes_with_input_and_training_settings(monkeypatch):
+    run = importlib.import_module("src.04_box_office_prediction.run_all")
+    first, _ = run.pipeline_fingerprint({"data": "a"}, {"trials": 1})
+    changed, _ = run.pipeline_fingerprint({"data": "b"}, {"trials": 1})
+    tuning, _ = run.pipeline_fingerprint({"data": "a"}, {"trials": 2})
+    assert len({first, changed, tuning}) == 3
+
+
+def test_pipeline_no_overwrite_stops_before_loading_or_training(monkeypatch):
+    run = importlib.import_module("src.04_box_office_prediction.run_all")
+    monkeypatch.setattr(run.experiments, "load_retrospective_study_data", lambda **kw: pytest.fail("Should not load data"))
+    with pytest.raises(FileExistsError):
+        run.run_all_pipeline(overwrite=False)
+
+
+def test_training_cache_validates_checkpoint_and_separates_plot_code(tmp_path):
+    run = importlib.import_module("src.04_box_office_prediction.run_all")
+    _, proof = run.pipeline_fingerprint({"data":"same"},{"trials":2})
+    key = run.training_fingerprint(proof)
+    from copy import deepcopy
+    plot = deepcopy(proof); plot["code"]["run_all.py"]="new plot"
+    assert run.training_fingerprint(plot)==key
+    training = deepcopy(proof); training["code"]["models.py"]="new training"
+    assert run.training_fingerprint(training)!=key
+    path=tmp_path/"checkpoint.joblib"
+    run.save_training_cache(path,{"fit":True},{"validation":False})
+    assert run.verified_training_cache(path)
+    with path.open("ab") as f:
+        f.write(b"changed")
+    assert not run.verified_training_cache(path)
+
+
+def test_xgboost_initialization_and_oof_ignore_future_targets():
+    from xgboost import XGBRegressor
+    run=importlib.import_module("src.04_box_office_prediction.run_all")
+    X=pd.DataFrame({"x":np.linspace(1,3,24)})
+    y=np.linspace(10,20,24)
+    folds=[{"Xfit":X.iloc[:n],"Xcheck":X.iloc[n:n+8],"yfit":y[:n]} for n in (8,16)]
+    first=run.median_initialized_oof(XGBRegressor(n_estimators=5,n_jobs=1,base_score=float(np.median(y))),folds)
+    changed=y.copy(); changed[16:]+=1000
+    second=run.median_initialized_oof(XGBRegressor(n_estimators=5,n_jobs=1,base_score=float(np.median(changed))),folds)
+    np.testing.assert_array_equal(first,second)
 
 
 @pytest.mark.parametrize("field,value", [("budget_usd", True), ("release_month", 13),

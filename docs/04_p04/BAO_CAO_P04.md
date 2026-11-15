@@ -1,6 +1,6 @@
 # Báo cáo P04: Dự báo doanh thu và phân loại phim có ROI cao
 
-> **Cập nhật Commit 3:** Bản bàn giao mặc định hiện là GBDT `commit3_classifier_baseline_guard`, RMSE log 0,7875; R² log 0,5982; F1 bom tấn 0,6275. Còn hai tiêu chí F1 chưa đạt. Xem [README hiện tại](README.md) và `selected_model`/`commit3_candidate` trong [JSON validation](ket_qua_validation.json). Nội dung bên dưới giữ kết quả bản trước Commit 3 làm đối chứng; cập nhật chương báo cáo/biểu đồ thuộc Commit 4–6.
+> **Cập nhật Commit 4:** Bản bàn giao mặc định vẫn là GBDT `commit3_classifier_baseline_guard`, RMSE log 0,7875; R² log 0,5982; F1 bom tấn 0,6275. Pipeline một lệnh và sáu biểu đồ 300 DPI đã dùng mô hình này và nhãn thật. Còn hai tiêu chí F1 chưa đạt. Xem [README hiện tại](README.md) và `selected_model`/`commit3_candidate`/`pipeline` trong [JSON validation](ket_qua_validation.json). Nội dung bên dưới còn mô tả bản trước Commit 3 để đối chứng; các ảnh cùng tên nay là bản mới, vì vậy chưa dùng phần thân này làm chương báo cáo cuối cho đến khi đồng bộ tại bước báo cáo.
 
 ## 1. Mục tiêu và phạm vi
 

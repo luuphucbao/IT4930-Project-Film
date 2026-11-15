@@ -1,12 +1,82 @@
 """Phân tích permutation importance trên validation."""
 
 import pandas as pd
+import numpy as np
 
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import HuberRegressor, LogisticRegression
 from sklearn.utils.validation import check_is_fitted
 
 from .experiments import make_pipeline
+
+
+def publication_feature_group(name):
+    """Nhóm cột để diễn giải, không biến importance thành tác động nhân quả."""
+    name = name.removeprefix("missingindicator_")
+    if name.startswith(("linear_prior_", "logistic_prior_", "tree_prior_")):
+        return "Learned forecast priors"
+    if name.startswith(("director_prior_", "star_prior_")):
+        return "Star Power"
+    if "franchise" in name:
+        return "Franchise"
+    if name.startswith("studio_prior_") or name == "is_major_studio":
+        return "Studio"
+    if name.startswith(("genre_", "primary_genre_")):
+        return "Genre"
+    if "budget" in name:
+        return "Budget"
+    if "release_month" in name or name in ("is_summer_release", "is_holiday_release"):
+        return "Season"
+    if "cpi" in name or "decade" in name:
+        return "CPI / time"
+    if "runtime" in name:
+        return "Runtime"
+    if "competition" in name:
+        return "Competition"
+    return "Other metadata"
+
+
+def publication_importance(predictor, features, target, *, n_repeats=20, seed=42):
+    """Gain cây thật và permutation theo nhóm đầu vào của toàn dự báo doanh thu.
+
+    Hoán vị trước preprocessor để tính lại các prior dự báo dẫn xuất. Các
+    cột trong cùng nhóm dùng chung một phép hoán vị. SD phản ánh các lần
+    shuffle, không phải CI hiệu ứng nhân quả hoặc CI tổng quát tương lai.
+    """
+    if n_repeats < 2 or not features.index.equals(target.index):
+        raise ValueError("Importance can >= 2 repeats va chi muc X/y khop.")
+    tree, matrix, names = predictor.get_tree_explainer_bundle("revenue", features)
+    if hasattr(tree, "booster_"):
+        gain = tree.booster_.feature_importance(importance_type="gain")
+        kind = "LightGBM split gain (tree output)"
+    else:
+        gain = tree.get_feature_importance()
+        kind = "CatBoost PredictionValuesChange (not split gain)"
+    gain_table = pd.DataFrame({"feature": names, "importance": gain})
+    gain_table["group"] = gain_table.feature.map(publication_feature_group)
+    total = gain_table.importance.sum()
+    gain_table["share"] = gain_table.importance / total if total > 0 else 0.
+    def rmse(frame):
+        X = predictor._transform_v2(frame)
+        log_prediction = np.maximum(predictor.revenue_pipeline.predict(X)
+                                    + np.log(predictor.bundle["revenue"]["smearing_factor"]), 0)
+        return float(np.sqrt(np.mean((np.asarray(target) - log_prediction) ** 2)))
+    baseline = rmse(features)
+    groups = {}
+    for col in features:
+        groups.setdefault(publication_feature_group(col), []).append(col)
+    rng, rows = np.random.default_rng(seed), []
+    for group, columns in groups.items():
+        changes = []
+        for _ in range(n_repeats):
+            permuted = features.copy()
+            permuted.loc[:, columns] = features.iloc[rng.permutation(len(features))][columns].to_numpy()
+            changes.append(rmse(permuted) - baseline)
+        rows.append({"group": group, "columns": columns, "mean_increase_rmse_log": float(np.mean(changes)),
+                     "std_shuffle": float(np.std(changes, ddof=1)), "repeats": n_repeats})
+    return {"tree_importance_kind": kind, "gain": gain_table.to_dict("records"),
+            "group_permutation": rows, "baseline_rmse_log": baseline,
+            "limitation": "Correlated inputs and derived history limit interpretation; no causal claim. Budget includes its fixed trend; gain describes only the residual tree."}
 
 
 def regression_permutation_importance(
