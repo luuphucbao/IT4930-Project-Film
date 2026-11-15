@@ -1,33 +1,42 @@
-# Tổng quan nghiên cứu phục vụ P04
+# Tổng quan nghiên cứu và cơ sở phương pháp P04
 
-## Phạm vi
+**Nguyễn Đức Nguyên - 202416305.** Tài liệu giải thích lựa chọn phương pháp; số liệu P04 lấy từ [JSON thực nghiệm](ket_qua_validation.json), không sao chép kết quả bài báo thành kết quả dự án. Đây là tổng quan chọn lọc, không phải khảo sát hệ thống.
 
-Tài liệu này tóm tắt một số công trình liên quan đến dự đoán doanh thu và lựa chọn thuật toán, không phải khảo sát hệ thống toàn bộ lĩnh vực. Các nghiên cứu sử dụng dữ liệu, thời điểm dự đoán và thước đo khác nhau; không so sánh trực tiếp chỉ số của chúng với P04.
+## 1. Dự đoán phòng vé và thời điểm thông tin
 
-## Dự đoán phòng vé
-
-| Công trình | Cách tiếp cận và liên hệ với P04 |
+| Nguồn gốc | Liên hệ với P04 |
 | --- | --- |
-| Parimi và Caragea (2013), [Pre-release Box-Office Success Prediction for Motion Pictures](https://doi.org/10.1007/978-3-642-39712-7_44) | Phân loại mức doanh thu trước phát hành và khai thác mạng liên kết giữa các phim. Nhãn theo nhóm doanh thu của bài báo khác nhãn ROI ≥ 2,5 trong P04. Nếu đưa quan hệ diễn viên hay franchise vào P04, cần chứng minh mỗi liên kết và dữ liệu dùng tạo đặc trưng đã có tại thời điểm dự báo. |
-| Asur và Huberman (2010), [Predicting the Future with Social Media](https://arxiv.org/abs/1003.5699) | Khảo sát thông tin thảo luận trên Twitter để dự báo doanh thu. P04 hiện không có dữ liệu tín hiệu mạng xã hội được lưu theo thời điểm; không thể suy ra cải thiện tương tự nếu chưa thu thập và thử nghiệm nguồn phù hợp. |
-| Liu (2006), [Word of Mouth for Movies: Its Dynamics and Impact on Box Office Revenue](https://journals.sagepub.com/doi/10.1509/jmkg.70.3.074) | Phân tích thảo luận trước và sau phát hành cùng doanh thu tổng, doanh thu theo tuần. Nghiên cứu gợi ý thông tin thảo luận hữu ích để giải thích doanh thu; tín hiệu sau phát hành không được sử dụng cho bài toán dự báo trước phát hành. |
+| [Asur & Huberman (2010), Predicting the Future with Social Media](https://arxiv.org/abs/1003.5699) | Nghiên cứu tín hiệu mạng xã hội cho doanh thu. P04 chưa có snapshot thảo luận theo thời điểm; không suy ra mức cải thiện tương tự. |
+| [Liu (2006), Word of Mouth for Movies](https://journals.sagepub.com/doi/10.1509/jmkg.70.3.074) | Phân biệt thông tin trước/sau công chiếu. Dữ liệu sau cutoff không được dùng như đầu vào tiền phát hành. |
+| [Parimi & Caragea (2013), Pre-release Box-Office Success Prediction](https://doi.org/10.1007/978-3-642-39712-7_44) | Bài toán phân loại doanh thu khác nhãn ROI của nhóm; quan hệ diễn viên chỉ hữu ích cho dự báo khi định danh và thời điểm khả dụng phù hợp. |
 
-Các nghiên cứu trên minh họa các thời điểm và mục tiêu khác nhau: dự đoán trước phát hành, dự đoán trong thời gian chiếu và giải thích doanh thu không phải cùng một bài toán. Điểm đánh giá, lượng thảo luận hay doanh thu được thu sau cutoff sẽ gây rò rỉ thông tin nếu dùng để dự đoán trước cutoff.
+Đặc trưng mang tên tiền phát hành chưa đủ chứng minh đã được biết trước công chiếu. Ngày phát hành của phim cũ không đồng nghĩa doanh thu cuối cùng của phim đó đã được công bố. P04 kiểm soát nhãn theo năm nhưng vẫn công bố trạng thái hồi cứu.
 
-## Thuật toán và cách P04 áp dụng
+## 2. Thuật toán và vai trò thực tế
 
-- [LightGBM](https://proceedings.neurips.cc/paper_files/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html), Ke và cộng sự (2017), là phương pháp tăng cường cây quyết định với các kỹ thuật GOSS và EFB nhằm cải thiện hiệu quả xử lý. Tốc độ hay kết quả trên bộ dữ liệu của bài báo không bảo đảm kết quả tốt hơn với dữ liệu P04.
-- [CatBoost](https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html), Prokhorenkova và cộng sự (2018), đề xuất *ordered boosting* và xử lý biến phân loại để giảm một dạng thiên lệch do rò rỉ nhãn trong huấn luyện. Kỹ thuật này không thay thế việc xác minh dữ liệu đầu vào đã sẵn có trước ngày dự đoán.
-- [XGBoost](https://arxiv.org/abs/1603.02754), Chen và Guestrin (2016), là hệ thống tăng cường cây có hỗ trợ dữ liệu thưa và thiết kế mở rộng quy mô. P04 đã so sánh một cấu hình mặc định; kết quả không đại diện cho mọi cấu hình có thể có.
-- [Optuna](https://doi.org/10.1145/3292500.3330701), Akiba và cộng sự (2019), hỗ trợ xác định không gian tìm kiếm, thử tham số và dừng sớm các thử nghiệm. Tìm kiếm hữu hạn trong P04 giúp khảo sát một số cấu hình, không bảo đảm tìm được nghiệm toàn cục.
+| Phương pháp/tài liệu gốc | Cách áp dụng và giới hạn |
+| --- | --- |
+| [LightGBM, Ke et al. (2017)](https://proceedings.neurips.cc/paper_files/paper/2017/hash/6449f44a102fde848669bdd9eb6b76fa-Abstract.html) | Cây tăng cường cho hồi quy Huber trên phần dư log doanh thu và phân loại hòa vốn. Chất lượng phải đo trên dữ liệu P04. |
+| [CatBoost, Prokhorenkova et al. (2018)](https://proceedings.neurips.cc/paper/2018/hash/14491b756b3a51daac41c24863285549-Abstract.html) | Chốt cho ROI ≥ 1 và ROI ≥ 2,5. Ordered boosting không thay thế kiểm soát thời gian giữa phim. |
+| [XGBoost, Chen & Guestrin (2016)](https://arxiv.org/abs/1603.02754) | Một họ đối chứng trong benchmark; không kết luận cho mọi cấu hình. |
+| [Optuna, Akiba et al. (2019)](https://doi.org/10.1145/3292500.3330701) | Tìm tham số hữu hạn trên forward folds train; không bảo đảm tối ưu toàn cục. |
+| [SHAP, Lundberg & Lee (2017)](https://arxiv.org/abs/1705.07874) | Giải thích đầu ra mô hình. P09 nhận cây thật và X biến đổi; đóng góp không phải tác động nhân quả. |
+| [Conformalized Quantile Regression, Romano et al. (2019)](https://arxiv.org/abs/1905.03222) | Cơ sở cho khoảng quantile/CQR. Với dữ liệu thời gian lệch phân phối, P04 chỉ công bố coverage thực nghiệm, không khẳng định bảo đảm tương lai. |
 
-P04 đã so sánh một số cấu hình hồi quy trên ba fold thời gian trong train, với xử lý dữ liệu thiếu được học riêng theo từng fold. Bundle hiện chọn Ridge cho `log1p(revenue)` và Logistic cho nhãn ROI. Trong so sánh theo MAE USD của các cấu hình mặc định được ghi trong [báo cáo P04](BAO_CAO_P04.md), Ridge có kết quả tốt hơn ba mô hình cây đã nêu; điều này chỉ đúng trong phạm vi phép thử và dữ liệu đó. Ngưỡng ROI và lựa chọn mô hình được thực hiện trên cùng các fold, vì vậy kết quả chọn có thể lạc quan.
+Ridge/Logistic, Dummy và Random Forest là đối chứng cần giữ để biết mô hình phức tạp có ích trong điều kiện nào. Bản bàn giao hiện tại đã chuyển sang GBDT; các bảng Ridge/Logistic cũ thuộc lịch sử, không mô tả phiên bản đang chạy.
 
-## Điều kiện áp dụng và giới hạn
+## 3. Kiểm soát thời gian và thống kê
 
-1. **Thời điểm thông tin:** P02 đang đánh dấu các đặc trưng là `CANDIDATE_UNVERIFIED`. Cần lịch sử ghi nhận hoặc snapshot có mốc thời gian trước cutoff cho từng phim để xác nhận khả năng dùng trước phát hành. Ngày phát hành của một phim cũ không đủ chứng minh doanh thu cuối cùng của phim đó đã được biết tại cutoff của phim mới.
-2. **Star Power và franchise:** hiện là khảo sát, chưa nằm trong mô hình bàn giao. Chỉ so sánh có và không có các nhóm đặc trưng khi có mapping đủ tin cậy, đủ độ phủ và dữ liệu lịch sử đúng cutoff; không diễn giải chênh lệch như quan hệ nhân quả.
-3. **Đánh giá độc lập:** validation và test cũ đã được xem; khi có dữ liệu phù hợp, cần xác định trước cutoff, nguồn, chỉ số và cách chọn mô hình, sau đó đánh giá trên một giai đoạn hoặc tập độc lập mới. Phải báo cáo cả chênh lệch nguồn và dữ liệu thiếu.
-4. **Ý nghĩa ROI:** P04 phân loại `(revenue - budget) / budget ≥ 2,5`; đây là tỷ lệ dựa trên doanh thu phòng vé và kinh phí sản xuất, không phải lợi nhuận ròng. Hai mô hình dự đoán doanh thu và phân loại ROI hoạt động riêng.
+Imputer, prior, calibration và ngưỡng chỉ fit trên phần train của từng lát cắt. HistoricalEntityEncoder dùng các phim `year < t` và shrinkage về trung bình lịch sử, không lấy trung bình toàn kho chứa phim tương lai. Star Power, hãng và franchise đã có trong schema; coverage không phải chứng nhận point-in-time.
 
-Thông tin dữ liệu, kết quả và cách tái lập của phiên bản hiện tại nằm trong [báo cáo P04](BAO_CAO_P04.md) và [hướng dẫn P04](README.md).
+Kiểm định t ghép cặp của bản chọn có p thô 0,03734 trên 1.604 phim train OOF trước smearing. Đây là kết quả thăm dò sau nhiều lựa chọn, chưa hiệu chỉnh toàn bộ tìm kiếm; giả định độc lập có thể không đúng. Không coi đó là xác nhận trên test mới. CI benchmark bootstrap 500 lần theo tám khối năm validation, có điều kiện trên các model đã fit.
+
+## 4. Giải thích kết quả đúng phạm vi
+
+19/21 phép so sánh đạt không phải độ chính xác 90,48%. F1 hòa vốn còn bằng baseline luôn dương; F1 bom tấn còn thấp hơn Logistic. Gain đo chia nhánh cây phần dư, permutation nhóm đo thay đổi lỗi toàn mô hình; hai loại importance không được đổi thành hệ số nhân quả. Star Power có permutation nhỏ so với dao động, không đủ để tuyên bố ảnh hưởng mạnh. Franchise có tín hiệu trong phép hoán vị nhưng chưa có ablation phù hợp tách riêng lợi ích.
+
+Biểu đồ phần dư theo thập kỷ/thể loại giúp chẩn đoán cohort, không chứng minh CPI/thể loại là nguyên nhân cải thiện. What-if là phản ứng mô hình khi thay đầu vào, không phải kết quả can thiệp thực tế. ROI dự án không bao gồm toàn bộ chi phí và chia sẻ doanh thu nên khác lợi nhuận ròng.
+
+## 5. Điều kiện để kết luận mạnh hơn
+
+Ưu tiên bằng chứng thời điểm ghi nhận, mapping đáng tin cậy và tập đánh giá độc lập mới. Định trước cách chọn/chỉ số/cutoff, thực hiện ablation cùng split và không học từ validation/test. Cho tới khi có bằng chứng, giữ nguyên hai tiêu chí F1 chưa đạt và các giới hạn hồi cứu. [Báo cáo P04](BAO_CAO_P04.md) trình bày số liệu; [README](README.md) mô tả API và cách chạy.

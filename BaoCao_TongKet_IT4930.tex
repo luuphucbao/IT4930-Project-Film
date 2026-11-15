@@ -270,6 +270,18 @@ Bắt buộc dùng thang đo logarit đối với các biến phân phối đuô
 Phân tích toàn diện 4.208 phim (2.588 phim archive 1980--2001 dùng cho suy luận kiểm soát và 1.462 phim lịch sử TMDB 1925--2025); hoàn thành 15/15 script và 16/16 bài kiểm thử tự động; làm sáng tỏ quy luật phân phối lũy thừa với số mũ $\alpha = 3,60$ (doanh thu) và $\alpha = 2,79$ (hệ số thu hồi); chứng minh bằng kiểm định thống kê 4 insight lớn định hướng trực tiếp cho P04 và P10.
 
 
+\subsection{Hồ sơ chuyên đề Phần 4: Dự báo Doanh thu Phòng vé \& Phân loại Phim Bom tấn (P04)}
+
+\textbf{Sinh viên thực hiện:} Nguyễn Đức Nguyên -- MSSV: 202416305.
+
+\textbf{Nhiệm vụ chính:} Nhận và kiểm định nguồn P01--P03; tái dựng đặc trưng tĩnh/lịch sử; chia thời gian; so sánh và tối ưu hữu hạn hồi quy doanh thu, ba nhiệm vụ ROI; cung cấp API, giải thích và gói tiêu thụ cho P09/P10.
+
+\textbf{Đầu vào \& Bàn giao:} Bảng phân tích P03, candidates P02, metadata Gold P01. Đầu ra gồm GBDT đã chọn, \texttt{BoxOfficePredictor}, pipeline một lệnh, JSON thực nghiệm, sáu biểu đồ 300 DPI, ZIP/checksum, 252 test đạt trong môi trường ghi nhận và chương báo cáo P04.
+
+\textbf{Giải pháp kỹ thuật:} Backfill mùa vụ/thể loại; đặc trưng CPI; lịch sử nghệ sĩ/studio/franchise chỉ dùng năm trước với shrinkage; 74 cột đầu vào và 95 cột cho cây; LightGBM Huber phần dư ngân sách; LightGBM/CatBoost phân loại, calibration và ngưỡng train OOF; TreeSHAP trên cây thật.
+
+\textbf{Kết quả \& Giới hạn:} Trên 646 phim validation, RMSE log 0,7875; $R^2$ log 0,5982; MAE 83,43 triệu USD; F1 bom tấn 0,6275. Đạt 19/21 phép so sánh hiệu năng, còn hai yêu cầu F1. Phạm vi hồi cứu, chưa chứng nhận tiền phát hành hay đánh giá độc lập mới; xem Chương~\ref{chap:p04}. Các phát biểu định hướng chung ở Chương 1 được giữ theo main, kết quả triển khai hiện tại của P04 nằm tại hồ sơ này và chương chuyên đề.
+
 \subsection{Hồ sơ chuyên đề Phần 7: Lọc cộng tác SVD trên MovieLens 32M (P07)}
 
 \textbf{Sinh viên thực hiện:} Nguyễn Hoàng Anh -- MSSV: 202416121.
@@ -827,8 +839,8 @@ Các chuyên đề dưới đây đã tạo ra những kết quả và sản ph�
 
 \textbf{P04 --- Mô hình doanh thu và ROI hồi cứu:}
 \begin{enumerate}
-    \item Ghép bảng phân tích P03 với đặc trưng ứng viên P02, xử lý thiếu trong từng fold và chia theo thời gian; tập lịch sử ứng viên có 4.036 phim.
-    \item Bàn giao hai pipeline Ridge và Logistic. Trên 646 phim validation đã xem, MAE doanh thu là 91,04 triệu USD và F1 ROI là 0,5724; các chỉ số không phải đánh giá cuối độc lập.
-    \item Cung cấp lớp dự đoán, hướng dẫn, gói mô hình và biểu đồ. Đặc trưng chưa được chứng nhận sẵn có trước công chiếu; cần dữ liệu mới phù hợp để xác minh khả năng tổng quát.
+    \item Kiểm định dữ liệu P01--P03, tái dựng đặc trưng mùa vụ/thể loại/CPI và lịch sử chỉ dùng năm trước; không xóa nguồn hoặc loại phim vì dự đoán sai.
+    \item Bàn giao LightGBM Huber dự báo doanh thu và LightGBM/CatBoost cho ba mức ROI. Trên 646 phim validation đã xem: RMSE log 0,7875, $R^2$ log 0,5982, MAE 83,43 triệu USD, F1 bom tấn 0,6275. Đạt 19/21 phép so sánh, còn hai yêu cầu F1; không có đánh giá độc lập mới.
+    \item Cung cấp API cho P09/P10, pipeline một lệnh, sáu biểu đồ 300 DPI, gói ZIP/checksum và 252 test đạt. Chưa chứng nhận tính sẵn có tiền phát hành hoặc tích hợp dashboard thực tế; giới hạn và hướng tiếp theo ở Chương~\ref{chap:p04}.
 \end{enumerate}
 \end{document}

@@ -5,7 +5,7 @@
     "study": "commit3_classifier_baseline_guard",
     "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
     "archive": "deliveries/p04/p04-release-01/p04-release-01-team.zip",
-    "archive_sha256": "cd01106f0e1d6b1dec2ba9bafabbcea4e4df304c294357cd9a9933f5e2c573d6",
+    "archive_sha256": "88bd1fd4f647a77c54f8ab32f511b6da5d9d9e3e0af05ec5c80fcd326ef23171",
     "source_bundle_sha256": "c4e92abe3bf8df580ed78f4474242920b8eeadc7e46d546cc7ea3889bc44edfc",
     "release_model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
     "default_predictor_uses_selected_model": true,
@@ -12001,5 +12001,112 @@
       "tests/test_04_box_office_prediction/pytest.ini": "5541530eb77c58449c99087bd514c3b38dababeb1a3fddb3077ddbcb89306cf3"
     },
     "windows_cache_fix": "Disable optional cacheprovider in P04 configuration. This avoids cross-session access-denied errors without suppressing warnings; warnings remain errors."
+  },
+  "commit6_verification": {
+    "updated_at": "2026-11-15T03:00:58.846192+00:00",
+    "runtime_model_parameters": {
+      "revenue": {
+        "objective": "huber",
+        "n_estimators": 150,
+        "learning_rate": 0.0640308949500699,
+        "num_leaves": 11,
+        "min_child_samples": 39,
+        "reg_lambda": 0.8250043097672911,
+        "alpha": 0.7935820802247128
+      },
+      "breakeven": {
+        "objective": null,
+        "n_estimators": 100,
+        "learning_rate": 0.03200592195658499,
+        "num_leaves": 14,
+        "min_child_samples": 71,
+        "reg_lambda": 12.448918446337812
+      },
+      "roi": {
+        "learning_rate": 0.02194437436151717,
+        "iterations": 550,
+        "depth": 3,
+        "l2_leaf_reg": 1.8659959624904914
+      },
+      "blockbuster": {
+        "learning_rate": 0.015756519424435914,
+        "iterations": 550,
+        "depth": 3,
+        "l2_leaf_reg": 10.809366764261576
+      }
+    },
+    "source_bundle_unchanged": true,
+    "model_payload_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
+    "archive_sha256": "88bd1fd4f647a77c54f8ab32f511b6da5d9d9e3e0af05ec5c80fcd326ef23171",
+    "archive_readme_matches_external": true,
+    "model_retrained": false,
+    "user_scope": "Keep changes within P04; preserve other members content and layout.",
+    "remaining_shared_report_layout_warnings": "See LaTeX verification after final compilation; do not mark all-report clean if warnings remain.",
+    "verified_at": "2026-11-15T03:05:43.551371+00:00",
+    "master_shared_content_matches_main": true,
+    "master_main_blob": "f117d393b0cd7630910faeb815658c7aed35c26e",
+    "readme_has_exact_four_primary_sections": true,
+    "quick_start_examples_executed": [
+      "P02 numeric 11-column batch",
+      "P10 raw What-if",
+      "P09 TreeSHAP"
+    ],
+    "latex": {
+      "engine": "pdfTeX 1.40.29 / TeX Live 2026, pdflatex",
+      "consecutive_exit_codes": [
+        0,
+        0
+      ],
+      "errors": 0,
+      "undefined_references": 0,
+      "missing_glyphs": 0,
+      "p04_overfull_hbox": 0,
+      "p04_overfull_vbox": 0,
+      "whole_report_overfull_hbox": 14,
+      "whole_report_overfull_vbox": 4,
+      "whole_report_zero_overfull_acceptance": false,
+      "remaining_warnings_outside_p04_preserved_per_user_request": true
+    },
+    "pdf": {
+      "file": "BaoCao_TongKet_IT4930.pdf",
+      "pages": 96,
+      "p04_physical_pages": [
+        52,
+        62
+      ],
+      "p04_printed_pages": [
+        46,
+        56
+      ],
+      "p04_pages_visually_reviewed": 11,
+      "sha256": "693d9de4876b8c6ea55eb8c25d408622a3d9f01985a33776efd95cf7e5d71af3"
+    },
+    "figure_count": 6,
+    "model_weights_changed": false,
+    "model_performance_re_evaluated": false,
+    "document_sha256": {
+      "docs/04_p04/README.md": "352082725c4e5ad3c21081306895e2a83dcbcf8fce1f1deb71e70fd0f648236f",
+      "docs/04_p04/BAO_CAO_P04.md": "f57078c510ce74c4678d189ae0b6f71ddf9e127dbbe28bccc50f842e1f13fb04",
+      "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "e385d2c1fb22581b2a4c4ce1adac36ff6d8fc9f05b4ae5b8fad15b304a5a86a9",
+      "docs/04_p04/chapter_p04.tex": "99129e856ea769ba3ccb82d53e708bae6c195ee242a2fe229daeebb824da5036",
+      "BaoCao_TongKet_IT4930.tex": "45e5367f7950e1650f9b669246eaeac75b3338cd0815e89616b01cbcf20eb0df",
+      "deliveries/p04/p04-release-01/README.md": "b739650f18169c631668d901c4769d4f9ef9af2f2c3a471eb02e2c62073c6651",
+      "src/04_box_office_prediction/README.md": "303aedc2e8889e98add8c1aab6143437a30bef979f67d578b230ffa2ee6fed16"
+    },
+    "documentation_followup": {
+      "checked_at": "2026-11-15T04:23:41.594615+00:00",
+      "scope": "P04 Markdown documentation only; LaTeX and PDF unchanged in this follow-up.",
+      "source_readme_example_executed": true,
+      "p10_required_fields_checked": 7,
+      "local_markdown_link_targets_checked": 33,
+      "handoff_readme_primary_sections": 4,
+      "delivery_crc_and_selected_sha256_match": true,
+      "dashboard_integration_complete": false,
+      "dashboard_evidence": "data_gateway.py still fits GradientBoostingRegressor on 500 random samples and computes probability heuristics.",
+      "shared_chapter1_preserved_per_commit6_plan": true,
+      "shared_chapter1_legacy_p04_descriptions_documented": true,
+      "model_retrained": false,
+      "unit_tests_rerun": false
+    }
   }
 }
