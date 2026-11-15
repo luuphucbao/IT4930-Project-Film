@@ -2,6 +2,18 @@
 
 **Trạng thái:** Đã chọn `commit3_classifier_baseline_guard` làm bản bàn giao GBDT hồi cứu. `BoxOfficePredictor()` mặc định nạp ZIP được nhóm bàn giao; chưa đánh giá trên dữ liệu độc lập mới.
 
+## Commit 5 — kiểm thử hợp đồng P04
+
+```bash
+./.venv/Scripts/python.exe -m pytest tests/test_04_box_office_prediction -q
+```
+
+`tests/test_04_box_office_prediction/pytest.ini` tắt cache tùy chọn của pytest để tránh lỗi quyền ghi giữa các phiên Windows và bật warning thành lỗi; không thay cấu hình các phần khác, không bỏ qua cảnh báo kiểm thử. Bộ test bao gồm giải nén/đọc lại nguồn, chống rò rỉ lịch sử, tiền xử lý, model, suy luận từ ZIP không có thư mục huấn luyện, TreeSHAP bốn nhiệm vụ, đầu ra P10 và checksum/CRC. Các thử nghiệm thiếu model hoặc sửa ZIP thực hiện trên bản sao cô lập.
+
+`BoxOfficePredictor.predict()` với bundle v2 nhận đủ 11 cột P02 cũ: tên `competition_density_snapshot` được ánh xạ sang `competition_density`; truyền đồng thời hai tên sẽ báo lỗi. Các đặc trưng mở rộng chưa cung cấp giữ giá trị thiếu và dùng imputer đã fit trên train. Không suy diễn thêm năm/CPI/thông tin nghệ sĩ; thiếu metadata có thể giảm chất lượng. `predict_raw()` vẫn yêu cầu `year` và `budget_usd` theo hợp đồng hiện tại.
+
+Kiểm tra nội bộ: **252 test pass, mã thoát 0**, warning được coi là lỗi. Runtime trong ZIP đã đồng bộ thay đổi tương thích này; trọng số/model nguồn không đổi. Xem `commit5_verification` trong JSON validation để biết kết quả kiểm thử và checksum hiện tại. Bằng chứng chạy pipeline tại Commit 4 được giữ là lịch sử, không coi đó là lượt chạy lại sau khi đổi runtime.
+
 ## Commit 4 — chạy toàn bộ bằng một lệnh
 
 Từ thư mục gốc, dùng Python trong venv đã cài `requirements-p04.txt`:

@@ -74,10 +74,17 @@ def test_HistoricalEntityEncoder_no_future_leakage(raw_feature_movies):
     history = importlib.import_module("src.04_box_office_prediction.history_audit")
     y = pd.Series(np.log1p([200, 400, 800, 300, 1000]), index=raw_feature_movies.index)
     original = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, y)
+    assert {"director_prior_mean_rev_log1p", "star_prior_mean_rev_log1p",
+            "star_prior_hit_rate", "studio_prior_mean_rev_log1p",
+            "franchise_prior_rev_log1p", "is_franchise_film"}.issubset(original.columns)
     changed = y.copy()
     changed.loc[raw_feature_movies.year.ge(1991)] += 10
     after = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, changed)
     pd.testing.assert_frame_equal(original.loc[raw_feature_movies.year.le(1991)], after.loc[raw_feature_movies.year.le(1991)])
+    missing = y.mask(raw_feature_movies.year.ge(1991))
+    without_labels = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, missing)
+    pd.testing.assert_frame_equal(original.loc[raw_feature_movies.year.le(1991)],
+                                  without_labels.loc[raw_feature_movies.year.le(1991)], check_exact=True)
     past = raw_feature_movies.year.le(1991)
     without_future = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies.loc[past], y.loc[past])
     pd.testing.assert_frame_equal(original.loc[past], without_future)

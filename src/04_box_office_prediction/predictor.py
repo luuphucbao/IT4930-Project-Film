@@ -236,6 +236,11 @@ class BoxOfficePredictor:
             raise ValueError("Dau vao khong co phim.")
         if not frame.columns.is_unique:
             raise ValueError("Ten cot dac trung bi trung.")
+        if self.bundle.get("bundle_format_version") == 2 and "competition_density_snapshot" in frame:
+            # P02 cũ dùng tên snapshot; không suy diễn thêm metadata còn thiếu.
+            if "competition_density" in frame:
+                raise ValueError("Chi truyen mot trong competition_density_snapshot va competition_density.")
+            frame = frame.rename(columns={"competition_density_snapshot": "competition_density"})
         unknown = set(frame.columns) - set(self.feature_columns)
         if unknown:
             raise ValueError(f"Cot khong thuoc bundle P04: {sorted(unknown, key=str)}.")

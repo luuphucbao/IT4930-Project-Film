@@ -9,6 +9,24 @@ Kết quả đang bàn giao nằm tại `selected_model`, `commit3_candidate` v�
 
 ## Tiến độ sửa theo kế hoạch nhóm trưởng
 
+### Commit 5 — kiểm thử dữ liệu và hợp đồng bàn giao
+
+Chạy tại thư mục gốc:
+
+```bash
+./.venv/Scripts/python.exe -m pytest tests/test_04_box_office_prediction -q
+```
+
+Cấu hình `tests/test_04_box_office_prediction/pytest.ini` tắt cache tùy chọn của pytest để tránh lỗi quyền ghi giữa các phiên Windows và coi warning là lỗi; không cần thêm cờ dòng lệnh. Không tắt hoặc che cảnh báo kiểm thử. Test tạm sử dụng `artifacts/pytest_tmp/` đã được Git bỏ qua.
+
+- **Nguồn và đặc trưng:** kiểm tra tự giải nén P02, đọc lại không sửa ZIP/cache, lịch sử `year < t`, CPI/thể loại và tiền xử lý chỉ học train.
+- **Tương thích 11 cột P02 cũ:** `predict()` ánh xạ `competition_density_snapshot` sang `competition_density`; từ chối truyền cả hai tên. Cột mở rộng chưa có vẫn được điền theo train, không tự đoán năm/CPI/lịch sử. Chấp nhận schema cũ không bảo đảm chất lượng bằng dữ liệu đầy đủ.
+- **Zero-config:** kiểm tra bản sao tối thiểu chỉ có runtime và ZIP, không có `artifacts/training/` hoặc dữ liệu nguồn, chạy bằng Python `-I`.
+- **P09/P10:** kiểm tra số chiều và tính cộng TreeSHAP cho bốn nhiệm vụ; đủ trường doanh thu/P10/P90/ROI và xác suất, thứ tự xác suất, JSON hợp lệ.
+- **Bàn giao:** kiểm tra CRC, checksum ZIP/model/runtime, dự đoán sau giải nén; ZIP hoặc model bị sửa phải bị từ chối.
+
+Kiểm tra nội bộ công việc 5: **252 test pass, mã thoát 0**, với warning được coi là lỗi. Chỉ có sửa tương thích tên cột trong runtime; không huấn luyện lại hoặc thay trọng số. ZIP/checksum được cập nhật tương ứng. Kết quả kiểm thử công việc 5 được ghi tại `commit5_verification` trong JSON validation; bằng chứng `pipeline.acceptance_verification` giữ lịch sử chạy công việc 4. Hai tiêu chí F1 chưa đạt vẫn giữ nguyên.
+
 ### Commit 4 — pipeline một lệnh và sáu biểu đồ thực nghiệm
 
 Chạy từ thư mục gốc, sau khi cài `requirements-p04.txt`:

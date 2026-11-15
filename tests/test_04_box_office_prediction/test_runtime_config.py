@@ -200,6 +200,8 @@ def test_gold_catalog_refuses_missing_and_unknown_tables(tmp_path):
 def test_real_p02_archive_loads_without_manual_extraction(tmp_path, monkeypatch):
     """Mô phỏng dữ liệu có trên Git: P03 + ZIP P02, không có artifacts P02."""
     import shutil
+    import hashlib
+    import pandas as pd
 
     data = importlib.import_module("src.04_box_office_prediction.data")
     original_root = config.PROJECT_ROOT
@@ -214,10 +216,20 @@ def test_real_p02_archive_loads_without_manual_extraction(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(config, "P02_RUN", tmp_path / "src/02_data_quality/artifacts/p02-release-02")
     monkeypatch.setattr(config, "P03_PATH", tmp_path / p03.relative_to(original_root))
+    assert not config.P02_RUN.exists()
+    copied_archive = tmp_path / archive.relative_to(original_root)
+    original_hash = hashlib.sha256(copied_archive.read_bytes()).hexdigest()
     first, second = data.load_raw_data()
     assert not first.empty and not second.empty
     assert first.movie_key.is_unique and second.movie_key.is_unique
     assert config.ensure_p02_run().is_relative_to(tmp_path / "src/04_box_office_prediction/artifacts/cache")
+    cached = config.ensure_p02_run() / "features/p04_candidate_features.parquet"
+    before = cached.stat().st_mtime_ns
+    repeated_p03, repeated_p02 = data.load_raw_data()
+    pd.testing.assert_frame_equal(first, repeated_p03)
+    pd.testing.assert_frame_equal(second, repeated_p02)
+    assert cached.stat().st_mtime_ns == before
+    assert hashlib.sha256(copied_archive.read_bytes()).hexdigest() == original_hash
 
 
 def test_optuna_absent_does_not_break_imports():

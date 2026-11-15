@@ -5,9 +5,9 @@
     "study": "commit3_classifier_baseline_guard",
     "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
     "archive": "deliveries/p04/p04-release-01/p04-release-01-team.zip",
-    "archive_sha256": "f3b5dab7901090a86e5b45c1f1f082d51191866fc9da1b79b251044a0494c09b",
+    "archive_sha256": "cd01106f0e1d6b1dec2ba9bafabbcea4e4df304c294357cd9a9933f5e2c573d6",
     "source_bundle_sha256": "c4e92abe3bf8df580ed78f4474242920b8eeadc7e46d546cc7ea3889bc44edfc",
-    "release_model_sha256": "3e1d62478fd3dde1b41c57704c491d6f7bedc6f2430ec86dafd0d460cee8ecb4",
+    "release_model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
     "default_predictor_uses_selected_model": true,
     "performance_acceptance_passed": false,
     "all_commit3_gates_passed": false,
@@ -4306,8 +4306,8 @@
           "max_abs_additivity_error": 3.3306690738754696e-15
         }
       },
-      "archive_sha256": "f3b5dab7901090a86e5b45c1f1f082d51191866fc9da1b79b251044a0494c09b",
-      "model_sha256": "3e1d62478fd3dde1b41c57704c491d6f7bedc6f2430ec86dafd0d460cee8ecb4",
+      "archive_sha256": "cd01106f0e1d6b1dec2ba9bafabbcea4e4df304c294357cd9a9933f5e2c573d6",
+      "model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
       "scope": "Isolated Python -I in extracted ZIP, same installed environment, no source datasets.",
       "validation_reproduced": true,
       "default_is_candidate": true,
@@ -11607,7 +11607,7 @@
     ],
     "acceptance_verification": {
       "checked_at": "2026-11-15T02:00:30.530978+00:00",
-      "scope": "Internal checks in current Windows environment; user acceptance is separate.",
+      "scope": "Historical Commit 4 pipeline verification; see commit5_verification for current runtime and ZIP.",
       "pipeline_fingerprint": "543426ccec20b20a5261c508feb5d125edbcbfea986b62d42b1ff13235126b24",
       "consecutive_runs": [
         {
@@ -11908,5 +11908,98 @@
         "PR-AUC uses trapezoidal interpolation and is distinct from average precision; it is null without positive labels."
       ]
     }
+  },
+  "commit5_verification": {
+    "checked_at": "2026-11-15T02:31:07.094295+00:00",
+    "runtime_change": "Map legacy competition_density_snapshot to competition_density for numeric v2 inputs; reject both aliases together.",
+    "predictor_sha256": "9111a1d350e8cc6a5c2810cf9c59f6cb644a439497f81ef99acef07343b40904",
+    "archive_sha256": "cd01106f0e1d6b1dec2ba9bafabbcea4e4df304c294357cd9a9933f5e2c573d6",
+    "source_bundle_unchanged": true,
+    "source_bundle_sha256": "c4e92abe3bf8df580ed78f4474242920b8eeadc7e46d546cc7ea3889bc44edfc",
+    "model_retrained": false,
+    "test_dataset_evaluated": false,
+    "standalone_delivery": {
+      "standalone_zip_round_trip": true,
+      "tree_shap": {
+        "revenue": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 3.552713678800501e-15
+        },
+        "breakeven": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 1.3322676295501878e-15
+        },
+        "roi": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 7.771561172376096e-16
+        },
+        "blockbuster": {
+          "passed": true,
+          "movies": 3,
+          "max_abs_additivity_error": 3.3306690738754696e-15
+        }
+      },
+      "archive_sha256": "cd01106f0e1d6b1dec2ba9bafabbcea4e4df304c294357cd9a9933f5e2c573d6",
+      "model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
+      "scope": "Isolated Python -I in extracted ZIP, same installed environment, no source datasets."
+    },
+    "unit_tests": {
+      "command": "python -m pytest tests/test_04_box_office_prediction -q",
+      "passed": 252,
+      "failed": 0,
+      "warnings": 0,
+      "exit_code": 0,
+      "warnings_are_errors": true,
+      "python": "3.12.14",
+      "scope": "P04 suite; synthetic tests and published release contract checks, not a new model-performance evaluation.",
+      "pytest_cache_provider_enabled": false,
+      "duration_seconds": 127.64
+    },
+    "release_inference_components_unchanged_since_commit4": true,
+    "release_component_joblib_hashes": {
+      "bundle_format_version": "76f34d73a1a6753d1243c9ba0afe3457",
+      "mode": "6b91f4329eec6f7c0c22cad7e8db9f02",
+      "model_version": "ccccf5d4a0324fc36fd295080a72d7a8",
+      "feature_builder": "dc0ac2843c3f7c7c1cc69df87be9e6ec",
+      "preprocessor": "441cffd1033f0aced150fe6e2ea01a46",
+      "feature_columns": "0ee1711deeea0084751f823f2ef66699",
+      "transformed_feature_names": "8403b138ad9dbe57d3f9451616f4fea6",
+      "explanation_background": "9c23f964e705fe32f2aefce970a1ad7c",
+      "revenue": "ebdb65e553263c51e28c1c75fe7331ed",
+      "intervals": "fa374491997b18dddc6200133fb1d018",
+      "roi_models": "e33926b5d97f0e0de5664fa9f0fe7329",
+      "budget_log_median": "59dce16d4b605757ce7966d5e88646ff",
+      "data": "9e65e86d8dfbffcef608d9fc175be618",
+      "versions": "461db6aa5009e68032b622a76f64e8c4"
+    },
+    "coverage": [
+      "P02 auto-resolution and repeat-load integrity",
+      "legacy 11-column numeric input and alias-conflict rejection",
+      "strict year<t entity histories, including modified/missing/deleted future targets",
+      "default predictor in isolated minimal clone without training artifacts or source datasets",
+      "real TreeSHAP feature dimensions and raw-output additivity for four tasks",
+      "P10 required fields, probability ordering, ROI arithmetic and JSON serialization",
+      "ZIP CRC, ZIP/model/runtime checksums and corruption rejection"
+    ],
+    "verified_code_sha256": {
+      "src/04_box_office_prediction/predictor.py": "9111a1d350e8cc6a5c2810cf9c59f6cb644a439497f81ef99acef07343b40904",
+      "tests/test_04_box_office_prediction/conftest.py": "0c1d069cf8ff33741060349eef580a60235e3642b04e02c25452e71db2518ac9",
+      "tests/test_04_box_office_prediction/test_data_pipeline.py": "babd689d16c6c77cb1f4eb56d77b162bdad807a9c7e3854244a503375ce8890f",
+      "tests/test_04_box_office_prediction/test_delivery.py": "e0ce523a4374e0eae80cae4e4354913cf661a953584f9e3f4be2a3be63929fc6",
+      "tests/test_04_box_office_prediction/test_dynamic_folds.py": "6dbedd46f50c905ec629d72cc29587d5ed6443763c4653d0aaa21a9bec9be14f",
+      "tests/test_04_box_office_prediction/test_dynamic_workflow.py": "2d60cddcab0701d9b956b74b17af20196d967fc9eed4eb3cdaf2ecada324e269",
+      "tests/test_04_box_office_prediction/test_model_comparison.py": "a17311eb9fab854cbcccefbc6ca6c8853fbf723bacb9ad4792848d3c571e1e34",
+      "tests/test_04_box_office_prediction/test_models.py": "45570a581b0176c992a2191d76bfed193da30bdc941db4bdb829db73277513fe",
+      "tests/test_04_box_office_prediction/test_predictor.py": "3cca4b657b3263894f2dc6896a8c5c79ddc85e7b8488c92d4d7c80c6e6a625dc",
+      "tests/test_04_box_office_prediction/test_revenue_errors.py": "89d0f2f16ba3a77bd4712b3a8a760d67e53a0e3f26efe2c5bdcecc8a608e42d6",
+      "tests/test_04_box_office_prediction/test_roi_benchmark.py": "ce186e189dc83ee0c775b5ddea40965be712fbe4ee59813ec440e4c2a4847bae",
+      "tests/test_04_box_office_prediction/test_runtime_config.py": "8c5f59b67662cf9950d32a15cca3101f771e9bbc918073b1afd2f50fd5ccf4ee",
+      "tests/test_04_box_office_prediction/test_training_plan.py": "b115e66e4ccde184bbdb9419c57727ae798f8042fa0c0d6aca3b3437321ca975",
+      "tests/test_04_box_office_prediction/pytest.ini": "5541530eb77c58449c99087bd514c3b38dababeb1a3fddb3077ddbcb89306cf3"
+    },
+    "windows_cache_fix": "Disable optional cacheprovider in P04 configuration. This avoids cross-session access-denied errors without suppressing warnings; warnings remain errors."
   }
 }
