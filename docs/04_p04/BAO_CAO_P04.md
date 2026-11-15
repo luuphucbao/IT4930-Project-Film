@@ -151,7 +151,11 @@ Chẩn đoán phần dư trình bày theo thập kỷ và thể loại chính v�
 
 252 test P04 đạt trong môi trường ghi nhận, warning được coi là lỗi. Test gồm dữ liệu/split, lịch sử, schema 11 cột cũ, zero-config trong clone tối thiểu, TreeSHAP thật bốn nhiệm vụ, đầu ra P10, CRC/checksum và từ chối gói bị sửa. Pytest tắt cache tùy chọn để tránh lỗi quyền Windows giữa các phiên; không che cảnh báo. Những kiểm tra này xác nhận hành vi phần mềm, không chứng minh model chính xác tuyệt đối.
 
-ZIP chứa model cùng runtime tối thiểu và kiểm tra suy luận độc lập bằng Python `-I`. Runtime mới hỗ trợ ánh xạ tên mật độ cạnh tranh cũ; model nguồn và nội dung các thành phần suy luận không đổi. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). API sẵn sàng để P09/P10 gọi. Rà soát mã dashboard xác nhận `_init_box_office_simulator()` tại `src/10_web_dashboard/data_gateway.py` vẫn fit mô hình giả lập từ 500 mẫu ngẫu nhiên; các xác suất trong `simulate_box_office()` còn là công thức giả lập. Đây là yêu cầu tích hợp P04 chưa hoàn tất theo hướng dẫn chung, dù hợp đồng API đã đạt kiểm thử.
+ZIP chứa model cùng runtime tối thiểu và kiểm tra suy luận độc lập bằng Python `-I`. Runtime mới hỗ trợ ánh xạ tên mật độ cạnh tranh cũ; model nguồn và nội dung các thành phần suy luận không đổi. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
+
+Giao diện nhận năm, ngân sách, tháng, thể loại, thời lượng và metadata nhân sự/hãng/franchise; tra lịch sử đã fit theo năm và xử lý thiếu theo train. Không gán thanh trượt sức mạnh 0–1 thành dữ liệu lịch sử thật. Đầu ra USD, ROI, khoảng P10/P90 và ba xác suất được lấy trực tiếp từ API. TreeSHAP dùng đúng phim được nhập, gồm giá trị nền và tổng đóng góp 95 cột; phần ngoài sáu cột lớn được gộp để giữ tính cộng. Nó giải thích cây phần dư log, không bao gồm xu thế ngân sách hoặc smearing. Đường cong ngân sách dùng batch inference trên cùng metadata/năm, không dùng công thức ROI theo thể loại.
+
+Kiểm thử tích hợp đối chiếu ba kịch bản với API P04, tính cộng SHAP, điểm trên đường cong với batch inference, CPI ngoài bảng và lỗi nạp model. Streamlit `AppTest` kiểm tra form dự đoán, thay ngân sách và xóa kết quả cũ khi nhập năm thiếu CPI. Bằng chứng phiên kiểm thử mới nằm tại `dashboard_integration` trong JSON; không trộn với lượt 252 test của công việc 5.
 
 ## 8. Giới hạn và hướng tiếp theo
 
@@ -162,7 +166,7 @@ ZIP chứa model cùng runtime tối thiểu và kiểm tra suy luận độc l�
 5. Chưa có ablation phù hợp để tách riêng lợi ích CPI, thể loại, Star Power/franchise; residual/permutation không thay thế phép thử đó.
 6. ROI thiếu chi phí marketing/phân phối và phần doanh thu rạp giữ lại; không diễn giải thành lợi nhuận ròng hay tư vấn đầu tư.
 
-Ưu tiên tiếp theo là nối model P04 thật vào dashboard, kiểm tra ánh xạ các thanh trượt và SHAP trên đúng phim đang mô phỏng. Đồng thời cần thống nhất protocol với nhóm, bổ sung chứng cứ point-in-time/nguồn tài chính và giai đoạn độc lập khi có; tối ưu trong train rồi cập nhật model/JSON/hình/báo cáo/ZIP đồng bộ. Giữ nguyên các giới hạn cho đến khi có bằng chứng mới.
+Sau tích hợp, cần nhóm phối hợp chạy demo trên môi trường bàn giao, thống nhất protocol, bổ sung chứng cứ point-in-time/nguồn tài chính và giai đoạn độc lập khi có; tối ưu trong train rồi cập nhật model/JSON/hình/báo cáo/ZIP đồng bộ. Giữ nguyên các giới hạn cho đến khi có bằng chứng mới.
 
 ## 9. Nghiệm thu tài liệu công việc 6
 

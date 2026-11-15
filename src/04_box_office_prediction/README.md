@@ -2,6 +2,10 @@
 
 **Trạng thái:** Đã chọn `commit3_classifier_baseline_guard` làm bản bàn giao GBDT hồi cứu. `BoxOfficePredictor()` mặc định nạp ZIP được nhóm bàn giao; chưa đánh giá trên dữ liệu độc lập mới.
 
+## Dashboard Phân hệ 3
+
+Đã nối model P04 thật vào `data_gateway.py` và `subsystem3_box_office_simulator.py`; lượt kiểm thử kết hợp có **288 test P04/P10 đạt**. Chạy `./.venv/Scripts/python.exe -m streamlit run src/10_web_dashboard/app.py`, chọn Phân hệ 3 và bấm Dự đoán sau khi nhập thông tin. Dữ liệu năm/metadata, CPI, giá trị thiếu và phạm vi TreeSHAP được mô tả trong [README bàn giao](../../docs/04_p04/README.md). Trọng số mô hình và 19/21 phép so sánh hiệu năng giữ nguyên.
+
 ## Commit 6 — tài liệu và chương báo cáo hiện tại
 
 [README bàn giao](../../docs/04_p04/README.md) được chuẩn hóa thành bốn phần: sản phẩm, ví dụ P09/P10, schema và tài liệu nghiên cứu. [Báo cáo P04](../../docs/04_p04/BAO_CAO_P04.md), [tổng quan](../../docs/04_p04/TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](../../docs/04_p04/chapter_p04.tex) đã đồng bộ với GBDT đang bàn giao và sáu hình 300 DPI. Hai tiêu chí F1 chưa đạt và các giới hạn hồi cứu vẫn được giữ rõ. Các mục Commit 3–5 và nghiên cứu phía dưới ghi lại lịch sử, không thay thế README bàn giao hiện tại.
@@ -230,7 +234,7 @@ Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu th
 
 Trên Windows từng gặp `PermissionError [WinError 5]` trong thư mục `%TEMP%/pytest-of-*` do quyền sở hữu thư mục tạm. Fixture `tests/test_04_box_office_prediction/conftest.py` chỉ chuyển `tmp_path` của test P04 vào `artifacts/pytest_tmp/` có quyền ghi, tạo thư mục riêng cho mỗi case và dọn sau test. Không thay vị trí tạm của các bộ test khác.
 
-Các bước tiếp theo: nối P09/P10 với bundle thật, đánh giá độc lập khi có dữ liệu phù hợp và tiếp tục xử lý hai tiêu chí F1 còn thiếu. Chương báo cáo đã đồng bộ tại Commit 6. `run_all.py` dùng số liệu thực nghiệm, nhãn ROI thật, ghi đè khi chạy lại và xuất sáu biểu đồ như mục Commit 4 phía trên. Không đổi tiêu chí chưa đạt thành pass khi đóng gói.
+Dashboard Phân hệ 3 đã nối bundle thật. Tiếp theo cần nhóm phối hợp demo, kiểm tra các bên tiêu thụ P09, đánh giá độc lập khi có dữ liệu phù hợp và xử lý hai tiêu chí F1 còn thiếu. Chương báo cáo đã đồng bộ tại Commit 6 và cập nhật trạng thái tích hợp. `run_all.py` dùng số liệu thực nghiệm, nhãn ROI thật, ghi đè khi chạy lại và xuất sáu biểu đồ như mục Commit 4 phía trên. Không đổi tiêu chí chưa đạt thành pass khi đóng gói.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 
@@ -313,4 +317,4 @@ Lần kiểm tra bản bàn giao cũ: **157 bài kiểm thử P04 đạt**; nghi
 
 Các đặc trưng P02 là ứng viên hồi cứu, chưa được chứng nhận có sẵn trước công chiếu. Cần duy trì cảnh báo về định danh, độ thiếu và khác biệt nguồn khi xây dựng mô hình.
 
-ZIP hiện tại đã dùng encoder lịch sử Star Power/franchise của Commit 2; chưa chứng minh tác động riêng bằng ablation hay xác minh thời điểm sẵn có theo ngày. API P04 đã có hợp đồng tiêu thụ, nhưng dashboard vẫn huấn luyện mô hình giả lập từ 500 mẫu ngẫu nhiên tại `src/10_web_dashboard/data_gateway.py`; chưa nối `BoxOfficePredictor` thật. Việc tiếp theo là tích hợp, kiểm tra đầu vào/đầu ra và SHAP của phim người dùng nhập. Xem [báo cáo P04](../../docs/04_p04/BAO_CAO_P04.md) và [JSON validation](../../docs/04_p04/ket_qua_validation.json).
+ZIP hiện tại đã dùng encoder lịch sử Star Power/franchise của Commit 2; chưa chứng minh tác động riêng bằng ablation hay xác minh thời điểm sẵn có theo ngày. Dashboard Phân hệ 3 đã nối `BoxOfficePredictor` thật tại `src/10_web_dashboard/data_gateway.py`, không còn mô hình giả lập 500 mẫu. Form nhận năm/metadata thực, trả USD/khoảng dự báo/ba xác suất và giải thích cây phần dư log trên đúng phim nhập. Đường cong ngân sách chạy batch inference, không phải quy luật nhân quả. Xem [báo cáo P04](../../docs/04_p04/BAO_CAO_P04.md) và `dashboard_integration` trong [JSON validation](../../docs/04_p04/ket_qua_validation.json).

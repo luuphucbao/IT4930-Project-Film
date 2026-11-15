@@ -138,7 +138,7 @@ Chỉ nạp joblib từ gói nhóm tin cậy: pickle có thể thực thi mã. C
 - [Chương LaTeX](chapter_p04.tex), [báo cáo tổng](../../BaoCao_TongKet_IT4930.pdf).
 - [README mã nguồn](../../src/04_box_office_prediction/README.md): lịch sử các bước phát triển và lệnh nghiên cứu.
 
-Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác 90,48%. F1 hòa vốn bằng baseline luôn dương, F1 bom tấn thấp hơn Logistic. Validation đã được xem nhiều lần; test cũ từng được xem, không có đánh giá độc lập mới. Biểu đồ phần dư chưa chứng minh riêng lợi ích CPI/thể loại; cần phép thử ablation phù hợp. Việc bàn giao API P04 không đồng nghĩa đã nối luồng dữ liệu thật vào Dashboard/P09.
+Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác 90,48%. F1 hòa vốn bằng baseline luôn dương, F1 bom tấn thấp hơn Logistic. Validation đã được xem nhiều lần; test cũ từng được xem, không có đánh giá độc lập mới. Biểu đồ phần dư chưa chứng minh riêng lợi ích CPI/thể loại; cần phép thử ablation phù hợp. Phân hệ 3 đã nối model P04 thật; không suy rộng thành đã tích hợp toàn bộ phân hệ P09.
 
 ### Đối chiếu hướng dẫn nhóm trưởng
 
@@ -150,9 +150,13 @@ Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác
 | 4. Pipeline và biểu đồ | Hai lượt liên tiếp mã 0; sáu hình 300 DPI |
 | 5. Kiểm thử P04 | 252 test đạt trong lượt đã ghi nhận |
 | 6. Tài liệu P04 | Đã cập nhật; chương P04 biên dịch sạch. Cảnh báo ngoài P04 cần phối hợp nhóm |
-| Hướng dẫn chung: dashboard thật | Chưa hoàn tất tích hợp P04 |
+| Hướng dẫn chung: dashboard thật | Phân hệ 3 nạp ZIP P04, suy luận và giải thích phim được nhập; xem `dashboard_integration` trong JSON |
 
-Kiểm tra mã dashboard hiện tại: `_init_box_office_simulator()` trong `src/10_web_dashboard/data_gateway.py` vẫn fit `GradientBoostingRegressor` từ 500 mẫu ngẫu nhiên; `simulate_box_office()` còn tính xác suất bằng công thức giả lập. P04 cần nối `BoxOfficePredictor`, ánh xạ đầu vào tại `subsystem3_box_office_simulator.py`, trả đúng USD/ROI/xác suất và SHAP cho phim được nhập rồi kiểm thử luồng giao diện. Không coi hợp đồng API hoặc test P04 đã pass là bằng chứng dashboard đang dùng model thật.
+`_init_box_office_simulator()` trong `src/10_web_dashboard/data_gateway.py` nạp `BoxOfficePredictor()` một lần từ ZIP có checksum, không fit model khi mở web. `simulate_box_office()` trả dự báo và ba xác suất từ P04; giao diện `subsystem3_box_office_simulator.py` dùng tên nhân sự/franchise để tra lịch sử đã fit, không đổi điểm sức mạnh 0–1 thành đặc trưng. Mặc định minh họa năm 2009 và để metadata chưa biết ở trạng thái thiếu. Năm ngoài bảng CPI phải có hệ số do người dùng cung cấp. Preset là kịch bản giả định, không phải phim hoặc hiệu quả đầu tư đã xác minh.
+
+Chạy `python -m streamlit run src/10_web_dashboard/app.py`, chọn **Phân hệ 3**, nhập metadata và bấm **Dự đoán bằng model P04**. Kết quả gồm USD, P10–P90, ROI, ba xác suất, model version và số đặc trưng thiếu. Đường cong ngân sách chạy batch inference với cùng metadata/năm. Waterfall có giá trị nền, sáu đóng góp lớn và tổng phần còn lại; tổng khớp đầu ra cây phần dư log, không phải USD cuối. Không có gói/model hợp lệ thì hiển thị lỗi, không thay bằng dữ liệu giả.
+
+Kiểm thử tích hợp bằng `python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider`: lượt kết hợp đạt **288 test**, gồm bảy test P04 mới trong suite dashboard. Luồng form và điều hướng `app.py` tới Phân hệ 3 được kiểm tra bằng Streamlit `AppTest`; kiểm tra luồng trang không đồng nghĩa chứng nhận chất lượng dự báo trên phim tương lai. Sau khi thay đổi form phải bấm Dự đoán lại; kết quả giữ từ lần bấm gần nhất và xóa khi lần dự đoán mới bị lỗi.
 
 ### Nghiệm thu tài liệu và biên dịch
 

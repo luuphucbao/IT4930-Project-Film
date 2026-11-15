@@ -5,7 +5,7 @@
     "study": "commit3_classifier_baseline_guard",
     "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
     "archive": "deliveries/p04/p04-release-01/p04-release-01-team.zip",
-    "archive_sha256": "88bd1fd4f647a77c54f8ab32f511b6da5d9d9e3e0af05ec5c80fcd326ef23171",
+    "archive_sha256": "e606ef7cc0040e9c05c21f99c7a4c32260ae7dcc5ff0bb3599fd330287348233",
     "source_bundle_sha256": "c4e92abe3bf8df580ed78f4474242920b8eeadc7e46d546cc7ea3889bc44edfc",
     "release_model_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
     "default_predictor_uses_selected_model": true,
@@ -12037,7 +12037,7 @@
     },
     "source_bundle_unchanged": true,
     "model_payload_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
-    "archive_sha256": "88bd1fd4f647a77c54f8ab32f511b6da5d9d9e3e0af05ec5c80fcd326ef23171",
+    "archive_sha256": "e606ef7cc0040e9c05c21f99c7a4c32260ae7dcc5ff0bb3599fd330287348233",
     "archive_readme_matches_external": true,
     "model_retrained": false,
     "user_scope": "Keep changes within P04; preserve other members content and layout.",
@@ -12079,19 +12079,19 @@
         56
       ],
       "p04_pages_visually_reviewed": 11,
-      "sha256": "693d9de4876b8c6ea55eb8c25d408622a3d9f01985a33776efd95cf7e5d71af3"
+      "sha256": "4692b82e403b8420e3c7c3c25c9665f22ceb2ce5b9e02f0c12cfdace848452ad"
     },
     "figure_count": 6,
     "model_weights_changed": false,
     "model_performance_re_evaluated": false,
     "document_sha256": {
-      "docs/04_p04/README.md": "352082725c4e5ad3c21081306895e2a83dcbcf8fce1f1deb71e70fd0f648236f",
-      "docs/04_p04/BAO_CAO_P04.md": "f57078c510ce74c4678d189ae0b6f71ddf9e127dbbe28bccc50f842e1f13fb04",
+      "docs/04_p04/README.md": "6f8bbe4a055ef2c2ba7190b1920ed9cfd94e74eac4e45249daa9bf4eb4eeb255",
+      "docs/04_p04/BAO_CAO_P04.md": "221a44d2e8c62f606d47077d73eb53fe68eba9d7e781152999a5436fe0a070eb",
       "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "e385d2c1fb22581b2a4c4ce1adac36ff6d8fc9f05b4ae5b8fad15b304a5a86a9",
-      "docs/04_p04/chapter_p04.tex": "99129e856ea769ba3ccb82d53e708bae6c195ee242a2fe229daeebb824da5036",
+      "docs/04_p04/chapter_p04.tex": "6e552f3ea8480e28d26ce111e82ef881458daddd45614290d098c545139825ea",
       "BaoCao_TongKet_IT4930.tex": "45e5367f7950e1650f9b669246eaeac75b3338cd0815e89616b01cbcf20eb0df",
-      "deliveries/p04/p04-release-01/README.md": "b739650f18169c631668d901c4769d4f9ef9af2f2c3a471eb02e2c62073c6651",
-      "src/04_box_office_prediction/README.md": "303aedc2e8889e98add8c1aab6143437a30bef979f67d578b230ffa2ee6fed16"
+      "deliveries/p04/p04-release-01/README.md": "7034b60cbbb0f520dd1ed6141c7b999e6b8df9fa8eabc93b0d08b0d233dc5bed",
+      "src/04_box_office_prediction/README.md": "8c6abe43346cb365c0cbf9f9d0261fa79c4a10d05bc6b66a87ce2b8d6fbbc0aa"
     },
     "documentation_followup": {
       "checked_at": "2026-11-15T04:23:41.594615+00:00",
@@ -12107,6 +12107,86 @@
       "shared_chapter1_legacy_p04_descriptions_documented": true,
       "model_retrained": false,
       "unit_tests_rerun": false
-    }
+    },
+    "latest_document_update_at": "2026-11-15T12:53:16.963485+00:00"
+  },
+  "dashboard_integration": {
+    "verified_at": "2026-11-15T12:53:16.963485+00:00",
+    "scope": "P04 / P10 Subsystem 3 only; other subsystems were not modified.",
+    "complete": true,
+    "model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00",
+    "archive_sha256": "e606ef7cc0040e9c05c21f99c7a4c32260ae7dcc5ff0bb3599fd330287348233",
+    "model_payload_sha256": "6923b0c3a94115fe0a715dbf530d403e8dc256347894903dd22b2bc14a87dbf6",
+    "model_retrained": false,
+    "model_performance_re_evaluated": false,
+    "test_dataset_evaluated": false,
+    "surrogate_training_removed": true,
+    "probability_heuristics_removed": true,
+    "raw_inputs": "Explicit year, budget, release month and optional runtime, genre, MPAA, country, language, director, star, company, franchise and CPI factor.",
+    "unknown_cpi_policy": "Reject unknown year unless user explicitly supplies a positive CPI factor.",
+    "unknown_entity_policy": "No invented power scores; use fitted temporal encoder and report missing features.",
+    "tree_shap": {
+      "same_input_movie": true,
+      "transformed_features": 95,
+      "scope": "Residual natural-log revenue tree, before fixed budget trend and smearing.",
+      "grouped_other_features_preserve_additivity": true
+    },
+    "budget_curve": "Batch inference with the same explicit scenario year and metadata; includes exact current budget and P10/P90. No causal claim.",
+    "verification": {
+      "combined_tests": {
+        "command": "python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider",
+        "passed": 288,
+        "failed": 0,
+        "exit_code": 0,
+        "duration_seconds": 183.97
+      },
+      "post_update_delivery_tests": {
+        "passed": 5,
+        "failed": 0,
+        "exit_code": 0,
+        "duration_seconds": 17.68
+      },
+      "streamlit_form_apptest": {
+        "passed": true,
+        "checks": [
+          "submit",
+          "change budget",
+          "unknown CPI clears preceding result"
+        ]
+      },
+      "full_app_apptest": {
+        "passed": true,
+        "entrypoint": "src/10_web_dashboard/app.py",
+        "route": "Subsystem 3",
+        "submit": true,
+        "displayed_metrics": 4,
+        "exceptions": 0
+      },
+      "latex": {
+        "exit_codes": [
+          0,
+          0
+        ],
+        "pages": 96,
+        "p04_overfull": 0,
+        "undefined_references": 0,
+        "updated_page_visually_reviewed": 62,
+        "other_chapters_preserved": true
+      },
+      "post_update_subsystem3_tests": {
+        "passed": 11,
+        "failed": 0,
+        "exit_code": 0,
+        "duration_seconds": 37.03,
+        "scope": "P04 integration and existing Subsystem 3 tests after final form-width and scenario-year changes."
+      }
+    },
+    "verified_code_sha256": {
+      "src/10_web_dashboard/data_gateway.py": "924789b2a3ad5f280535851bd165b3ab015daba8a17330e4ab777d377a62852b",
+      "src/10_web_dashboard/subsystem3_box_office_simulator.py": "9044c05e188723a895f187dfbd8936eb38844775d8abddf1aa377daced54e53c",
+      "src/10_web_dashboard/run_pipeline.py": "a19f8ab1ffcccf6f46e9d89f1efe171f1b819f11ec295dbd330d56300a9a6aa7",
+      "tests/test_10_web_dashboard/test_p10_web_dashboard.py": "47cd3ebbcdc49e4aa112fae241dbdfdac6f121638d5bf0d6fc23115894a2a7d7"
+    },
+    "publication_status": "Consult Git history and the remote feature/p04-box-office-prediction branch for publication status."
   }
 }

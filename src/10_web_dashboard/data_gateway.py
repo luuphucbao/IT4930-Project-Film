@@ -6,7 +6,6 @@ from __future__ import annotations
 import base64
 import difflib
 import io
-import math
 import re
 import zipfile
 from dataclasses import dataclass
@@ -18,7 +17,6 @@ import duckdb
 import numpy as np
 import pandas as pd
 import shap
-from sklearn.ensemble import GradientBoostingRegressor
 
 # ---------------------------------------------------------------------------
 # Path Configuration
@@ -68,7 +66,7 @@ class PlatformDataGateway:
         self.movie_meta: Dict[int, Dict[str, Any]] = {}
 
         # Engine models
-        self.box_office_model: Optional[GradientBoostingRegressor] = None
+        self.box_office_model: Any = None
         self.box_office_explainer: Optional[shap.TreeExplainer] = None
         self.p09_api: Any = None
 
@@ -262,51 +260,20 @@ class PlatformDataGateway:
                 self.p06_row_to_key[idx] = mk
 
     def _init_box_office_simulator(self) -> None:
-        """Train or initialize surrogate Box Office GBDT and TreeSHAP explainer."""
-        features = [
-            "log_budget", "star_power", "director_power", "is_franchise",
-            "is_summer_holiday", "is_action_adventure", "is_animation_family"
-        ]
-
-        # Train a domain-grounded regressor matching Hollywood empirical ROI dynamics
-        rng = np.random.default_rng(42)
-        n = 500
-        budgets = rng.uniform(5.5, 8.5, size=n)
-        stars = rng.uniform(0.1, 1.0, size=n)
-        directors = rng.uniform(0.1, 1.0, size=n)
-        franchises = rng.binomial(1, 0.25, size=n)
-        summer = rng.binomial(1, 0.40, size=n)
-        action = rng.binomial(1, 0.35, size=n)
-        anim = rng.binomial(1, 0.15, size=n)
-
-        # Revenue formula: log10(Revenue) = log10(Budget) + log10(Multiplier)
-        # Multiplier ranges from 1.2x to 4.5x based on star power, franchise, seasonality
-        log_multiplier = (
-            0.12 +
-            0.18 * stars +
-            0.16 * directors +
-            0.24 * franchises +
-            0.14 * summer +
-            0.10 * action +
-            0.12 * anim +
-            rng.normal(0, 0.06, size=n)
-        )
-        rev = budgets + log_multiplier
-
-        X = pd.DataFrame({
-            "log_budget": budgets,
-            "star_power": stars,
-            "director_power": directors,
-            "is_franchise": franchises,
-            "is_summer_holiday": summer,
-            "is_action_adventure": action,
-            "is_animation_family": anim,
-        })
-
-        model = GradientBoostingRegressor(n_estimators=100, max_depth=4, learning_rate=0.06, random_state=42)
-        model.fit(X, rev)
-        self.box_office_model = model
-        self.box_office_explainer = shap.TreeExplainer(model)
+        """Load the published P04 model once; never train a substitute on web startup."""
+        self.box_office_predictor = None
+        self.box_office_error = None
+        self.box_office_model = None
+        self.box_office_explainer = None
+        try:
+            predictor = import_module("src.04_box_office_prediction.predictor").BoxOfficePredictor()
+            tree, _, _ = predictor.get_tree_explainer_bundle(task="revenue")
+            self.box_office_explainer = shap.TreeExplainer(tree)
+            self.box_office_model = tree
+            self.box_office_predictor = predictor
+        except Exception as exc:
+            # Other subsystems remain usable; simulator displays the actual load failure.
+            self.box_office_error = f"{type(exc).__name__}: {exc}"
 
     def _init_recommender_bridge(self) -> None:
         """Connect to P09 API if available."""
@@ -369,92 +336,62 @@ class PlatformDataGateway:
         self,
         budget_usd: float,
         primary_genre: str,
-        director_power: float | str,
-        star_power: float | str,
         release_month: int,
-        is_franchise: bool,
+        *,
+        year: int,
+        runtime_minutes: float | None = None,
+        director: str | None = None,
+        star: str | None = None,
+        company: str | None = None,
+        franchise_name: str | None = None,
+        mpaa: str | None = None,
+        country: str | None = None,
+        original_language: str | None = None,
+        cpi_multiplier: float | None = None,
     ) -> Dict[str, Any]:
-        """Run ML inference for Studio Box Office simulation."""
-        # Handle string tier descriptions
-        if isinstance(star_power, str):
-            if "A-List" in star_power:
-                star_power = 0.90
-            elif "Rising" in star_power or "Mid" in star_power:
-                star_power = 0.65
-            else:
-                star_power = 0.40
-
-        if isinstance(director_power, str):
-            if "A-List" in director_power or "Top" in director_power:
-                director_power = 0.90
-            elif "Rising" in director_power or "Mid" in director_power:
-                director_power = 0.65
-            else:
-                director_power = 0.40
-
-        log_b = math.log10(max(budget_usd, 100_000.0))
-        is_summer = 1 if release_month in [5, 6, 7, 11, 12] else 0
-        is_act = 1 if primary_genre in ["Action", "Adventure", "Science Fiction"] else 0
-        is_anim = 1 if primary_genre in ["Animation", "Family"] else 0
-        fran_val = 1 if is_franchise else 0
-
-        features_df = pd.DataFrame([{
-            "log_budget": log_b,
-            "star_power": float(star_power),
-            "director_power": float(director_power),
-            "is_franchise": fran_val,
-            "is_summer_holiday": is_summer,
-            "is_action_adventure": is_act,
-            "is_animation_family": is_anim,
-        }])
-
-        pred_log_rev = float(self.box_office_model.predict(features_df)[0])
-        pred_rev_usd = float(10 ** pred_log_rev)
-        roi_pct = ((pred_rev_usd - budget_usd) / budget_usd) * 100.0
-
-        # Break-even threshold in film economics is ~2.0x production budget (P&A + theater split)
-        breakeven_ratio = pred_rev_usd / max(budget_usd * 2.0, 1.0)
-        breakeven_prob = float(np.clip(breakeven_ratio * 0.55, 0.05, 0.98))
-
-        # Blockbuster threshold: $400M+ revenue or ROI > 300%
-        blockbuster_score = 0.5 * min(pred_rev_usd / 400_000_000.0, 1.2) + 0.5 * min(max(roi_pct, 0) / 300.0, 1.2)
-        blockbuster_prob = float(np.clip(blockbuster_score * 0.8, 0.05, 0.96))
-
-        # TreeSHAP attribution
-        shap_vals = self.box_office_explainer(features_df).values[0]
-        base_val = float(np.ravel(self.box_office_explainer.expected_value)[0])
-
-        feature_names_vi = {
-            "log_budget": "Kinh phí sản xuất (Budget)",
-            "star_power": "Sức hút Dàn diễn viên (Star Power)",
-            "director_power": "Quyền lực Đạo diễn (Director)",
-            "is_franchise": "Thuộc Vũ trụ / Thương hiệu (Franchise)",
-            "is_summer_holiday": "Mùa chiếu cao điểm (Hè / Lễ)",
-            "is_action_adventure": "Thể loại Hành động / Viễn tưởng",
-            "is_animation_family": "Thể loại Hoạt hình / Gia đình",
+        """Predict with P04 and explain the same movie's residual tree, in natural log units."""
+        predictor = self.box_office_predictor
+        if predictor is None:
+            raise RuntimeError(f"Không nạp được model P04: {self.box_office_error}")
+        movie = {
+            "budget_usd": budget_usd, "year": year,
+            "genre": "Science Fiction" if primary_genre == "Sci-Fi" else primary_genre,
+            "release_month": release_month, "runtime_minutes": runtime_minutes,
+            "director": director or None, "star": star or None,
+            "company": company or None, "franchise_name": franchise_name or None,
+            "mpaa": mpaa or None, "country": country or None,
+            "original_language": original_language or None,
+            "cpi_multiplier": cpi_multiplier,
         }
-
-        shap_breakdown = [
-            {
-                "feature": f,
-                "label_vi": feature_names_vi.get(f, f),
-                "shap_value": float(sv),
-                "feature_value": float(features_df.iloc[0][f]),
-            }
-            for f, sv in zip(features_df.columns, shap_vals)
+        response = predictor.predict_one_raw(movie)
+        prediction = response["prediction"]
+        features = predictor.prepare_raw_features(movie)
+        tree, matrix, names = predictor.get_tree_explainer_bundle(task="revenue", features=features)
+        explanation = self.box_office_explainer(matrix)
+        values = np.asarray(explanation.values)[0]
+        base = float(np.asarray(explanation.base_values).reshape(-1)[0])
+        tree_output = float(tree.predict(matrix)[0])
+        if not np.isclose(base + values.sum(), tree_output, rtol=1e-7, atol=1e-7):
+            raise ValueError("TreeSHAP không khớp đầu ra cây P04.")
+        breakdown = [
+            {"feature": name, "label_vi": name, "shap_value": float(value),
+             "feature_value": float(matrix.iloc[0][name])}
+            for name, value in zip(names, values)
         ]
-        shap_breakdown.sort(key=lambda x: abs(x["shap_value"]), reverse=True)
-
+        breakdown.sort(key=lambda item: abs(item["shap_value"]), reverse=True)
         return {
-            "budget_usd": budget_usd,
-            "predicted_revenue_usd": pred_rev_usd,
-            "pred_rev_usd": pred_rev_usd,
-            "roi_pct": roi_pct,
-            "breakeven_prob": breakeven_prob,
-            "blockbuster_prob": blockbuster_prob,
-            "base_value_log": base_val,
-            "pred_log_rev": pred_log_rev,
-            "shap_breakdown": shap_breakdown,
+            **prediction,
+            "budget_usd": float(budget_usd), "raw_movie": movie,
+            "pred_rev_usd": prediction["revenue_usd"],
+            "roi_pct": prediction["expected_roi_pct"],
+            "breakeven_prob": prediction["prob_breakeven"],
+            "blockbuster_prob": prediction["prob_blockbuster"],
+            "base_value_log": base,
+            # Compatibility keys for P10 export; these are TREE output, not final revenue.
+            "pred_log_rev": tree_output, "tree_output_log": tree_output,
+            "shap_breakdown": breakdown, "response": response,
+            "shap_scope": "Phần dư ln(1 + doanh thu), trước xu thế ngân sách và smearing",
+            "missing_features": features.columns[features.iloc[0].isna()].tolist(),
         }
 
 

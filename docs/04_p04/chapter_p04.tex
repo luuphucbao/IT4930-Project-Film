@@ -193,7 +193,7 @@ API gồm \texttt{predict}, \texttt{predict\_raw}, \texttt{predict\_one\_raw} v�
 
 252 test đạt, warning được coi là lỗi: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; runtime mới không đổi trọng số. Hash không xác thực nguồn pickle.
 
-P09 nhận cây thật/X/tên cột; SHAP giải thích raw output trước hiệu chỉnh. P10 nhận USD, P10/P90, ROI và ba xác suất có thứ tự. README có schema/ví dụ chạy. API bàn giao chưa chứng minh dashboard đã nối luồng thật.
+Dashboard Phân hệ 3 đã nạp ZIP P04, trả USD, P10/P90, ROI và ba xác suất thật. TreeSHAP giải thích phần dư log của phim nhập; đường cong ngân sách chạy model thật. Không thay trọng số. P09 nhận cây/X/tên cột theo README.
 
 \section{Tài liệu nền và giới hạn}
 Tham khảo phương pháp từ LightGBM (2017), CatBoost (2018), XGBoost (2016), Optuna (2019), SHAP (2017) và CQR (2019). Tài liệu nghiên cứu P04 liệt kê tác giả và liên kết nguồn gốc. Các bài báo dùng dữ liệu và protocol khác nên không so sánh trực tiếp chỉ số.
