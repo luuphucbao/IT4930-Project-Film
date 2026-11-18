@@ -19,18 +19,18 @@
 \multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P08}} \\
 \midrule
 \textbf{Sinh viên thực hiện} & \textbf{Hoàng Ngọc Nam} --- MSSV: \textbf{20235172}. \\
-\textbf{Nhiệm vụ chính} & Khai phá luật kết hợp ``xem cùng'' trên MovieLens 32M bằng FP-Growth, tự cài đặt FP-Tree và so sánh hiệu năng với Apriori; đánh giá luật như một bộ gợi ý trên đúng giao thức của P07; đo Sequel Decay của 20 franchise trên doanh thu thực; phân tích 50 phim hoạt hình doanh thu cao nhất. \\
+\textbf{Nhiệm vụ chính} & Khai phá luật kết hợp ``xem cùng'' trên MovieLens 32M bằng FP-Growth, tự cài đặt FP-Tree và so sánh hiệu năng với Apriori; đánh giá luật như một bộ gợi ý trên đúng giao thức của P07; đo Sequel Decay của 20 franchise trên doanh thu thực; phân tích 50 phim hoạt hình doanh thu cao nhất và (thử nghiệm) so sánh mức sinh lời của phim hoạt hình với phim người đóng. \\
 \textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} ratings, danh mục phim và các bảng Silver về franchise, phim hoạt hình (P01); danh sách ghép tin cậy phim--franchise (P02, 126 cặp); \path{er_suspects.csv} (P03); mô hình SVD (P07, chỉ dùng để đánh giá). \textbf{Bàn giao:} \path{rules_for_recsys} cho P09; các bảng luật, \path{franchise_metrics}, \path{animated_trends}, đồ thị mạng HTML và kho DuckDB cho P10; \path{manifest.json} có SHA-256 từng tệp; gói \path{deliveries/p08/}. \\
 \textbf{Giải pháp kỹ thuật} & Ma trận thưa SciPy cho 198.357 giao dịch $\times$ 2.485 phim; nối franchise theo cả khóa và năm phát hành; quy đổi doanh thu về USD thực bằng CPI-U; khoảng tin cậy bootstrap; khi đánh giá gợi ý, luật chỉ được khai phá trên dữ liệu train. \\
 \textbf{Khó khăn \& Cách xử lý} & (i) \texttt{tmdb\_id} của bảng franchise bị gán trùng do khóa ghép theo thứ hạng: P08 phát hiện, P01 sửa, danh sách ghép tăng từ 74 lên 126 cặp; (ii) lạm phát che mức suy giảm doanh thu: quy đổi CPI-U; (iii) giao thức đánh giá của P07 không xác định ở 5 người dùng: cố định cách chọn phim liên quan. \\
-\textbf{Kết quả đạt được} & 22.215 luật (lift $>1{,}5$); trên giao thức của P07, luật thuần đạt Hit Rate@10 = 0,177 (SVD: 0,685; Popularity: 0,823; định nghĩa ở mục 8.2) và không thêm thông tin so với độ phổ biến; trên ma trận thưa Apriori nhanh hơn FP-Growth 15--21 lần; doanh thu thực của franchise lớn giảm khoảng 7,9\% mỗi phần, không phải $-18{,}4\%$ như kế hoạch; 61 bài kiểm thử đạt; chạy lại cho SHA-256 giống hệt. \\
+\textbf{Kết quả đạt được} & 22.215 luật (lift $>1{,}5$); trên giao thức của P07, luật thuần đạt Hit Rate@10 = 0,177 (SVD: 0,685; Popularity: 0,823; định nghĩa ở mục 8.2) và không thêm thông tin so với độ phổ biến; trên ma trận thưa Apriori nhanh hơn FP-Growth 15--21 lần; doanh thu thực của franchise lớn giảm khoảng 7,9\% mỗi phần, không phải $-18{,}4\%$ như kế hoạch; 77 bài kiểm thử đạt; chạy lại cho SHA-256 giống hệt. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Bài toán và vị trí trong hệ thống}
 
-Người xem thường thích những nhóm phim đi cùng nhau, nhất là các phần của cùng một loạt phim. P08 khai thác tín hiệu \textit{xem cùng} (\textit{co-watching}) bằng luật kết hợp trên MovieLens 32M và trả lời ba câu hỏi: (i) phim nào thường được cùng một người yêu thích, và tín hiệu đó có dùng được để gợi ý không; (ii) doanh thu thay đổi thế nào qua các phần của một franchise; (iii) với phim hoạt hình doanh thu cao, doanh thu có đi kèm sự yêu thích của khán giả không.
+Người xem thường thích những nhóm phim đi cùng nhau, nhất là các phần của cùng một loạt phim. P08 khai thác tín hiệu \textit{xem cùng} (\textit{co-watching}) bằng luật kết hợp trên MovieLens 32M và trả lời bốn câu hỏi: (i) phim nào thường được cùng một người yêu thích, và tín hiệu đó có dùng được để gợi ý không; (ii) doanh thu thay đổi thế nào qua các phần của một franchise; (iii) với phim hoạt hình doanh thu cao, doanh thu có đi kèm sự yêu thích của khán giả không; (iv) phim hoạt hình sinh lời hơn hay kém phim người đóng.
 
 P08 đọc dữ liệu của P01, danh sách ghép phim--franchise của P02 và danh sách phim nghi ghép nhầm của P03 (Bảng~\ref{tab:p08-profile}). Bảng \texttt{rules\_for\_recsys} là tín hiệu xem cùng cho hệ gợi ý lai ghép của P09; các bảng còn lại phục vụ trực quan hóa ở P10.
 
@@ -44,11 +44,20 @@ P08 đọc dữ liệu của P01, danh sách ghép phim--franchise của P02 và
 \end{equation}
 Lift lớn hơn 1 nghĩa là $Y$ xuất hiện cùng $X$ thường hơn mức kỳ vọng nếu hai tập độc lập.
 
-\paragraph{FP-Growth và Apriori.} Apriori (Agrawal và Srikant, 1994) sinh tập ứng viên theo từng mức và đếm lại trên dữ liệu. FP-Growth (Han, Pei và Yin, 2000) nén các giao dịch vào một cây tiền tố (FP-Tree), trong đó phần tử được sắp theo tần suất giảm dần để các giao dịch có phần đầu giống nhau dùng chung nhánh, rồi khai phá trên cây mà không sinh ứng viên. P08 dùng cài đặt của \texttt{mlxtend} (Raschka, 2018) và tự cài đặt FP-Tree để đo số nút và tỉ lệ nén (số nút chia tổng số lần xuất hiện phần tử).
+\paragraph{FP-Growth và Apriori.} Apriori sinh tập ứng viên theo từng mức và đếm lại trên dữ liệu. FP-Growth nén các giao dịch vào một cây tiền tố (FP-Tree), trong đó phần tử được sắp theo tần suất giảm dần để các giao dịch có phần đầu giống nhau dùng chung nhánh, rồi khai phá trên cây mà không sinh ứng viên. P08 dùng cài đặt của \texttt{mlxtend} và tự cài đặt FP-Tree để đo số nút và tỉ lệ nén (số nút chia tổng số lần xuất hiện phần tử).
 
-\paragraph{Mô hình SVD của P07.} P07 dùng Funk-SVD, một dạng phân rã ma trận (Koren và cộng sự, 2009): mỗi người dùng $u$ và mỗi phim $i$ được biểu diễn bằng một vector $\mathbf{p}_u$, $\mathbf{q}_i$ gồm 64 số học từ các rating đã có, và điểm dự đoán là $\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u^{\mathsf T}\mathbf{q}_i$ (Phương trình~\ref{eq:p07-prediction}), với $\mu$ là điểm trung bình toàn cục, $b_u$ và $b_i$ là độ lệch riêng của người dùng và của phim. Phim có điểm dự đoán cao nhất được xếp trên cùng. P08 chỉ dùng mô hình đã huấn luyện này làm mốc so sánh.
+\paragraph{Mô hình SVD của P07.} P07 dùng Funk-SVD, một dạng phân rã ma trận: mỗi người dùng $u$ và mỗi phim $i$ được biểu diễn bằng một vector $\mathbf{p}_u$, $\mathbf{q}_i$ gồm 64 số học từ các rating đã có, và điểm dự đoán là $\hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u^{\mathsf T}\mathbf{q}_i$ (Phương trình~\ref{eq:p07-prediction}), với $\mu$ là điểm trung bình toàn cục, $b_u$ và $b_i$ là độ lệch riêng của người dùng và của phim. Phim có điểm dự đoán cao nhất được xếp trên cùng. P08 chỉ dùng mô hình đã huấn luyện này làm mốc so sánh.
 
-\paragraph{Chỉ số xếp hạng.} Với mỗi người dùng, mô hình xếp hạng một danh sách ứng viên có đúng một phim liên quan (phim người đó chấm từ 4,0 trở lên sau mốc thời gian cắt) lẫn các phim âm. \textit{Hit Rate@10} (HR@10) là tỉ lệ người dùng có phim liên quan nằm trong 10 vị trí đầu. \textit{NDCG@10} (Normalized Discounted Cumulative Gain) còn tính đến vị trí: phim liên quan ở hạng $r \le 10$ được điểm $1/\log_2(r+1)$ (hạng 1 được 1, hạng 2 được 0,63, hạng 10 được 0,29), ngoài top 10 được 0, rồi lấy trung bình trên người dùng. Chọn ngẫu nhiên 10 trong 101 ứng viên cho HR@10 khoảng 0,10.
+\paragraph{Chỉ số xếp hạng.} Với mỗi người dùng, mô hình xếp hạng một danh sách ứng viên có đúng một phim liên quan (phim người đó chấm từ 4,0 trở lên sau mốc thời gian cắt) lẫn các phim âm. \textit{Hit Rate@10} (HR@10) là tỉ lệ người dùng có phim liên quan nằm trong 10 vị trí đầu. \textit{NDCG@10} (Normalized Discounted Cumulative Gain) còn tính đến vị trí: nếu phim liên quan nằm ở hạng $r$ thì người dùng đó được điểm
+\begin{equation}
+    s(r) =
+    \begin{cases}
+        \dfrac{1}{\log_2(r+1)}, & r \le 10, \\[6pt]
+        0, & r > 10,
+    \end{cases}
+    \label{eq:p08-ndcg}
+\end{equation}
+tức hạng 1 được 1, hạng 2 được 0,63, hạng 10 được 0,29; NDCG@10 là trung bình của $s(r)$ trên các người dùng. Chọn ngẫu nhiên 10 trong 101 ứng viên cho HR@10 khoảng 0,10.
 
 \paragraph{Sequel Decay.} Với franchise có doanh thu toàn cầu $g_1,\dots,g_n$ theo thứ tự ra mắt, thước đo chính là hệ số góc của hồi quy $\ln g_j^{\text{thực}}$ theo $j$, trong đó
 \begin{equation}
@@ -61,9 +70,11 @@ $y_j$ là năm phát hành và CPI là chỉ số CPI-U trung bình năm của M
 
 Chỉ giữ rating từ 4,0 trở lên, phim có ít nhất 1.000 lượt như vậy và người dùng có ít nhất 5 phim như vậy: 198.357 giao dịch, 2.485 phim, 13.641.161 cặp người dùng--phim (trung bình 68,8 phim mỗi giao dịch). Khai phá dùng support tối thiểu 0,05, tập tối đa 3 phim, confidence tối thiểu 0,4 và lift lớn hơn 1,5; hạt giống ngẫu nhiên là 42.
 
-Bảng franchise nguồn ban đầu có \texttt{tmdb\_id} bị gán trùng giữa nhiều phim vì P01 dùng thứ hạng trong franchise làm khóa ghép. Sau khi P01 sửa khóa và P02 chạy lại, danh sách ghép tin cậy có 126 cặp phim--franchise (125 phim, vì \textit{The Avengers} thuộc cả Marvel Cinematic Universe và Avengers), phủ 126 trên 217 phim franchise. P08 vẫn nối theo cả khóa và năm phát hành. Bảng franchise được thu thập ngày 26/09/2026, nên chỉ phim ra mắt đến hết năm 2025 được dùng cho Sequel Decay. Với phim hoạt hình, phép nối khớp 42 trên 50 phim.
+Danh sách ghép tin cậy có 126 cặp phim--franchise (125 phim, vì \textit{The Avengers} thuộc cả Marvel Cinematic Universe và Avengers), phủ 126 trên 217 phim franchise. P08 vẫn nối theo cả khóa và năm phát hành. Bảng franchise được thu thập ngày 26/09/2026, nên chỉ phim ra mắt đến hết năm 2025 được dùng cho Sequel Decay. Với phim hoạt hình, phép nối khớp 42 trên 50 phim.
 
-Độ đúng được kiểm tra ba cách: năm luật ngẫu nhiên được tính lại support, confidence và lift bằng truy vấn SQL độc lập với \texttt{mlxtend} và khớp với sai số không quá $10^{-9}$; 61 bài kiểm thử tự động (FP-Tree trên ví dụ tính tay, dữ liệu giả có tương quan đã biết, phép nối không nhân dòng, metric xếp hạng tính tay, các tệp bàn giao cho P09 và P10); chạy lại pipeline hai lần cho SHA-256 giống hệt nhau ở mọi tệp Parquet.
+\textbf{Dữ liệu thử nghiệm (không thuộc bảng bàn giao).} Để trả lời câu (iv) và xét phim hoạt hình trên cả thị trường, P08 lấy từ TMDB API (ngày 15/11/2026) một mẫu cùng tiêu chí cho hai nhóm: phim ra mắt 1995--2025 có chiếu rạp và doanh thu từ 1 triệu USD; lấy hết phim hoạt hình và chọn ngẫu nhiên 80 phim người đóng mỗi năm (không tính phim tài liệu). Mẫu có 3.435 phim, trong đó 529 phim hoạt hình và 1.740 phim người đóng có đủ kinh phí và doanh thu. Mỗi phim kèm collection, chứng nhận độ tuổi của Mỹ và số nước có ngày chiếu rạp; điểm IMDb lấy từ bản dump 10/2026 qua \texttt{imdb\_id}, chỉ dùng phim có ít nhất 1.000 vote. Tiền được quy về USD năm 2024 như ở trên. Các bảng bàn giao cho P09 và P10 vẫn dùng điểm MovieLens.
+
+Độ đúng được kiểm tra ba cách: năm luật ngẫu nhiên được tính lại support, confidence và lift bằng truy vấn SQL độc lập với \texttt{mlxtend} và khớp với sai số không quá $10^{-9}$; 77 bài kiểm thử tự động (FP-Tree trên ví dụ tính tay, dữ liệu giả có tương quan đã biết, phép nối không nhân dòng, metric xếp hạng tính tay, các tệp bàn giao cho P09 và P10, các hàm của phần thử nghiệm); chạy lại pipeline hai lần cho SHA-256 giống hệt nhau ở mọi tệp Parquet.
 
 \section{Kết quả thực nghiệm và phân tích}
 
@@ -107,7 +118,7 @@ Khi dựng lại tập ứng viên, P08 phát hiện giao thức có một đi�
 \begin{itemize}
     \item \textbf{Luật chính xác nhưng phủ rất hẹp.} Ở support 5\%, chỉ 109 phim trong danh mục 65.566 phim xuất hiện ở vế phải của luật, nên chỉ 49 trên 39.390 ứng viên có luật áp dụng được. Trong 49 lần đó, 30 lần (61\%) là đúng phim liên quan, so với tỉ lệ nền 1/101. Vì chỉ 30 người dùng (7,7\%) được luật chỉ đúng phim, luật thuần đạt HR@10 = 0,177: hơn Random nhưng thua xa SVD.
     \item \textbf{Luật không thêm thông tin so với độ phổ biến.} Xếp theo luật rồi mới theo độ phổ biến cho kết quả giống hệt xếp theo độ phổ biến ở cả 390 người dùng, khi đứng riêng lẫn khi gộp với SVD: các phim có luật đều thuộc khoảng 330 phim phổ biến nhất, vốn đã đứng đầu theo độ phổ biến. Với P09, ở ngưỡng này \texttt{rules\_for\_recsys} hợp để giải thích gợi ý (``vì bạn thích $X$'') hơn là để tăng độ chính xác.
-    \item \textbf{Độ phổ biến là mốc so sánh mạnh trên giao thức này.} Popularity cao hơn SVD 0,138, và gộp SVD với Popularity tăng 0,082 so với SVD. Nguyên nhân nằm ở giao thức: phim âm lấy đều từ danh mục nên phần lớn rất ít người xem (trung vị 1 lượt chấm cao ở train, so với 2.060 của phim liên quan), và chỉ số trên mẫu âm có thể xếp hạng các mô hình khác với chỉ số trên toàn danh mục (Krichene và Rendle, 2020). HR@10 ở đây vì vậy không đo riêng khả năng cá nhân hóa.
+    \item \textbf{Độ phổ biến là mốc so sánh mạnh trên giao thức này.} Popularity cao hơn SVD 0,138, và gộp SVD với Popularity tăng 0,082 so với SVD. Nguyên nhân nằm ở giao thức: phim âm lấy đều từ danh mục nên phần lớn rất ít người xem (trung vị 1 lượt chấm cao ở train, so với 2.060 của phim liên quan), và chỉ số trên mẫu âm có thể xếp hạng các mô hình khác với chỉ số trên toàn danh mục (Krichene và Rendle, 2020, \textit{On Sampled Metrics for Item Recommendation}). HR@10 ở đây vì vậy không đo riêng khả năng cá nhân hóa.
 \end{itemize}
 
 \subsection{FP-Tree và hiệu năng FP-Growth so với Apriori}
@@ -176,21 +187,31 @@ Danh sách chỉ gồm các franchise đã thành công qua nhiều phần (thi�
 
 \subsection{Phim hoạt hình}
 
-Phân bố theo thời điểm chỉ xác nhận điều đã biết (phim ra mùa hè hoặc cuối năm chiếm 77,5\% doanh thu của 35 phim có tháng phát hành), nên P08 hỏi một câu khác: doanh thu cao có đồng nghĩa khán giả yêu thích không. Điểm trung bình của 40 phim có ratings là 3,51, ngang mức 3,54 của toàn MovieLens. Tương quan giữa log doanh thu và điểm là $r = -0{,}30$ ($p = 0{,}06$), âm nhưng chưa có ý nghĩa ở mức 5\% (Hình~\ref{fig:p08-animated-scatter}). Phim điểm cao nhất (\textit{Spider-Man: Across the Spider-Verse}, \textit{Coco}, \textit{Up}) đều dưới 1 tỉ USD, còn điểm thấp nhất là phần tiếp theo hoặc bản làm lại có doanh thu lớn (\textit{Shrek the Third}, \textit{Minions}, \textit{The Lion King} 2019). Trong cùng một collection (Hình~\ref{fig:p08-animated-sequels}), điểm của phần muộn hơn thấp hơn ở cả 8 collection trong khi doanh thu tăng ở 6: sức hút thương hiệu giữ được doanh thu dù chất lượng cảm nhận giảm. Đây là quan sát mô tả: danh sách được chọn theo doanh thu nên mọi phim đều có doanh thu cao, doanh thu là danh nghĩa, và phần sau có ít lượt chấm hơn nhiều (\textit{Finding Nemo} 46.128 lượt so với \textit{Finding Dory} 5.624).
+\paragraph{50 phim doanh thu cao nhất (bảng bàn giao, điểm MovieLens).} Với 40 phim có ratings, điểm trung bình là 3,51, ngang mức 3,54 của toàn MovieLens, dù các phim đều thu từ 0,58 tỉ USD trở lên; tương quan giữa log doanh thu và điểm là $r = -0{,}30$ ($p = 0{,}06$; hình \texttt{06\_animated\_box\_office\_dynamics.png} trong \texttt{outputs/figures/}). Bốn phim điểm thấp nhất đều là phần tiếp theo, phim ăn theo hoặc bản làm lại (\textit{Shrek the Third}, \textit{Shrek Forever After}, \textit{Minions}, \textit{The Lion King} 2019); ba trong bốn phim điểm cao nhất là phim gốc (\textit{Coco}, \textit{Up}, \textit{Inside Out}). So phần sớm nhất với phần muộn nhất của 8 collection, phần muộn hơn có điểm thấp hơn ở cả 8 nhưng doanh thu cao hơn ở 6. Danh sách này chọn theo doanh thu nên không có phim doanh thu thấp để so sánh; phần thử nghiệm dưới đây mở rộng ra cả thị trường.
+
+\paragraph{Thử nghiệm: mẫu chiếu rạp 1995--2025 (TMDB và IMDb).} Khoảng tin cậy 95\% lấy bằng bootstrap 2.000 lần.
+
+\begin{itemize}
+    \item \textbf{Phim hoạt hình sinh lời không kém phim người đóng (câu iv).} Tỉ số doanh thu/kinh phí trung vị của phim hoạt hình cao hơn phim người đóng ở 1995--2014 (2,18 so với 1,88) và 2015--2019 (2,73 so với 1,94), xấp xỉ nhau từ 2020 (Hình~\ref{fig:p08-yearly-profit}). Mỗi năm chỉ có 4--28 phim hoạt hình đủ số liệu nên tỉ số theo từng năm dao động mạnh.
+    \item \textbf{COVID làm tỉ số giảm ở cả hai nhóm; chưa thấy nhóm nào phục hồi nhanh hơn.} Tỉ số năm 2020--2021 còn 1,04 (hoạt hình) và 1,14 (người đóng); năm 2022--2025 hồi về 1,46 và 1,55, tức 0,53 lần (khoảng tin cậy 0,32--1,03) và 0,80 lần (0,58--1,04) mức 2015--2019. Hệ số tương tác ``hoạt hình $\times$ 2022--2025'' trong hồi quy log doanh thu theo log kinh phí là $-0{,}06$ (từ $-0{,}26$ đến $0{,}14$).
+    \item \textbf{Phần tiếp theo bán được nhiều hơn.} Cùng hãng sản xuất và kinh phí, 103 phần tiếp theo trong 529 phim hoạt hình có doanh thu cao hơn 65\% (32--105\%); điểm IMDb thấp hơn 0,19 nhưng khoảng tin cậy chứa 0 ($-0{,}38$ đến $0{,}02$).
+    \item \textbf{Trên cả thị trường, phim lãi hơn được chấm cao hơn.} Tương quan Spearman giữa log tỉ số doanh thu/kinh phí và điểm IMDb là $0{,}35$ với phim hoạt hình ($n = 464$) và $0{,}30$ với phim người đóng ($n = 1.627$), đều có $p < 0{,}001$. Quan hệ này không thấy trong top 50: khi chỉ xét phim đã thành công lớn, doanh thu không còn phân biệt phim hay.
+\end{itemize}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.74\textwidth]{docs/08_p08/figures/06_animated_box_office_dynamics.png}
-    \caption{Doanh thu toàn cầu và điểm MovieLens của 40 phim hoạt hình có ratings; đường đứt là điểm trung bình toàn MovieLens.}
-    \label{fig:p08-animated-scatter}
+    \includegraphics[width=0.86\textwidth]{docs/08_p08/figures/exp_yearly_profit_animation_vs_live_action.png}
+    \caption{Thử nghiệm: tỉ số doanh thu/kinh phí trung vị theo năm của phim hoạt hình và phim người đóng (mẫu chiếu rạp); dải màu là khoảng tin cậy 95\%, vùng xám là 2020--2021.}
+    \label{fig:p08-yearly-profit}
 \end{figure}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.86\textwidth]{docs/08_p08/figures/08_animated_sequels.png}
-    \caption{Phần sớm nhất và muộn nhất (trong top 50, có ratings) của 8 collection hoạt hình: điểm MovieLens (trái) và doanh thu danh nghĩa (phải).}
-    \label{fig:p08-animated-sequels}
-\end{figure}
+\paragraph{Kiểm định giả thuyết H1.} \textit{H1: cùng mặt bằng, phim hoạt hình sinh lời không kém phim người đóng nhờ hướng tới khán giả gia đình và được phát hành ra nhiều nước.} Có 1.781 trên 2.269 phim đủ chứng nhận độ tuổi và số nước chiếu rạp (446 phim hoạt hình). Phim hoạt hình gần như không bị gắn nhãn R (4\%, so với 50\% ở phim người đóng; 87\% là G/PG) và được chiếu ở nhiều nước hơn (trung vị 25 so với 15). Hồi quy log doanh thu thực theo log kinh phí thực và giai đoạn cho thấy:
+\begin{itemize}
+    \item Chưa thêm hai biến, phim hoạt hình có doanh thu cao hơn 37\% (khoảng tin cậy 20--58\%) so với phim người đóng cùng kinh phí.
+    \item Thêm độ tuổi thì còn 27\% (5--56\%): nhãn R đi kèm doanh thu thấp hơn 33\%, còn nhãn G/PG không khác PG-13. Thêm số nước chiếu rạp thì còn 23\% (10--39\%). Thêm cả hai thì lợi thế không còn ($-11\%$, khoảng tin cậy từ $-24\%$ đến $+6\%$), $R^2$ tăng từ 0,46 lên 0,63.
+    \item Chỉ so các phim G/PG, phim hoạt hình cao hơn 19\% nhưng khoảng tin cậy chứa 0 ($-5\%$ đến $+48\%$).
+\end{itemize}
+Kết quả phù hợp với H1, với một điều chỉnh: lợi thế của phim hoạt hình không đến từ nhãn gia đình mà từ chỗ tránh được nhãn R và được phát hành rộng hơn. Số nước chiếu rạp vừa là nguyên nhân vừa là hệ quả của doanh thu kỳ vọng (hãng chỉ phát hành rộng phim được đánh giá sẽ ăn khách), nên đây là quan hệ mô tả; dữ liệu cũng không đo được việc lồng tiếng hay thời gian khai thác.
 
 \section{Bàn giao, hạn chế và hướng phát triển}
 
@@ -198,6 +219,10 @@ Phân bố theo thời điểm chỉ xác nhận điều đã biết (phim ra m�
 python -m pip install -r src/08_association_franchise/requirements-p08.txt
 python -m src.08_association_franchise.run_all
 python -m src.08_association_franchise.evaluate_recsys
+# experimental, needs TMDB_API_TOKEN in .env
+python -m src.08_association_franchise.fetch_tmdb --theatrical
+python -m src.08_association_franchise.fetch_tmdb --release-info
+python -m src.08_association_franchise.animation_market
 python -m pytest tests/test_08_association_franchise -q
 \end{lstlisting}
 
@@ -209,15 +234,6 @@ python -m pytest tests/test_08_association_franchise -q
     \item Sequel Decay dựa trên 15 franchise, có thiên lệch sống sót và nhạy với ngưỡng số phim; CPI-U của Mỹ chỉ là xấp xỉ cho doanh thu toàn cầu. Các franchise của nguồn còn chồng lấn (Avengers nằm trọn trong Marvel; Marvel chung 4 phim với Spider-Man).
     \item Ở support 5\%, luật chỉ phủ các phim phổ biến nhất nên không thêm thông tin so với độ phổ biến khi gợi ý. Phần đánh giá chỉ có 390 người dùng và dùng một giao thức mẫu âm vốn ưu ái phim phổ biến.
     \item Benchmark đo trên một máy, với \texttt{mlxtend} 0.25.0 và tập tối đa 3 phim; kết luận về tốc độ gắn với cài đặt này.
-    \item Nhận xét về phim hoạt hình dựa trên 40 phim được chọn theo doanh thu, chỉ mang tính mô tả.
-    \item Hướng phát triển: mở rộng danh sách ghép (ví dụ theo collection của TMDB); hạ support hoặc chỉ khai phá cặp phim để luật phủ phim ít phổ biến rồi đánh giá lại; đánh giá xếp hạng trên toàn danh mục thay cho 100 phim âm.
+    \item Top 50 phim hoạt hình được chọn theo doanh thu. Ở mẫu chiếu rạp, từ 2015 chỉ 38--44\% phim hoạt hình và 56--66\% phim người đóng có kinh phí, chứng nhận độ tuổi của Mỹ chỉ có ở 79\% phim, và tỉ lệ phim tiếng Anh giảm dần (phim người đóng từ 68\% xuống 43\%), nên so sánh giữa các giai đoạn bị lẫn thay đổi thành phần mẫu. Số liệu không gồm chi phí quảng bá; dữ liệu TMDB chỉ có trên máy đã chạy (cần token, lệnh trong \texttt{docs/08\_p08/README.md}).
+    \item Hướng phát triển: mở rộng danh sách ghép (ví dụ theo collection của TMDB); hạ support hoặc chỉ khai phá cặp phim để luật phủ phim ít phổ biến rồi đánh giá lại; đánh giá xếp hạng trên toàn danh mục thay cho 100 phim âm; theo dõi kinh phí thực của phim hoạt hình sau 2025 để xem công cụ AI hỗ trợ dựng hình có làm giảm kinh phí và kéo tỉ số doanh thu/kinh phí lên hay không.
 \end{itemize}
-
-\section{Tài liệu tham khảo}
-\begin{enumerate}
-    \item Agrawal, R., and Srikant, R. (1994). Fast Algorithms for Mining Association Rules. \textit{Proceedings of the 20th VLDB Conference}, 487--499.
-    \item Han, J., Pei, J., and Yin, Y. (2000). Mining Frequent Patterns without Candidate Generation. \textit{Proceedings of ACM SIGMOD}, 1--12.
-    \item Raschka, S. (2018). MLxtend: Providing machine learning and data science utilities and extensions to Python's scientific computing stack. \textit{Journal of Open Source Software}, 3(24), 638.
-    \item Koren, Y., Bell, R., and Volinsky, C. (2009). Matrix Factorization Techniques for Recommender Systems. \textit{Computer}, 42(8), 30--37.
-    \item Krichene, W., and Rendle, S. (2020). On Sampled Metrics for Item Recommendation. \textit{Proceedings of the 26th ACM SIGKDD Conference on Knowledge Discovery and Data Mining}.
-\end{enumerate}

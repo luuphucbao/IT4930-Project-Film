@@ -28,8 +28,9 @@ Mỗi lần chạy `run_all` còn tạo một thư mục `src/08_association_fra
 | Manifest | không công bố | `manifest.json` | tham số, thời gian, SHA-256 từng file | Kiểm toán, tái lập |
 | Benchmark | mục `algorithm_benchmark` của `p08_key_findings.json` | `artifacts/benchmark/benchmark_grid.csv, .json` (và `benchmark.csv` một mức, bản cũ) | FP-Growth vs Apriori ở 4 mức support, kèm thời gian dựng cây | Báo cáo |
 | Đánh giá gợi ý | mục `recsys_evaluation` của `p08_key_findings.json` | `artifacts/recsys_eval/recsys_eval.json` | 7 phương pháp trên giao thức của P07, 390 user | **P09**, báo cáo |
+| Thử nghiệm TMDB + IMDb (không bàn giao) | không công bố | `artifacts/tmdb_market/`, `artifacts/animation_market/` (`animation_market.json`, `films.parquet`, 2 hình `exp_*.png`) | 2.480 phim TMDB 1995–2025 (mẫu theo vote) và 3.435 phim (mẫu chiếu rạp, `artifacts/tmdb_market_theatrical/`, `artifacts/animation_market_theatrical/`) | Chỉ báo cáo (mục 9.4.5), xem mục 3.3 |
 | Mã nguồn | | `src/08_association_franchise/*.py` | | |
-| Kiểm thử | | `tests/test_08_association_franchise/` | 61 test | |
+| Kiểm thử | | `tests/test_08_association_franchise/` | 77 test (16 cho phần thử nghiệm) | |
 
 Sáu hình theo cấu trúc chung: `01_fpgrowth_vs_apriori_benchmark`, `02_association_rules_support_conf_lift`, `03_franchise_cowatch_network`, `04_franchise_sequel_decay_trajectories`, `05_top20_franchises_efficiency_matrix`, `06_animated_box_office_dynamics`. Hai hình bổ sung: `07_top_rules_by_lift`, `08_animated_sequels`.
 
@@ -76,6 +77,17 @@ python -m src.08_association_franchise.miner --benchmark-grid
 # Đánh giá luật như một bộ gợi ý trên giao thức của P07 (khoảng 4 phút).
 # Cần src/07_collaborative_svd/artifacts/svd_model.npz (tải theo docs/07_p07/README.md).
 python -m src.08_association_franchise.evaluate_recsys
+
+# THỬ NGHIỆM (không thuộc bàn giao): mẫu chiếu rạp 1995-2025 từ TMDB, dùng trong chương (mục 9.4.5).
+# Cần tệp .env ở gốc repo có TMDB_API_TOKEN=<API Read Access Token v4>. Có checkpoint, chạy lại được.
+# Nếu lỗi "connection refused": DNS của mạng có thể trả api.themoviedb.org về 127.0.0.1; đổi DNS hoặc bật VPN.
+python -m src.08_association_franchise.fetch_tmdb --theatrical        # phim chiếu rạp, doanh thu >= 1 triệu USD (~25 phút)
+python -m src.08_association_franchise.fetch_tmdb --release-info      # chứng nhận độ tuổi + số nước chiếu rạp (~13 phút)
+python -m src.08_association_franchise.animation_market               # phân tích + hình 9.4 (chép sang docs/08_p08/figures/)
+
+# Mẫu thăm dò cũ (40 phim nhiều vote nhất mỗi năm), không dùng trong chương:
+python -m src.08_association_franchise.fetch_tmdb
+python -m src.08_association_franchise.animation_market --sample votes
 ```
 
 Tham số nằm ở `src/08_association_franchise/config.py` (`MIN_SUPPORT=0.05`, `MAX_LEN=3`, `MIN_CONFIDENCE=0.4`, `MIN_LIFT=1.5`, `SEED=42`).
@@ -187,6 +199,37 @@ Cấu trúc thư mục, tên tệp đầu ra, tên 6 hình và lớp `CowatchFra
 - **Hình 06:** kế hoạch mô tả một hình hai khung; ở đây là hai hình riêng (`06_animated_box_office_dynamics`, `08_animated_sequels`).
 - **Chạy pipeline:** `run_all` không chạy benchmark (khoảng 25 phút) và đánh giá gợi ý (khoảng 4 phút); hai bước này chạy riêng và kết quả được đọc lại khi xuất `p08_key_findings.json`.
 
+### 3.3. Thử nghiệm: thị trường phim hoạt hình 1995–2025 (TMDB + IMDb)
+
+**Không thuộc hợp đồng bàn giao.** `p08_animated_benchmarks`, `p08_franchise_metrics` và `p08_key_findings.json` vẫn dùng điểm MovieLens, không có cột IMDb; P09/P10 không phải đổi gì. Kết quả thử nghiệm chỉ dùng trong chương báo cáo (mục 9.4.5: câu hỏi iv, COVID, phần tiếp theo, ROI–điểm, kiểm định H1; Hình 9.4 `exp_yearly_profit_animation_vs_live_action.png`).
+
+**Chương chỉ dùng mẫu chiếu rạp** (mục "Mẫu chiếu rạp" và "Kiểm định H1" bên dưới). Mẫu theo số vote là bản thăm dò đầu tiên, giữ lại để đối chiếu: kết luận "hoạt hình sinh lời kém hơn" của mẫu đó không vững vì 40 phim người đóng nhiều vote nhất mỗi năm toàn là phim ăn khách.
+
+Mẫu thăm dò (theo số vote):
+
+- **Dữ liệu:** `fetch_tmdb.py` lấy, mỗi năm 1995–2025, 40 phim hoạt hình (`with_genres=16`) và 40 phim người đóng (`without_genres=16,99`) nhiều vote nhất trên TMDB (lấy ngày 15/11/2026), kèm kinh phí, doanh thu, hãng, collection, `imdb_id`. Không ghi vào `data/01_bronze` của P01. Điểm IMDb lấy từ `silver_imdb_title_ratings` (≥ 1.000 vote).
+- **Độ phủ:** 422/1.240 phim hoạt hình có cả kinh phí và doanh thu (10–52% tùy năm, thấp nhất 1995–2005), phim người đóng 1.200/1.240. Phần thiếu là phim ngắn (243 phim, không phim nào có số tiền), phim phát thẳng video/trực tuyến và anime không công bố kinh phí.
+- **Kết quả chính** (`artifacts/animation_market/animation_market.json`):
+  - hãng sản xuất: Kruskal–Wallis ε² = 0,20 cho điểm IMDb, 0,17 cho tỉ số doanh thu/kinh phí (p < 0,001); Ghibli, Pixar, anime Nhật khác cao hơn nhóm "Khác" 1,2–1,3 điểm; Illumination có tỉ số trung vị 8,5 nhưng điểm trung vị 6,5;
+  - phần tiếp theo (cùng hãng, cùng kinh phí): doanh thu +59% [25; 100], điểm −0,29 [−0,49; −0,09];
+  - ROI–điểm IMDb: Spearman 0,28 (hoạt hình, n = 419), 0,23 (người đóng, n = 1.200), đều p < 0,001;
+  - theo thời kỳ: tỉ số trung vị của phim hoạt hình thấp hơn phim người đóng ở mọi thời kỳ từ 2000 (có ý nghĩa ở 2000–2014); không có xu hướng theo năm (ρ = 0,05, p = 0,35). **Kết quả này không vững**, xem mẫu chiếu rạp bên dưới;
+  - COVID (mục `covid`): so với 2015–2019, tỉ số 2020–2021 giảm từ 3,47 xuống 1,08 (hoạt hình) và 4,28 xuống 2,02 (người đóng); 2022–2025 phục hồi 0,72 [0,41; 1,21] và 0,61 [0,55; 0,78] lần; tương tác "hoạt hình × 2022–2025" +0,07 [−0,16; 0,28]. Tỉ lệ phim người đóng có kinh phí nhưng không có doanh thu phòng vé: 0,5% / 7,5% / 5,6% (2015–2019 / 2020–2021 / 2022–2025).
+- **Mẫu chiếu rạp** (`fetch_tmdb --theatrical`, lấy ngày 15/11/2026; `artifacts/animation_market_theatrical/animation_market.json`): phim chiếu rạp (`with_release_type=2|3`) có doanh thu ≥ 1 triệu USD; hoạt hình lấy hết, người đóng chọn ngẫu nhiên 80 phim mỗi năm (seed 42 + năm). 3.435 phim, trong đó 529 phim hoạt hình và 1.740 phim người đóng có đủ kinh phí và doanh thu.
+  - Giữ chiều: hãng (Ghibli, Pixar, Laika điểm cao; Illumination doanh thu/kinh phí cao), phần tiếp theo +65% doanh thu (điểm −0,19, khoảng tin cậy chứa 0), ROI–điểm ρ = 0,35 / 0,30, COVID giảm ở cả hai nhóm.
+  - **Đảo chiều:** chỉ xét phim kinh phí thực ≥ 20 triệu USD (mục `robustness`), phim hoạt hình có tỉ số trung vị gấp 1,46 [1,18; 1,82] (1995–2014) và 1,49 [1,13; 2,42] (2015–2019) lần phim người đóng. Khoảng cách ở mẫu theo vote nhiều khả năng do 40 phim người đóng nhiều vote nhất mỗi năm toàn là phim ăn khách.
+  - Theo giai đoạn (mục `covid`, số dùng trong chương): tỉ số trung vị hoạt hình / người đóng là 2,18 / 1,88 (1995–2014), 2,73 / 1,94 (2015–2019), 1,04 / 1,14 (2020–2021), 1,46 / 1,55 (2022–2025); 2022–2025 bằng 0,53 [0,32; 1,03] và 0,80 [0,58; 1,04] lần mức 2015–2019.
+  - Phục hồi nhanh hơn: tương tác "hoạt hình × 2022–2025" có khoảng tin cậy chứa 0 ở mọi phiên bản (−0,07 trên toàn mẫu, +0,17 trên phim kinh phí lớn).
+  - Thành phần mẫu đổi theo thời gian: từ 2015 chỉ 38–44% phim hoạt hình và 56–66% phim người đóng có kinh phí; tỉ lệ phim tiếng Anh giảm (người đóng 68% → 43%).
+  - Hình theo năm (không dùng trong chương): `artifacts/animation_market*/figures/exp_yearly_ratio_revenue.png`.
+- **Kiểm định H1** (mục `h1` của JSON mẫu chiếu rạp; `fetch_tmdb --release-info` lấy chứng nhận MPA của Mỹ và số nước có ngày chiếu rạp từ `/movie/{id}/release_dates`, ngày 15/11/2026): 1.781/2.269 phim có đủ hai thông tin (79% có chứng nhận; phim người đóng gần đây chỉ 62–68% vì nhiều phim không phát hành ở Mỹ).
+  - Phim hoạt hình: 87% G/PG, 4% R, trung vị 25 nước; phim người đóng: 12% G/PG, 50% R, trung vị 15 nước.
+  - Hệ số "hoạt hình" (log10 doanh thu thực theo log10 kinh phí + giai đoạn): M0 +37% [20; 58] → thêm độ tuổi +27% [5; 56] → thêm số nước +23% [10; 39] → thêm cả hai −11% [−24; 6]. Nhãn R −33% (M1); G/PG không khác PG-13. Chỉ phim G/PG: hoạt hình +19% [−5; 48].
+  - Kết luận: phù hợp với H1, nhưng lợi thế đến từ việc tránh nhãn R và phát hành rộng, không phải nhãn gia đình. Số nước chiếu rạp vừa là nguyên nhân vừa là hệ quả của doanh thu kỳ vọng nên chỉ là quan hệ mô tả. Lồng tiếng và thời gian khai thác không đo được.
+- Giả thuyết H2–H3 đã bỏ; ý về AI (H4) chuyển vào "Hướng phát triển" của chương.
+- **Khác với lần thăm dò trước** (trên doanh thu trong Gold): ROI–điểm của phim hoạt hình khi đó là ρ = 0,11 (p = 0,17), nay 0,28; khi đó hãng không liên quan tới doanh thu sau khi tính kinh phí, nay có. Báo cáo dùng số của lần chạy này.
+- **Giới hạn:** mẫu chọn theo số vote (thiên về phim được biết đến); kinh phí/doanh thu TMDB không gồm chi phí quảng bá và bỏ các giá trị < 10.000 USD (nhập sai đơn vị); "phần tiếp theo" = không phải phim sớm nhất của collection trong mẫu; vài phim TMDB gắn thể loại hoạt hình là phim lai người đóng; tương quan và hệ số hồi quy không phải nhân quả. `artifacts/` không commit nên người khác muốn xem lại phải tự chạy với token của họ (TMDB có thể đã cập nhật số liệu).
+
 ---
 
 ## 4. Tài Liệu Kỹ Thuật Chi Tiết (Deep-Dive References)
@@ -197,6 +240,7 @@ Cấu trúc thư mục, tên tệp đầu ra, tên 6 hình và lớp `CowatchFra
 - `src/08_association_franchise/fptree.py`: FP-Tree tự cài (header table, bảng node, tỉ lệ nén).
 - `src/08_association_franchise/verify_rules.py`: đối chiếu 5 luật ngẫu nhiên bằng SQL trên DuckDB.
 - `src/08_association_franchise/franchise_dynamics.py`, `animated_trends.py`: phân tích franchise và phim hoạt hình.
+- `src/08_association_franchise/fetch_tmdb.py`, `animation_market.py`: phần thử nghiệm TMDB + IMDb (mục 3.3); hình `exp_*.png` do `animation_market.py` tự vẽ vào `artifacts/<mẫu>/figures/`, riêng hình 9.4 của mẫu chiếu rạp được chép sang `docs/08_p08/figures/`.
 - `src/08_association_franchise/visualizations.py`: đồ thị mạng pyvis và 8 biểu đồ PNG (matplotlib); hàm vẽ benchmark một mức vẫn còn, gọi riêng khi cần.
 - `src/08_association_franchise/export.py`: ghi thư mục run, manifest; chép bản công bố sang `outputs/`.
 - `src/08_association_franchise/run_all.py`: điều phối toàn bộ.

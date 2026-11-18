@@ -55,3 +55,21 @@ BENCHMARK_OUT_DIR = ARTIFACTS_DIR / "benchmark"
 OUTPUT_DIR = REPO_ROOT / "src" / "08_association_franchise" / "outputs"
 OUTPUT_FIGURES_DIR = OUTPUT_DIR / "figures"
 DOCS_FIGURES_DIR = REPO_ROOT / "docs" / "08_p08" / "figures"
+
+# --- Thử nghiệm: thị trường phim hoạt hình 1995-2025 (TMDB API + điểm IMDb) ---
+# Không thuộc bảng bàn giao cho P09/P10 (các bảng đó vẫn dùng điểm MovieLens). Kết quả nằm trong
+# artifacts/ (không commit); cần TMDB_API_TOKEN trong tệp .env ở gốc repo để lấy lại dữ liệu.
+TMDB_MARKET_DIR = ARTIFACTS_DIR / "tmdb_market"
+ANIMATION_MARKET_DIR = ARTIFACTS_DIR / "animation_market"
+IMDB_RATINGS_PATH = SILVER_DIR / "silver_imdb_title_ratings.parquet"
+MIN_IMDB_VOTES = 1000
+MIN_YEAR_MARKET = 1995
+MAX_YEAR_MARKET = MAX_RELEASE_YEAR
+N_PER_YEAR = 40        # mỗi năm, mỗi nhóm: 40 phim nhiều vote nhất trên TMDB (2 trang /discover)
+# Mẫu thứ hai (cùng tiêu chí cho hai nhóm): phim chiếu rạp (release type 2|3) có doanh thu >= 1 triệu USD.
+# Hoạt hình lấy hết; người đóng chọn ngẫu nhiên N_LIVE_ACTION_THEATRICAL phim mỗi năm (seed SEED + năm).
+TMDB_THEATRICAL_DIR = ARTIFACTS_DIR / "tmdb_market_theatrical"
+ANIMATION_MARKET_THEATRICAL_DIR = ARTIFACTS_DIR / "animation_market_theatrical"
+MIN_REVENUE_THEATRICAL = 1_000_000
+N_LIVE_ACTION_THEATRICAL = 80
+MIN_MONEY_USD = 10_000          # kinh phí/doanh thu nhỏ hơn coi như thiếu (TMDB có giá trị nhập theo triệu)

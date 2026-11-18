@@ -9,3 +9,6 @@ pyvis==0.3.2
 matplotlib==3.11.2
 networkx==3.7
 pytest==9.2.0
+# Chỉ cho phần thử nghiệm TMDB (fetch_tmdb.py)
+requests==2.34.2
+python-dotenv==1.2.4
