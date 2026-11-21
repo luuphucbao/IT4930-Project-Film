@@ -1,6 +1,6 @@
 # P02 — Hợp đồng bàn giao đã triển khai
 
-**Interface 1.1.0, artifact contract 2; consumer smoke được thực hiện trong P02.** Consumer vẫn đọc legacy contract 1, nhưng legacy không có candidate API. Chưa xác nhận tích hợp vào mã P03/P04/P08/P09/P10. Lệnh chuẩn bị và chạy pipeline xem [setup](00_setup.md). [Bundle có sẵn và cách giải nén](../../deliveries/p02/p02-release-02/README.md).
+**Interface 1.1.0, artifact contract 2; consumer smoke được thực hiện trong P02.** Consumer vẫn đọc legacy contract 1, nhưng legacy không có candidate API. **Tầng Web Dashboard P10 (`src/10_web_dashboard/data_gateway.py`, `app.py`, `storytelling_mode.py`) đã tích hợp chính thức bundle `delivery-656d7637f5714ca081ff` (`feature_version = "1.1.0"`, `source_snapshot_id = "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df"`), tự động kiểm chứng SHA-256 + `COMPLETED.json`, ánh xạ 29 đặc trưng (`54` cột) vào `movie_meta`, bảo toàn ngữ nghĩa `NULL ≠ 0` và giữ nguyên nhãn `WARN` (`202 PASS / 37 WARN / 0 FAIL`) cùng `as-of/predictive: NOT_AVAILABLE`.** Lệnh chuẩn bị và chạy pipeline xem [setup](00_setup.md). [Bundle có sẵn và cách giải nén](../../deliveries/p02/p02-release-02/README.md).
 
 ## 1. API và phạm vi
 
