@@ -18,6 +18,20 @@ if not __package__:
 
 from .theme_config import COLOR_OSCAR_GOLD, COLOR_SOICT_NAVY, GENRE_COLOR_MAP
 
+IMDB_GENRE_COLOR_FALLBACK = {
+    "Sci-Fi": "#0077B6",
+    "Biography": "#457B9D",
+    "Film-Noir": "#355070",
+    "Musical": "#E9C46A",
+    "Music": "#E9C46A",
+    "Sport": "#E63946",
+    "History": "#6D597A",
+    "War": "#800F2F",
+    "Western": "#F4A261",
+    "Documentary": "#2A9D8F",
+    "Family": "#2A9D8F",
+    "Short": "#5D6D7E",
+}
 
 
 def generate_svg_poster_base64(
@@ -30,12 +44,17 @@ def generate_svg_poster_base64(
     """Generate a self-contained SVG theatrical poster encoded in Base64 Data URI."""
     clean_title = html.escape(str(title or "Untitled Film").strip())
     year_str = str(release_year) if release_year else "N/A"
-    rating_str = f"{rating:.1f}" if rating is not None else "7.5"
+    rating_badge_text = f"★ {rating:.1f} / 10" if rating is not None else "★ N/A"
     director_str = html.escape(str(director or "").strip())
+    if director_str.lower() == "unknown":
+        director_str = ""
 
-    genre_list = list(genres or [])
+    genre_list = sorted(list(genres or [])) if isinstance(genres, set) else list(genres or [])
     primary_genre = genre_list[0] if genre_list else "Drama"
-    accent_color = GENRE_COLOR_MAP.get(primary_genre, "#0077B6")
+    accent_color = GENRE_COLOR_MAP.get(
+        primary_genre,
+        IMDB_GENRE_COLOR_FALLBACK.get(primary_genre, "#0077B6"),
+    )
 
     # Word wrap title for SVG (split into 2 lines if > 22 chars)
     words = clean_title.split()
@@ -99,7 +118,7 @@ def generate_svg_poster_base64(
   <g transform="translate(100, 390)">
     <rect width="100" height="28" rx="6" fill="{COLOR_OSCAR_GOLD}" />
     <text x="50" y="19" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="13" fill="#0A1128">
-      ★ {rating_str} / 10
+      {rating_badge_text}
     </text>
   </g>
 </svg>"""
