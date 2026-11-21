@@ -98,11 +98,22 @@ def build_pareto_lorenz_curve() -> go.Figure:
     return fig
 
 
-def build_pipeline_dag_performance_chart() -> go.Figure:
+def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] = None) -> go.Figure:
     """Build horizontal bar chart summarizing empirical performance across all 10 modules."""
+    p02_label = "P02: Pandera (239 checks: 202 PASS, 37 WARN, 0 FAIL)"
+    p01_label = "P01: Data Lakehouse (49.54M Bronze → 96,187 Gold films)"
+    if gateway is not None:
+        tel = gateway.get_lakehouse_telemetry()
+        gov = tel["p02_governance"]
+        p01_label = f"P01: Data Lakehouse (49.54M recs, {tel['total_movies']:,} films)"
+        p02_label = (
+            f"P02: Pandera ({gov['total_checks']} checks: "
+            f"{gov['passed_checks']} PASS, {gov['warning_checks']} WARN, {gov['fatal_failures']} FAIL)"
+        )
+
     modules = [
-        "P01: Data Lakehouse (49.5M recs)",
-        "P02: Pandera (239 validation checks)",
+        p01_label,
+        p02_label,
         "P03: Exploratory Data Analysis (4 Insights)",
         "P04: GBDT Box Office (R²=0.74, MAE<$15M)",
         "P05: BERTopic & CPI (1,408 Oscar Films)",
@@ -195,30 +206,59 @@ def render_storytelling_view(gateway: PlatformDataGateway, on_select_scenario: O
     # ACT 1: The Problem
     # -----------------------------------------------------------------------
     if act_choice.startswith("Hồi 1"):
+        telemetry = gateway.get_lakehouse_telemetry()
+        p02_gov = telemetry["p02_governance"]
+
+        k1, k2, k3, k4 = st.columns(4)
+        with k1:
+            st.metric(
+                "Hồ Dữ Liệu Gold (P01)",
+                f"{telemetry['total_movies']:,} phim",
+                f"{telemetry['tmdb_movies']:,} TMDB + {telemetry['archive_movies']:,} Archive",
+            )
+        with k2:
+            st.metric(
+                "Cổng Kiểm Định Pandera (P02)",
+                f"{p02_gov['total_checks']} Checks ({p02_gov['quality_status']})",
+                f"{p02_gov['passed_checks']} PASS • {p02_gov['warning_checks']} WARN • {p02_gov['fatal_failures']} FAIL",
+            )
+        with k3:
+            st.metric(
+                "Feature Store Snapshot (P02)",
+                f"{p02_gov['meaningful_feature_count']} Đặc trưng",
+                f"v{p02_gov['feature_version']} • As-Of: {p02_gov['asof_status']}",
+            )
+        with k4:
+            st.metric(
+                "Độ Phủ Metadata Đã Làm Giàu",
+                f"{telemetry['genres_coverage_pct']:.1f}% Thể loại",
+                f"{telemetry['imdb_rating_coverage_pct']:.1f}% Điểm IMDb • {telemetry['directors_covered_count']:,} Đạo diễn",
+            )
+
         col_t1, col_t2 = st.columns([1, 1])
 
         with col_t1:
             st.markdown(
                 """
                 ### 🎬 1. Bối Cảnh Nghiên Cứu & Nỗi Đau Ngành Điện Ảnh
-                * **Diễn giả:** Thành viên phụ trách **P01 (Data Lakehouse)** & **P02 (Data Contracts)**.
+                * **Diễn giả:** Thành viên phụ trách **P01 (Data Lakehouse)** & **P02 (Data Contracts & Feature Store)**.
                 * **Thời lượng:** 03:00 phút (0:00 – 3:00).
                 
                 #### Thách thức thực tiễn (The Pain Point):
                 * Ngành công nghiệp điện ảnh toàn cầu đối mặt với rủi ro khổng lồ: mỗi bộ phim bom tấn tiêu tốn từ **150M – 350M USD**, nhưng hơn **70% tác phẩm thất bại trong việc hoàn vốn**.
-                * Dữ liệu điện ảnh phân tán trầm trọng trên nhiều nguồn dị thể: *MovieLens 32M ratings*, *IMDb 96K titles*, *TMDb Box Office*, *Wikipedia 1.408 Oscar records*.
-                * Dữ liệu thô chứa đầy giá trị rác: định dạng ngày lỗi, ngân sách/doanh thu thiếu hụt hoặc nhầm lẫn đơn vị tiền tệ, lạm phát lịch sử bị bỏ qua.
+                * Dữ liệu điện ảnh phân tán trầm trọng trên nhiều nguồn dị thể: *MovieLens 32M ratings*, *IMDb 931K titles*, *TMDb Box Office*, *OMDb Enrichment*, *Wikipedia 1.408 Oscar records*.
+                * Dữ liệu thô chứa nhiều khoảng trống lịch sử: 84.430 phim lưu trữ `movielens_archive` thiếu `overview`/`poster_path` TMDB, chênh lệch thời điểm quan sát và lạm phát lịch sử.
                 """
             )
 
             st.markdown(
                 f"""
                 <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 14px; margin-top: 10px;">
-                    <h5 style="color: {COLOR_SOICT_NAVY}; margin: 0 0 8px 0;">🛡️ Giải pháp Kiến trúc Hồ Dữ liệu & Hợp đồng Pandera</h5>
+                    <h5 style="color: {COLOR_SOICT_NAVY}; margin: 0 0 8px 0;">🛡️ Giải pháp Kiến trúc Hồ Dữ liệu (P01) & Hợp đồng Chất lượng Pandera (P02)</h5>
                     <ul style="margin: 0; padding-left: 20px; font-size: 13.5px; color: #2C3E50;">
-                        <li><strong>Bronze Layer:</strong> Lưu trữ thô 49.5M bản ghi nguyên bản (Parquet nén Snappy).</li>
-                        <li><strong>Silver Layer:</strong> Chuẩn hóa kiểu dữ liệu, giải quyết xung đột khóa <code>imdb_id</code> và <code>tmdb_id</code>.</li>
-                        <li><strong>Gold Layer:</strong> Tích hợp 239 quy tắc kiểm định <code>Pandera</code> nghiêm ngặt, loại bỏ 100% dữ liệu suy diễn sai.</li>
+                        <li><strong>Bronze Layer (P01):</strong> Lưu trữ thô <strong>{telemetry['bronze_records']:,}</strong> bản ghi nguyên bản trên 20 bảng Parquet nén Snappy.</li>
+                        <li><strong>Silver & Gold Star Schema (P01):</strong> Chuẩn hóa <strong>{telemetry['silver_records']:,}</strong> bản ghi Silver &amp; <strong>{telemetry['gold_records']:,}</strong> bản ghi Gold (10 bảng Star Schema); làm giàu Offline cho 84.430 phim <code>movielens_archive</code> từ IMDb/OMDb đạt độ phủ <strong>{telemetry['genres_coverage_pct']:.1f}%</strong> thể loại và <strong>{telemetry['imdb_rating_coverage_pct']:.1f}%</strong> điểm IMDb.</li>
+                        <li><strong>Pandera Governance &amp; Feature Store (P02):</strong> Thực thi <strong>{p02_gov['total_checks']} quy tắc kiểm định</strong> (<strong>{p02_gov['passed_checks']} PASS, {p02_gov['warning_checks']} WARN, {p02_gov['fatal_failures']} FAIL</strong> — trạng thái <code>{p02_gov['quality_status']}</code>, giữ nguyên bản ghi nguồn kèm báo cáo chẩn đoán quarantine, không xóa ngầm); xuất <strong>{p02_gov['meaningful_feature_count']} đặc trưng</strong> (<code>v{p02_gov['feature_version']}</code>) bảo toàn ngữ nghĩa <code>NULL &ne; 0</code>, nhãn <code>as-of: {p02_gov['asof_status']}</code> và giám sát Rating Drift (<code>KS D = {p02_gov['rating_drift_ks_d']:.5f}</code>, <code>PSI = {p02_gov['rating_drift_psi']:.5f}</code>).</li>
                     </ul>
                 </div>
                 """,
@@ -281,7 +321,7 @@ def render_storytelling_view(gateway: PlatformDataGateway, on_select_scenario: O
             )
 
         with col_b2:
-            st.plotly_chart(build_pipeline_dag_performance_chart(), use_container_width=True)
+            st.plotly_chart(build_pipeline_dag_performance_chart(gateway), use_container_width=True)
 
         st.markdown(
             f"""

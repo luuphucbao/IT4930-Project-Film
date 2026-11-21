@@ -141,17 +141,33 @@ def run_platform_audit() -> dict:
     print(f"\n[Tổng Thời Gian Kiểm Định]: {total_time:.2f} ms (SLA < 1.000 ms cho từng truy vấn)")
 
     # Construct Platform Audit Artifact
+    telemetry = gateway.get_lakehouse_telemetry()
+    p02_gov = telemetry["p02_governance"]
     audit_data = {
         "platform_title": "SOICT Cinema Decision Platform & DSS",
         "timestamp": datetime.datetime.now().isoformat(),
         "status": "HEALTHY_AND_READY",
         "offline_first_guarantee": True,
         "lakehouse_metrics": {
-            "total_movies_indexed": len(gateway.movies_df),
-            "total_lakehouse_records": 49_500_000,
-            "pandera_contract_checks": 239,
+            "total_movies_indexed": telemetry["total_movies"],
+            "tmdb_movies_indexed": telemetry["tmdb_movies"],
+            "movielens_archive_movies_indexed": telemetry["archive_movies"],
+            "total_lakehouse_records": telemetry["bronze_records"],
+            "silver_layer_records": telemetry["silver_records"],
+            "gold_layer_records": telemetry["gold_records"],
+            "pandera_contract_checks": p02_gov["total_checks"],
+            "pandera_passed_checks": p02_gov["passed_checks"],
+            "pandera_warning_checks": p02_gov["warning_checks"],
+            "pandera_fatal_failures": p02_gov["fatal_failures"],
+            "pandera_quality_status": p02_gov["quality_status"],
+            "p02_feature_store_version": p02_gov["feature_version"],
+            "p02_meaningful_features": p02_gov["meaningful_feature_count"],
+            "p02_asof_status": p02_gov["asof_status"],
+            "genres_coverage_pct": telemetry["genres_coverage_pct"],
+            "imdb_rating_coverage_pct": telemetry["imdb_rating_coverage_pct"],
             "duckdb_mode": "IN_MEMORY_VIEWS_OVER_PARQUET",
         },
+        "p01_p02_data_foundation": telemetry,
         "query_latency_ms": {
             "gateway_init": round(t_gateway, 2),
             "subsystem1_recsys_shap": round(t_sub1, 2),
