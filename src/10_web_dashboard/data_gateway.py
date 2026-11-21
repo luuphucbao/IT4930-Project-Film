@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import base64
 import difflib
+import hashlib
 import io
+import json
 import math
 import re
+import shutil
 import zipfile
 from dataclasses import dataclass
 from importlib import import_module
@@ -31,9 +34,15 @@ GOLD_DIR = DATA_DIR / "03_gold"
 SILVER_DIR = DATA_DIR / "02_silver"
 DELIVERIES_DIR = PROJECT_ROOT / "deliveries"
 
+P02_DELIVERY_DIR = DELIVERIES_DIR / "p02" / "p02-release-02"
+P02_ZIP = P02_DELIVERY_DIR / "p02-release-02-team.zip"
+P02_CHECKSUM_FILE = P02_DELIVERY_DIR / "p02-release-02-team.zip.sha256.json"
+P02_TEAM_EXTRACTED_DIR = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "team-release-02"
+
 P05_ZIP = DELIVERIES_DIR / "p05" / "p05-release-01-team.zip"
 P06_ARTIFACTS = PROJECT_ROOT / "src" / "06_semantic_search" / "artifacts"
 P10_ARTIFACTS = P10_DIR / "artifacts"
+P02_CACHE_DIR = P10_ARTIFACTS / "p02_cache"
 P05_CACHE_DIR = P10_ARTIFACTS / "p05_cache"
 
 
@@ -57,6 +66,17 @@ class PlatformDataGateway:
         self.df_prestige: pd.DataFrame = pd.DataFrame()
         self.df_tags: pd.DataFrame = pd.DataFrame()
 
+        # P02 Feature Store & Data Quality Governance artifacts
+        self.p02_run_dir: Optional[Path] = None
+        self.df_features: pd.DataFrame = pd.DataFrame()
+        self.df_trusted_franchises: pd.DataFrame = pd.DataFrame()
+        self.p02_manifest: Dict[str, Any] = {}
+        self.p02_quality_summary: Dict[str, Any] = {}
+        self.p02_feature_catalog: Dict[str, Any] = {}
+        self.p02_temporal_audit: Dict[str, Any] = {}
+        self.p02_drift_summary: Dict[str, Any] = {}
+        self.p02_rating_drift_summary: Dict[str, Any] = {}
+
         # P06 embeddings
         self.p06_embeddings: Optional[np.ndarray] = None
         self.p06_corpus: pd.DataFrame = pd.DataFrame()
@@ -72,6 +92,7 @@ class PlatformDataGateway:
         self.box_office_explainer: Optional[shap.TreeExplainer] = None
         self.p09_api: Any = None
 
+        self._load_p02_artifacts()
         self._load_core_catalogs()
         self._load_p05_artifacts()
         self._load_p06_artifacts()
@@ -82,6 +103,16 @@ class PlatformDataGateway:
     def movies_df(self) -> pd.DataFrame:
         """Alias for df_movies."""
         return self.df_movies
+
+    @property
+    def features_df(self) -> pd.DataFrame:
+        """Alias for P02 df_features."""
+        return self.df_features
+
+    @property
+    def trusted_franchise_df(self) -> pd.DataFrame:
+        """Alias for P02 df_trusted_franchises."""
+        return self.df_trusted_franchises
 
     @property
     def franchise_df(self) -> pd.DataFrame:
@@ -230,6 +261,140 @@ class PlatformDataGateway:
         fran_file = SILVER_DIR / "silver_franchise_movie.parquet"
         if fran_file.exists():
             self.df_franchises = pd.read_parquet(fran_file)
+
+    @staticmethod
+    def _verify_p02_zip_checksum(
+        zip_path: Optional[Path] = None,
+        checksum_file: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Verify SHA-256 checksum of P02 team delivery ZIP against its .sha256.json ledger."""
+        z_path = Path(zip_path or P02_ZIP)
+        c_path = Path(checksum_file or P02_CHECKSUM_FILE)
+        meta: Dict[str, Any] = {}
+        if c_path.exists():
+            meta = json.loads(c_path.read_text(encoding="utf-8"))
+        if not z_path.exists():
+            raise FileNotFoundError(f"P02 delivery ZIP not found: {z_path}")
+
+        actual_sha256 = hashlib.sha256(z_path.read_bytes()).hexdigest().lower()
+        expected_sha256 = str(meta.get("sha256", "")).strip().lower()
+        if expected_sha256 and actual_sha256 != expected_sha256:
+            raise ValueError(
+                f"P02 delivery ZIP SHA-256 checksum mismatch for {z_path.name}: "
+                f"expected {expected_sha256}, got {actual_sha256}"
+            )
+        return meta
+
+    @staticmethod
+    def _is_valid_p02_run_dir(run_dir: Path) -> bool:
+        """Validate that a P02 run directory has COMPLETED.json, manifest hash match, and snapshot Parquet."""
+        if not run_dir or not run_dir.exists() or not run_dir.is_dir():
+            return False
+        completed_file = run_dir / "COMPLETED.json"
+        manifest_file = run_dir / "manifest.json"
+        features_file = run_dir / "features" / "movie_features_snapshot.parquet"
+        if not completed_file.exists() or not features_file.exists():
+            return False
+        try:
+            comp_data = json.loads(completed_file.read_text(encoding="utf-8"))
+            if manifest_file.exists() and comp_data.get("manifest_sha256"):
+                actual_m_sha = hashlib.sha256(manifest_file.read_bytes()).hexdigest().lower()
+                if actual_m_sha != str(comp_data["manifest_sha256"]).strip().lower():
+                    return False
+        except Exception:
+            return False
+        return True
+
+    def _ensure_p02_delivery_dir(self) -> Optional[Path]:
+        """Locate or atomically extract and verify P02 release-02 delivery directory."""
+        delivery_run_id = "delivery-656d7637f5714ca081ff"
+        if P02_CHECKSUM_FILE.exists():
+            try:
+                c_meta = json.loads(P02_CHECKSUM_FILE.read_text(encoding="utf-8"))
+                delivery_run_id = str(c_meta.get("delivery_run_id") or delivery_run_id)
+            except Exception:
+                pass
+
+        # 1. Check already extracted valid run directories
+        for candidate in (
+            P02_CACHE_DIR / delivery_run_id,
+            P02_TEAM_EXTRACTED_DIR / delivery_run_id,
+        ):
+            if self._is_valid_p02_run_dir(candidate):
+                return candidate
+
+        # Also check any subdirectory with COMPLETED.json if delivery_run_id differed
+        for parent_dir in (P02_CACHE_DIR, P02_TEAM_EXTRACTED_DIR):
+            if parent_dir.exists():
+                for sub in sorted(parent_dir.iterdir()):
+                    if self._is_valid_p02_run_dir(sub):
+                        return sub
+
+        # 2. Extract from P02_ZIP after verifying SHA-256 checksum
+        if P02_ZIP.exists():
+            c_meta = self._verify_p02_zip_checksum(P02_ZIP, P02_CHECKSUM_FILE)
+            delivery_run_id = str(c_meta.get("delivery_run_id") or delivery_run_id)
+            staging_dir = P02_CACHE_DIR.parent / f".p02_cache_staging_{delivery_run_id}"
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                with zipfile.ZipFile(P02_ZIP, "r") as archive:
+                    archive.extractall(staging_dir)
+                P02_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                extracted_run = staging_dir / delivery_run_id
+                if not extracted_run.exists():
+                    subs = [d for d in staging_dir.iterdir() if d.is_dir()]
+                    if subs:
+                        extracted_run = subs[0]
+                target_run = P02_CACHE_DIR / extracted_run.name
+                if target_run.exists():
+                    shutil.rmtree(target_run, ignore_errors=True)
+                shutil.move(str(extracted_run), str(target_run))
+            finally:
+                if staging_dir.exists():
+                    shutil.rmtree(staging_dir, ignore_errors=True)
+
+            if self._is_valid_p02_run_dir(target_run):
+                return target_run
+
+        return None
+
+    def _load_p02_artifacts(self) -> None:
+        """Unzip, validate, and load P02 Feature Store and Data Quality Governance artifacts."""
+        run_dir = self._ensure_p02_delivery_dir()
+        self.p02_run_dir = run_dir
+        if run_dir is None or not run_dir.exists():
+            return
+
+        feat_parquet = run_dir / "features" / "movie_features_snapshot.parquet"
+        if feat_parquet.exists():
+            self.df_features = pd.read_parquet(feat_parquet)
+            self.con.execute(
+                f"CREATE OR REPLACE VIEW p02_movie_features AS SELECT * FROM read_parquet('{feat_parquet.as_posix()}')"
+            )
+
+        fran_parquet = run_dir / "features" / "trusted_franchise_membership.parquet"
+        if fran_parquet.exists():
+            self.df_trusted_franchises = pd.read_parquet(fran_parquet)
+            self.con.execute(
+                f"CREATE OR REPLACE VIEW p02_trusted_franchise_membership AS SELECT * FROM read_parquet('{fran_parquet.as_posix()}')"
+            )
+
+        json_targets = {
+            "p02_manifest": run_dir / "manifest.json",
+            "p02_quality_summary": run_dir / "quality" / "summary.json",
+            "p02_feature_catalog": run_dir / "features" / "feature_catalog.json",
+            "p02_temporal_audit": run_dir / "features" / "temporal_audit.json",
+            "p02_drift_summary": run_dir / "drift" / "summary.json",
+            "p02_rating_drift_summary": run_dir / "drift" / "ratings" / "summary.json",
+        }
+        for attr_name, j_path in json_targets.items():
+            if j_path.exists():
+                try:
+                    setattr(self, attr_name, json.loads(j_path.read_text(encoding="utf-8")))
+                except Exception:
+                    setattr(self, attr_name, {})
 
     def _load_p05_artifacts(self) -> None:
         """Unzip and load P05 deliveries: Prestige, Canonical tags, BERTopic."""
