@@ -486,7 +486,7 @@ class PlatformDataGateway:
         QUALIFY ROW_NUMBER() OVER (PARTITION BY dm.movie_key ORDER BY fbo_revenue DESC NULLS LAST) = 1
         """
 
-        arrow_tbl = self.con.execute(unified_sql).to_arrow_table()
+        arrow_tbl = self.con.sql(unified_sql).to_arrow_table()
         col_data = {name: arrow_tbl.column(name).to_pylist() for name in arrow_tbl.column_names}
         n_rows = arrow_tbl.num_rows
 
