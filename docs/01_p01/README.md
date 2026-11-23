@@ -12,9 +12,10 @@ Mảng P01 chịu trách nhiệm thu thập, làm sạch và chuẩn hóa toàn 
 
 | Tầng Dữ Liệu | Định Dạng & Vị Trí Lưu Trữ | Quy Mô Bản Ghi | Mô Tả & Nội Dung Bàn Giao |
 | :--- | :--- | :--- | :--- |
-| **Bronze** | `data/01_bronze/*.parquet` | **49,532,511** | 20 tệp Parquet thô từ 6 nguồn (TMDB, OMDb, MovieLens 32M, IMDb Non-Commercial Datasets, 7 bảng Wikipedia, Kaggle Movies). |
-| **Silver** | `data/02_silver/*.parquet` | **37,939,713** | 20 bảng dữ liệu quan hệ đã khử trùng lặp, chuẩn hóa kiểu dữ liệu, đối khớp định danh (Entity Resolution Jaro-Winkler 95,331 matches). |
-| **Gold (Star Schema)** | `data/03_gold/*.parquet` & `data/movie_lakehouse.duckdb` | **33,469,883** (2 Fact, 6 Dim, 2 Bridge) | Lược đồ hình sao 10 bảng Star Schema tối ưu hóa phân tích OLAP và Feature Store cho P02 $\to$ P10 (đã làm giàu runtime và rating từ IMDb). |
+| **Bronze** | `data/01_bronze/*.parquet` | **49,537,893** | 20 tệp Parquet thô từ 6 nguồn (TMDB, OMDb, MovieLens 32M, IMDb Non-Commercial Datasets, 7 bảng Wikipedia, Kaggle Movies). |
+| **Silver** | `data/02_silver/*.parquet` | **37,945,183** | 20 bảng dữ liệu quan hệ đã khử trùng lặp, chuẩn hóa kiểu dữ liệu, đối khớp định danh (Entity Resolution Jaro-Winkler 95,331 matches). |
+| **Gold (Star Schema)** | `data/03_gold/*.parquet` & `data/movie_lakehouse.duckdb` | **33,469,883** (2 Fact, 6 Dim, 2 Bridge) | Lược đồ hình sao 10 bảng Star Schema tối ưu hóa phân tích OLAP và Feature Store cho P02 $\to$ P10 (`96,187` phim gồm `11,757` `tmdb_2026` + `84,430` `movielens_archive`). |
+| **Web Gateway Enrichment** | `src/10_web_dashboard/data_gateway.py` | **96,187 phim (100% Offline)** | Kết nối DuckDB In-Memory trực tiếp trên Parquet (tránh lỗi đường dẫn cứng `.duckdb`), làm giàu `movielens_archive` từ Silver IMDb/OMDb/Kaggle đạt độ phủ **98,2% thể loại**, **88,8% điểm IMDb** và **13,902 đạo diễn** mà không làm thay đổi SHA-51 ledger nguồn của P02. |
 | **Automation Tool** | `run_daily_omdb.bat` & `src/01_data_pipeline/daily_omdb.py` | CLI / Batch 1-Click | Công cụ nạp bổ sung tự động OMDb hàng ngày (1,000 phim/ngày) có bộ nhớ đệm cache `.omdb_not_found.json`. |
 
 ---

@@ -128,13 +128,15 @@ Sau khi chạy lệnh, trình duyệt sẽ mở tại `http://localhost:8501` g�
 
 ### 🔍 Chi Tiết Vấn Đề Hiện Tại Trên Web & Việc Cần Làm Của Từng Mảng
 
-#### 1️⃣ Mảng P01 & P02 (Hồ Dữ Liệu & Feature Store)
-* **File liên quan trên Web:** `src/10_web_dashboard/data_gateway.py` (dòng 113–233).
-* **Vấn đề hiện tại:**
-  * `data_gateway.py` hiện mới chỉ đọc `dim_movie.parquet` và `fact_box_office_financials.parquet`, **chưa nạp bảng 29 đặc trưng `movie_features_snapshot.parquet`** từ gói `deliveries/p02/p02-release-02/p02-release-02-team.zip`. Do đó các trường đặc trưng đã tính sẵn như điểm quyền lực đạo diễn/diễn viên, Metascore, IMDb rating... chưa được ánh xạ đầy đủ vào `self.movie_meta`.
-  * Trong `dim_movie.parquet`, 87.423 phim thuộc nhóm `movielens_archive` (phim trước 2026) đang bị `overview = NULL` và `poster_path = NULL`.
-* **Hướng dẫn sửa:**
-  * Bổ sung giải nén tự động `deliveries/p02/p02-release-02/p02-release-02-team.zip` trong `data_gateway.py` và ghép (join) các cột từ `movie_features_snapshot.parquet` vào `self.movie_meta`.
+#### 1️⃣ Mảng P01 & P02 (Hồ Dữ Liệu & Feature Store) — ✅ ĐÃ HOÀN TẤT TÍCH HỢP LÊN WEB
+* **File liên quan trên Web:** `src/10_web_dashboard/data_gateway.py`, `poster_renderer.py`, `app.py`, `storytelling_mode.py`, `run_pipeline.py`.
+* **Vấn đề trước khi sửa:**
+  * `data_gateway.py` trước đây chỉ đọc `dim_movie.parquet` và `fact_box_office_financials.parquet`, chưa nạp bảng 29 đặc trưng (`54` cột) `movie_features_snapshot.parquet` từ gói `deliveries/p02/p02-release-02/p02-release-02-team.zip` (`delivery-656d7637f5714ca081ff`, `v1.1.0`).
+  * Trong `dim_movie.parquet` (`96.187` phim = `11.757` phim `tmdb_2026` + `84.430` phim `movielens_archive`), **84.430 phim `movielens_archive`** bị `overview = NULL`, `poster_path = NULL` và chưa có thể loại trong `bridge_movie_genre`; **957 phim `tmdb_2026`** bị `overview = NULL` (trong đó `43` phim có sẵn `plot` trong `silver_movie_enrichment.parquet`).
+* **Giải pháp đã triển khai trên nhánh `feature/p01-lakehouse-star-schema`:**
+  * Tự động xác thực SHA-256 + `COMPLETED.json` và giải nén `deliveries/p02/p02-release-02/p02-release-02-team.zip` vào `src/10_web_dashboard/artifacts/p02_cache/`; nạp `movie_features_snapshot.parquet` (`96.187 × 54`) và `trusted_franchise_membership.parquet` (`74` cặp) vào `PlatformDataGateway` bảo toàn nghiêm ngặt `NULL ≠ 0`.
+  * Hợp nhất bằng truy vấn DuckDB Arrow 1 lần giữa `dim_movie`, `fact_box_office_financials` (`14.144` bản ghi), `bridge_movie_person` + `dim_person` (`13.902` phim có đạo diễn khi kết hợp OMDb/Kaggle), `silver_imdb_title_basics` (`83.441` phim archive có thể loại IMDb $\to$ nâng độ phủ thể loại toàn hệ thống lên **98,2%**), `silver_imdb_title_ratings` (nâng độ phủ điểm IMDb lên **88,8%**), và khôi phục `43` cốt truyện `tmdb_2026` từ OMDb `plot` kèm `overview_display` minh bạch nguồn (`overview_source`).
+  * Đồng bộ số liệu sống và trạng thái quản trị P02 (`239 checks: 202 PASS, 37 WARN, 0 FAIL — Status: WARN`, `as-of: NOT_AVAILABLE`, Rating Drift `KS D = 0.00897`, `PSI = 0.00212`) lên Sidebar (`app.py`) và Chế độ Storytelling Hồi 1 (`storytelling_mode.py`).
 
 #### 2️⃣ Mảng P03 (EDA & Quy Luật Lũy Thừa Pareto)
 * **File liên quan trên Web:** `src/10_web_dashboard/storytelling_mode.py` (hàm `build_pareto_lorenz_curve` ở dòng 30–89).
@@ -196,8 +198,8 @@ Mỗi thành viên sau khi sửa xong phần của mình có thể chạy lại 
 
 | Mảng | Nhánh Git (`feature/...`) | Lệnh Chạy Pipeline / Xuất Đồ Họa | Lệnh Chạy Kiểm Thử Tự Động (`pytest`) |
 | :---: | :--- | :--- | :--- |
-| **P01** | `feature/p01-lakehouse-star-schema` | `python src/01_data_pipeline/build_all.py` | `python -m pytest tests/test_01_pipeline -v` |
-| **P02** | `feature/p02-data-quality-feature-store` | `python -m src.02_data_quality.build_all` | `python -m pytest tests/test_02_quality tests/test_02_features -v` |
+| **P01** | `feature/p01-lakehouse-star-schema` | `python src/01_data_pipeline/bronze_to_silver.py; python src/01_data_pipeline/silver_to_gold.py` | `python -m pytest tests/test_01_pipeline tests/test_10_web_dashboard -v` |
+| **P02** | `feature/p02-data-quality-feature-store` | `python -m src.02_data_quality.run; python -m src.02_data_quality.consumer --run-dir src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff` | `python -m pytest tests/test_02_quality tests/test_02_features tests/test_10_web_dashboard -v` |
 | **P03** | `feature/p03-eda-analytics` | `python src/03_eda_analytics/run_all.py` | `python -m pytest tests/test_03_eda -v` |
 | **P04** | `feature/p04-box-office-prediction` | `python -m src.04_box_office_prediction.run_all` | `python -m pytest tests/test_04_box_office_prediction -v` |
 | **P05** | `feature/p05-movie-tag-semantics` | `python -m src.05_nlp_movie_absa.run_all` | `python -m pytest tests/test_05_nlp_movie_absa -v` |

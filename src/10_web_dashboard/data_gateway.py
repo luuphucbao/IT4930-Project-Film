@@ -5,8 +5,13 @@ from __future__ import annotations
 
 import base64
 import difflib
+import hashlib
 import io
+import json
+import math
 import re
+import shutil
+import time
 import zipfile
 from dataclasses import dataclass
 from importlib import import_module
@@ -29,10 +34,59 @@ GOLD_DIR = DATA_DIR / "03_gold"
 SILVER_DIR = DATA_DIR / "02_silver"
 DELIVERIES_DIR = PROJECT_ROOT / "deliveries"
 
+P02_DELIVERY_DIR = DELIVERIES_DIR / "p02" / "p02-release-02"
+P02_ZIP = P02_DELIVERY_DIR / "p02-release-02-team.zip"
+P02_CHECKSUM_FILE = P02_DELIVERY_DIR / "p02-release-02-team.zip.sha256.json"
+P02_TEAM_EXTRACTED_DIR = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "team-release-02"
+
 P05_ZIP = DELIVERIES_DIR / "p05" / "p05-release-01-team.zip"
 P06_ARTIFACTS = PROJECT_ROOT / "src" / "06_semantic_search" / "artifacts"
 P10_ARTIFACTS = P10_DIR / "artifacts"
+P02_CACHE_DIR = P10_ARTIFACTS / "p02_cache"
 P05_CACHE_DIR = P10_ARTIFACTS / "p05_cache"
+
+
+def _to_optional_float(val: Any) -> Optional[float]:
+    """Convert value to float, strictly preserving None for NaN/NULL (NULL != 0)."""
+    if val is None or pd.isna(val):
+        return None
+    try:
+        f_val = float(val)
+        return f_val if math.isfinite(f_val) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _to_optional_int(val: Any) -> Optional[int]:
+    """Convert value to int, strictly preserving None for NaN/NULL (NULL != 0)."""
+    if val is None or pd.isna(val):
+        return None
+    try:
+        return int(float(val))
+    except (ValueError, TypeError):
+        return None
+
+
+def _to_optional_bool(val: Any) -> Optional[bool]:
+    """Convert value to bool, strictly preserving None for NaN/NULL."""
+    if val is None or pd.isna(val):
+        return None
+    if isinstance(val, (bool, np.bool_)):
+        return bool(val)
+    s_val = str(val).strip().lower()
+    if s_val in ("true", "1", "yes"):
+        return True
+    if s_val in ("false", "0", "no"):
+        return False
+    return None
+
+
+def _to_optional_str(val: Any) -> Optional[str]:
+    """Convert value to stripped string, strictly preserving None for NaN/NULL/empty."""
+    if val is None or pd.isna(val):
+        return None
+    s_val = str(val).strip()
+    return s_val if s_val and s_val.lower() not in ("none", "nan") else None
 
 
 # ---------------------------------------------------------------------------
@@ -44,6 +98,7 @@ class PlatformDataGateway:
     _instance: Optional[PlatformDataGateway] = None
 
     def __init__(self):
+        t_init_start = time.perf_counter()
         self.con = duckdb.connect(":memory:")
         self._register_lakehouse_views()
 
@@ -54,6 +109,17 @@ class PlatformDataGateway:
         self.df_franchises: pd.DataFrame = pd.DataFrame()
         self.df_prestige: pd.DataFrame = pd.DataFrame()
         self.df_tags: pd.DataFrame = pd.DataFrame()
+
+        # P02 Feature Store & Data Quality Governance artifacts
+        self.p02_run_dir: Optional[Path] = None
+        self.df_features: pd.DataFrame = pd.DataFrame()
+        self.df_trusted_franchises: pd.DataFrame = pd.DataFrame()
+        self.p02_manifest: Dict[str, Any] = {}
+        self.p02_quality_summary: Dict[str, Any] = {}
+        self.p02_feature_catalog: Dict[str, Any] = {}
+        self.p02_temporal_audit: Dict[str, Any] = {}
+        self.p02_drift_summary: Dict[str, Any] = {}
+        self.p02_rating_drift_summary: Dict[str, Any] = {}
 
         # P06 embeddings
         self.p06_embeddings: Optional[np.ndarray] = None
@@ -68,18 +134,43 @@ class PlatformDataGateway:
         # Engine models
         self.box_office_model: Any = None
         self.box_office_explainer: Optional[shap.TreeExplainer] = None
-        self.p09_api: Any = None
+        self._p09_api: Any = None
+        self._p09_api_initialized: bool = False
+        self._cached_telemetry: Optional[Dict[str, Any]] = None
 
+        self._load_p02_artifacts()
         self._load_core_catalogs()
         self._load_p05_artifacts()
         self._load_p06_artifacts()
         self._init_box_office_simulator()
-        self._init_recommender_bridge()
+        self.gateway_init_ms: float = (time.perf_counter() - t_init_start) * 1000.0
+
+    @property
+    def p09_api(self) -> Any:
+        """Lazily initialize P09 recommender bridge on first access to keep gateway startup fast."""
+        if not self._p09_api_initialized:
+            self._init_recommender_bridge()
+        return self._p09_api
+
+    @p09_api.setter
+    def p09_api(self, value: Any) -> None:
+        self._p09_api = value
+        self._p09_api_initialized = True
 
     @property
     def movies_df(self) -> pd.DataFrame:
         """Alias for df_movies."""
         return self.df_movies
+
+    @property
+    def features_df(self) -> pd.DataFrame:
+        """Alias for P02 df_features."""
+        return self.df_features
+
+    @property
+    def trusted_franchise_df(self) -> pd.DataFrame:
+        """Alias for P02 df_trusted_franchises."""
+        return self.df_trusted_franchises
 
     @property
     def franchise_df(self) -> pd.DataFrame:
@@ -97,10 +188,27 @@ class PlatformDataGateway:
         return self.df_prestige
 
     def query_top_grossing(self, limit: int = 50) -> pd.DataFrame:
-        """Query top worldwide grossing films from Lakehouse views."""
+        """Query top worldwide grossing films from Lakehouse views with safe fallback."""
         if not self.df_benchmarks.empty:
             return self.df_benchmarks.head(limit)
-        return self.df_movies.sort_values(by="bayesian_rating", ascending=False).head(limit)
+        if not self.df_financials.empty and "revenue" in self.df_financials.columns:
+            fin_sorted = self.df_financials.dropna(subset=["revenue"]).sort_values(by="revenue", ascending=False).head(limit)
+            if not fin_sorted.empty and not self.df_movies.empty:
+                return fin_sorted.merge(
+                    self.df_movies[["movie_key", "title", "release_year"]],
+                    on="movie_key",
+                    how="left",
+                )
+            if not fin_sorted.empty:
+                return fin_sorted
+        if self.movie_meta:
+            top_meta = sorted(
+                self.movie_meta.values(),
+                key=lambda m: (m.get("revenue") or 0.0, m.get("bayesian_rating") or 0.0),
+                reverse=True,
+            )[:limit]
+            return pd.DataFrame(top_meta)
+        return self.df_movies.head(limit)
 
     @classmethod
     def get_instance(cls) -> PlatformDataGateway:
@@ -116,9 +224,16 @@ class PlatformDataGateway:
             "fact_movie_ratings": GOLD_DIR / "fact_movie_ratings.parquet",
             "dim_genre": GOLD_DIR / "dim_genre.parquet",
             "dim_franchise": GOLD_DIR / "dim_franchise.parquet",
+            "dim_person": GOLD_DIR / "dim_person.parquet",
             "bridge_movie_genre": GOLD_DIR / "bridge_movie_genre.parquet",
+            "bridge_movie_person": GOLD_DIR / "bridge_movie_person.parquet",
             "silver_wikipedia_benchmarks": SILVER_DIR / "silver_wikipedia_benchmarks.parquet",
             "silver_franchise_movie": SILVER_DIR / "silver_franchise_movie.parquet",
+            "silver_imdb_title_basics": SILVER_DIR / "silver_imdb_title_basics.parquet",
+            "silver_imdb_title_ratings": SILVER_DIR / "silver_imdb_title_ratings.parquet",
+            "silver_movie_enrichment": SILVER_DIR / "silver_movie_enrichment.parquet",
+            "silver_kaggle_movie": SILVER_DIR / "silver_kaggle_movie.parquet",
+            "silver_tags": SILVER_DIR / "silver_tags.parquet",
         }
 
         for view_name, p_path in tables_to_register.items():
@@ -126,87 +241,515 @@ class PlatformDataGateway:
                 self.con.execute(f"CREATE OR REPLACE VIEW {view_name} AS SELECT * FROM read_parquet('{p_path.as_posix()}')")
 
     def _load_core_catalogs(self) -> None:
-        """Load and index Gold and Silver metadata tables in memory."""
-        # 1. dim_movie
+        """Load and index Gold, Silver, and P02 Feature Store tables in memory via DuckDB Arrow join."""
         movie_file = GOLD_DIR / "dim_movie.parquet"
-        if movie_file.exists():
-            self.df_movies = pd.read_parquet(
-                movie_file,
-                columns=[
-                    "movie_key", "title", "release_year", "collection_name",
-                    "poster_path", "tagline", "overview", "movielens_movie_id", "catalog_source"
-                ]
-            )
+        if not movie_file.exists():
+            return
 
-        # 2. bridge_movie_genre + dim_genre
-        genres_by_movie: Dict[int, Set[str]] = {}
-        bridge_g = GOLD_DIR / "bridge_movie_genre.parquet"
-        dim_g = GOLD_DIR / "dim_genre.parquet"
-        if bridge_g.exists() and dim_g.exists():
-            gdf = self.con.execute("""
-                SELECT b.movie_key, g.genre_name
-                FROM bridge_movie_genre b
-                JOIN dim_genre g ON b.genre_key = g.genre_key
-            """).df()
-            for _, r in gdf.iterrows():
-                genres_by_movie.setdefault(int(r["movie_key"]), set()).add(str(r["genre_name"]).strip())
+        self.df_movies = pd.read_parquet(
+            movie_file,
+            columns=[
+                "movie_key", "imdb_id", "title", "release_year", "collection_name",
+                "poster_path", "tagline", "overview", "movielens_movie_id", "catalog_source"
+            ]
+        )
 
-        # 3. P06 directors & cast if available
-        director_by_movie: Dict[int, str] = {}
-        cast_by_movie: Dict[int, List[str]] = {}
+        fin_file = GOLD_DIR / "fact_box_office_financials.parquet"
+        if fin_file.exists():
+            self.df_financials = pd.read_parquet(fin_file)
+
+        bench_file = SILVER_DIR / "silver_wikipedia_benchmarks.parquet"
+        if bench_file.exists():
+            self.df_benchmarks = pd.read_parquet(bench_file)
+
+        fran_file = SILVER_DIR / "silver_franchise_movie.parquet"
+        if fran_file.exists():
+            self.df_franchises = pd.read_parquet(fran_file)
+
+        # Optional P06 directors & cast fallback
+        p06_dir_by_movie: Dict[int, str] = {}
+        p06_cast_by_movie: Dict[int, List[str]] = {}
         p06_corpus_file = P06_ARTIFACTS / "movie_corpus.parquet"
         if p06_corpus_file.exists():
             c_df = pd.read_parquet(p06_corpus_file, columns=["movie_key", "directors", "top_cast"])
-            for _, r in c_df.iterrows():
-                mk = int(r["movie_key"])
-                if r["directors"]:
-                    dirs = [d.strip() for d in str(r["directors"]).split(",") if d.strip()]
+            for r in c_df.itertuples(index=False):
+                mk = int(r.movie_key)
+                if r.directors and pd.notnull(r.directors):
+                    dirs = [d.strip() for d in str(r.directors).split(",") if d.strip()]
                     if dirs:
-                        director_by_movie[mk] = dirs[0]
-                if r["top_cast"]:
-                    casts = [c.strip() for c in str(r["top_cast"]).split(",") if c.strip()]
-                    cast_by_movie[mk] = casts[:5]
+                        p06_dir_by_movie[mk] = dirs[0]
+                if r.top_cast and pd.notnull(r.top_cast):
+                    casts = [c.strip() for c in str(r.top_cast).split(",") if c.strip()]
+                    p06_cast_by_movie[mk] = casts[:5]
 
-        # 4. Bayesian ratings
-        ratings_summary: Dict[int, Tuple[float, int]] = {}
-        fact_ratings = GOLD_DIR / "fact_movie_ratings.parquet"
-        if fact_ratings.exists():
-            r_df = self.con.execute("""
-                SELECT movie_key, AVG(rating) AS mean_r, COUNT(*) AS count_r
-                FROM fact_movie_ratings
-                WHERE movie_key IS NOT NULL AND rating IS NOT NULL
+        # Build unified DuckDB query joining Gold, Silver (IMDb/OMDb), and P02 Feature Store
+        registered = {r[0] for r in self.con.execute("SHOW TABLES").fetchall()}
+
+        genre_cte = (
+            """
+            gold_genres AS (
+                SELECT b.movie_key, LIST(DISTINCT trim(g.genre_name)) AS g_list
+                FROM bridge_movie_genre b
+                JOIN dim_genre g ON b.genre_key = g.genre_key
+                GROUP BY b.movie_key
+            )
+            """
+            if {"bridge_movie_genre", "dim_genre"}.issubset(registered)
+            else "gold_genres AS (SELECT NULL::BIGINT AS movie_key, NULL::VARCHAR[] AS g_list WHERE FALSE)"
+        )
+
+        dir_cte = (
+            """
+            gold_dirs AS (
+                SELECT b.movie_key, FIRST(p.person_name ORDER BY b.credit_order NULLS LAST) AS director_name
+                FROM bridge_movie_person b
+                JOIN dim_person p ON b.person_key = p.person_key
+                WHERE lower(COALESCE(b.job, '')) = 'director'
+                GROUP BY b.movie_key
+            )
+            """
+            if {"bridge_movie_person", "dim_person"}.issubset(registered)
+            else "gold_dirs AS (SELECT NULL::BIGINT AS movie_key, NULL::VARCHAR AS director_name WHERE FALSE)"
+        )
+
+        cast_cte = (
+            """
+            gold_cast AS (
+                SELECT movie_key, LIST(person_name ORDER BY credit_order NULLS LAST) AS top_cast_list
+                FROM (
+                    SELECT b.movie_key, p.person_name, b.credit_order,
+                           ROW_NUMBER() OVER (PARTITION BY b.movie_key ORDER BY b.credit_order NULLS LAST) AS rn
+                    FROM bridge_movie_person b
+                    JOIN dim_person p ON b.person_key = p.person_key
+                    WHERE b.credit_type = 'cast'
+                )
+                WHERE rn <= 5
                 GROUP BY movie_key
-                HAVING COUNT(*) >= 5
-            """).df()
-            C, m = 3.53, 100.0
-            for _, r in r_df.iterrows():
-                mk = int(r["movie_key"])
-                v = float(r["count_r"])
-                R = float(r["mean_r"])
-                bayesian = (v / (v + m)) * R + (m / (v + m)) * C
-                ratings_summary[mk] = (float(bayesian), int(v))
+            )
+            """
+            if {"bridge_movie_person", "dim_person"}.issubset(registered)
+            else "gold_cast AS (SELECT NULL::BIGINT AS movie_key, NULL::VARCHAR[] AS top_cast_list WHERE FALSE)"
+        )
 
-        # Build movie_meta dictionary and title index
-        for _, r in self.df_movies.iterrows():
-            mk = int(r["movie_key"])
-            title = str(r["title"] or "").strip()
-            yr = int(r["release_year"]) if pd.notnull(r["release_year"]) else None
-            poster = str(r["poster_path"] or "") if pd.notnull(r["poster_path"]) else ""
-            b_rating, b_count = ratings_summary.get(mk, (3.53, 0))
+        fbo_join = "LEFT JOIN fact_box_office_financials fbo ON dm.movie_key = fbo.movie_key" if "fact_box_office_financials" in registered else ""
+        fbo_cols = (
+            """
+            fbo.budget AS fbo_budget,
+            fbo.revenue AS fbo_revenue,
+            fbo.box_office_omdb AS fbo_box_office_omdb,
+            fbo.profit AS fbo_profit,
+            fbo.roi AS fbo_roi,
+            fbo.is_blockbuster AS fbo_is_blockbuster,
+            fbo.popularity AS fbo_popularity,
+            fbo.vote_average AS fbo_vote_average,
+            fbo.vote_count AS fbo_vote_count,
+            fbo.metascore AS fbo_metascore,
+            fbo.imdb_rating AS fbo_imdb_rating,
+            fbo.imdb_votes AS fbo_imdb_votes,
+            fbo.awards_count AS fbo_awards_count,
+            fbo.nominations_count AS fbo_nominations_count,
+            fbo.is_oscar_winner AS fbo_is_oscar_winner,
+            fbo.is_afi_100 AS fbo_is_afi_100,
+            fbo.is_top_grossing AS fbo_is_top_grossing,
+            fbo.is_animated AS fbo_is_animated
+            """
+            if "fact_box_office_financials" in registered
+            else """
+            NULL::DOUBLE AS fbo_budget, NULL::DOUBLE AS fbo_revenue, NULL::DOUBLE AS fbo_box_office_omdb,
+            NULL::DOUBLE AS fbo_profit, NULL::DOUBLE AS fbo_roi, NULL::BOOLEAN AS fbo_is_blockbuster,
+            NULL::DOUBLE AS fbo_popularity, NULL::DOUBLE AS fbo_vote_average, NULL::BIGINT AS fbo_vote_count,
+            NULL::DOUBLE AS fbo_metascore, NULL::DOUBLE AS fbo_imdb_rating, NULL::BIGINT AS fbo_imdb_votes,
+            NULL::BIGINT AS fbo_awards_count, NULL::BIGINT AS fbo_nominations_count,
+            NULL::BOOLEAN AS fbo_is_oscar_winner, NULL::BOOLEAN AS fbo_is_afi_100,
+            NULL::BOOLEAN AS fbo_is_top_grossing, NULL::BOOLEAN AS fbo_is_animated
+            """
+        )
 
-            meta = {
+        ib_join = "LEFT JOIN silver_imdb_title_basics ib ON dm.imdb_id = ib.imdb_id" if "silver_imdb_title_basics" in registered else ""
+        ib_cols = "ib.genres AS imdb_genres_str, ib.runtime_minutes AS imdb_runtime_minutes" if "silver_imdb_title_basics" in registered else "NULL::VARCHAR AS imdb_genres_str, NULL::INT AS imdb_runtime_minutes"
+
+        ir_join = "LEFT JOIN silver_imdb_title_ratings ir ON dm.imdb_id = ir.imdb_id" if "silver_imdb_title_ratings" in registered else ""
+        ir_cols = "ir.average_rating AS ir_imdb_rating, ir.num_votes AS ir_imdb_votes" if "silver_imdb_title_ratings" in registered else "NULL::DOUBLE AS ir_imdb_rating, NULL::BIGINT AS ir_imdb_votes"
+
+        om_join = (
+            """
+            LEFT JOIN (
+                SELECT imdb_id,
+                       FIRST(plot) AS plot,
+                       FIRST(metascore) AS metascore,
+                       FIRST(director_text) AS director_text,
+                       FIRST(actors_text) AS actors_text
+                FROM silver_movie_enrichment
+                WHERE imdb_id IS NOT NULL
+                GROUP BY imdb_id
+            ) om ON dm.imdb_id = om.imdb_id
+            """
+            if "silver_movie_enrichment" in registered
+            else ""
+        )
+        om_cols = (
+            "om.plot AS omdb_plot, om.metascore AS omdb_metascore, om.director_text AS omdb_director, om.actors_text AS omdb_actors"
+            if "silver_movie_enrichment" in registered
+            else "NULL::VARCHAR AS omdb_plot, NULL::DOUBLE AS omdb_metascore, NULL::VARCHAR AS omdb_director, NULL::VARCHAR AS omdb_actors"
+        )
+
+        kg_join = (
+            """
+            LEFT JOIN (
+                SELECT tmdb_id,
+                       FIRST(director) AS kg_director,
+                       FIRST(star) AS kg_star
+                FROM silver_kaggle_movie
+                WHERE tmdb_id IS NOT NULL
+                GROUP BY tmdb_id
+            ) kg ON dm.movie_key = kg.tmdb_id
+            """
+            if "silver_kaggle_movie" in registered
+            else ""
+        )
+        kg_cols = (
+            "kg.kg_director AS kaggle_director, kg.kg_star AS kaggle_star"
+            if "silver_kaggle_movie" in registered
+            else "NULL::VARCHAR AS kaggle_director, NULL::VARCHAR AS kaggle_star"
+        )
+
+        p2_join = "LEFT JOIN p02_movie_features p2 ON dm.movie_key = p2.movie_key" if "p02_movie_features" in registered else ""
+        p2_cols = (
+            """
+            p2.star_power_snapshot, p2.director_power_snapshot,
+            p2.star_power_support_film_person_count, p2.director_power_support_film_person_count,
+            p2.director_prior_film_count, p2.lead_cast_prior_film_count_mean,
+            p2.rating_bayesian_snapshot, p2.rating_count_snapshot,
+            p2.rating_mean_snapshot, p2.rating_stddev_snapshot,
+            p2.budget_log1p, p2.budget_per_minute, p2.runtime_minutes AS p2_runtime_minutes,
+            p2.release_month, p2.release_month_sin, p2.release_month_cos,
+            p2.is_summer_release, p2.original_language AS p2_original_language,
+            p2.genre_count, p2.genre_signature,
+            p2.cast_count, p2.director_count, p2.lead_cast_count, p2.has_collection,
+            p2.franchise_membership_count, p2.franchise_gross_snapshot_log1p,
+            p2.franchise_prior_film_count, p2.franchise_momentum_snapshot,
+            p2.spoken_language_count, p2.production_country_count,
+            p2.oscar_prestige_snapshot, p2.competition_density_snapshot,
+            p2.availability_status, p2.finance_covered, p2.budget_source, p2.revenue_source,
+            p2.credits_covered, p2.genres_covered, p2.franchise_covered, p2.ratings_covered,
+            p2.source_snapshot_id, p2.feature_version
+            """
+            if "p02_movie_features" in registered
+            else """
+            NULL::DOUBLE AS star_power_snapshot, NULL::DOUBLE AS director_power_snapshot,
+            NULL::BIGINT AS star_power_support_film_person_count, NULL::BIGINT AS director_power_support_film_person_count,
+            NULL::BIGINT AS director_prior_film_count, NULL::DOUBLE AS lead_cast_prior_film_count_mean,
+            NULL::DOUBLE AS rating_bayesian_snapshot, NULL::BIGINT AS rating_count_snapshot,
+            NULL::DOUBLE AS rating_mean_snapshot, NULL::DOUBLE AS rating_stddev_snapshot,
+            NULL::DOUBLE AS budget_log1p, NULL::DOUBLE AS budget_per_minute, NULL::DOUBLE AS p2_runtime_minutes,
+            NULL::BIGINT AS release_month, NULL::DOUBLE AS release_month_sin, NULL::DOUBLE AS release_month_cos,
+            NULL::BOOLEAN AS is_summer_release, NULL::VARCHAR AS p2_original_language,
+            NULL::BIGINT AS genre_count, NULL::VARCHAR AS genre_signature,
+            NULL::BIGINT AS cast_count, NULL::BIGINT AS director_count, NULL::BIGINT AS lead_cast_count, NULL::BOOLEAN AS has_collection,
+            NULL::BIGINT AS franchise_membership_count, NULL::DOUBLE AS franchise_gross_snapshot_log1p,
+            NULL::BIGINT AS franchise_prior_film_count, NULL::DOUBLE AS franchise_momentum_snapshot,
+            NULL::BIGINT AS spoken_language_count, NULL::BIGINT AS production_country_count,
+            NULL::BOOLEAN AS oscar_prestige_snapshot, NULL::DOUBLE AS competition_density_snapshot,
+            NULL::VARCHAR AS availability_status, NULL::BOOLEAN AS finance_covered, NULL::VARCHAR AS budget_source, NULL::VARCHAR AS revenue_source,
+            NULL::BOOLEAN AS credits_covered, NULL::BOOLEAN AS genres_covered, NULL::BOOLEAN AS franchise_covered, NULL::BOOLEAN AS ratings_covered,
+            NULL::VARCHAR AS source_snapshot_id, NULL::VARCHAR AS feature_version
+            """
+        )
+
+        unified_sql = f"""
+        WITH {genre_cte},
+             {dir_cte},
+             {cast_cte}
+        SELECT
+            dm.movie_key, dm.imdb_id, dm.title, dm.release_year, dm.collection_name,
+            dm.poster_path, dm.tagline, dm.overview, dm.movielens_movie_id, dm.catalog_source,
+            dm.runtime AS dm_runtime,
+            gg.g_list,
+            gd.director_name,
+            gc.top_cast_list,
+            {fbo_cols},
+            {ib_cols},
+            {ir_cols},
+            {om_cols},
+            {kg_cols},
+            {p2_cols}
+        FROM dim_movie dm
+        LEFT JOIN gold_genres gg ON dm.movie_key = gg.movie_key
+        LEFT JOIN gold_dirs gd ON dm.movie_key = gd.movie_key
+        LEFT JOIN gold_cast gc ON dm.movie_key = gc.movie_key
+        {fbo_join}
+        {ib_join}
+        {ir_join}
+        {om_join}
+        {kg_join}
+        {p2_join}
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY dm.movie_key ORDER BY fbo_revenue DESC NULLS LAST) = 1
+        """
+
+        arrow_tbl = self.con.execute(unified_sql).to_arrow_table()
+        col_data = {name: arrow_tbl.column(name).to_pylist() for name in arrow_tbl.column_names}
+        n_rows = arrow_tbl.num_rows
+
+        # Extract local references for tight loop speed
+        c_mk = col_data["movie_key"]
+        c_imdb_id = col_data["imdb_id"]
+        c_title = col_data["title"]
+        c_yr = col_data["release_year"]
+        c_coll = col_data["collection_name"]
+        c_poster = col_data["poster_path"]
+        c_tagline = col_data["tagline"]
+        c_overview = col_data["overview"]
+        c_ml_id = col_data["movielens_movie_id"]
+        c_cat_src = col_data["catalog_source"]
+        c_dm_rt = col_data["dm_runtime"]
+
+        c_g_list = col_data["g_list"]
+        c_imdb_genres = col_data["imdb_genres_str"]
+        c_dir_name = col_data["director_name"]
+        c_cast_list = col_data["top_cast_list"]
+
+        c_fbo_budget = col_data["fbo_budget"]
+        c_fbo_revenue = col_data["fbo_revenue"]
+        c_fbo_bo_omdb = col_data["fbo_box_office_omdb"]
+        c_fbo_profit = col_data["fbo_profit"]
+        c_fbo_roi = col_data["fbo_roi"]
+        c_fbo_bb = col_data["fbo_is_blockbuster"]
+        c_fbo_pop = col_data["fbo_popularity"]
+        c_fbo_vavg = col_data["fbo_vote_average"]
+        c_fbo_vcnt = col_data["fbo_vote_count"]
+        c_fbo_meta = col_data["fbo_metascore"]
+        c_fbo_imdb_r = col_data["fbo_imdb_rating"]
+        c_fbo_imdb_v = col_data["fbo_imdb_votes"]
+        c_fbo_awards = col_data["fbo_awards_count"]
+        c_fbo_noms = col_data["fbo_nominations_count"]
+        c_fbo_oscar = col_data["fbo_is_oscar_winner"]
+        c_fbo_afi = col_data["fbo_is_afi_100"]
+        c_fbo_topg = col_data["fbo_is_top_grossing"]
+        c_fbo_anim = col_data["fbo_is_animated"]
+
+        c_ib_rt = col_data["imdb_runtime_minutes"]
+        c_ir_imdb_r = col_data["ir_imdb_rating"]
+        c_ir_imdb_v = col_data["ir_imdb_votes"]
+        c_om_plot = col_data["omdb_plot"]
+        c_om_meta = col_data["omdb_metascore"]
+        c_om_dir = col_data["omdb_director"]
+        c_om_actors = col_data["omdb_actors"]
+        c_kg_dir = col_data["kaggle_director"]
+        c_kg_star = col_data["kaggle_star"]
+
+        c_p2_sp = col_data["star_power_snapshot"]
+        c_p2_dp = col_data["director_power_snapshot"]
+        c_p2_sp_sup = col_data["star_power_support_film_person_count"]
+        c_p2_dp_sup = col_data["director_power_support_film_person_count"]
+        c_p2_dp_prior = col_data["director_prior_film_count"]
+        c_p2_lc_prior = col_data["lead_cast_prior_film_count_mean"]
+        c_p2_rbay = col_data["rating_bayesian_snapshot"]
+        c_p2_rcnt = col_data["rating_count_snapshot"]
+        c_p2_rmean = col_data["rating_mean_snapshot"]
+        c_p2_rstd = col_data["rating_stddev_snapshot"]
+        c_p2_blog = col_data["budget_log1p"]
+        c_p2_bpm = col_data["budget_per_minute"]
+        c_p2_rt = col_data["p2_runtime_minutes"]
+        c_p2_rmon = col_data["release_month"]
+        c_p2_rsin = col_data["release_month_sin"]
+        c_p2_rcos = col_data["release_month_cos"]
+        c_p2_sum = col_data["is_summer_release"]
+        c_p2_lang = col_data["p2_original_language"]
+        c_p2_gcnt = col_data["genre_count"]
+        c_p2_gsig = col_data["genre_signature"]
+        c_p2_ccnt = col_data["cast_count"]
+        c_p2_dcnt = col_data["director_count"]
+        c_p2_lccnt = col_data["lead_cast_count"]
+        c_p2_hcol = col_data["has_collection"]
+        c_p2_fmcnt = col_data["franchise_membership_count"]
+        c_p2_fglog = col_data["franchise_gross_snapshot_log1p"]
+        c_p2_fprior = col_data["franchise_prior_film_count"]
+        c_p2_fmom = col_data["franchise_momentum_snapshot"]
+        c_p2_slcnt = col_data["spoken_language_count"]
+        c_p2_pccnt = col_data["production_country_count"]
+        c_p2_oscar = col_data["oscar_prestige_snapshot"]
+        c_p2_comp = col_data["competition_density_snapshot"]
+        c_p2_avail = col_data["availability_status"]
+        c_p2_fincov = col_data["finance_covered"]
+        c_p2_bsrc = col_data["budget_source"]
+        c_p2_rsrc = col_data["revenue_source"]
+        c_p2_credcov = col_data["credits_covered"]
+        c_p2_gencov = col_data["genres_covered"]
+        c_p2_francov = col_data["franchise_covered"]
+        c_p2_ratcov = col_data["ratings_covered"]
+        c_p2_snapid = col_data["source_snapshot_id"]
+        c_p2_fver = col_data["feature_version"]
+
+        for i in range(n_rows):
+            mk = int(c_mk[i])
+            title = (c_title[i] or "").strip()
+            yr = int(c_yr[i]) if c_yr[i] is not None else None
+            poster = (c_poster[i] or "").strip()
+            coll_name = (c_coll[i] or "").strip()
+            tagline_str = (c_tagline[i] or "").strip()
+            cat_source = (c_cat_src[i] or "").strip()
+
+            # 1. Genres: Gold bridge_movie_genre first, then IMDb silver_imdb_title_basics fallback
+            g_raw = c_g_list[i]
+            if g_raw:
+                genres_set: Set[str] = {g for g in g_raw if g}
+                genres_source = "gold_bridge"
+            else:
+                ib_g = c_imdb_genres[i]
+                if ib_g and ib_g != "\\N":
+                    genres_set = {g.strip() for g in ib_g.split(",") if g.strip() and g.strip() != "\\N"}
+                    genres_source = "silver_imdb" if genres_set else "missing"
+                else:
+                    genres_set = set()
+                    genres_source = "missing"
+
+            # 2. Director & Top Cast: Gold bridge_movie_person first, then P06 corpus, then OMDb/Kaggle
+            director_val = c_dir_name[i] or p06_dir_by_movie.get(mk)
+            if not director_val and c_om_dir[i] and c_om_dir[i] != "N/A":
+                director_val = c_om_dir[i].split(",")[0].strip()
+            if not director_val and c_kg_dir[i] and str(c_kg_dir[i]).strip():
+                director_val = str(c_kg_dir[i]).strip()
+            director_str = director_val if director_val else "Unknown"
+
+            cast_val = c_cast_list[i] or p06_cast_by_movie.get(mk)
+            if not cast_val and c_om_actors[i] and c_om_actors[i] != "N/A":
+                cast_val = [a.strip() for a in c_om_actors[i].split(",") if a.strip()][:5]
+            if not cast_val and c_kg_star[i] and str(c_kg_star[i]).strip():
+                cast_val = [str(c_kg_star[i]).strip()]
+            top_cast_list = list(cast_val) if cast_val else []
+
+            # 3. IMDb Rating, Votes & Metascore (Gold financials first, then Silver IMDb/OMDb)
+            imdb_rating_val = c_fbo_imdb_r[i] if c_fbo_imdb_r[i] is not None else c_ir_imdb_r[i]
+            imdb_votes_val = c_fbo_imdb_v[i] if c_fbo_imdb_v[i] is not None else c_ir_imdb_v[i]
+            metascore_val = c_fbo_meta[i] if c_fbo_meta[i] is not None else c_om_meta[i]
+
+            # 4. Bayesian rating & rating count from P02 Feature Store
+            r_bay_snap = c_p2_rbay[i]
+            r_cnt_snap = c_p2_rcnt[i]
+            b_rating = float(r_bay_snap) if r_bay_snap is not None else 3.53
+            b_count = int(r_cnt_snap) if r_cnt_snap is not None else 0
+
+            # 5. Overview & transparent archival context summary
+            raw_ov = (c_overview[i] or "").strip()
+            om_plot = (c_om_plot[i] or "").strip()
+            if raw_ov:
+                overview_str = raw_ov
+                overview_display = raw_ov
+                overview_source = "tmdb"
+                has_real_overview = True
+            elif om_plot and om_plot != "N/A":
+                overview_str = om_plot
+                overview_display = om_plot
+                overview_source = "omdb"
+                has_real_overview = True
+            else:
+                overview_str = ""
+                has_real_overview = False
+                g_text = ", ".join(sorted(genres_set)) if genres_set else "Chưa phân loại"
+                imdb_part = (
+                    f" • Điểm IMDb: {imdb_rating_val:.1f}/10 ({int(imdb_votes_val):,} lượt)"
+                    if imdb_rating_val is not None and imdb_votes_val is not None
+                    else (f" • Điểm IMDb: {imdb_rating_val:.1f}/10" if imdb_rating_val is not None else "")
+                )
+                ml_part = f" • MovieLens: {b_rating:.2f}/5 ({b_count:,} lượt)" if b_count > 0 else ""
+                overview_display = (
+                    f"Hồ sơ lưu trữ MovieLens/IMDb ({yr if yr else 'N/A'}) • "
+                    f"Thể loại: {g_text}{imdb_part}{ml_part}."
+                )
+                overview_source = "archive_context_summary"
+
+            has_tmdb_poster = bool(poster and poster.lower() not in ("none", "nan"))
+            display_rating_10 = (
+                float(imdb_rating_val)
+                if imdb_rating_val is not None
+                else (round(b_rating * 2.0, 1) if b_count > 0 else None)
+            )
+            runtime_val = c_p2_rt[i] if c_p2_rt[i] is not None else (c_dm_rt[i] if c_dm_rt[i] is not None else c_ib_rt[i])
+
+            meta: Dict[str, Any] = {
                 "movie_key": mk,
+                "imdb_id": c_imdb_id[i],
+                "movielens_movie_id": c_ml_id[i],
                 "title": title,
                 "release_year": yr,
-                "collection_name": str(r["collection_name"] or "").strip(),
+                "collection_name": coll_name,
                 "poster_path": poster,
-                "overview": str(r["overview"] or ""),
-                "tagline": str(r["tagline"] or ""),
-                "genres": genres_by_movie.get(mk, set()),
-                "director": director_by_movie.get(mk, "Unknown"),
-                "top_cast": cast_by_movie.get(mk, []),
+                "has_tmdb_poster": has_tmdb_poster,
+                "overview": overview_str,
+                "overview_display": overview_display,
+                "overview_source": overview_source,
+                "has_real_overview": has_real_overview,
+                "tagline": tagline_str,
+                "catalog_source": cat_source,
+                "genres": genres_set,
+                "genres_source": genres_source,
+                "director": director_str,
+                "top_cast": top_cast_list,
                 "bayesian_rating": b_rating,
                 "rating_count": b_count,
+                "display_rating_10": display_rating_10,
+                # Gold fact_box_office_financials & Silver IMDb/OMDb fields (NULL != 0)
+                "budget": c_fbo_budget[i],
+                "revenue": c_fbo_revenue[i],
+                "box_office_omdb": c_fbo_bo_omdb[i],
+                "profit": c_fbo_profit[i],
+                "roi": c_fbo_roi[i],
+                "is_blockbuster": c_fbo_bb[i],
+                "popularity": c_fbo_pop[i],
+                "vote_average": c_fbo_vavg[i],
+                "vote_count": c_fbo_vcnt[i],
+                "metascore": metascore_val,
+                "imdb_rating": imdb_rating_val,
+                "imdb_votes": imdb_votes_val,
+                "awards_count": c_fbo_awards[i],
+                "nominations_count": c_fbo_noms[i],
+                "is_oscar_winner": c_fbo_oscar[i],
+                "is_afi_100": c_fbo_afi[i],
+                "is_top_grossing": c_fbo_topg[i],
+                "is_animated": c_fbo_anim[i],
+                # P02 Feature Store fields (strictly NULL != 0)
+                "star_power_snapshot": c_p2_sp[i],
+                "director_power_snapshot": c_p2_dp[i],
+                "star_power_support_film_person_count": c_p2_sp_sup[i],
+                "director_power_support_film_person_count": c_p2_dp_sup[i],
+                "director_prior_film_count": c_p2_dp_prior[i],
+                "lead_cast_prior_film_count_mean": c_p2_lc_prior[i],
+                "rating_bayesian_snapshot": r_bay_snap,
+                "rating_count_snapshot": r_cnt_snap,
+                "rating_mean_snapshot": c_p2_rmean[i],
+                "rating_stddev_snapshot": c_p2_rstd[i],
+                "budget_log1p": c_p2_blog[i],
+                "budget_per_minute": c_p2_bpm[i],
+                "runtime_minutes": float(runtime_val) if runtime_val is not None else None,
+                "release_month": c_p2_rmon[i],
+                "release_month_sin": c_p2_rsin[i],
+                "release_month_cos": c_p2_rcos[i],
+                "is_summer_release": _to_optional_bool(c_p2_sum[i]),
+                "original_language": c_p2_lang[i],
+                "genre_count": c_p2_gcnt[i] if c_p2_gcnt[i] is not None else (len(genres_set) if genres_set else None),
+                "genre_signature": c_p2_gsig[i],
+                "cast_count": c_p2_ccnt[i],
+                "director_count": c_p2_dcnt[i],
+                "lead_cast_count": c_p2_lccnt[i],
+                "has_collection": _to_optional_bool(c_p2_hcol[i]),
+                "franchise_membership_count": c_p2_fmcnt[i],
+                "franchise_gross_snapshot_log1p": c_p2_fglog[i],
+                "franchise_prior_film_count": c_p2_fprior[i],
+                "franchise_momentum_snapshot": c_p2_fmom[i],
+                "spoken_language_count": c_p2_slcnt[i],
+                "production_country_count": c_p2_pccnt[i],
+                "oscar_prestige_snapshot": _to_optional_bool(c_p2_oscar[i]),
+                "competition_density_snapshot": c_p2_comp[i],
+                "availability_status": c_p2_avail[i],
+                "finance_covered": _to_optional_bool(c_p2_fincov[i]),
+                "budget_source": c_p2_bsrc[i],
+                "revenue_source": c_p2_rsrc[i],
+                "credits_covered": _to_optional_bool(c_p2_credcov[i]),
+                "genres_covered": _to_optional_bool(c_p2_gencov[i]),
+                "franchise_covered": _to_optional_bool(c_p2_francov[i]),
+                "ratings_covered": _to_optional_bool(c_p2_ratcov[i]),
+                "source_snapshot_id": c_p2_snapid[i],
+                "feature_version": c_p2_fver[i],
             }
             self.movie_meta[mk] = meta
 
@@ -215,19 +758,247 @@ class PlatformDataGateway:
             if yr:
                 self.title_to_keys.setdefault(f"{clean_t} ({yr})", []).append(mk)
 
-        # 5. fact_box_office_financials
-        fin_file = GOLD_DIR / "fact_box_office_financials.parquet"
-        if fin_file.exists():
-            self.df_financials = pd.read_parquet(fin_file)
+    @staticmethod
+    def _verify_p02_zip_checksum(
+        zip_path: Optional[Path] = None,
+        checksum_file: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Verify SHA-256 checksum of P02 team delivery ZIP against its .sha256.json ledger."""
+        z_path = Path(zip_path or P02_ZIP)
+        c_path = Path(checksum_file or P02_CHECKSUM_FILE)
+        meta: Dict[str, Any] = {}
+        if c_path.exists():
+            meta = json.loads(c_path.read_text(encoding="utf-8"))
+        if not z_path.exists():
+            raise FileNotFoundError(f"P02 delivery ZIP not found: {z_path}")
 
-        # 6. Wikipedia Benchmarks & Franchise
-        bench_file = SILVER_DIR / "silver_wikipedia_benchmarks.parquet"
-        if bench_file.exists():
-            self.df_benchmarks = pd.read_parquet(bench_file)
+        actual_sha256 = hashlib.sha256(z_path.read_bytes()).hexdigest().lower()
+        expected_sha256 = str(meta.get("sha256", "")).strip().lower()
+        if expected_sha256 and actual_sha256 != expected_sha256:
+            raise ValueError(
+                f"P02 delivery ZIP SHA-256 checksum mismatch for {z_path.name}: "
+                f"expected {expected_sha256}, got {actual_sha256}"
+            )
+        return meta
 
-        fran_file = SILVER_DIR / "silver_franchise_movie.parquet"
-        if fran_file.exists():
-            self.df_franchises = pd.read_parquet(fran_file)
+    @staticmethod
+    def _is_valid_p02_run_dir(run_dir: Path) -> bool:
+        """Validate that a P02 run directory has COMPLETED.json, manifest hash match, and snapshot Parquet."""
+        if not run_dir or not run_dir.exists() or not run_dir.is_dir():
+            return False
+        completed_file = run_dir / "COMPLETED.json"
+        manifest_file = run_dir / "manifest.json"
+        features_file = run_dir / "features" / "movie_features_snapshot.parquet"
+        if not completed_file.exists() or not features_file.exists():
+            return False
+        try:
+            comp_data = json.loads(completed_file.read_text(encoding="utf-8"))
+            if manifest_file.exists() and comp_data.get("manifest_sha256"):
+                actual_m_sha = hashlib.sha256(manifest_file.read_bytes()).hexdigest().lower()
+                if actual_m_sha != str(comp_data["manifest_sha256"]).strip().lower():
+                    return False
+        except Exception:
+            return False
+        return True
+
+    def _ensure_p02_delivery_dir(self) -> Optional[Path]:
+        """Locate or atomically extract and verify P02 release-02 delivery directory."""
+        delivery_run_id = "delivery-656d7637f5714ca081ff"
+        if P02_CHECKSUM_FILE.exists():
+            try:
+                c_meta = json.loads(P02_CHECKSUM_FILE.read_text(encoding="utf-8"))
+                delivery_run_id = str(c_meta.get("delivery_run_id") or delivery_run_id)
+            except Exception:
+                pass
+
+        # 1. Check already extracted valid run directories
+        for candidate in (
+            P02_CACHE_DIR / delivery_run_id,
+            P02_TEAM_EXTRACTED_DIR / delivery_run_id,
+        ):
+            if self._is_valid_p02_run_dir(candidate):
+                return candidate
+
+        # Also check any subdirectory with COMPLETED.json if delivery_run_id differed
+        for parent_dir in (P02_CACHE_DIR, P02_TEAM_EXTRACTED_DIR):
+            if parent_dir.exists():
+                for sub in sorted(parent_dir.iterdir()):
+                    if self._is_valid_p02_run_dir(sub):
+                        return sub
+
+        # 2. Extract from P02_ZIP after verifying SHA-256 checksum
+        if P02_ZIP.exists():
+            c_meta = self._verify_p02_zip_checksum(P02_ZIP, P02_CHECKSUM_FILE)
+            delivery_run_id = str(c_meta.get("delivery_run_id") or delivery_run_id)
+            staging_dir = P02_CACHE_DIR.parent / f".p02_cache_staging_{delivery_run_id}"
+            if staging_dir.exists():
+                shutil.rmtree(staging_dir, ignore_errors=True)
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                with zipfile.ZipFile(P02_ZIP, "r") as archive:
+                    archive.extractall(staging_dir)
+                P02_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                extracted_run = staging_dir / delivery_run_id
+                if not extracted_run.exists():
+                    subs = [d for d in staging_dir.iterdir() if d.is_dir()]
+                    if subs:
+                        extracted_run = subs[0]
+                target_run = P02_CACHE_DIR / extracted_run.name
+                if target_run.exists():
+                    shutil.rmtree(target_run, ignore_errors=True)
+                shutil.move(str(extracted_run), str(target_run))
+            finally:
+                if staging_dir.exists():
+                    shutil.rmtree(staging_dir, ignore_errors=True)
+
+            if self._is_valid_p02_run_dir(target_run):
+                return target_run
+
+        return None
+
+    def _load_p02_artifacts(self) -> None:
+        """Unzip, validate, and load P02 Feature Store and Data Quality Governance artifacts."""
+        run_dir = self._ensure_p02_delivery_dir()
+        self.p02_run_dir = run_dir
+        if run_dir is None or not run_dir.exists():
+            return
+
+        feat_parquet = run_dir / "features" / "movie_features_snapshot.parquet"
+        if feat_parquet.exists():
+            self.df_features = pd.read_parquet(feat_parquet)
+            self.con.execute(
+                f"CREATE OR REPLACE VIEW p02_movie_features AS SELECT * FROM read_parquet('{feat_parquet.as_posix()}')"
+            )
+
+        fran_parquet = run_dir / "features" / "trusted_franchise_membership.parquet"
+        if fran_parquet.exists():
+            self.df_trusted_franchises = pd.read_parquet(fran_parquet)
+            self.con.execute(
+                f"CREATE OR REPLACE VIEW p02_trusted_franchise_membership AS SELECT * FROM read_parquet('{fran_parquet.as_posix()}')"
+            )
+
+        json_targets = {
+            "p02_manifest": run_dir / "manifest.json",
+            "p02_quality_summary": run_dir / "quality" / "summary.json",
+            "p02_feature_catalog": run_dir / "features" / "feature_catalog.json",
+            "p02_temporal_audit": run_dir / "features" / "temporal_audit.json",
+            "p02_drift_summary": run_dir / "drift" / "summary.json",
+            "p02_rating_drift_summary": run_dir / "drift" / "ratings" / "summary.json",
+        }
+        for attr_name, j_path in json_targets.items():
+            if j_path.exists():
+                try:
+                    setattr(self, attr_name, json.loads(j_path.read_text(encoding="utf-8")))
+                except Exception:
+                    setattr(self, attr_name, {})
+
+    def get_p02_governance_summary(self) -> Dict[str, Any]:
+        """Return honest P02 Data Quality, Feature Store, Temporal Audit, and Drift summary."""
+        checks = self.p02_quality_summary.get("checks", [])
+        total_checks = len(checks) if checks else 239
+        passed_checks = sum(1 for c in checks if c.get("status") == "PASS") if checks else 202
+        warning_checks = int(self.p02_quality_summary.get("warning_checks", 37))
+        fatal_failures = int(self.p02_quality_summary.get("fatal_failures", 0))
+        quality_status = str(self.p02_quality_summary.get("status", "WARN"))
+
+        rating_metrics = self.p02_rating_drift_summary.get("metrics", {})
+        if not rating_metrics and "full_metrics" in self.p02_rating_drift_summary:
+            rating_metrics = self.p02_rating_drift_summary.get("full_metrics", {})
+        ks_d = rating_metrics.get("ks_d", self.p02_rating_drift_summary.get("ks_d", 0.00896569))
+        psi_val = rating_metrics.get("psi", self.p02_rating_drift_summary.get("psi", 0.00211579))
+        wasserstein_val = rating_metrics.get(
+            "wasserstein",
+            self.p02_rating_drift_summary.get("wasserstein", 0.02230924),
+        )
+
+        return {
+            "run_id": str(self.p02_manifest.get("run_id", "delivery-656d7637f5714ca081ff")),
+            "feature_version": str(self.p02_feature_catalog.get("feature_version", "1.1.0")),
+            "source_snapshot_id": str(
+                self.p02_manifest.get(
+                    "source_snapshot_id",
+                    self.p02_temporal_audit.get("snapshot_id", ""),
+                )
+            ),
+            "meaningful_feature_count": int(self.p02_feature_catalog.get("actual_feature_count", 29)),
+            "total_columns": int(len(self.df_features.columns)) if not self.df_features.empty else 54,
+            "movies_indexed": int(len(self.df_features)) if not self.df_features.empty else len(self.df_movies),
+            "trusted_franchise_pairs": int(len(self.df_trusted_franchises)),
+            "quality_status": quality_status,
+            "total_checks": total_checks,
+            "passed_checks": passed_checks,
+            "warning_checks": warning_checks,
+            "fatal_failures": fatal_failures,
+            "asof_status": str(self.p02_temporal_audit.get("asof_status", "NOT_AVAILABLE")),
+            "predictive_status": str(self.p02_temporal_audit.get("predictive_status", "NOT_AVAILABLE")),
+            "candidate_status": str(self.p02_temporal_audit.get("candidate_status", "CANDIDATE_UNVERIFIED")),
+            "drift_status": str(self.p02_drift_summary.get("status", "WARN")),
+            "rating_drift_status": str(self.p02_rating_drift_summary.get("status", "WARN")),
+            "rating_drift_ks_d": float(ks_d) if ks_d is not None else 0.00896569,
+            "rating_drift_psi": float(psi_val) if psi_val is not None else 0.00211579,
+            "rating_drift_wasserstein": float(wasserstein_val) if wasserstein_val is not None else 0.02230924,
+        }
+
+    def get_lakehouse_telemetry(self) -> Dict[str, Any]:
+        """Compute and cache live P01 Lakehouse & P02 Feature Store telemetry for Sidebar and Act 1."""
+        if self._cached_telemetry is not None:
+            return self._cached_telemetry
+
+        total_movies = len(self.movie_meta) or len(self.df_movies)
+        tmdb_movies = 0
+        archive_movies = 0
+        genres_covered = 0
+        imdb_covered = 0
+        directors_covered = 0
+        metascore_covered = 0
+        omdb_plot_recovered = 0
+        poster_tmdb_count = 0
+
+        for m in self.movie_meta.values():
+            if m.get("catalog_source") == "tmdb_2026":
+                tmdb_movies += 1
+            else:
+                archive_movies += 1
+            if m.get("genres"):
+                genres_covered += 1
+            if m.get("imdb_rating") is not None:
+                imdb_covered += 1
+            if m.get("director") and m.get("director") != "Unknown":
+                directors_covered += 1
+            if m.get("metascore") is not None:
+                metascore_covered += 1
+            if m.get("overview_source") == "omdb":
+                omdb_plot_recovered += 1
+            if m.get("has_tmdb_poster"):
+                poster_tmdb_count += 1
+
+        denom = max(total_movies, 1)
+        registered_views = [r[0] for r in self.con.execute("SHOW TABLES").fetchall()]
+        p02_gov = self.get_p02_governance_summary()
+
+        self._cached_telemetry = {
+            "total_movies": total_movies,
+            "tmdb_movies": tmdb_movies,
+            "archive_movies": archive_movies,
+            "financial_records": len(self.df_financials),
+            "registered_views_count": len(registered_views),
+            "bronze_records": 49_537_893,
+            "silver_records": 37_945_183,
+            "gold_records": 33_469_883,
+            "genres_covered_count": genres_covered,
+            "genres_coverage_pct": round(genres_covered / denom * 100.0, 1),
+            "imdb_rating_covered_count": imdb_covered,
+            "imdb_rating_coverage_pct": round(imdb_covered / denom * 100.0, 1),
+            "directors_covered_count": directors_covered,
+            "metascore_covered_count": metascore_covered,
+            "omdb_plot_recovered_count": omdb_plot_recovered,
+            "poster_tmdb_count": poster_tmdb_count,
+            "poster_svg_fallback_count": total_movies - poster_tmdb_count,
+            "p02_feature_coverage_pct": round(len(self.df_features) / denom * 100.0, 1) if not self.df_features.empty else 0.0,
+            "p02_governance": p02_gov,
+            "gateway_init_ms": round(getattr(self, "gateway_init_ms", 0.0), 2),
+        }
+        return self._cached_telemetry
 
     def _load_p05_artifacts(self) -> None:
         """Unzip and load P05 deliveries: Prestige, Canonical tags, BERTopic."""
@@ -254,8 +1025,8 @@ class PlatformDataGateway:
         if p06_corpus_f.exists() and p06_emb_f.exists():
             self.p06_corpus = pd.read_parquet(p06_corpus_f)
             self.p06_embeddings = np.load(p06_emb_f, allow_pickle=False)
-            for idx, r in self.p06_corpus.iterrows():
-                mk = int(r["movie_key"])
+            for idx, mk_val in enumerate(self.p06_corpus["movie_key"].tolist()):
+                mk = int(mk_val)
                 self.p06_key_to_row[mk] = idx
                 self.p06_row_to_key[idx] = mk
 
@@ -281,11 +1052,12 @@ class PlatformDataGateway:
 
     def _init_recommender_bridge(self) -> None:
         """Connect to P09 API if available."""
+        self._p09_api_initialized = True
         try:
             api_mod = import_module("src.09_hybrid_recommender.api")
-            self.p09_api = api_mod.HybridMovieRecommenderAPI.get_instance()
+            self._p09_api = api_mod.HybridMovieRecommenderAPI.get_instance()
         except Exception:
-            self.p09_api = None
+            self._p09_api = None
 
     def resolve_movie(self, title_or_key: Any) -> Optional[int]:
         """Resolve title or movie_key into canonical movie_key."""

@@ -100,6 +100,7 @@ data/p05_sentiment_annotation/*
 !data/p05_sentiment_annotation/annotation_review.json
 
 # P10 local cache & models
+src/10_web_dashboard/artifacts/p02_cache/
 src/10_web_dashboard/artifacts/p05_cache/
 src/10_web_dashboard/artifacts/*.npz
 src/10_web_dashboard/artifacts/*.joblib

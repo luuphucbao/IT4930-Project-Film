@@ -140,14 +140,18 @@ def main() -> None:
         st.session_state.active_nav = selected_page
 
         # Lakehouse & Infrastructure Statistics
+        telemetry = gateway.get_lakehouse_telemetry()
+        p02_gov = telemetry["p02_governance"]
         st.markdown("<hr style='margin: 14px 0;'>", unsafe_allow_html=True)
         st.markdown(
             f"""
-            <div style="font-size: 11.5px; color: #4A5568; line-height: 1.6;">
-                <strong>📊 Thông Số Hồ Dữ Liệu:</strong><br>
-                • Phim chỉ mục: <strong>96.187</strong> tác phẩm<br>
-                • Đánh giá ML: <strong>32 triệu</strong> ratings<br>
-                • Động cơ xử lý: <strong>DuckDB In-Memory</strong><br>
+            <div style="font-size: 11.5px; color: #4A5568; line-height: 1.65;">
+                <strong>📊 Thông Số Hồ Dữ Liệu (P01 & P02):</strong><br>
+                • Phim chỉ mục: <strong>{telemetry['total_movies']:,}</strong> ({telemetry['tmdb_movies']:,} TMDB + {telemetry['archive_movies']:,} Archive)<br>
+                • Độ phủ làm giàu: <strong>{telemetry['genres_coverage_pct']:.1f}%</strong> Thể loại • <strong>{telemetry['imdb_rating_coverage_pct']:.1f}%</strong> IMDb<br>
+                • Feature Store P02: <strong>{p02_gov['meaningful_feature_count']} đặc trưng</strong> (v{p02_gov['feature_version']})<br>
+                • Pandera Contracts: <strong>{p02_gov['total_checks']} checks</strong> ({p02_gov['passed_checks']} PASS • {p02_gov['warning_checks']} WARN • {p02_gov['fatal_failures']} FAIL)<br>
+                • Động cơ xử lý: <strong>DuckDB In-Memory ({telemetry['registered_views_count']} views)</strong><br>
                 • Độ trễ truy vấn: <strong>&lt; 50 ms</strong> (SLA &lt; 1s)
             </div>
             """,
