@@ -93,6 +93,53 @@ def test_v2_real_treeshap_additivity(bundle_v2, task):
                                tree.predict(X, raw_score=True), atol=1e-6)
 
 
+def test_studio_refinement_preserves_other_tasks_and_legacy_inputs(bundle_v2, tmp_path):
+    from copy import deepcopy
+
+    path, raw, features, y, bundle = bundle_v2
+    reference = predictor_module.BoxOfficePredictor(path)
+    baseline = reference.predict(features)
+    enriched = deepcopy(bundle)
+    context = "studio_history_available"
+    enriched["base_feature_columns"] = list(features)
+    enriched["feature_columns"] = list(features) + [context]
+    frame = features.assign(**{context: 1.})
+    base = reference._transform_v2(features)
+    extra = frame[[context]]
+    matrix = pd.concat([base, extra, extra.isna().astype(float).add_prefix("studio_missing_")], axis=1)
+    refined_models = {}
+    calibration = {}
+    for task, cutoff in models.ROI_TASKS.items():
+        labels = y.ge(np.log1p((1+cutoff)*raw.budget_usd)).astype(int)
+        refined_models[task] = models._estimator("lightgbm", {"n_estimators": 20, "num_leaves": 5}, classification=True).fit(matrix, labels)
+        calibration[task] = {"calibrator": deepcopy(bundle["roi_models"][task]["calibrator"]), "threshold": .6}
+    enriched["blockbuster_refinement"] = {
+        "models": refined_models, "calibration": calibration, "weights": [.8, .2, .5],
+        "context_columns": [context], "medians": pd.Series({context: 0.}),
+        "explanation_background": matrix.iloc[:3],
+    }
+    enriched["roi_models"]["blockbuster"].update(
+        threshold=.6, threshold_rule={"kind": "studio_refinement", "context_columns": [context], "fallback_threshold": .4})
+    candidate_path = tmp_path / "studio.joblib"
+    joblib.dump(enriched, candidate_path)
+    candidate = predictor_module.BoxOfficePredictor(candidate_path)
+    output = candidate.predict(frame)
+    protected = ["revenue_usd", "revenue_usd_p10", "revenue_usd_p90", "prob_breakeven", "prob_high_roi", "is_high_roi"]
+    pd.testing.assert_frame_equal(baseline[protected], output[protected])
+    assert (output.prob_blockbuster <= output.prob_high_roi).all()
+    np.testing.assert_array_equal(output.is_blockbuster_pred, output.prob_blockbuster >= .6)
+    # Old numeric callers supply no context, so their probabilities and decisions keep the old rule.
+    legacy = candidate.predict(features)
+    pd.testing.assert_frame_equal(baseline[protected+["prob_blockbuster", "is_blockbuster_pred"]],
+                                  legacy[protected+["prob_blockbuster", "is_blockbuster_pred"]])
+    tree, transformed, names = candidate.get_tree_explainer_bundle("blockbuster", frame.iloc[:3])
+    assert names == list(matrix) and transformed.shape[1] == len(matrix.columns)
+    np.testing.assert_allclose(tree.predict_proba(transformed), refined_models["blockbuster"].predict_proba(matrix.iloc[:3]))
+    fallback_tree, fallback_X, fallback_names = candidate.get_tree_explainer_bundle("blockbuster", features.iloc[:3])
+    assert fallback_names == list(base)
+    np.testing.assert_allclose(fallback_tree.predict_proba(fallback_X), bundle["roi_models"]["blockbuster"]["model"].predict_proba(base.iloc[:3]))
+
+
 def test_forward_calibration_never_uses_query_fold_labels():
     labels = np.array([0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0])
     probability = np.linspace(0.1, 0.9, 12)

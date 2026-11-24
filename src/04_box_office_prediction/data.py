@@ -4,6 +4,37 @@ import numpy as np
 import pandas as pd
 
 
+def verified_production_metadata(raw, metadata, root):
+    """Nối metadata sản xuất theo mã, năm và IMDb/tên; không đọc nhãn tài chính."""
+    from pathlib import Path
+    from . import config
+    from .preprocessing import normalize_entity
+
+    silver = Path(root) / "data/02_silver"
+    gold = pd.read_parquet(config.gold_table_paths(root)["dim_movie"], columns=["movie_key", "imdb_id"])
+    titles = pd.read_parquet(silver / "silver_movie.parquet",
+                             columns=["tmdb_id", "release_year", "imdb_id", "movie_title"])
+    titles = titles.rename(columns={"tmdb_id": "movie_key", "imdb_id": "silver_imdb"})
+    matched = metadata[["movie_key", "year", "title"]].merge(gold, on="movie_key", how="left", validate="1:1")
+    matched = matched.merge(titles, on="movie_key", how="left", validate="1:1")
+    gold_id = matched.imdb_id.astype("string").str.strip()
+    silver_id = matched.silver_imdb.astype("string").str.strip()
+    both = gold_id.fillna("").ne("") & silver_id.fillna("").ne("")
+    title = matched.title.fillna("").map(normalize_entity)
+    same_title = title.ne("") & title.eq(matched.movie_title.fillna("").map(normalize_entity))
+    same_film = matched.year.eq(matched.release_year) & np.where(
+        both, gold_id.eq(silver_id).fillna(False) & gold_id.str.fullmatch(r"tt[0-9]+", na=False), same_title)
+    keys = matched.loc[same_film, "movie_key"]
+    result = pd.DataFrame(index=raw.index)
+    for name, column in (("company", "company_id"), ("country", "country_code"), ("language", "language_code")):
+        rows = pd.read_parquet(silver / f"silver_movie_{name}.parquet", columns=["tmdb_id", column])
+        rows = rows.loc[rows.tmdb_id.isin(keys)].dropna().drop_duplicates()
+        groups = rows.groupby("tmdb_id")[column].agg(lambda s: tuple(sorted(set(s.astype(str)))))
+        result[name] = raw.movie_key.map(groups).map(lambda value: value if isinstance(value, tuple) else ())
+    result["supported"] = result.company.map(bool) & result.country.map(bool)
+    return result
+
+
 def load_raw_data(*, p03_path=None, p02_run=None):
     """Nạp trực tiếp bảng P03 và bảng đặc trưng P02 với tự động định vị zero-config."""
     from . import config
@@ -363,6 +394,12 @@ def attach_source_metadata(frame, *, input_root, p02_run):
     # Chỉ các trường này được phép đi vào transformer; loại mọi nhãn/rating.
     columns = ["movie_key", "year", "release_month", "release_month_market_proxy", "budget", "runtime_minutes", "genre", "primary_genre_tmdb", "genres_gold", "mpaa", "country", "company", "original_language", "cast_count", "director_count", "lead_cast_count", "competition_density", "cpi_multiplier", "director", "star", "director_entities", "star_entities", "studio_entities", "franchise_entities"]
     raw = result.reindex(columns=columns)
+    production_paths = [root / f"data/02_silver/silver_movie{suffix}.parquet"
+                        for suffix in ("", "_company", "_country", "_language")]
+    if all(path.is_file() for path in production_paths):
+        production = verified_production_metadata(raw, result, root)
+        raw["studio_context_entities"] = production.company.map(
+            lambda keys: tuple("studioid:" + key for key in keys))
     parameters = {"annual_cpi": annual_cpi, "entity_aliases": aliases, "ambiguous_names": ambiguous, "release_calendar": calendar[["movie_key", "year", "release_month"]].to_dict("records")}
     provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "unverified_franchise_keys_ignored": unverified_franchise_keys, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "franchise_sources": ["P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
     return raw, parameters, provenance

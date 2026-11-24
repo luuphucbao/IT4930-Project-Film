@@ -136,6 +136,10 @@ def apply_decision_rule(record, features):
     rule = record.get("threshold_rule")
     if rule is None:
         return np.full(len(features), float(record["threshold"]))
+    if rule.get("kind") == "studio_refinement":
+        observed = features.reindex(columns=rule["context_columns"]).notna().any(axis=1).to_numpy()
+        fallback = {**record, "threshold": rule["fallback_threshold"], "threshold_rule": rule.get("fallback_rule")}
+        return np.where(observed, float(record["threshold"]), apply_decision_rule(fallback, features))
     feature = rule.get("feature")
     if feature not in ("budget_log1p", "budget_real_log1p") or feature not in features:
         raise ValueError("Quy tac nguong can dac trung ngan sach hop le.")
@@ -850,7 +854,8 @@ def verify_model_bundle(bundle_path, *, reference_bundle=None):
                    "cast_count", "director_count", "lead_cast_count", "competition_density_snapshot",
                    "genre", "genres_gold", "primary_genre_tmdb", "mpaa", "country", "company", "original_language",
                    "director", "star", "franchise_name", "director_entities", "star_entities", "studio_entities",
-                   "franchise_entities", "competition_density", "cpi_multiplier", "release_month_market_proxy"}
+                   "franchise_entities", "competition_density", "cpi_multiplier", "release_month_market_proxy",
+                   "studio_context_entities"}
     # Chuẩn hóa budget/runtime theo raw contract thay vì suy đoán field thiếu.
     raw_sample = raw_valid.copy()
     raw_sample["budget_usd"] = np.expm1(features.budget_log1p)

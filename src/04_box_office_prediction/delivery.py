@@ -49,6 +49,9 @@ def _release_bundle(source):
             "intervals", "roi_models", "budget_log_median", "data", "versions")}
         if source.get("sparse_input_model"):
             release["sparse_input_model"] = _release_bundle(source["sparse_input_model"])
+        for key in ("base_feature_columns", "blockbuster_refinement"):
+            if key in source:
+                release[key] = source[key]
         return release
     revenue = source["revenue"]
     roi = source["roi"]
@@ -268,6 +271,13 @@ def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=
         "tree_shap_output": "Actual tree raw output, before smearing, calibration and monotone projection.",
         "limitations": report.get("limitations", []),
     }
+    if release.get("blockbuster_refinement"):
+        manifest["blockbuster_refinement"] = {
+            "source_version": release["blockbuster_refinement"]["source_model_version"],
+            "checkpoint_sha256": release["blockbuster_refinement"]["checkpoint_sha256"],
+            "explanation_scope": release["blockbuster_refinement"]["explanation_scope"],
+            "legacy_numeric_policy": "Use original classifier/decision rule when studio context is absent.",
+        }
     if release.get("sparse_input_model"):
         manifest["input_profiles"] = {
             "complete": release["model_version"],
@@ -381,14 +391,144 @@ print(json.dumps(result,allow_nan=False))
             "scope":"Isolated Python -I in extracted ZIP, same installed environment, no source datasets."}
 
 
+def publish_studio_refinement(bundle_path, output_dir=DEFAULT_OUTPUT):
+    """Xuất bundle đã qua chốt bảo toàn, cập nhật số liệu và hình của bản chọn."""
+    from copy import deepcopy
+    from datetime import datetime, timezone
+    import numpy as np
+    import pandas as pd
+    from . import run_all, experiments, models, error_analysis, classification_selection
+
+    bundle_path, output_dir = Path(bundle_path), Path(output_dir)
+    docs = REPO_ROOT / "docs/04_p04"
+    document_path = docs / "ket_qua_validation.json"
+    document = json.loads(document_path.read_text(encoding="utf-8"))
+    candidate = BoxOfficePredictor(bundle_path)
+    if not candidate.bundle.get("blockbuster_refinement"):
+        raise ValueError("Can bundle co blockbuster_refinement da duoc nghiem thu.")
+    stage = bundle_path.parent
+    reference = BoxOfficePredictor(stage / "reference.joblib")
+    report = json.loads((stage / "model_selection.json").read_text(encoding="utf-8"))
+    raw, y, _, meta, valid, vy, _, vm, _, ctx = experiments.load_retrospective_study_data(enriched=True)
+    features, prediction, labels, report = run_all.evaluate_bundle(candidate, valid, vy, report)
+    reference_features = reference.feature_builder.transform(valid)
+    previous_prediction = reference.predict(reference_features)
+    protected = ["revenue_usd", "revenue_usd_p10", "revenue_usd_p90", "prob_breakeven", "prob_high_roi", "is_high_roi"]
+    pd.testing.assert_frame_equal(previous_prediction[protected], prediction[protected])
+    acceptance = report["acceptance_comparisons"]
+    remaining = [r for r in acceptance["checks"] if not r["passed"]]
+    old_report = json.loads((stage / "reference_report.json").read_text(encoding="utf-8"))
+    guard = run_all.replacement_guard(report, old_report)
+    if not guard["replace_reference"]:
+        raise ValueError("Bao cao khong dat chot bao toan ket qua.")
+    report["acceptance"].update(default_uses_candidate=True, all_commit3_gates_passed=bool(report["acceptance"]["performance_passed"]))
+    candidate.bundle["data"]["performance_acceptance"] = {
+        "passed": acceptance["passed"], "total": acceptance["total"], "remaining_checks": [r["name"] for r in remaining]}
+    candidate.bundle["report"] = report
+    joblib.dump(candidate.bundle, bundle_path, compress=3)
+    report["verification"].update(bundle_sha256=sha256(bundle_path), default_is_candidate=True,
+                                  default_predictor_works=True, stage_only=False,
+                                  note="Studio refinement promoted after preserving all previously passed checks.")
+    run_all.write_json(stage / "model_selection.json", report)
+    selected = BoxOfficePredictor(bundle_path)
+    # Use the recorded same-snapshot baseline predictions. Refresh the selected model's scores.
+    bank = None
+    bank_path = None
+    for path in sorted((Path(__file__).parent / "artifacts/pipeline").glob("*/benchmark-*.joblib")):
+        item = joblib.load(path)
+        current = item.get("families", {}).get("Selected GBDT", {})
+        if (len(item.get("actual_log", [])) == len(vy) and np.allclose(item["actual_log"], vy)
+                and np.array_equal(item["years"], vm.year.to_numpy())
+                and np.allclose(current.get("log_revenue", []), prediction.predicted_log_revenue)):
+            bank, bank_path = deepcopy(item), path
+            break
+    if bank is None:
+        bank = run_all.benchmark(raw, y, meta, valid, vy, vm, ctx["parameters"], report, selected)
+    bank["families"]["Selected GBDT"].update(
+        log_revenue=prediction.predicted_log_revenue.to_numpy(), probability=prediction.prob_blockbuster.to_numpy(),
+        classification_method="Calibrated studio CatBoost blend with preserved parent ROI probabilities",
+        selection="Studio configuration/calibration/threshold selected on train; release guard on repeatedly inspected validation.",
+        train_oof_blockbuster_ap=None)
+    bank["notes"].append("Baseline family predictions reused for the same target/year snapshot; selected classifier refreshed. Selected OOF AP is not inferred from an individual component.")
+    comparison = run_all.bootstrap_benchmark(bank)
+    importance = document["pipeline"]["feature_importance"]
+    figures = stage / "figures"
+    scenarios = run_all.generate_extended_publication_figures(selected, features, vy, vm, figures,
+                                                              bank=bank, comparison=comparison, importance=importance)
+    figure_checks = run_all.validate_figure_files(figures)
+    archive = build_delivery(bundle_path, stage / "release", overwrite=True, selected=True)
+    standalone = verify_standalone_delivery(archive, selected,
+        {"year": int(vm.year.median()), "budget_usd": 12_000_000, "runtime_minutes": 110, "release_month": 6,
+         "genre": "Action", "company": "Warner Bros."})
+    revenue_table = error_analysis.revenue_error_table(selected, features, vy, vm)
+    revenue_summary = error_analysis.summarize_revenue_errors(revenue_table)
+    roi_table = classification_selection.roi_validation_table(selected, features, labels["blockbuster"], vm, task="blockbuster")
+    roi_summary = classification_selection.summarize_roi_validation(roi_table)
+    with zipfile.ZipFile(archive) as z:
+        manifest = json.loads(z.read("manifest.json"))
+    document["previous_selected_model"] = document["selected_model"]
+    document["selected_model"] = {
+        "study": "studio_refinement_train_oof", "model_version": selected.bundle["model_version"],
+        "archive": (output_dir / ARCHIVE_NAME).relative_to(REPO_ROOT).as_posix(), "archive_sha256": sha256(archive),
+        "source_bundle_sha256": sha256(bundle_path), "release_model_sha256": manifest["bundle_sha256"],
+        "default_predictor_uses_selected_model": True, "performance_acceptance_passed": bool(report["acceptance"]["performance_passed"]),
+        "all_commit3_gates_passed": bool(report["acceptance"]["all_commit3_gates_passed"]),
+        "acceptance_comparisons": {"passed": acceptance["passed"], "total": acceptance["total"]},
+        "results_key": "commit3_candidate", "remaining_checks": remaining, "mode": "retrospective",
+        "pre_release_verified": False, "independent_test_evaluation_performed": False,
+    }
+    report["verification"].update(standalone)
+    report["verification"]["bundle_sha256"] = sha256(bundle_path)
+    document["commit3_candidate"] = report
+    document["revenue"] = {"split": "validation", "overall": revenue_summary}
+    document["roi"] = {"split": "validation", "roi_cutoff": 2.5, **roi_summary}
+    document["pipeline"].update(model_comparison=comparison, scenarios=scenarios, figures=figure_checks)
+    document["pipeline"]["selected_model_refresh"] = {
+        "kind": "Studio classifier only; revenue and intervals preserved",
+        "baseline_bank": str(bank_path.relative_to(REPO_ROOT)) if bank_path else None,
+        "baseline_bank_sha256": sha256(bank_path) if bank_path else None,
+        "selected_inputs": len(features.columns), "new_studio_tree_features": 117, "release_guard": guard}
+    document["studio_refinement_release"] = {
+        "published_at": datetime.now(timezone.utc).isoformat(), "standalone": standalone, "guard": guard,
+        "protected_outputs_exact": protected, "legacy_numeric_fallback": True,
+        "tree_shap_scope": candidate.bundle["blockbuster_refinement"]["explanation_scope"],
+        "source_checkpoint_sha256": candidate.bundle["blockbuster_refinement"]["checkpoint_sha256"],
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    training = Path(__file__).parent / "artifacts/training"
+    training.mkdir(parents=True, exist_ok=True)
+    for directory in (docs / "figures", Path(__file__).parent / "outputs/figures"):
+        directory.mkdir(parents=True, exist_ok=True)
+        for name in run_all.FIGURES:
+            shutil.copy2(figures / name, directory / name)
+    for name in (ARCHIVE_NAME, ARCHIVE_NAME + ".sha256.json", "README.md"):
+        destination = output_dir / name
+        temporary = destination.with_suffix(destination.suffix + ".tmp")
+        shutil.copy2(stage / "release" / name, temporary)
+        temporary.replace(destination)
+    shutil.copy2(bundle_path, training / "training_plan.joblib")
+    run_all.write_json(training / "model_selection.json", report)
+    revenue_table.to_csv(training / "validation_predictions.csv", index=False)
+    roi_table.to_csv(training / "roi_predictions.csv", index=False)
+    run_all.write_json(document_path, document)
+    actual = BoxOfficePredictor()
+    pd.testing.assert_frame_equal(actual.predict(features), prediction)
+    print("PUBLISHED", actual.bundle["model_version"], acceptance["passed"], "/", acceptance["total"], flush=True)
+    return document
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default=str(DEFAULT_BUNDLE), help="Bundle tin cay da huan luyen")
     parser.add_argument("--output-dir", default=str(DEFAULT_OUTPUT), help="Thu muc moi chua ban giao")
     parser.add_argument("--overwrite", action="store_true", help="Cap nhat cac tep ban giao trong thu muc da co")
     parser.add_argument("--selected", action="store_true", help="Danh dau la model duoc chon ban giao; khong thay gate hieu nang")
+    parser.add_argument("--publish-studio-refinement", action="store_true", help="Cập nhật bản studio đã nghiệm thu, số liệu và hình")
     args = parser.parse_args()
-    print(build_delivery(args.bundle, args.output_dir, overwrite=args.overwrite, selected=args.selected))
+    if args.publish_studio_refinement:
+        publish_studio_refinement(args.bundle, args.output_dir)
+    else:
+        print(build_delivery(args.bundle, args.output_dir, overwrite=args.overwrite, selected=args.selected))
 
 
 if __name__ == "__main__":

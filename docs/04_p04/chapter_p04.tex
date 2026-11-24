@@ -8,7 +8,7 @@
 \textbf{Nhiệm vụ:} Nhận dữ liệu P01--P03; kiểm định, tái dựng đặc trưng; huấn luyện hồi quy và ba bộ phân loại ROI; giải thích, kiểm thử và đóng gói cho P09/P10.\\
 \textbf{Kỹ thuật:} Temporal CV/Optuna; LightGBM Huber, CatBoost; lịch sử có shrinkage; calibration, quantile/CQR và TreeSHAP.\\
 \textbf{Sản phẩm:} API dự đoán, pipeline một lệnh, JSON thực nghiệm, sáu biểu đồ 300 DPI, ZIP/checksum và tài liệu bàn giao.\\
-\textbf{Giới hạn:} Hồi cứu; hai tiêu chí F1 chưa đạt; chưa có đánh giá độc lập mới.
+\textbf{Giới hạn:} Hồi cứu; F1 hòa vốn chưa vượt baseline; chưa có đánh giá độc lập mới.
 \end{tcolorbox}
 
 \section{Mục tiêu và ranh giới bài toán}
@@ -56,7 +56,7 @@ Cả tập lịch sử $H_{e,t}$ và trung bình nền chỉ dùng quá khứ. T
 Kiểm toán 2.898 phim, 73 năm và chín thống kê cho sai khác lớn nhất bằng 0 khi thay/bỏ nhãn năm $\ge t$. Kiểm thử còn xét nhãn thiếu và bỏ dòng tương lai. Encoder lưu trong bundle, không học thêm doanh thu validation lúc suy luận. Star Power/franchise \textbf{đã có trong schema hiện tại}; điều này chưa chứng minh lợi ích nhân quả hoặc thời điểm thông tin đã được biết theo ngày.
 
 \subsection{Schema và tiền xử lý}
-Có 74 cột đầu vào; imputer, chỉ báo thiếu và prior Ridge/Logistic tạo 95 cột cho cây. Prior học theo năm trước cutoff. Doanh thu, ROI, nhãn bom tấn, rating, votes và awards hậu phát hành bị loại khỏi đầu vào. API số tương thích 11 cột P02 cũ bằng ánh xạ tên mật độ cạnh tranh; metadata mở rộng thiếu không được tự bịa. Đầu vào thiếu nhiều có thể kém hơn dữ liệu đầy đủ.
+Có 85 cột đầu vào: 74 cột nền và 11 thống kê hiệu quả hãng. Cây nền dùng 95 cột sau imputer/prior; cây tinh chỉnh bom tấn dùng 117 cột, gồm chỉ báo thiếu. Prior học theo năm trước cutoff. Doanh thu, ROI, nhãn bom tấn, rating, votes và awards hậu phát hành bị loại khỏi đầu vào. API số tương thích 11 cột P02 cũ bằng nhánh nền khi thiếu ngữ cảnh hãng; profile nhập thiếu giữ nguyên. Đầu vào thiếu nhiều có thể kém hơn dữ liệu đầy đủ.
 
 \section{Mô hình, hàm mất mát và lựa chọn}
 \subsection{Hồi quy doanh thu}
@@ -111,12 +111,17 @@ $R^2$ log không phải phần trăm phim dự đoán đúng. MAE nhạy với p
 \begin{tabular}{llrrrr}\toprule Nhãn & Mô hình & AP & ROC & F1 & Brier \\ \midrule
 $\mathrm{ROI}\ge 0$ & lightgbm & 0.9564 & 0.6769 & 0.9513 & 0.0907 \\
 $\mathrm{ROI}\ge 1$ & catboost & 0.8383 & 0.6889 & 0.8267 & 0.2133 \\
-$\mathrm{ROI}\ge 2.5$ & catboost & 0.6851 & 0.7431 & 0.6275 & 0.2041 \\
+$\mathrm{ROI}\ge 2.5$ & catboost/studio & 0.6878 & 0.7458 & 0.6577 & 0.2035 \\
 \bottomrule\end{tabular}
 \end{table}
-AP là average precision, không đồng nhất với diện tích PR tính hình thang. Tỷ lệ dương hòa vốn 90,71\% khiến baseline luôn dương cũng đạt F1 0,9513. F1 hòa vốn của bản chọn bằng baseline; F1 bom tấn 0,6275 thấp hơn Logistic 0,6483. Nhiệm vụ ROI $\ge1$ đạt cả sáu so sánh.
+AP là average precision, không đồng nhất với diện tích PR tính hình thang. Tỷ lệ dương hòa vốn 90,71\% khiến baseline luôn dương cũng đạt F1 0,9513. F1 hòa vốn của bản chọn bằng baseline; F1 bom tấn mới 0,6577 vượt Logistic 0,6483. Nhiệm vụ ROI $\ge1$ đạt cả sáu so sánh.
 
-\textbf{19/21 phép so sánh đạt; trạng thái hiệu năng vẫn false.} Tỷ lệ 90,48\% không phải độ chính xác dự đoán hay mức hoàn thành toàn dự án. Hai yêu cầu F1 chưa đạt không bị đổi thành pass khi đóng gói hoặc viết báo cáo.
+\textbf{20/21 phép so sánh đạt; trạng thái hiệu năng vẫn false.} Tỷ lệ 95,24\% không phải độ chính xác dự đoán hay mức hoàn thành toàn dự án. Chỉ còn F1 hòa vốn bằng baseline luôn dương, chưa vượt theo tiêu chí.
+
+\subsection{Lịch sử hiệu quả hãng trong bản studio}
+Lịch sử hãng có trên 591/646 phim validation, hãng kết hợp thể loại trên 582/646 phim. Bộ mã hóa dùng phim năm trước, làm trơn thống kê và ghép Silver theo định danh/năm/tiêu đề đã đối chiếu. Tầng bom tấn mới kết hợp điểm mô hình và calibration, sau đó chặn xác suất không vượt nhiệm vụ ROI $\ge1$. Hiệu quả chưa được tách riêng thành tác động nhân quả của hãng.
+
+Kiểm tra từng phim xác nhận doanh thu, khoảng P10/P90 và hai nhiệm vụ ROI cha giữ nguyên. TreeSHAP bom tấn trả cây thành phần 117 cột, không giải thích toàn bộ phép phối hợp/calibration; nhánh số cũ trả cây nền 95 cột. Gói ZIP, checksum, JSON và sáu hình đồng bộ với bản mới. Kết quả vẫn trên validation đã xem nhiều lần, chưa có tập độc lập mới.
 \begin{figure}[p]\centering
 \includegraphics[width=\textwidth]{docs/04_p04/figures/validation_roi.png}
 \caption{PR/ROC với nhãn thật của ba nhiệm vụ ROI; điểm cắt lấy theo chính sách ngưỡng học trong train.}\label{fig:p04-roi}
@@ -133,7 +138,7 @@ Random Forest & 1.0086 & 0.3411 & 53.93 & 0.6654 \\
 XGBoost & 0.8805 & 0.4978 & 48.09 & 0.6448 \\
 LightGBM & 0.8060 & 0.5792 & 43.94 & 0.6633 \\
 CatBoost & 1.7149 & -0.9050 & 48.32 & 0.6822 \\
-Selected GBDT & 0.7875 & 0.5982 & 45.21 & 0.6851 \\
+Selected GBDT & 0.7875 & 0.5982 & 45.21 & 0.6878 \\
 \bottomrule\end{tabular}
 \end{table}
 Hai hàng Ridge/Huber dùng Logistic cho cột AP; không giả định HuberClassifier. Các họ benchmark đứng trước một số hiệu chỉnh USD, trong khi Selected GBDT gồm hiệu chỉnh của bản bàn giao. CatBoost hồi quy là cấu hình khác hai CatBoost phân loại. Không xem bảng là phép thử chỉ thay một yếu tố hay kết luận tối ưu toàn cục.
@@ -191,7 +196,7 @@ Pipeline một lệnh gồm định vị/kiểm định, đặc trưng/kiểm to
 
 API gồm \texttt{predict}, \texttt{predict\_raw}, \texttt{predict\_one\_raw} và \texttt{get\_tree\_explainer\_bundle}. Mặc định đọc ZIP đã chọn, không cần nguồn. Raw yêu cầu năm/ngân sách; năm chưa có CPI cần hệ số phù hợp. API số nhận 11 cột P02 cũ nhưng metadata thiếu có thể giảm chất lượng.
 
-293 test P04/P10 đạt, warning được coi là lỗi: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; runtime mới không đổi trọng số. Hash không xác thực nguồn pickle.
+311 test P04/P10 đạt sau tích hợp bản studio: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; bản studio giữ nguyên hồi quy và hai nhiệm vụ ROI cha, thay riêng tầng bom tấn. Hash không xác thực nguồn pickle.
 
 Dashboard Phân hệ 3 đã nạp ZIP P04, trả USD, P10/P90, ROI và ba xác suất thật. TreeSHAP giải thích phần dư log của phim nhập; đường cong ngân sách chạy model thật. Không thay trọng số. P09 nhận cây/X/tên cột theo README.
 
@@ -202,7 +207,7 @@ Tham khảo phương pháp từ LightGBM (2017), CatBoost (2018), XGBoost (2016)
 \item Chưa có đánh giá độc lập mới; validation đã xem nhiều lần, test cũ từng được xem.
 \item Encoder kiểm soát năm, chưa xác minh lịch công bố theo ngày; lịch cạnh tranh và metadata còn tính snapshot hồi cứu.
 \item Tài chính có độ phủ hạn chế; cohort train/validation khác nguồn và thời gian. Kho lớn không đồng nghĩa nhiều nhãn tài chính đủ tin cậy.
-\item Hai yêu cầu F1 còn thiếu. Không cam kết tối ưu toàn cục hay mọi chỉ số cùng tăng.
+\item F1 hòa vốn chưa vượt baseline luôn dương. Không cam kết tối ưu toàn cục hay mọi chỉ số cùng tăng.
 \item Chưa có ablation thích hợp để tách lợi ích CPI, thể loại, Star Power/franchise. Phần dư/permutation không thay phép thử đó.
 \item ROI thiếu nhiều khoản chi và chia sẻ doanh thu; không phải lợi nhuận ròng hay khuyến nghị đầu tư.
 \end{enumerate}

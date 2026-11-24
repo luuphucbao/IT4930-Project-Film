@@ -136,6 +136,112 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
         return np.asarray(names + ["is_franchise_film"], dtype=object)
 
 
+class StudioPerformanceEncoder(TransformerMixin, BaseEstimator):
+    """Tỷ lệ doanh thu/ngân sách và xác suất hit của hãng, chỉ với year < t."""
+
+    COLUMNS = (
+        "studio_roi_prior", "studio_genre_roi_prior", "studio_recent_roi_prior",
+        "studio_log1p_support", "studio_genre_log1p_support", "studio_budget_gap",
+        "studio_breakeven_prior", "studio_high_roi_prior", "studio_blockbuster_prior",
+        "studio_history_available", "studio_genre_history_available",
+    )
+
+    def __init__(self, smoothing=15., recent_years=10):
+        self.smoothing = smoothing
+        self.recent_years = recent_years
+
+    @staticmethod
+    def _prefix(rows):
+        frame = pd.DataFrame(rows, columns=["year", "ratio", "budget", "breakeven", "high", "blockbuster", "count"])
+        sums = frame.groupby("year", sort=True).sum()
+        return sums.index.to_numpy(), sums.to_numpy().cumsum(axis=0)
+
+    @staticmethod
+    def _before(prefix, year):
+        years, totals = prefix
+        position = np.searchsorted(years, year, side="left") - 1
+        return totals[position] if position >= 0 else np.zeros(6)
+
+    @staticmethod
+    def _keys(row, group):
+        studios, genres = set(row.studio_entities), set(row.genres)
+        return sorted(studios) if group == "studio" else sorted((studio, genre) for studio in studios for genre in genres)
+
+    def fit(self, X, y):
+        if isinstance(y, pd.Series) and not X.index.equals(y.index):
+            raise ValueError("Chi muc hang phim va nhan khong khop.")
+        years = HistoricalEntityEncoder._years(X)
+        target = np.asarray(y, dtype=float)
+        if (target.shape != (len(X),) or np.isinf(target).any()
+                or (target[np.isfinite(target)] < 0).any() or not np.isfinite(target).any()):
+            raise ValueError("Nhan doanh thu cua hang phim khong hop le.")
+        if not np.isfinite(self.smoothing) or self.smoothing <= 0 or self.recent_years <= 0:
+            raise ValueError("Tham so lam tron va cua so lich su phai duong.")
+        if not X.index.is_unique or X.movie_key.duplicated().any() or X.movie_key.isna().any():
+            raise ValueError("Ma phim lich su bi trung/thieu.")
+        if not np.isfinite(X.budget).all() or X.budget.le(0).any() or not np.isfinite(X.budget_real_log1p).all():
+            raise ValueError("Ngan sach lich su phai duong va co CPI.")
+        self.movie_years_ = dict(zip(X.movie_key, years))
+        grouped = {"studio": {}, "studio_genre": {}}
+        global_rows = []
+        for row, year, outcome in zip(X.itertuples(), years, target):
+            if not np.isfinite(outcome):
+                continue
+            ratio = outcome - np.log1p(row.budget)
+            record = (int(year), float(np.clip(ratio, -4., 4.)), row.budget_real_log1p,
+                      float(outcome >= np.log1p(row.budget)), float(outcome >= np.log1p(2*row.budget)),
+                      float(outcome >= np.log1p(3.5*row.budget)), 1.)
+            global_rows.append(record)
+            for group in grouped:
+                for entity in self._keys(row, group):
+                    grouped[group].setdefault(entity, []).append(record)
+        self.global_prefix_ = self._prefix(global_rows)
+        self.prefixes_ = {group: {key: self._prefix(rows) for key, rows in mapping.items()}
+                          for group, mapping in grouped.items()}
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "prefixes_")
+        years = HistoricalEntityEncoder._years(X)
+        result = pd.DataFrame(np.nan, index=X.index, columns=self.COLUMNS)
+        for row, year in zip(X.itertuples(), years):
+            prior_year = self.movie_years_.get(row.movie_key)
+            if prior_year is not None and prior_year != year:
+                raise ValueError("Nam phat hanh cua cung ma phim thay doi.")
+            global_stats = self._before(self.global_prefix_, year)
+            global_mean = global_stats[:-1] / global_stats[-1] if global_stats[-1] else np.full(5, np.nan)
+            summaries = {}
+            for group in self.prefixes_:
+                values, counts, recent = [], [], []
+                for key in self._keys(row, group):
+                    prefix = self.prefixes_[group].get(key)
+                    if prefix is None:
+                        continue
+                    past = self._before(prefix, year)
+                    if past[-1] == 0:
+                        continue
+                    values.append((past[:-1]+self.smoothing*global_mean)/(past[-1]+self.smoothing))
+                    counts.append(past[-1])
+                    window = past - self._before(prefix, year-self.recent_years)
+                    recent.append((window[0]+self.smoothing*global_mean[0])/(window[-1]+self.smoothing))
+                summaries[group] = (np.mean(values, axis=0), np.mean(counts), np.mean(recent)) if values else (None, 0., np.nan)
+            studio, count, recent = summaries["studio"]
+            pair, pair_count, _ = summaries["studio_genre"]
+            result.loc[row.Index, "studio_history_available"] = float(studio is not None)
+            result.loc[row.Index, "studio_genre_history_available"] = float(pair is not None)
+            if studio is not None:
+                result.loc[row.Index, ["studio_roi_prior", "studio_recent_roi_prior", "studio_log1p_support",
+                                      "studio_budget_gap", "studio_breakeven_prior", "studio_high_roi_prior",
+                                      "studio_blockbuster_prior"]] = [
+                    studio[0], recent, np.log1p(count), row.budget_real_log1p-studio[1], *studio[2:]]
+            if pair is not None:
+                result.loc[row.Index, ["studio_genre_roi_prior", "studio_genre_log1p_support"]] = [pair[0], np.log1p(pair_count)]
+        return result
+
+    def get_feature_names_out(self, input_features=None):
+        return np.asarray(self.COLUMNS, dtype=object)
+
+
 def verify_temporal_invariance(X, y, *, smoothing=5.0):
     """Đối chiếu mọi phim/mọi năm t sau khi đổi hoặc xóa nhãn year >= t."""
     target = pd.Series(np.asarray(y, dtype=float), index=X.index)

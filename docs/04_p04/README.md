@@ -14,7 +14,7 @@ Các đường dẫn dưới đây tính từ thư mục gốc repository.
 | API dự đoán | `src/04_box_office_prediction/predictor.py` | `predict`, `predict_raw`, `predict_one_raw`, `get_tree_explainer_bundle` |
 | Số liệu và bằng chứng | `docs/04_p04/ket_qua_validation.json` | `selected_model`, `commit3_candidate`, `pipeline`, `commit5_verification`, `commit6_verification` |
 | Sáu biểu đồ 300 DPI | `docs/04_p04/figures/` | Danh sách bên dưới; bản sao tại `src/04_box_office_prediction/outputs/figures/` |
-| Kiểm thử P04 | `tests/test_04_box_office_prediction/` | 252 test đạt trong môi trường đã ghi nhận |
+| Kiểm thử P04 | `tests/test_04_box_office_prediction/` | Lượt Commit 5 đạt 252 test; lượt nghiên cứu gần nhất đạt 261 test |
 | Model/bảng dự đoán sinh tại máy | `src/04_box_office_prediction/artifacts/training/` | `training_plan.joblib`, `model_selection.json`, `validation_predictions.csv`, `roi_predictions.csv`; Git bỏ qua |
 
 Sáu hình: `validation_revenue.png`, `validation_roi.png`, `budget_response_example.png`, `model_comparison_benchmark.png`, `feature_importance_drivers.png`, `residual_cohort_diagnostics.png`. Metadata PNG khoảng 299,9994 DPI là cách biểu diễn 300 DPI theo pixels/mét, không phải ảnh thiếu độ phân giải.
@@ -138,7 +138,7 @@ Chỉ nạp joblib từ gói nhóm tin cậy: pickle có thể thực thi mã. C
 - [Chương LaTeX](chapter_p04.tex), [báo cáo tổng](../../BaoCao_TongKet_IT4930.pdf).
 - [README mã nguồn](../../src/04_box_office_prediction/README.md): lịch sử các bước phát triển và lệnh nghiên cứu.
 
-Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác 90,48%. F1 hòa vốn bằng baseline luôn dương, F1 bom tấn thấp hơn Logistic. Validation đã được xem nhiều lần; test cũ từng được xem, không có đánh giá độc lập mới. Biểu đồ phần dư chưa chứng minh riêng lợi ích CPI/thể loại; cần phép thử ablation phù hợp. Phân hệ 3 đã nối model P04 thật; không suy rộng thành đã tích hợp toàn bộ phân hệ P09.
+Hiện đạt **20/21 phép so sánh hiệu năng**; tỷ lệ 95,24% không phải độ chính xác dự đoán. F1 bom tấn 0,6577 vượt Logistic 0,6483; chỉ còn F1 hòa vốn bằng baseline luôn dương. Validation đã được xem nhiều lần; test cũ từng được xem, không có đánh giá độc lập mới. Biểu đồ phần dư chưa chứng minh riêng lợi ích CPI/thể loại; cần phép thử ablation phù hợp. Phân hệ 3 đã nối model P04 thật; không suy rộng thành đã tích hợp toàn bộ phân hệ P09.
 
 ### Đối chiếu hướng dẫn nhóm trưởng
 
@@ -146,11 +146,15 @@ Hiện đạt 19/21 phép so sánh hiệu năng; không phải độ chính xác
 | --- | --- |
 | 1. Môi trường và định vị nguồn | Đã nghiệm thu trên Windows/Python 3.12; không suy rộng sang mọi môi trường |
 | 2. Đặc trưng và lịch sử | Đạt tiêu chí độ thiếu và bất biến trước nhãn cùng năm/tương lai |
-| 3. GBDT và API | Đã bàn giao; còn hai so sánh F1 chưa đạt |
+| 3. GBDT và API | Đã bàn giao bản studio; còn một so sánh F1 hòa vốn chưa đạt |
 | 4. Pipeline và biểu đồ | Hai lượt liên tiếp mã 0; sáu hình 300 DPI |
-| 5. Kiểm thử P04 | 252 test đạt trong lượt đã ghi nhận |
+| 5. Kiểm thử P04 | Commit 5 đã nghiệm thu 252 test; lượt kiểm tra mới nhất đạt 311 test P04/dashboard |
 | 6. Tài liệu P04 | Đã cập nhật; chương P04 biên dịch sạch. Cảnh báo ngoài P04 cần phối hợp nhóm |
 | Hướng dẫn chung: dashboard thật | Phân hệ 3 nạp ZIP P04, suy luận và giải thích phim được nhập; xem `dashboard_integration` trong JSON |
+
+**Đối chiếu lại tiến độ.** Commit 2 đã đạt nghiệm thu trước các lượt tối ưu mới. Bộ mã hóa mùa vụ, thể loại, MPAA, quốc gia, CPI và các thống kê lịch sử đạo diễn/diễn viên/hãng/franchise đã có trong P04. Tỷ lệ thiếu mùa vụ train giảm còn 0,0690%, thể loại còn 0%; kiểm tra thay/xóa nhãn năm cùng hoặc sau năm truy vấn đã đạt. Việc nối thêm Silver và nghiên cứu hiệu quả hãng là cải thiện độ phủ, cách biểu diễn và chất lượng dự báo của phần đã hoàn thành.
+
+Gói mặc định tại `selected_model` đã nâng từ 19/21 lên **20/21** nhờ tầng bom tấn studio, F1 tăng 0,627503 → 0,657698. Doanh thu, khoảng dự báo và hai nhiệm vụ ROI cha giữ nguyên từng giá trị trên 646 phim validation. Bộ đầu vào có 74 cột nền và 11 thống kê hãng; cây nền dùng 95 cột, cây bom tấn mới 117 cột. API số cũ thiếu ngữ cảnh dùng nhánh nền; profile `sparse` giữ nguyên. Xem `studio_refinement_release` trong JSON để kiểm tra bảo vệ kết quả và gói chạy độc lập. Chỉ còn F1 hòa vốn bằng baseline luôn dương (cùng 0,951299), nên trạng thái hiệu năng tổng vẫn false.
 
 `_init_box_office_simulator()` trong `src/10_web_dashboard/data_gateway.py` nạp `BoxOfficePredictor()` một lần từ ZIP có checksum, không fit model khi mở web. `simulate_box_office()` trả dự báo và ba xác suất từ P04; giao diện `subsystem3_box_office_simulator.py` dùng tên nhân sự/franchise để tra lịch sử đã fit, không đổi điểm sức mạnh 0–1 thành đặc trưng. Mặc định minh họa năm 2009 và để metadata chưa biết ở trạng thái thiếu. Năm ngoài bảng CPI phải có hệ số do người dùng cung cấp. Preset là kịch bản giả định, không phải phim hoặc hiệu quả đầu tư đã xác minh.
 

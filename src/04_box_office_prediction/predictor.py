@@ -124,6 +124,17 @@ class BoxOfficePredictor:
         if task not in ("revenue", "roi", "breakeven", "high_roi", "blockbuster"):
             raise ValueError("Tac vu TreeSHAP khong hop le.")
         roi_task = "high_roi" if task == "roi" else task
+        refinement = self.bundle.get("blockbuster_refinement")
+        if roi_task == "blockbuster" and refinement is not None:
+            if features is None:
+                transformed = refinement["explanation_background"].copy()
+                return refinement["models"]["blockbuster"], transformed, list(transformed.columns)
+            else:
+                frame = self._prepare_features(features)
+                if frame.reindex(columns=refinement["context_columns"]).notna().any(axis=None):
+                    transformed = self._transform_studio_refinement(frame)
+                    # Studio component before mixing, Platt/PAV and the ROI cap.
+                    return refinement["models"]["blockbuster"], transformed, list(transformed.columns)
         record = self.bundle["revenue"] if task == "revenue" else self.bundle["roi_models"][roi_task]
         model = record["model"]
         if task == "revenue":
@@ -178,13 +189,34 @@ class BoxOfficePredictor:
         factor = bundle["revenue"].get("smearing_factor", 0)
         if not np.isfinite(factor) or factor <= 0 or bundle["intervals"].get("correction_log", -1) < 0:
             raise ValueError("Hieu chinh doanh thu/interval khong hop le.")
+        refinement = bundle.get("blockbuster_refinement")
+        if refinement is not None:
+            columns = refinement["context_columns"]
+            if (len(columns) != len(set(columns)) or not set(columns).issubset(self.feature_columns)
+                    or not np.isfinite(refinement["medians"].reindex(columns)).all()
+                    or len(refinement["weights"]) != 3
+                    or not np.isfinite(refinement["weights"]).all()
+                    or ((np.asarray(refinement["weights"]) < 0) | (np.asarray(refinement["weights"]) > 1)).any()):
+                raise ValueError("Cau hinh lich su hang phim khong hop le.")
+            for task in ("breakeven", "high_roi", "blockbuster"):
+                if (not callable(getattr(refinement["models"].get(task), "predict_proba", None))
+                        or not callable(getattr(refinement["calibration"][task]["calibrator"], "predict_proba", None))):
+                    raise ValueError("Thieu mo hinh/ham hieu chinh hang phim.")
 
     def _transform_v2(self, frame):
-        result = pd.DataFrame(self.bundle["preprocessor"].transform(frame), index=frame.index,
+        base_columns = self.bundle.get("base_feature_columns", self.feature_columns)
+        result = pd.DataFrame(self.bundle["preprocessor"].transform(frame.reindex(columns=base_columns)), index=frame.index,
                               columns=self.bundle["transformed_feature_names"])
         if not np.isfinite(result.to_numpy()).all():
             raise ValueError("Tien xu ly tra gia tri khong huu han.")
         return result
+
+    def _transform_studio_refinement(self, frame, base=None):
+        refinement = self.bundle["blockbuster_refinement"]
+        extra = frame.reindex(columns=refinement["context_columns"])
+        numeric = self._transform_v2(frame) if base is None else base
+        return pd.concat([numeric, extra.fillna(refinement["medians"]),
+                          extra.isna().astype(float).add_prefix("studio_missing_")], axis=1)
 
     def _transform_classifier_v2(self, task, frame, base=None):
         record = self.bundle["roi_models"][task]
@@ -210,12 +242,26 @@ class BoxOfficePredictor:
         lower = np.maximum(np.min(quantiles, axis=1) - interval["correction_log"], 0)
         upper = np.maximum(np.max(quantiles, axis=1) + interval["correction_log"], 0)
         probabilities = []
+        raw_probabilities = []
         for task in runtime.ROI_TASKS:
             record = self.bundle["roi_models"][task]
             matrix = self._transform_classifier_v2(task, frame, X)
             raw_p = record["model"].predict_proba(matrix)[:, 1]
+            raw_probabilities.append(raw_p)
             probabilities.append(runtime.calibrated_probability(record["calibrator"], raw_p))
         probabilities = runtime.ordered_probabilities(np.column_stack(probabilities))
+        refinement = self.bundle.get("blockbuster_refinement")
+        if refinement is not None:
+            observed = frame.reindex(columns=refinement["context_columns"]).notna().any(axis=1).to_numpy()
+            if observed.any():
+                matrix = self._transform_studio_refinement(frame, X)
+                new_raw = np.column_stack([refinement["models"][task].predict_proba(matrix)[:, 1] for task in runtime.ROI_TASKS])
+                old_raw = np.column_stack(raw_probabilities)
+                mixed = old_raw + np.asarray(refinement["weights"])*(new_raw-old_raw)
+                calibrated = np.column_stack([runtime.calibrated_probability(refinement["calibration"][task]["calibrator"], mixed[:, i])
+                                              for i, task in enumerate(runtime.ROI_TASKS)])
+                ordered = runtime.ordered_probabilities(calibrated)
+                probabilities[observed, 2] = np.minimum(ordered[observed, 2], probabilities[observed, 1])
         budget = np.expm1(frame.budget_log1p.fillna(self.budget_log_median).to_numpy())
         if not np.isfinite(np.column_stack([log_revenue, revenue, lower, upper, probabilities])).all():
             raise ValueError("Du doan Commit 3 khong huu han.")
@@ -309,6 +355,7 @@ class BoxOfficePredictor:
                 "country", "company", "original_language", "director", "star", "franchise_name",
                 "director_entities", "star_entities", "studio_entities", "franchise_entities",
                 "competition_density", "cpi_multiplier", "release_month_market_proxy", "franchise_known",
+                "studio_context_entities",
             }
             if set(raw.columns) - allowed:
                 raise ValueError(f"Cot raw khong thuoc hop dong Commit 2: {sorted(set(raw.columns) - allowed)}")

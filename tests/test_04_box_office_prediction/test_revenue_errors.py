@@ -132,3 +132,53 @@ def test_budget_response_holds_other_inputs_fixed_and_never_uses_targets():
         else:
             assert predictor.frame[key].eq(value).all()
     assert set(predictor.frame) == set(profile) | {"budget_usd"}
+
+
+def test_silver_metadata_requires_consistent_movie_identity(tmp_path, monkeypatch):
+    study = importlib.import_module("src.04_box_office_prediction.data")
+    ids = [10, 20, 30, 40]
+    silver = tmp_path / "data/02_silver"
+    silver.mkdir(parents=True)
+    gold = tmp_path / "gold.parquet"
+    pd.DataFrame({"movie_key": ids, "imdb_id": ["tt1", "tt2", "tt3", None]}).to_parquet(gold)
+    config = importlib.import_module("src.04_box_office_prediction.config")
+    monkeypatch.setattr(config, "gold_table_paths", lambda _: {"dim_movie": gold})
+    metadata = pd.DataFrame({"movie_key": ids, "year": 2000, "title": ["A", "B", "C", "D"]}, index=[7, 4, 2, 19])
+    pd.DataFrame({"tmdb_id": ids, "release_year": [2000, 2001, 2000, 2000],
+                  "imdb_id": ["tt1", "tt2", "ttX", None], "movie_title": ["A", "B", "C", "d"]}).to_parquet(silver / "silver_movie.parquet")
+    for name, field in (("company", "company_id"), ("country", "country_code"), ("language", "language_code")):
+        pd.DataFrame({"tmdb_id": ids, field: [11, 12, 13, 14]}).to_parquet(silver / f"silver_movie_{name}.parquet")
+    result = study.verified_production_metadata(metadata[["movie_key"]], metadata, tmp_path)
+    assert result.index.equals(metadata.index)
+    assert result.supported.tolist() == [True, False, False, True]
+
+def test_studio_roi_history_excludes_same_year_future_and_deleted_labels():
+    encoder_module = importlib.import_module("src.04_box_office_prediction.history_audit")
+    encoder = encoder_module.StudioPerformanceEncoder
+    films = pd.DataFrame({
+        "movie_key": [1, 2, 3, 4, 5], "year": [1990, 1991, 1991, 1993, 2000],
+        "budget": [100.] * 5, "budget_real_log1p": np.log1p([150.] * 5),
+        "studio_entities": [("studioid:1",)]*5, "genres": [("action",)]*5,
+    }, index=[8, 12, 13, 19, 25])
+    y = pd.Series(np.log1p([100., 200., 350., 500., 1000.]), index=films.index)
+    query = films.loc[[19]]
+    original = encoder(smoothing=1).fit(films, y).transform(query)
+    assert original.studio_history_available.iloc[0] == 1
+    assert original.studio_genre_history_available.iloc[0] == 1
+    # Exact ROI boundaries must classify 200/100 and 350/100 as hits.
+    assert original.studio_high_roi_prior.iloc[0] == pytest.approx(2/3)
+    assert original.studio_blockbuster_prior.iloc[0] == pytest.approx(1/3)
+    for mode in ("changed", "missing", "removed"):
+        early = films.year.lt(1993)
+        fy = y.copy()
+        fy.loc[~early] = fy.loc[~early]+10 if mode=="changed" else np.nan
+        fit = films.loc[early] if mode=="removed" else films
+        target = y.loc[early] if mode=="removed" else fy
+        pd.testing.assert_frame_equal(encoder(smoothing=1).fit(fit, target).transform(query), original)
+    unknown = query.copy()
+    unknown["studio_entities"] = [("new studio",)]
+    result = encoder().fit(films, y).transform(unknown)
+    assert result.studio_history_available.iloc[0] == 0
+    assert result.studio_roi_prior.isna().all()
+    with pytest.raises(ValueError, match="Nam phat hanh"):
+        encoder().fit(films, y).transform(query.assign(year=2001))

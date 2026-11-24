@@ -1156,6 +1156,9 @@ class PlatformDataGateway:
         config = import_module("src.04_box_office_prediction.config")
         config.resolve_inputs()
         sources = [config.P03_PATH, config.P02_RUN / "features/p04_candidate_features.parquet"]
+        sources.extend(config.INPUT_ROOT / f"data/02_silver/silver_movie{suffix}.parquet"
+                       for suffix in ("", "_company", "_country", "_language")
+                       if (config.INPUT_ROOT / f"data/02_silver/silver_movie{suffix}.parquet").is_file())
         sources += list((config.INPUT_ROOT / "data/03_gold").glob("*.parquet"))
         sources += list((config.INPUT_ROOT / "data/02_silver").glob("*franchise*.parquet"))
         sources += [config.ensure_p03_suspects(config.INPUT_ROOT),

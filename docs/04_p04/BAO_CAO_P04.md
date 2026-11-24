@@ -2,7 +2,7 @@
 
 **Sinh viên:** Nguyễn Đức Nguyên - **MSSV:** 202416305.
 
-**Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1`.
+**Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/studio-blockbuster-90c536f40175`.
 
 **Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `commit3_candidate`, `pipeline`, `commit5_verification` và `commit6_verification`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
 
@@ -40,7 +40,7 @@ Kiểm toán trên 2.898 phim, 73 năm và chín thống kê cho sai khác tối
 
 ### 3.3. Tiền xử lý
 
-Có **74 cột đầu vào**; imputer, chỉ báo thiếu và prior Ridge/Logistic tạo **95 cột cho cây**. Từng fold fit imputer/prior trên phần quá khứ tương ứng. Prior cũng dùng `year < t`. Các trường doanh thu, ROI, rating/votes/awards hiện tại và nhãn bom tấn không được nhận làm đặc trưng dự đoán.
+Có **85 cột đầu vào** gồm 74 cột nền và 11 thống kê hiệu quả hãng. Nhánh nền vẫn dùng **95 cột cho cây**; nhánh tinh chỉnh bom tấn dùng **117 cột**, gồm thống kê hãng và chỉ báo thiếu. Từng fold fit imputer/prior trên phần quá khứ tương ứng. Prior cũng dùng `year < t`. Các trường doanh thu, ROI, rating/votes/awards hiện tại và nhãn bom tấn không được nhận làm đặc trưng dự đoán.
 
 ## 4. Thuật toán, hàm mất mát và cách chọn
 
@@ -73,9 +73,14 @@ Validation đã được dùng lặp lại để xem và bảo vệ bản bàn g
 | Sai số tuyệt đối trung vị | 41.18 triệu USD |
 | MdAPE | 45.21% |
 | MAPE | 84.91% |
+| Tỷ lệ sai số tương đối ≤ 10% | 71/646 (10.99%) |
+| Tỷ lệ sai số tương đối ≤ 20% | 145/646 (22.45%) |
 | Tỷ lệ sai số tương đối ≤ 50% | 57.43% |
+| Phân vị 90 của sai số tương đối | 134.57% |
 
 R² log không phải phần trăm phim dự đoán đúng. MAE nhạy với phim doanh thu rất lớn; MdAPE mô tả phim trung vị nhưng không thay thế sai số USD. Chỉ số còn cho thấy sai số đáng kể, chưa phù hợp để cam kết doanh thu của một dự án mới.
+
+Ngưỡng 20% giúp diễn giải độ sát của dự đoán điểm. Trên cùng tập validation 2002–2009, Ridge đạt 113/646 phim trong ngưỡng này. P04 đạt 12/95 phim trong nhóm ngân sách dưới 10 triệu USD và 83/285 phim trong nhóm từ 50 triệu USD trở lên. Các kết quả được tính từ sai số tuyệt đối chia cho doanh thu thực tế của từng phim.
 
 Khoảng quantile LightGBM + CQR OOF có coverage danh nghĩa 80%, coverage validation **86.38%**, độ rộng trung bình **284.56 triệu USD**. Khoảng rộng phản ánh bất định lớn; coverage thời gian chỉ là quan sát thực nghiệm, không bảo đảm tương lai.
 
@@ -85,11 +90,19 @@ Khoảng quantile LightGBM + CQR OOF có coverage danh nghĩa 80%, coverage vali
 | --- | --- | ---: | ---: | ---: | ---: |
 | breakeven (ROI ≥ 0) | lightgbm | 0.9564 | 0.6769 | 0.9513 | 0.0907 |
 | high_roi (ROI ≥ 1) | catboost | 0.8383 | 0.6889 | 0.8267 | 0.2133 |
-| blockbuster (ROI ≥ 2.5) | catboost | 0.6851 | 0.7431 | 0.6275 | 0.2041 |
+| blockbuster (ROI ≥ 2.5) | catboost + lịch sử hãng | 0.6878 | 0.7458 | 0.6577 | 0.2035 |
 
-AP là average precision, khác diện tích PR tính bằng quy tắc hình thang. Mỗi nhiệm vụ có tỷ lệ dương khác nhau; F1 hòa vốn cao chịu ảnh hưởng của tỷ lệ dương 90,71%. Baseline luôn dương cũng đạt F1 0,9513. F1 bom tấn 0,6275 còn thấp hơn Logistic 0,6483. Nhãn ROI ≥ 1 đạt cả sáu so sánh với hai baseline.
+AP là average precision, khác diện tích PR tính bằng quy tắc hình thang. Mỗi nhiệm vụ có tỷ lệ dương khác nhau; F1 hòa vốn cao chịu ảnh hưởng của tỷ lệ dương 90,71%. Baseline luôn dương cũng đạt F1 0,9513. F1 bom tấn mới 0,6577 vượt Logistic 0,6483. Nhãn ROI ≥ 1 đạt cả sáu so sánh với hai baseline.
 
-**19/21 phép so sánh đạt; `performance_passed=false`.** Tỷ lệ 90,48% này không phải độ chính xác dự đoán hay phần trăm hoàn thành dự án. Không đổi hai tiêu chí chưa đạt thành pass để hoàn thiện hồ sơ.
+**20/21 phép so sánh đạt; `performance_passed=false`.** Tỷ lệ 95,24% này không phải độ chính xác dự đoán hay phần trăm hoàn thành dự án. Chỉ còn F1 hòa vốn bằng baseline luôn dương, chưa vượt như tiêu chí yêu cầu.
+
+### Bản bàn giao bổ sung lịch sử hiệu quả hãng
+
+Gói mặc định đã thay riêng tầng bom tấn bằng phiên bản studio. Lịch sử hãng có trên 591/646 phim validation, hãng kết hợp thể loại trên 582/646 phim. Thống kê chỉ dùng phim năm trước; ánh xạ Silver theo định danh và năm/tiêu đề đã đối chiếu. Kết quả gồm cả thay đổi biểu diễn, phối hợp mô hình và hiệu chỉnh xác suất, chưa phải ablation riêng tác động hãng.
+
+Đã đối chiếu từng giá trị: doanh thu, P10/P90 và hai xác suất/nhãn ROI cha giữ nguyên. Xác suất bom tấn được chặn không vượt xác suất ROI ≥ 1. API số 11 cột cũ dùng nhánh nền khi thiếu ngữ cảnh hãng; profile `sparse` giữ nguyên. Vì vậy kết quả cải thiện này áp dụng profile đầy đủ trên cùng validation, không suy rộng cho mọi cách nhập.
+
+TreeSHAP bom tấn trả cây thành phần và 117 cột khớp chiều; không giải thích toàn bộ phép phối hợp, calibration và chặn xác suất. Khi dùng nhánh số cũ, getter trả cây nền 95 cột. ZIP, checksum, JSON và sáu hình đã đồng bộ. Validation đã được xem lặp; chưa đánh giá độc lập mới.
 
 ### 5.3. So sánh họ mô hình
 
@@ -102,7 +115,7 @@ AP là average precision, khác diện tích PR tính bằng quy tắc hình tha
 | XGBoost | 0.8805 | 0.4978 | 48.09 | 0.6448 |
 | LightGBM | 0.8060 | 0.5792 | 43.94 | 0.6633 |
 | CatBoost | 1.7149 | -0.9050 | 48.32 | 0.6822 |
-| Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6851 |
+| Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6878 |
 
 Nguồn: `pipeline.model_comparison`. Hai hàng Ridge/Huber dùng **Logistic** cho cột phân loại, không có bộ HuberClassifier giả định. Dự đoán benchmark họ mô hình đứng trước một số hiệu chỉnh USD, còn Selected GBDT gồm các hiệu chỉnh bàn giao; không coi bảng này là thí nghiệm chỉ thay một yếu tố. CatBoost ở đây là cấu hình hồi quy riêng, không phải kết quả của hai CatBoost phân loại.
 
@@ -151,7 +164,7 @@ Chẩn đoán phần dư trình bày theo thập kỷ và thể loại chính v�
 
 252 test P04 đạt trong môi trường ghi nhận, warning được coi là lỗi. Test gồm dữ liệu/split, lịch sử, schema 11 cột cũ, zero-config trong clone tối thiểu, TreeSHAP thật bốn nhiệm vụ, đầu ra P10, CRC/checksum và từ chối gói bị sửa. Pytest tắt cache tùy chọn để tránh lỗi quyền Windows giữa các phiên; không che cảnh báo. Những kiểm tra này xác nhận hành vi phần mềm, không chứng minh model chính xác tuyệt đối.
 
-ZIP chứa model cùng runtime tối thiểu và kiểm tra suy luận độc lập bằng Python `-I`. Runtime mới hỗ trợ ánh xạ tên mật độ cạnh tranh cũ; model nguồn và nội dung các thành phần suy luận không đổi. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
+ZIP chứa model cùng runtime tối thiểu và đã kiểm tra suy luận độc lập bằng Python `-I`. Bản studio thay tầng bom tấn, giữ nguyên hồi quy và hai nhiệm vụ ROI cha; runtime vẫn hỗ trợ schema số cũ. Lượt kiểm tra sau tích hợp đạt **311 test P04/dashboard**. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
 
 Giao diện nhận năm, ngân sách, tháng, thể loại, thời lượng và metadata nhân sự/hãng/franchise; tra lịch sử đã fit theo năm và xử lý thiếu theo train. Không gán thanh trượt sức mạnh 0–1 thành dữ liệu lịch sử thật. Đầu ra USD, ROI, khoảng P10/P90 và ba xác suất được lấy trực tiếp từ API. TreeSHAP dùng đúng phim được nhập, gồm giá trị nền và tổng đóng góp 95 cột; phần ngoài sáu cột lớn được gộp để giữ tính cộng. Nó giải thích cây phần dư log, không bao gồm xu thế ngân sách hoặc smearing. Đường cong ngân sách dùng batch inference trên cùng metadata/năm, không dùng công thức ROI theo thể loại.
 

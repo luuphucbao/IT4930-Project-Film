@@ -273,8 +273,11 @@ def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[s
     with st.expander(f"Dữ liệu thiếu trong đầu vào profile: {len(result['missing_used_features'])} / {result['input_feature_count']}"):
         st.write(result["missing_used_features"])
         st.caption("Có tên không đồng nghĩa có lịch sử phù hợp; kiểm tra các đặc trưng lịch sử thiếu tại đây.")
+    acceptance = gw.box_office_predictor.bundle.get("data", {}).get("performance_acceptance", {})
+    remaining = acceptance.get("remaining_checks")
+    status = f"Còn {len(remaining)} phép so sánh hiệu năng chưa vượt baseline; " if remaining is not None else ""
     st.warning("Kết quả hỗ trợ khảo sát mô hình hồi cứu, không phải quyết định đầu tư. Validation đã được xem nhiều lần; "
-               "hai tiêu chí F1 còn chưa vượt baseline và chưa có đánh giá độc lập mới.")
+               + status + "chưa có đánh giá độc lập mới.")
 
 
 build_budget_roi_sensitivity_chart = build_budget_roi_curve

@@ -148,14 +148,41 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
     Không truyền nhãn phân loại vào y của bước này: phải dùng y_reg_log.
     """
 
+    studio_context_encoder = None
+    studio_aliases = None
+
     def __init__(self, annual_cpi=None, base_year=2024, smoothing=5.0,
-                 entity_aliases=None, ambiguous_names=None, release_calendar=None):
+                 entity_aliases=None, ambiguous_names=None, release_calendar=None,
+                 studio_context_encoder=None, studio_aliases=None):
         self.annual_cpi = annual_cpi
         self.base_year = base_year
         self.smoothing = smoothing
         self.entity_aliases = entity_aliases
         self.ambiguous_names = ambiguous_names
         self.release_calendar = release_calendar
+        self.studio_context_encoder = studio_context_encoder
+        self.studio_aliases = studio_aliases
+
+    def studio_records(self, raw, static):
+        aliases = self.studio_aliases or {}
+        direct = raw.get("studio_context_entities", pd.Series([()] * len(raw), index=raw.index))
+        entities = []
+        for names, supplied in zip(raw.studio_entities, direct):
+            if not isinstance(supplied, (tuple, list, set, np.ndarray)):
+                raise ValueError("studio_context_entities phai la danh sach khoa hang phim.")
+            if any(not isinstance(key, str) or not key.startswith("studioid:") for key in supplied):
+                raise ValueError("Khoa hang phim bo sung can co tien to studioid:.")
+            keys = {aliases.get(name.removeprefix("studio:"), name) for name in names}
+            entities.append(tuple(sorted(keys | set(supplied))))
+        columns = ["genre_" + name.lower().replace(" ", "_") for name in STANDARD_GENRES]
+        names = np.asarray(columns)
+        genres = [tuple(names[mask]) for mask in static[columns].fillna(0).to_numpy().astype(bool)]
+        budget = numeric_column(raw, "budget_usd").combine_first(numeric_column(raw, "budget"))
+        return pd.DataFrame({
+            "movie_key": raw.get("movie_key", pd.Series(None, index=raw.index, dtype=object)),
+            "year": raw.year, "budget": budget, "budget_real_log1p": static.budget_real_log1p,
+            "studio_entities": entities, "genres": genres,
+        }, index=raw.index)
 
     def prepare_records(self, X):
         """Chuẩn hóa tên và lịch từ tham số snapshot lưu cùng bộ biến đổi."""
@@ -195,6 +222,9 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
         self.history_ = HistoricalEntityEncoder(smoothing=self.smoothing).fit(raw, y)
         static = enrich_static_features(raw, annual_cpi=self.annual_cpi, base_year=self.base_year)
         self.feature_names_out_ = np.asarray(list(static.columns) + list(self.history_.get_feature_names_out()), dtype=object)
+        if self.studio_context_encoder is not None:
+            self.studio_context_encoder_ = clone(self.studio_context_encoder).fit(self.studio_records(raw, static), y)
+            self.feature_names_out_ = np.r_[self.feature_names_out_, self.studio_context_encoder_.get_feature_names_out()]
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
         return self
 
@@ -206,7 +236,11 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
             unknown = numeric_column(raw, "franchise_known").ne(1)
             columns = [name for name in history if name.startswith("franchise_prior_") or name == "is_franchise_film"]
             history.loc[unknown, columns] = np.nan
-        result = pd.concat([enrich_static_features(raw, annual_cpi=self.annual_cpi, base_year=self.base_year), history], axis=1)
+        static = enrich_static_features(raw, annual_cpi=self.annual_cpi, base_year=self.base_year)
+        result = pd.concat([static, history], axis=1)
+        if self.studio_context_encoder is not None:
+            extra = self.studio_context_encoder_.transform(self.studio_records(raw, static))
+            result = pd.concat([result, extra], axis=1)
         return result.reindex(columns=self.feature_names_out_)
 
     def get_feature_names_out(self, input_features=None):

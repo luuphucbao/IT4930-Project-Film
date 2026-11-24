@@ -68,6 +68,10 @@ def input_fingerprints():
              "cpi_reference": config.INPUT_ROOT / "src/03_eda_analytics/config.py",
              "p03_suspects": config.ensure_p03_suspects(), **config.gold_table_paths()}
     paths.update({"identity_" + k: p for k, p in data_checks.identity_input_paths(config.INPUT_ROOT).items()})
+    for suffix in ("", "_company", "_country", "_language"):
+        path = config.INPUT_ROOT / f"data/02_silver/silver_movie{suffix}.parquet"
+        if path.is_file():
+            paths["studio_metadata" + suffix] = path
     for name, path in (("release_date_evidence", config.INPUT_ROOT / "docs/04_p04/release_date_evidence.csv"),
                        ("silver_franchise", config.INPUT_ROOT / "data/02_silver/silver_franchise_movie.parquet"),
                        ("trusted_franchise", config.P02_RUN / "features/trusted_franchise_membership.parquet")):
@@ -522,7 +526,7 @@ def run_all_pipeline(*, overwrite=True, trials=24, classifier_trials=12, bootstr
         if not guard["replace_reference"]:
             selected=reference; features,predicted,labels,report=evaluate_bundle(reference,valid_raw,valid_y,reference_report)
         guard["decision"]="Use challenger" if guard["replace_reference"] else "Retain previously selected model; challenger did not improve every protected metric."
-    model_signature=joblib.hash({k:selected.bundle[k] for k in ("revenue","roi_models","preprocessor","feature_builder")})
+    model_signature=joblib.hash({k:selected.bundle.get(k) for k in ("revenue","roi_models","preprocessor","feature_builder","blockbuster_refinement")})
     benchmark_file=cache/("benchmark-"+model_signature+".joblib")
     if benchmark_file.exists() and not force_retrain:
         bank=joblib.load(benchmark_file)

@@ -48,9 +48,9 @@ Kiểm tra nội bộ Commit 4: **244 test pass**, không warning; hai lượt p
 
 Model nguồn ở `artifacts/commit3_classifier_baseline_guard/`; bản dùng khi clone nằm trong `deliveries/p04/p04-release-01/p04-release-01-team.zip`, kèm checksum và runtime. Không cần có artifacts huấn luyện để suy luận. **238 test P04 đạt**, không warning với `-p no:cacheprovider`; xem `commit3_candidate.unit_tests` trong JSON validation.
 
-Bộ X có 74 cột; imputer cùng Ridge/Logistic priors tạo 95 cột cho cây. Prior chỉ fit nhãn `year < t`, đã kiểm thử thay/xóa nhãn tương lai. Hồi quy dùng LightGBM Huber học phần dư `log1p(revenue) - 0.75 * log1p(budget)`, sau đó cộng lại xu thế ngân sách và sửa bias USD. Hệ số 0,75 chọn từ ba giá trị bằng train OOF, không phải trọng số nhân quả suy từ SHAP. LightGBM phân loại hòa vốn; CatBoost cho ROI ≥ 1 và bom tấn. Trọng số nguồn/thời gian được chọn trên train.
+Bộ X hiện có 74 cột nền và 11 thống kê hiệu quả hãng; cây nền dùng 95 cột sau imputer/prior, cây tinh chỉnh bom tấn dùng 117 cột. Prior chỉ fit nhãn `year < t`, đã kiểm thử thay/xóa nhãn tương lai. Hồi quy dùng LightGBM Huber học phần dư `log1p(revenue) - 0.75 * log1p(budget)`, sau đó cộng lại xu thế ngân sách và sửa bias USD. Hệ số 0,75 chọn từ ba giá trị bằng train OOF, không phải trọng số nhân quả suy từ SHAP. LightGBM phân loại hòa vốn; CatBoost cho ROI ≥ 1 và bom tấn. Trọng số nguồn/thời gian được chọn trên train.
 
-| Chỉ số validation | ZIP trước Commit 3 | Trước lượt cải thiện này | Bản được chọn |
+| Chỉ số validation | ZIP trước Commit 3 | Trước lượt cải thiện này | Bản Commit 3 trước studio |
 | --- | ---: | ---: | ---: |
 | RMSE log | 0,9000 | 0,8083 | 0,7875 |
 | R² log | 0,4753 | 0,5768 | 0,5982 |
@@ -61,11 +61,13 @@ Bộ X có 74 cột; imputer cùng Ridge/Logistic priors tạo 95 cột cho cây
 | Average precision bom tấn | 0,5745 | 0,6823 | 0,6853 |
 | ROC-AUC bom tấn | 0,6559 | 0,7376 | 0,7435 |
 
-**Đạt 19/21 phép so sánh số (90,48%)**: ba kiểm tra hồi quy và 18 so sánh AP/ROC-AUC/F1 của ba nhiệm vụ ROI với hai baseline. Đây không phải độ chính xác 90% hay tỷ lệ hoàn thành toàn dự án. Người phụ trách đã chọn bản này để bàn giao với hai tiêu chí F1 còn thiếu; `performance_passed` và `all_commit3_gates_passed` vẫn false. Default đã dùng GBDT được chọn, không còn dùng ZIP Ridge/Logistic cũ.
+**Bản studio hiện đạt 20/21 phép so sánh số (95,24%)**: ba kiểm tra hồi quy và 18 so sánh AP/ROC-AUC/F1 của ba nhiệm vụ ROI với hai baseline. Đây không phải độ chính xác hay tỷ lệ hoàn thành toàn dự án. F1 bom tấn tăng từ 0,627503 lên 0,657698, vượt Logistic 0,648318; AP 0,687846 và ROC-AUC 0,745843. Chỉ còn F1 hòa vốn chưa vượt baseline luôn dương; `performance_passed` và `all_commit3_gates_passed` vẫn false. Bảng và các mục thử nghiệm bên dưới ghi lại các bản trước; số liệu hiện tại ở `selected_model` và `studio_refinement_release` trong JSON.
+
+Bản mới giữ nguyên từng giá trị doanh thu, khoảng dự báo và hai nhiệm vụ ROI cha trên 646 phim validation. API số 11 cột thiếu ngữ cảnh hãng dùng nhánh nền; profile `sparse` giữ nguyên. Gói mặc định, sáu hình và báo cáo đã cập nhật; 311 kiểm thử P04/dashboard đạt sau khi bỏ các thử nghiệm không được chọn. TreeSHAP bom tấn giải thích cây thành phần, không phải toàn bộ phép phối hợp/calibration. Chưa có đánh giá độc lập mới.
 
 - Hồi quy vượt Ridge ở RMSE/R²; paired t-test trên sai số log của 1.604 phim train OOF có **p thô = 0,03734**, từ 0,20384 trước đó. Kiểm định thăm dò sau nhiều lần chọn mô hình, chưa hiệu chỉnh toàn bộ phép thử; không phải xác nhận độc lập.
 - ROI ≥ 1 vượt cả Logistic/toàn dương ở ba chỉ số; F1 hiện tại 0,8267.
-- Hòa vốn vẫn bằng F1 toàn dương: 0,9513. Bom tấn vượt AP/ROC-AUC nhưng F1 0,6275 chưa vượt Logistic 0,6483. Không đổi baseline/ngưỡng bằng nhãn validation để đánh dấu pass.
+- Hòa vốn vẫn bằng F1 toàn dương: 0,9513. Bom tấn bản studio đã vượt F1 Logistic; các mục nghiên cứu cũ bên dưới không mô tả phiên bản mặc định mới. Không đổi baseline/ngưỡng bằng nhãn validation để đánh dấu pass.
 - Không tốt hơn mọi chỉ số: so ứng viên trước, MdAPE và F1 bom tấn giảm chất lượng; so ZIP cũ, MAPE và precision bom tấn vẫn kém hơn (precision 0,4855 so 0,5119).
 
 Đã thử chín cấu hình trọng số cho từng nhiệm vụ và sáu cấu hình phần dư ngân sách cùng điều khiển nguồn; chọn bằng train OOF. Không sửa nhãn, xóa phim hay đổi split; không nạp test. Validation được xem nhiều lần nên chỉ là đánh giá thăm dò. Train có 2.574 archive/324 TMDB, validation 646 TMDB. Metadata/CPI/lịch cạnh tranh chưa được chứng nhận có sẵn trước công chiếu.
@@ -89,7 +91,7 @@ Raw/numeric, TreeSHAP bốn nhiệm vụ và ZIP chạy ngoài repo đã đượ
 
 Đã kiểm tra năm chính sách ngưỡng sau Platt/PAV, bốn biến thể ngưỡng theo nhóm ngân sách và 48 trial cho hai họ cây/hai nhiệm vụ còn thiếu. Ngưỡng theo nhóm không vượt được bản mốc; nhánh làm giảm F1 hòa vốn từ 0,9513 xuống 0,9504 bị loại. Trial được tái sử dụng để so đúng AP/ROC OOF với Logistic/toàn dương; không chạy lại 48 trial và không chọn cấu hình bằng nhãn validation.
 
-Bộ hòa vốn mới tăng AP **0,95527 → 0,95644**, ROC-AUC **0,67264 → 0,67692**, giảm Brier **0,09604 → 0,09073**. F1 hòa vốn vẫn 0,9513; F1 bom tấn vẫn 0,6275. Đã đối chiếu toàn bộ 646 phim validation: doanh thu, khoảng dự báo, xác suất/nhãn ROI ≥ 1 và bom tấn giữ nguyên từng giá trị so bản nghiên cứu nguồn. Cả 19 phép so sánh đang đạt được giữ nguyên. Bản này đã được chọn làm default; chưa đạt toàn bộ nghiệm thu hiệu năng.
+Bộ hòa vốn mới tăng AP **0,95527 → 0,95644**, ROC-AUC **0,67264 → 0,67692**, giảm Brier **0,09604 → 0,09073**. F1 hòa vốn vẫn 0,9513; F1 bom tấn vẫn 0,6275. Đã đối chiếu toàn bộ 646 phim validation: doanh thu, khoảng dự báo, xác suất/nhãn ROI ≥ 1 và bom tấn giữ nguyên từng giá trị so bản nghiên cứu nguồn. Cả 19 phép so sánh đang đạt được giữ nguyên. Bản này từng được chọn làm default trước bổ sung studio; chưa đạt toàn bộ nghiệm thu hiệu năng.
 
 OOF có 1.578 `archive` và 26 `tmdb_historical` **theo nhãn cohort P03**, không phải số phim có dữ liệu TMDB trong Gold. Đối chiếu khóa duy nhất, tên chuẩn hóa và năm xác minh **1.617 phim train / 953 phim OOF được catalog TMDB hỗ trợ**. Phim lệch tên/năm vẫn được giữ, nhưng không được gán là đã xác minh. Coverage catalog là proxy metadata hồi cứu, không chứng nhận thông tin đã có trước công chiếu.
 
@@ -105,7 +107,7 @@ OOF có 1.578 `archive` và 26 `tmdb_historical` **theo nhãn cohort P03**, khô
 | Trọng số catalog | Hòa vốn AP 0,95722; ROC 0,68638; nhưng Brier 0,09552 > 0,09073 của bản mốc | Chỉ lưu nghiên cứu |
 | Calibration catalog | Brier hòa vốn còn 0,09208; F1 bom tấn giảm 0,62750 → 0,61761 | Loại |
 
-Chốt bảo vệ mới kiểm tra **AP, ROC-AUC, F1, Brier và log loss ở cả ba nhiệm vụ**, ngoài các baseline nghiệm thu. Chỉ vượt baseline nhưng giảm chất lượng so bản mốc chưa đủ điều kiện thay. Không nhánh mới nào cải thiện mà giữ toàn bộ các chỉ số này, nên bundle mốc và kết quả 19/21 không đổi.
+Chốt bảo vệ mới kiểm tra **AP, ROC-AUC, F1, Brier và log loss ở cả ba nhiệm vụ**, ngoài các baseline nghiệm thu. Chỉ vượt baseline nhưng giảm chất lượng so bản mốc chưa đủ điều kiện thay. Không nhánh mới nào cải thiện mà giữ toàn bộ các chỉ số này, nên tại thời điểm đó bundle mốc và kết quả 19/21 không đổi. Bản studio bổ sung sau đó đã đạt 20/21 như mục đầu.
 
 Đối chiếu tài chính P03 với `fact_box_office_financials.parquet` có 2.912 cặp phim `year <= 2001` có ngân sách/doanh thu dương, trước cách ly định danh: các giá trị bằng nhau hoàn toàn. Đây là sự thống nhất giữa các bảng có chung nguồn thượng nguồn, không phải xác nhận độc lập nhãn đúng. Không có căn cứ sửa nhãn để tăng F1.
 
@@ -234,7 +236,7 @@ Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu th
 
 Trên Windows từng gặp `PermissionError [WinError 5]` trong thư mục `%TEMP%/pytest-of-*` do quyền sở hữu thư mục tạm. Fixture `tests/test_04_box_office_prediction/conftest.py` chỉ chuyển `tmp_path` của test P04 vào `artifacts/pytest_tmp/` có quyền ghi, tạo thư mục riêng cho mỗi case và dọn sau test. Không thay vị trí tạm của các bộ test khác.
 
-Dashboard Phân hệ 3 đã nối bundle thật. Tiếp theo cần nhóm phối hợp demo, kiểm tra các bên tiêu thụ P09, đánh giá độc lập khi có dữ liệu phù hợp và xử lý hai tiêu chí F1 còn thiếu. Chương báo cáo đã đồng bộ tại Commit 6 và cập nhật trạng thái tích hợp. `run_all.py` dùng số liệu thực nghiệm, nhãn ROI thật, ghi đè khi chạy lại và xuất sáu biểu đồ như mục Commit 4 phía trên. Không đổi tiêu chí chưa đạt thành pass khi đóng gói.
+Dashboard Phân hệ 3 đã nối bundle thật. Tiếp theo cần nhóm phối hợp demo, kiểm tra các bên tiêu thụ P09, đánh giá độc lập khi có dữ liệu phù hợp và xử lý tiêu chí F1 hòa vốn còn thiếu. Chương báo cáo đã đồng bộ tại Commit 6 và cập nhật bản studio. `run_all.py` dùng số liệu thực nghiệm, nhãn ROI thật, ghi đè khi chạy lại và xuất sáu biểu đồ như mục Commit 4 phía trên. Không đổi tiêu chí chưa đạt thành pass khi đóng gói.
 
 Huấn luyện hai mô hình, lưu bundle và tạo bảng/biểu đồ validation cho doanh thu và ROI trong một lệnh:
 
@@ -295,7 +297,7 @@ Nếu không truyền đường dẫn, `BoxOfficePredictor()` ưu tiên ZIP bàn
 
 Kết quả gồm doanh thu USD danh nghĩa, khoảng `revenue_usd_p10/p90`, `expected_roi_pct` và ba xác suất đã hiệu chỉnh: `prob_breakeven` (ROI ≥ 0), `high_roi_score`/`prob_high_roi` (ROI ≥ 1), `prob_blockbuster` (ROI ≥ 2,5). Mỗi tác vụ dùng model riêng; xác suất phân loại không suy ra bằng công thức từ doanh thu điểm. Metadata vẫn chưa được chứng nhận tiền phát hành, nên giữ phạm vi hồi cứu. Năm không có CPI trong bundle cần hệ số `cpi_multiplier` có nguồn rõ ràng.
 
-Snapshot đã kiểm tra có 4.036 phim lịch sử ứng viên: train 2.898, validation 646, test cũ 492. **GBDT hiện tại** trên validation có RMSE log **0,7875**, R² log **0,5982**, MAE **83,43 triệu USD**, MdAPE **45,21%** và F1 bom tấn **0,6275**. Không đánh giá lại test trong lượt này; validation đã được xem lặp và test cũ từng được xem. Số dòng chỉ mô tả snapshot, không cố định trong loader.
+Snapshot đã kiểm tra có 4.036 phim lịch sử ứng viên: train 2.898, validation 646, test cũ 492. **GBDT trước bổ sung studio** trên validation có RMSE log **0,7875**, R² log **0,5982**, MAE **83,43 triệu USD**, MdAPE **45,21%** và F1 bom tấn **0,6275**. Không đánh giá lại test trong lượt này; validation đã được xem lặp và test cũ từng được xem. Số dòng chỉ mô tả snapshot, không cố định trong loader.
 
 ## Nghiên cứu phân loại ROI cũ
 
