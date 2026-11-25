@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import shutil
 
 import joblib
 import numpy as np
@@ -292,38 +293,107 @@ def test_raw_rejects_boolean_numbers(saved_bundle, column):
         predictor.predict_one_raw({"budget_usd": 1_000_000, column: True})
 
 
-def test_zero_config_default_predictor():
+def test_zero_config_default_predictor(tmp_path, monkeypatch):
+    """Chỉ sao chép ZIP bàn giao; không đụng thư mục model thật."""
+    original = predictor_module.BoxOfficePredictor()
+    archive = predictor_module.DEFAULT_DELIVERY
+    isolated_archive = tmp_path / "deliveries/p04/p04-release-01" / archive.name
+    isolated_archive.parent.mkdir(parents=True)
+    for source in (archive, archive.with_name(archive.name + ".sha256.json")):
+        shutil.copyfile(source, isolated_archive.parent / source.name)
+    absent = tmp_path / "src/04_box_office_prediction/artifacts/training/training_plan.joblib"
+    monkeypatch.setattr(predictor_module, "DEFAULT_BUNDLE", absent)
+    monkeypatch.setattr(predictor_module, "DEFAULT_DELIVERY", isolated_archive)
     predictor = predictor_module.BoxOfficePredictor()
-    assert predictor.bundle is not None
+    assert predictor.bundle["bundle_format_version"] == 2
     assert predictor.revenue_pipeline is not None
+    movie = {"year": 2009, "budget_usd": 25_000_000, "release_month": 7}
+    assert predictor.predict_one_raw(movie) == original.predict_one_raw(movie)
+    assert not absent.parent.exists()
+    assert not (tmp_path / "data").exists()
 
 
-def test_p09_treeshap_contract():
+@pytest.mark.parametrize("task", ["revenue", "breakeven", "roi", "blockbuster"])
+def test_p09_treeshap_contract(task):
+    import shap
     predictor = predictor_module.BoxOfficePredictor()
-    tree_model, features = predictor.get_tree_explainer_bundle(task="revenue")
-    assert tree_model is not None
-    assert isinstance(features, list)
-    assert len(features) > 0
+    tree_model, X, names = predictor.get_tree_explainer_bundle(task=task)
+    assert names == list(X.columns) and len(set(names)) == len(names)
+    feature_count = (tree_model.n_features_in_ if hasattr(tree_model, "booster_")
+                     else len(tree_model.feature_names_))
+    assert X.shape[1] == feature_count
+    assert np.isfinite(X.to_numpy()).all()
+    sample = X.iloc[:3]
+    explanation = shap.TreeExplainer(tree_model)(sample)
+    margin = (tree_model.predict(sample, raw_score=True) if hasattr(tree_model, "booster_")
+              else np.asarray(tree_model.predict(sample, prediction_type="RawFormulaVal")).reshape(-1))
+    np.testing.assert_allclose(explanation.values.sum(axis=1) + explanation.base_values,
+                               margin, atol=1e-6, rtol=1e-6)
 
 
 def test_p10_whatif_simulator_fields():
     predictor = predictor_module.BoxOfficePredictor()
-    movie = {"budget_usd": 25_000_000, "runtime_minutes": 115, "release_month": 7}
+    movie = {"year": 2009, "budget_usd": 25_000_000, "runtime_minutes": 115, "release_month": 7}
     res = predictor.predict_one_raw(movie)
     pred = res["prediction"]
     for field in (
+        "revenue_usd",
         "predicted_revenue_usd",
         "revenue_usd_p10",
         "revenue_usd_p90",
         "expected_roi_pct",
         "prob_breakeven",
+        "high_roi_score",
         "prob_blockbuster",
         "is_blockbuster_pred",
     ):
         assert field in pred, f"Missing required What-If field: {field}"
-    assert pred["revenue_usd_p10"] <= pred["predicted_revenue_usd"] <= pred["revenue_usd_p90"]
-    assert 0.0 <= pred["prob_breakeven"] <= 1.0
-    assert 0.0 <= pred["prob_blockbuster"] <= 1.0
+    if predictor.bundle["bundle_format_version"] == 1:
+        assert pred["revenue_usd_p10"] is pred["revenue_usd_p90"] is None
+        assert pred["prob_breakeven"] is pred["prob_blockbuster"] is None
+        assert pred["uncertainty_status"] == "UNAVAILABLE_IN_LEGACY_BUNDLE"
+    else:
+        assert pred["revenue_usd"] == pred["predicted_revenue_usd"]
+        assert pred["high_roi_score"] == pred["prob_high_roi"]
+        assert pred["prob_breakeven"] >= pred["high_roi_score"] >= pred["prob_blockbuster"]
+        assert np.isfinite([pred[k] for k in ("revenue_usd", "revenue_usd_p10", "revenue_usd_p90", "expected_roi_pct")]).all()
+        assert pred["expected_roi_pct"] == pytest.approx((pred["revenue_usd"] / movie["budget_usd"] - 1) * 100)
+        assert pred["revenue_usd_p10"] <= pred["revenue_usd_p90"]
+        assert 0.0 <= pred["prob_breakeven"] <= 1.0
+        assert 0.0 <= pred["prob_blockbuster"] <= 1.0
+    json.dumps(res, allow_nan=False)
+
+
+def test_current_gbdt_accepts_all_eleven_legacy_p02_columns():
+    predictor = predictor_module.BoxOfficePredictor()
+    legacy = pd.DataFrame([{
+        "budget_log1p": np.log1p(12_000_000), "runtime_minutes": 110.,
+        "release_month_sin": 0., "release_month_cos": -1., "is_summer_release": 1,
+        "genre_count": 2, "cast_count": 10, "director_count": 1,
+        "lead_cast_count": 5, "competition_density_snapshot": 3,
+        "budget_per_minute": 12_000_000 / 110,
+    }], index=["legacy-film"])
+    assert list(legacy) == FEATURES
+    original = legacy.copy(deep=True)
+    result = predictor.predict(legacy)
+    canonical = legacy.rename(columns={"competition_density_snapshot": "competition_density"})
+    padded = canonical.reindex(columns=predictor.feature_columns)
+    pd.testing.assert_frame_equal(result, predictor.predict(padded))
+    pd.testing.assert_frame_equal(legacy, original)
+    assert result.index.tolist() == ["legacy-film"]
+    assert result.missing_feature_count.iloc[0] == len(predictor.feature_columns) - 11
+    assert np.isfinite(result.revenue_usd).all()
+    # Cột mở rộng chưa cung cấp vẫn thiếu trước khi được điền theo train.
+    assert predictor._prepare_features(legacy).drop(columns=list(canonical)).isna().all().all()
+    with pytest.raises(ValueError, match="Chi truyen mot"):
+        predictor.predict(legacy.assign(competition_density=99))
+
+
+def test_numeric_predict_rejects_post_release_columns():
+    predictor = predictor_module.BoxOfficePredictor()
+    for column in ("revenue", "roi", "rating", "votes", "awards"):
+        with pytest.raises(ValueError, match="Cot khong thuoc bundle"):
+            predictor.predict({"budget_log1p": np.log1p(1_000_000), column: 1.})
 
 
 def test_historical_entity_encoder_no_future_leakage():
@@ -337,3 +407,42 @@ def test_historical_entity_encoder_no_future_leakage():
     res2 = ha.compute_cross_cohort_star_power(sub_modified, ".")
     keys_pre_2005 = sub.loc[sub["year"] < 2005, "movie_key"]
     pd.testing.assert_frame_equal(res1.loc[keys_pre_2005], res2.loc[keys_pre_2005])
+
+
+def test_commit2_predict_raw_uses_saved_feature_builder(tmp_path):
+    from sklearn.linear_model import Ridge, LogisticRegression
+    preprocessing = importlib.import_module("src.04_box_office_prediction.preprocessing")
+    raw = pd.DataFrame({
+        "movie_key": range(6), "year": range(1990, 1996), "budget_usd": [100., 120., 150., 200., 250., 300.],
+        "runtime_minutes": [100.] * 6, "release_month": [5, 6, 7, 8, 9, 10],
+        "genre": ["Drama"] * 6, "director": ["One Director"] * 6, "star": ["One Actor"] * 6,
+    })
+    target = pd.Series(np.log1p([200., 500., 100., 800., 300., 1000.]))
+    cpi = {year: 100. + year - 1990 for year in range(1990, 1997)} | {2024: 200.}
+    builder = preprocessing.PreReleaseFeatureBuilder(annual_cpi=cpi).fit(raw, target)
+    features = builder.transform(raw)
+    revenue = experiments.make_pipeline(Ridge(), scale=True)
+    roi = experiments.make_pipeline(LogisticRegression(max_iter=1000), scale=True)
+    # Giữ các cột hoàn toàn thiếu để schema của bundle ổn định.
+    revenue.set_params(imputer=preprocessing.create_imputer(keep_empty=True))
+    roi.set_params(imputer=preprocessing.create_imputer(keep_empty=True))
+    revenue.fit(features, target)
+    roi.fit(features, [0, 1, 0, 1, 0, 1])
+    path = tmp_path / "enriched.joblib"
+    joblib.dump({"bundle_format_version": 1, "mode": "retrospective", "feature_builder": builder,
+                 "revenue": {"pipeline": revenue, "feature_columns": list(features), "target": "log1p(revenue)"},
+                 "roi": {"pipeline": roi, "feature_columns": list(features), "method": "logistic",
+                         "score_type": "xac_suat_logistic", "threshold": .5, "budget_log_median": float(features.budget_log1p.median())}}, path)
+    predictor = predictor_module.BoxOfficePredictor(path)
+    movie = {"year": 1996, "budget_usd": 400., "runtime_minutes": 100., "release_month": 6,
+             "genre": "Drama", "director": "One Director", "star": "One Actor"}
+    prepared = predictor.prepare_raw_features(movie)
+    expected = builder.transform(pd.DataFrame([movie]))
+    pd.testing.assert_frame_equal(prepared, expected.astype(float))
+    assert prepared.director_prior_films_count.iloc[0] == 6
+    assert np.isfinite(predictor.predict_one_raw(movie)["prediction"]["predicted_revenue_usd"])
+    with pytest.raises(ValueError, match="hop dong"):
+        predictor.predict_raw(dict(movie, revenue=999999.))
+    with pytest.raises(ValueError, match="Thieu CPI"):
+        predictor.predict_raw(dict(movie, year=2030))
+    assert np.isfinite(predictor.predict_raw(dict(movie, year=2030, cpi_multiplier=.9)).predicted_revenue_usd.iloc[0])

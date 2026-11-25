@@ -1,174 +1,233 @@
-# Báo cáo P04: Dự báo doanh thu và phân loại phim có ROI cao
+# Báo cáo P04: Dự báo doanh thu phòng vé và phân loại phim bom tấn
 
-## 1. Mục tiêu và phạm vi
+**Sinh viên:** Nguyễn Đức Nguyên - **MSSV:** 202416305.
 
-P04 xây dựng hai mô hình từ dữ liệu phim lịch sử: hồi quy doanh thu phòng vé và phân loại phim có tỷ suất sinh lời cao. Theo quy ước nhãn ROI trong dữ liệu nhóm, phim được xếp vào nhóm ROI cao khi:
+**Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/studio-blockbuster-90c536f40175`.
 
-```text
-ROI = (doanh thu - kinh phí) / kinh phí
-ROI cao khi ROI ≥ 2,5, tương đương doanh thu ≥ 3,5 × kinh phí
-```
+**Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `commit3_candidate`, `pipeline`, `commit5_verification` và `commit6_verification`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
 
-Đây là thước đo thu hồi kinh phí sản xuất, **không phải lợi nhuận ròng**: chưa tính đầy đủ tiếp thị, phân phối và phần doanh thu rạp giữ lại. ROI cao không đồng nghĩa với doanh thu tuyệt đối cao; phim kinh phí thấp cũng có thể thuộc nhóm này.
+## 1. Mục tiêu và phạm vi đóng góp
 
-**Phạm vi thực tế của kết quả là hồi cứu.** P02 cung cấp 11 đặc trưng ứng viên nhưng chưa xác nhận chúng đã có tại thời điểm trước công chiếu (`CANDIDATE_UNVERIFIED`, `predictive_status=NOT_AVAILABLE`). Chưa thể coi đây là hệ thống dự báo trước công chiếu đã được kiểm chứng hoặc công cụ ra quyết định đầu tư.
+P04 nhận dữ liệu P01-P03, tái dựng đặc trưng, xây dựng hồi quy doanh thu và ba bộ phân loại ROI, lưu phương án đã chọn và cung cấp `BoxOfficePredictor` cho P09/P10. Quy trình bao gồm kiểm định dữ liệu, chia thời gian, so sánh mô hình, tối ưu hữu hạn, phân tích sai số, xuất hình và đóng gói runtime.
 
-## 2. Dữ liệu và cách chuẩn bị
+Đây là **thực nghiệm hồi cứu**: P02 chưa chứng nhận tính sẵn có tiền phát hành. Mã kiểm soát nhãn tương lai theo năm nhưng chưa có lịch công bố tài chính ở cấp ngày. Không đồng nhất kết quả này với hiệu quả đầu tư thực tế hoặc hệ thống dự báo tiền phát hành đã xác minh.
 
-P04 nhận dữ liệu từ các phần trước theo chuỗi:
+## 2. Nguồn và phạm vi dữ liệu
 
-1. **P01:** thu thập và chuẩn hóa nguồn, tổ chức dữ liệu Silver/Gold.
-2. **P02:** quản trị chất lượng và xuất bảng 11 đặc trưng ứng viên cùng chính sách sử dụng, nguồn và cảnh báo thời gian.
-3. **P03:** bàn giao bảng phân tích phim, gồm ngân sách, doanh thu và các cảnh báo định danh. P04 ghép với bảng P02 theo `movie_key`, kiểm tra khóa duy nhất và giữ thông tin phiên bản nguồn.
+P01 cung cấp bảng Gold về phim, thể loại, nhân sự và franchise; P02 bàn giao 96.187 phim ứng viên cùng hợp đồng consumer; P03 cung cấp bảng phân tích 4.208 phim đủ điều kiện tài chính. P04 ghép theo khóa và kiểm tra ngân sách, không cộng các bảng khác grain thành số mẫu huấn luyện. Tạm cách ly 14 phim có cảnh báo định danh, tách 158 phim năm 2026 có doanh thu chưa hoàn tất; còn 4.036 phim lịch sử ứng viên. Các số dòng mô tả snapshot, không phải hằng số bắt buộc trong loader.
 
-Bảng P03 có **4.208 phim**, không phải toàn bộ phim trong kho: đây là tập phân tích đã lọc theo điều kiện tài chính, trong đó budget ít nhất 100.000 USD và doanh thu lớn hơn 0. P04 tạm cách ly 14 phim archive có cảnh báo định danh và tách 158 phim năm 2026 do doanh thu có thể chưa hoàn tất. Còn **4.036 phim lịch sử** trong snapshot này. Quy tắc tạm cách ly không xóa dữ liệu nguồn và cần được rà soát khi nguồn thay đổi.
-
-| Tập | Năm phát hành | Số phim | Vai trò |
+| Tập | Năm | Số phim | Vai trò |
 | --- | --- | ---: | --- |
-| Train | Đến 2001 | 2.898 | Huấn luyện và lựa chọn qua các giai đoạn thời gian nội bộ |
-| Validation | 2002–2009 | 646 | Kiểm tra và phân tích mô hình trong quá trình nghiên cứu |
-| Test | 2010–2025 | 492 | Đã được xem trong một thử nghiệm trước |
+| Train | ≤ 2001 | 2.898 | Fit và chọn qua forward folds |
+| Validation | 2002-2009 | 646 | Phân tích và chốt phát hành hồi cứu |
+| Test cũ | 2010-2025 | 492 | Đã từng được xem trước; không đánh giá lại trong các công việc hiện tại |
 
-Mốc chia được điều chỉnh theo độ phủ dữ liệu và khác kế hoạch gốc. Tập train gồm 2.574 phim archive; validation gồm phim TMDB lịch sử. Tám đặc trưng cùng thiếu ở khoảng 43,6% train và không thiếu trên validation. Khác biệt nguồn, năm và độ thiếu có thể ảnh hưởng đến kết quả, nhưng chưa đủ căn cứ quy toàn bộ sai số cho một nguyên nhân.
+Ba fold train: train đến 1990 / kiểm định 1991-1994; train đến 1994 / kiểm định 1995-1998; train đến 1998 / kiểm định 1999-2001. Có 1.604 dự đoán OOF. Không chia ngẫu nhiên để trộn phim tương lai vào train.
 
-Đặc trưng ứng viên gồm log kinh phí, thời lượng, sin/cos tháng, cờ mùa hè, số thể loại, số diễn viên, số đạo diễn, số diễn viên chính, mật độ cạnh tranh trong snapshot và kinh phí trên phút. Các trường doanh thu, ROI, điểm đánh giá và giải thưởng không được đưa vào đầu vào. Giá trị thiếu được điền bằng trung vị học từ train; cờ thiếu được giữ lại và phép xử lý được fit riêng trong từng fold. Không dùng ngày giả `01/01` của dữ liệu chỉ có năm như ngày phát hành thật.
+## 3. Xây dựng đặc trưng và kiểm soát rò rỉ
 
-## 3. Phương pháp và lựa chọn mô hình
+### 3.1. Đặc trưng tĩnh và CPI
 
-Mục tiêu hồi quy là `log1p(revenue)`; khi hiển thị, kết quả được chuyển về USD danh nghĩa. Dùng log giúp mô hình làm việc với dải doanh thu rộng, nhưng chỉ số trên log không diễn giải trực tiếp thành phần trăm sai số.
+P04 backfill tháng phát hành, thời lượng và thể loại từ P03/Gold, không tạo tháng giả khi nguồn thật sự thiếu. Sin/cos dùng `2π * month / 12`, mùa Hè tháng 5-7, mùa lễ tháng 11-12; mật độ cạnh tranh nhóm theo năm/tháng của lịch snapshot. Mã hóa gồm 19 thể loại TMDB và thể loại chính, MPAA, quốc gia/ngôn ngữ, hãng lớn, ngân sách/thời lượng. Tỷ lệ thiếu mùa vụ train giảm từ 43,5818% xuống **0,0690%**, thể loại còn **0%**. Ngày chỉ biết năm không được diễn giải là ngày 01/01 thật.
 
-Quá trình nghiên cứu đã thử baseline tuyến tính, Ridge, Huber, LightGBM và CatBoost, cùng tối ưu Optuna hữu hạn; XGBoost cũng được so sánh ở cấu hình mặc định. Các mô hình được so sánh qua ba giai đoạn thời gian trong train. Có khảo sát thêm biến tương tác, trọng số thời gian, nhóm đặc trưng và các cấu hình robust loss. Việc tìm kiếm chỉ bao phủ các cấu hình đã thử, không chứng minh mô hình tốt nhất trên mọi cấu hình.
+CPI quy đổi `budget_real = budget * CPI_2024 / CPI_year`; cung cấp log ngân sách thực, hệ số giảm phát và xu thế thập kỷ. Bộ chuyển đổi target thực/danh nghĩa đã có kiểm thử; **mô hình được chọn hiện dự báo log doanh thu danh nghĩa**, không phải target doanh thu thực. Không kết luận CPI riêng lẻ cải thiện mô hình nếu chưa có ablation cùng điều kiện. CPI/metadata vẫn là snapshot hồi cứu.
 
-[Tổng quan nghiên cứu P04](TONG_QUAN_NGHIEN_CUU.md) đối chiếu các công trình về dự đoán phòng vé, LightGBM, CatBoost, XGBoost và Optuna với dữ liệu và thời điểm dự báo của dự án.
+### 3.2. Star Power, hãng phim và franchise
 
-| Tác vụ | Phương án trong bundle | Quy tắc chọn trên train |
-| --- | --- | --- |
-| Hồi quy doanh thu | Ridge, `alpha=1`, dùng 11 đặc trưng P02 | RMSE trên log trung bình của ba fold thời gian: **1,3143** |
-| Phân loại ROI | Logistic, `C=1`, bỏ cạnh tranh và ba số lượng diễn viên/đạo diễn | Average precision trung bình ba fold: **0,4220**; ngưỡng từ dự đoán ngoài mẫu trên các fold: **0,2511** |
+Ánh xạ kết hợp bridge/dimension P01 với director/star/company của P03 và nguồn franchise có kiểm tra. `HistoricalEntityEncoder` tính trung bình log doanh thu, số phim trước đó, tỷ lệ hit của ngôi sao và lịch sử franchise; chỉ dùng phim có `year < t`. Trung bình được làm trơn về trung bình lịch sử theo số mẫu; hit lịch sử dùng ROI ≥ 1. Thực thể mới/không đủ mapping giữ trạng thái thiếu, không gán thành ít ảnh hưởng.
 
-Một phép so sánh riêng theo MAE USD trung bình của ba fold, mỗi mô hình một cấu hình mặc định, cho Ridge **43,90 triệu**, CatBoost **46,32 triệu**, LightGBM **47,19 triệu**, XGBoost **50,60 triệu USD**. Các mô hình trong phép so sánh này vẫn được fit trên log doanh thu. Ridge đứng đầu trong tập cấu hình đó, không phải bảo đảm tối ưu toàn cục. Huber mặc định có RMSE log validation thấp hơn Ridge (**0,8822** so với **0,9000**); phương án bàn giao vẫn giữ quy tắc lựa chọn theo train thay vì đổi theo validation đã xem nhiều lần.
+Kiểm toán trên 2.898 phim, 73 năm và chín thống kê cho sai khác tối đa **0** khi thay hoặc bỏ nhãn năm ≥ t. Kiểm thử bổ sung kiểm tra nhãn thiếu và bỏ dòng tương lai. Encoder được lưu trong bundle và không học thêm nhãn validation khi suy luận. Các nhóm này **đã nằm trong schema bản hiện tại**, không còn là khảo sát ngoài mô hình; tuy nhiên chưa chứng minh lợi ích nhân quả hay tính sẵn có theo ngày.
 
-Theo yêu cầu so sánh trong kế hoạch, một khảo sát bổ sung dùng kiểm định t ghép cặp trên **1.604 phim ngoài mẫu thuộc ba fold train**; sai số là trị tuyệt đối trên thang log của cùng phim. Chênh lệch MAE log LightGBM trừ Random Forest là **+0,0085** (p hai phía **0,3987**); so với Ridge là **+0,0780** (p **2,41 × 10⁻⁹**). Dấu dương nghĩa là LightGBM có sai số lớn hơn trong phép thử này, không phải cải thiện. Các cấu hình cố định được thử trên train đã dùng lựa chọn mô hình, p chưa hiệu chỉnh hai so sánh và giả định độc lập giữa phim/fold có thể không đúng. Đây là kết quả thăm dò, không phải chứng nhận tổng quát hay đánh giá độc lập. Chạy lại bằng `python -X utf8 -m src.04_box_office_prediction.experiments --paired-revenue-study`; lệnh không nạp nhãn validation/test và không thay bundle.
+### 3.3. Tiền xử lý
 
-Mô hình và ngưỡng phân loại dùng cùng các fold nội bộ để chọn, nên kết quả lựa chọn có thể lạc quan. Hai tác vụ dùng hai mô hình riêng: nhãn ROI dự đoán không nhất thiết trùng với ROI tính từ doanh thu Ridge và kinh phí. Điểm Logistic chưa được chứng minh là xác suất đã hiệu chỉnh.
+Có **85 cột đầu vào** gồm 74 cột nền và 11 thống kê hiệu quả hãng. Nhánh nền vẫn dùng **95 cột cho cây**; nhánh tinh chỉnh bom tấn dùng **117 cột**, gồm thống kê hãng và chỉ báo thiếu. Từng fold fit imputer/prior trên phần quá khứ tương ứng. Prior cũng dùng `year < t`. Các trường doanh thu, ROI, rating/votes/awards hiện tại và nhãn bom tấn không được nhận làm đặc trưng dự đoán.
 
-### Khảo sát bổ sung trên train
+## 4. Thuật toán, hàm mất mát và cách chọn
 
-Để kiểm tra khả năng cải thiện mà không dùng nhãn validation/test, khảo sát tiếp ba fold thời gian 1991–1994, 1995–1998 và 1999–2001. Mỗi fold chỉ fit trên các năm trước giai đoạn chấm; xử lý thiếu và biến đổi đặc trưng được học riêng trong từng fold. Giá trị trung bình dưới đây là trung bình đều của ba fold, không phải đánh giá độc lập.
+Nhãn hồi quy là `log1p(revenue)`. Huber giảm ảnh hưởng tương đối của sai số lớn bằng mất mát bình phương gần 0 và tuyến tính ngoài ngưỡng. Mô hình chốt dùng **LightGBM với Huber**, học phần dư `log1p(revenue) - 0.75 * log1p(budget)`. Khi suy luận cộng lại xu thế ngân sách và sửa bias USD bằng smearing học trong train. Hệ số 0,75 được chọn từ phép thử OOF, không phải trọng số nhân quả suy ra từ SHAP.
 
-| Hồi quy | RMSE log trung bình | MAE USD trung bình |
+Đã khảo sát Dummy, Ridge/Lasso/Huber, Random Forest và XGBoost/CatBoost/LightGBM; Optuna tìm hữu hạn trong các fold thời gian. Pipeline mặc định có 24 trial hồi quy và 12 trial phân loại mỗi họ GBDT/nhiệm vụ. Các nghiên cứu tinh chỉnh có thêm nhánh trọng số và ngưỡng; không coi cấu hình đứng đầu một bảng là tối ưu toàn cục.
+
+Ba nhãn phân loại dùng `ROI = (revenue-budget)/budget`: hòa vốn ROI ≥ 0, sinh lời cao ROI ≥ 1, bom tấn theo quy ước ROI ≥ 2,5 (doanh thu ≥ 3,5 lần ngân sách). Mô hình chốt: **LightGBM** cho hòa vốn, **CatBoost** cho hai nhãn còn lại. Platt calibration và ngưỡng chọn bằng forward/train OOF; phép chiếu đơn điệu bảo đảm thứ tự xác suất. Hòa vốn có chính sách ngưỡng theo cohort nên không diễn giải một giá trị `threshold=null` trong bảng tổng hợp là chưa có ngưỡng: giá trị áp dụng theo từng phim nằm trong CSV/decision rule.
+
+| Cây trong bản chốt | Số cây | Learning rate | Một số tham số thực |
+| --- | ---: | ---: | --- |
+| LightGBM doanh thu | 150 | 0,06403 | 11 lá; tối thiểu 39 mẫu/lá; Huber alpha 0,79358; L2 0,82500 |
+| LightGBM hòa vốn | 100 | 0,03201 | 14 lá; tối thiểu 71 mẫu/lá; L2 12,44892 |
+| CatBoost ROI ≥ 1 | 550 | 0,02194 | Depth 3; L2 1,86600 |
+| CatBoost bom tấn | 550 | 0,01576 | Depth 3; L2 10,80937 |
+
+Tham số lấy trực tiếp từ các cây đã lưu, giá trị gốc ở `commit6_verification.runtime_model_parameters` trong JSON. Bảng không thay thế toàn bộ trạng thái calibration, ngưỡng, prior và smearing của bundle.
+
+Validation đã được dùng lặp lại để xem và bảo vệ bản bàn giao; đây là lựa chọn hồi cứu, có rủi ro lạc quan sau lựa chọn. Chốt thay thế giữ RMSE/R²/MAE/MdAPE, AP/ROC/F1/Brier/log loss và các tiêu chí đã đạt, chỉ thay khi có cải thiện. Ứng viên pipeline gần nhất không qua chốt nên giữ mô hình cũ; không đổi nhãn hoặc xóa phim vì dự đoán sai.
+
+## 5. Kết quả validation
+
+### 5.1. Hồi quy
+
+| Chỉ số | Bản bàn giao |
+| --- | ---: |
+| RMSE log | 0.7875 |
+| R² log | 0.5982 |
+| MAE | 83.43 triệu USD |
+| Sai số tuyệt đối trung vị | 41.18 triệu USD |
+| MdAPE | 45.21% |
+| MAPE | 84.91% |
+| Tỷ lệ sai số tương đối ≤ 10% | 71/646 (10.99%) |
+| Tỷ lệ sai số tương đối ≤ 20% | 145/646 (22.45%) |
+| Tỷ lệ sai số tương đối ≤ 50% | 57.43% |
+| Phân vị 90 của sai số tương đối | 134.57% |
+
+R² log không phải phần trăm phim dự đoán đúng. MAE nhạy với phim doanh thu rất lớn; MdAPE mô tả phim trung vị nhưng không thay thế sai số USD. Chỉ số còn cho thấy sai số đáng kể, chưa phù hợp để cam kết doanh thu của một dự án mới.
+
+Ngưỡng 20% giúp diễn giải độ sát của dự đoán điểm. Trên cùng tập validation 2002–2009, Ridge đạt 113/646 phim trong ngưỡng này. P04 đạt 12/95 phim trong nhóm ngân sách dưới 10 triệu USD và 83/285 phim trong nhóm từ 50 triệu USD trở lên. Các kết quả được tính từ sai số tuyệt đối chia cho doanh thu thực tế của từng phim.
+
+Khoảng quantile LightGBM + CQR OOF có coverage danh nghĩa 80%, coverage validation **86.38%**, độ rộng trung bình **284.56 triệu USD**. Khoảng rộng phản ánh bất định lớn; coverage thời gian chỉ là quan sát thực nghiệm, không bảo đảm tương lai.
+
+### 5.2. Phân loại
+
+| Nhiệm vụ | Họ mô hình | AP | ROC-AUC | F1 | Brier |
+| --- | --- | ---: | ---: | ---: | ---: |
+| breakeven (ROI ≥ 0) | lightgbm | 0.9564 | 0.6769 | 0.9513 | 0.0907 |
+| high_roi (ROI ≥ 1) | catboost | 0.8383 | 0.6889 | 0.8267 | 0.2133 |
+| blockbuster (ROI ≥ 2.5) | catboost + lịch sử hãng | 0.6878 | 0.7458 | 0.6577 | 0.2035 |
+
+AP là average precision, khác diện tích PR tính bằng quy tắc hình thang. Mỗi nhiệm vụ có tỷ lệ dương khác nhau; F1 hòa vốn cao chịu ảnh hưởng của tỷ lệ dương 90,71%. Baseline luôn dương cũng đạt F1 0,9513. F1 bom tấn mới 0,6577 vượt Logistic 0,6483. Nhãn ROI ≥ 1 đạt cả sáu so sánh với hai baseline.
+
+**20/21 phép so sánh đạt; `performance_passed=false`.** Tỷ lệ 95,24% này không phải độ chính xác dự đoán hay phần trăm hoàn thành dự án. Chỉ còn F1 hòa vốn bằng baseline luôn dương, chưa vượt như tiêu chí yêu cầu.
+
+### Bản bàn giao bổ sung lịch sử hiệu quả hãng
+
+Gói mặc định đã thay riêng tầng bom tấn bằng phiên bản studio. Lịch sử hãng có trên 591/646 phim validation, hãng kết hợp thể loại trên 582/646 phim. Thống kê chỉ dùng phim năm trước; ánh xạ Silver theo định danh và năm/tiêu đề đã đối chiếu. Kết quả gồm cả thay đổi biểu diễn, phối hợp mô hình và hiệu chỉnh xác suất, chưa phải ablation riêng tác động hãng.
+
+Đã đối chiếu từng giá trị: doanh thu, P10/P90 và hai xác suất/nhãn ROI cha giữ nguyên. Xác suất bom tấn được chặn không vượt xác suất ROI ≥ 1. API số 11 cột cũ dùng nhánh nền khi thiếu ngữ cảnh hãng; profile `sparse` giữ nguyên. Vì vậy kết quả cải thiện này áp dụng profile đầy đủ trên cùng validation, không suy rộng cho mọi cách nhập.
+
+TreeSHAP bom tấn trả cây thành phần và 117 cột khớp chiều; không giải thích toàn bộ phép phối hợp, calibration và chặn xác suất. Khi dùng nhánh số cũ, getter trả cây nền 95 cột. ZIP, checksum, JSON và sáu hình đã đồng bộ. Validation đã được xem lặp; chưa đánh giá độc lập mới.
+
+### 5.3. So sánh họ mô hình
+
+| Họ/cấu hình | RMSE log | R² log | MdAPE (%) | AP bom tấn |
+| --- | ---: | ---: | ---: | ---: |
+| Dummy | 2.0058 | -1.6061 | 83.82 | 0.4102 |
+| Ridge | 0.9006 | 0.4747 | 50.53 | 0.6753 |
+| Huber | 0.8483 | 0.5339 | 47.00 | 0.6753 |
+| Random Forest | 1.0086 | 0.3411 | 53.93 | 0.6654 |
+| XGBoost | 0.8805 | 0.4978 | 48.09 | 0.6448 |
+| LightGBM | 0.8060 | 0.5792 | 43.94 | 0.6633 |
+| CatBoost | 1.7149 | -0.9050 | 48.32 | 0.6822 |
+| Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6878 |
+
+Nguồn: `pipeline.model_comparison`. Hai hàng Ridge/Huber dùng **Logistic** cho cột phân loại, không có bộ HuberClassifier giả định. Dự đoán benchmark họ mô hình đứng trước một số hiệu chỉnh USD, còn Selected GBDT gồm các hiệu chỉnh bàn giao; không coi bảng này là thí nghiệm chỉ thay một yếu tố. CatBoost ở đây là cấu hình hồi quy riêng, không phải kết quả của hai CatBoost phân loại.
+
+Khoảng tin cậy 95% trong hình benchmark lấy từ 500 lần bootstrap ghép cặp theo **khối năm validation**, seed 42; chỉ có tám khối năm. Đây là bất định có điều kiện trên các model đã fit và năm quan sát, không bao gồm bất định huấn luyện/tuning.
+
+### 5.4. Kiểm định t ghép cặp
+
+Trên 1,604 phim train OOF, sai số tuyệt đối log trung bình của ứng viên là 0.9027, Ridge là 0.9195; thống kê t = -2.0837, p hai phía = **0.03734**. So sánh ở đầu ra log tái dựng trước smearing. p thô sau nhiều lựa chọn OOF, chưa hiệu chỉnh toàn bộ tìm kiếm và không xác nhận độc lập. Phim/fold có thể phụ thuộc nhau; không dùng p-value để chứng minh nhân quả.
+
+## 6. Yếu tố ảnh hưởng, phần dư và kịch bản
+
+Gain đo đóng góp chia nhánh của cây học phần dư, không bao gồm toàn bộ xu thế ngân sách cố định. Trong khi đó permutation nhóm đi qua toàn mô hình và tính lại các prior phụ thuộc. Hai phép đo không cùng đơn vị, không đổi importance thành trọng số thủ công.
+
+| Nhóm | Tăng RMSE log khi hoán vị | Độ lệch chuẩn 20 lần |
 | --- | ---: | ---: |
-| Ridge `alpha=1` trong bundle | 1,3143 | 43,90 triệu |
-| Ridge `alpha=10` | 1,3148 | 43,85 triệu |
-| Ridge `alpha=10` với spline kinh phí/thời lượng | 1,3120 | 44,48 triệu |
+| Budget | 0.555510 | 0.022746 |
+| Franchise | 0.091899 | 0.010970 |
+| Genre | 0.031531 | 0.005153 |
+| Runtime | 0.012746 | 0.004959 |
+| Other metadata | 0.007257 | 0.002549 |
+| Season | 0.006998 | 0.002441 |
+| Star Power | 0.000982 | 0.003198 |
+| Studio | 0.000000 | 0.000000 |
+| CPI / time | -0.000637 | 0.001219 |
+| Competition | -0.001290 | 0.003750 |
 
-Spline giảm nhẹ RMSE log nhưng tăng MAE USD; Ridge `alpha=10` giảm rất ít MAE nhưng tăng RMSE log. Đã thử thêm cấu hình cây và spline khác; các fold này cũng từng được dùng lựa chọn mô hình, nên chênh lệch nhỏ có thể do chọn theo dữ liệu. Không có cơ sở để bảo đảm một phương án mới không làm xấu chỉ số hoặc phim bất kỳ. Bundle Ridge hiện tại được giữ nguyên.
+Ngân sách có mức tăng lớn nhất trong phép hoán vị này; franchise đứng sau. Star Power có mức tăng nhỏ so với độ dao động, chưa có căn cứ tuyên bố tác động mạnh. Gain còn nhấn vào chỉ báo thiếu và prior tuyến tính; mô hình có thể khai thác khác biệt cohort. Giá trị permutation âm/0 được giữ nguyên, không sửa thành dương. Các kết quả phụ thuộc tương quan, coverage và snapshot, không phải phép đo nhân quả hay ablation có/không nhóm đặc trưng.
 
-Tái lập ba dòng trong bảng bằng `python -X utf8 -m src.04_box_office_prediction.experiments --regression-robust-study`. Spline dùng ba nút bậc ba cho `budget_log1p` và `runtime_minutes`, ngoại suy tuyến tính; điền thiếu, spline và chuẩn hóa đều được fit trong từng fold.
+Chẩn đoán phần dư trình bày theo thập kỷ và thể loại chính với số mẫu; train OOF và validation được phân biệt. Nó giúp phát hiện sai lệch theo cohort nhưng chưa chứng minh CPI/thể loại làm sai số giảm. What-if so phim hành động mùa Hè với phim chính kịch tháng 2 ở cùng năm, có dải P10/P90; đây là hai kịch bản giả định, không phải hai nhóm đối chứng thực nghiệm.
 
-Với ROI, Logistic hiện tại và Logistic cân bằng lớp đạt average precision trung bình lần lượt **0,42200** và **0,42289**; chênh lệch nhỏ. Trong phép thử chọn ngưỡng từ dự đoán ngoài mẫu của fold trước rồi áp dụng cho fold tiếp theo, F1 của hai cấu hình lần lượt là **0,4107 so với 0,4084** ở 1995–1998 và **0,5018 so với 0,4781** ở 1999–2001. Ngưỡng và mô hình đều đã được khảo sát nhiều lần trên train, vì vậy đây không phải đánh giá độc lập. Logistic trong bundle được giữ nguyên.
+![validation_revenue](figures/validation_revenue.png)
 
-Tái lập phép chọn ngưỡng bằng `python -X utf8 -m src.04_box_office_prediction.classification_selection --forward-threshold-study`. Hai lệnh khảo sát chỉ dùng nhãn của train, in kết quả và không lưu hay thay bundle.
+![validation_roi](figures/validation_roi.png)
 
-Lưu ý khi chọn mô hình: các phép thử bổ sung không cải thiện đồng thời mọi chỉ số trong các giai đoạn đã khảo sát. Giữ bundle hiện tại để bảo toàn kết quả đã bàn giao; kết luận này không bảo đảm sai số của từng phim hoặc hiệu quả trên dữ liệu tương lai.
+![budget_response_example](figures/budget_response_example.png)
 
-## 4. Kết quả trên validation
+![model_comparison_benchmark](figures/model_comparison_benchmark.png)
 
-Các kết quả trong mục này đo trên **646 phim validation**, là kết quả hồi cứu trên tập đã được xem lặp lại, không phải đánh giá độc lập cuối cùng. [JSON kết quả tổng hợp](ket_qua_validation.json) được tạo lại từ mô hình trong gói bàn giao và mã báo cáo hiện tại, kèm SHA-256 của gói và mô hình; không chứa bảng dự đoán từng phim.
+![feature_importance_drivers](figures/feature_importance_drivers.png)
 
-### 4.1. Doanh thu
+![residual_cohort_diagnostics](figures/residual_cohort_diagnostics.png)
 
-| Chỉ số Ridge | Kết quả | Cách hiểu |
-| --- | ---: | --- |
-| MAE | 91,04 triệu USD | Trung bình độ lệch tuyệt đối theo USD danh nghĩa |
-| Trung vị độ lệch tuyệt đối | 50,56 triệu USD | Một nửa phim có độ lệch không quá mức này |
-| Trung vị độ lệch phần trăm tuyệt đối | 48,03% | Trung vị của sai số tuyệt đối chia cho doanh thu thực tế |
-| MAPE | 81,61% | Trung bình phần trăm sai lệch tuyệt đối; nhạy với doanh thu thực tế nhỏ |
-| Tỷ lệ lệch không quá 50% | 51,86% | Tỷ lệ phim validation có sai số tương đối không quá 50% |
-| RMSE log / R² log | 0,9000 / 0,4753 | Đo trên thang `log1p(revenue)` |
+## 7. Tái lập, kiểm thử và bàn giao
 
-MAE có thể bị chi phối bởi phim có doanh thu rất lớn. Theo kinh phí danh nghĩa, trung vị sai lệch phần trăm là **67,37%** ở nhóm dưới 10 triệu USD (95 phim), **53,00%** ở nhóm 10 đến dưới 50 triệu (266 phim) và **39,54%** ở nhóm từ 50 triệu trở lên (285 phim). Đây là thống kê mô tả của các nhóm trong validation; không chứng minh tăng kinh phí làm giảm sai số.
+`run_all.py` thực hiện sáu bước: định vị/giải nén và kiểm định; xây đặc trưng/audit; temporal CV/Optuna/benchmark; lưu model/JSON; sáu hình 300 DPI; ZIP/checksum. Chạy lại ghi đè mặc định, cache có fingerprint và checksum. Không hardcode số dòng hay bảng điểm để vượt nghiệm thu.
 
-![Doanh thu thực tế, dự đoán và sai số trên validation](figures/validation_revenue.png)
+252 test P04 đạt trong môi trường ghi nhận, warning được coi là lỗi. Test gồm dữ liệu/split, lịch sử, schema 11 cột cũ, zero-config trong clone tối thiểu, TreeSHAP thật bốn nhiệm vụ, đầu ra P10, CRC/checksum và từ chối gói bị sửa. Pytest tắt cache tùy chọn để tránh lỗi quyền Windows giữa các phiên; không che cảnh báo. Những kiểm tra này xác nhận hành vi phần mềm, không chứng minh model chính xác tuyệt đối.
 
-### 4.2. Phân loại ROI
+ZIP chứa model cùng runtime tối thiểu và đã kiểm tra suy luận độc lập bằng Python `-I`. Bản studio thay tầng bom tấn, giữ nguyên hồi quy và hai nhiệm vụ ROI cha; runtime vẫn hỗ trợ schema số cũ. Lượt kiểm tra sau tích hợp đạt **311 test P04/dashboard**. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
 
-Trong validation có 265/646 phim ROI cao. Ma trận dưới đây cho thấy 172 phim ROI cao được nhận diện đúng, 93 phim ROI cao bị bỏ sót và 164 phim ROI không cao bị dự đoán nhầm là cao.
+Giao diện nhận năm, ngân sách, tháng, thể loại, thời lượng và metadata nhân sự/hãng/franchise; tra lịch sử đã fit theo năm và xử lý thiếu theo train. Không gán thanh trượt sức mạnh 0–1 thành dữ liệu lịch sử thật. Đầu ra USD, ROI, khoảng P10/P90 và ba xác suất được lấy trực tiếp từ API. TreeSHAP dùng đúng phim được nhập, gồm giá trị nền và tổng đóng góp 95 cột; phần ngoài sáu cột lớn được gộp để giữ tính cộng. Nó giải thích cây phần dư log, không bao gồm xu thế ngân sách hoặc smearing. Đường cong ngân sách dùng batch inference trên cùng metadata/năm, không dùng công thức ROI theo thể loại.
 
-| Thực tế / dự đoán | ROI không cao | ROI cao |
+Kiểm thử tích hợp đối chiếu ba kịch bản với API P04, tính cộng SHAP, điểm trên đường cong với batch inference, CPI ngoài bảng và lỗi nạp model. Streamlit `AppTest` kiểm tra form dự đoán, thay ngân sách và xóa kết quả cũ khi nhập năm thiếu CPI. Bằng chứng phiên kiểm thử mới nằm tại `dashboard_integration` trong JSON; không trộn với lượt 252 test của công việc 5.
+
+## 8. Giới hạn và hướng tiếp theo
+
+1. Chưa có dữ liệu đánh giá độc lập mới; validation đã xem lặp, test cũ từng được xem.
+2. Temporal encoder loại nhãn cùng/tương lai theo năm, chưa chứng nhận lịch công bố doanh thu/credit/franchise theo ngày. Competition density dùng lịch hồi cứu.
+3. Tài chính có độ phủ hạn chế, cohort lệch thời gian/nguồn; 4.036 phim ứng viên không đại diện hàng trăm nghìn phim trong kho.
+4. Hai yêu cầu F1 còn thiếu; không cam kết tối ưu toàn cục hoặc mọi chỉ số cùng tăng.
+5. Chưa có ablation phù hợp để tách riêng lợi ích CPI, thể loại, Star Power/franchise; residual/permutation không thay thế phép thử đó.
+6. ROI thiếu chi phí marketing/phân phối và phần doanh thu rạp giữ lại; không diễn giải thành lợi nhuận ròng hay tư vấn đầu tư.
+
+Sau tích hợp, cần nhóm phối hợp chạy demo trên môi trường bàn giao, thống nhất protocol, bổ sung chứng cứ point-in-time/nguồn tài chính và giai đoạn độc lập khi có; tối ưu trong train rồi cập nhật model/JSON/hình/báo cáo/ZIP đồng bộ. Giữ nguyên các giới hạn cho đến khi có bằng chứng mới.
+
+## 9. Nghiệm thu tài liệu công việc 6
+
+README đã theo khung bốn phần; ba ví dụ P02/P10/P09 đã chạy trên bản bàn giao. Markdown và LaTeX được đối chiếu với JSON, đủ sáu hình 300 DPI. Hồ sơ sinh viên và kết luận P04 trong báo cáo tổng đã cập nhật; các phần còn lại giữ theo `main`.
+
+Phạm vi tài liệu P04 đã hoàn thành. Không tính các cảnh báo bố cục của thành viên khác thành lỗi riêng của P04. Theo yêu cầu khôi phục Chương 1 về `main`, các đoạn tổng quan dùng chung còn nhắc Ridge/Logistic cũ được giữ nguyên; khi trình bày bản hiện tại phải dùng hồ sơ P04, Chương P04 và JSON. Cần nhóm trưởng thống nhất cập nhật các đoạn tổng quan đó trong báo cáo chung.
+
+Hai lượt `pdflatex` kết thúc mã 0, không lỗi LaTeX, glyph thiếu hoặc tham chiếu `??`. Riêng chương P04 không cảnh báo tràn và đã kiểm tra bố cục qua ảnh render. **Toàn báo cáo còn 14 cảnh báo tràn ngang, 4 tràn dọc ở các phần khác**. Người phụ trách chọn giữ đúng phạm vi P04, nên không sửa các phần đó và không tuyên bố đạt tiêu chí 0 tràn trên toàn PDF. Không huấn luyện lại hoặc sửa chỉ số mô hình trong công việc tài liệu.
+
+
+## 10. Sửa đầu vào dashboard và huấn luyện profile thiếu metadata
+
+Lần đối chiếu The Dark Knight phát hiện form cũ chỉ nhận một thể loại và thiếu credits/lịch sử. Cùng model, đầu vào đầy đủ dự báo 544,18 triệu USD, đầu vào cơ bản chỉ 74,60 triệu USD; doanh thu snapshot là 1.008,48 triệu USD. Trên 646 phim, MdAPE của cách nhập cơ bản là 79,66%, khác rõ chỉ số 45,21% của đặc trưng đầy đủ. Test tích hợp trước đó chứng minh API khớp giao diện, chưa chứng minh khả năng chịu thiếu metadata.
+
+### 10.1. Sửa nguồn và thống nhất đường đi đặc trưng
+
+Catalog mới chỉ đọc các cột metadata được phép từ P03, ghép P02/Gold và áp dụng cách ly định danh; số dòng thay đổi theo nguồn. Doanh thu thật được đọc qua hàm riêng sau dự đoán, không nằm trong raw record/ma trận. Dữ liệu hiện tại có 4.194 phim sau cách ly 14 dòng; đây là số snapshot, không hardcode. Form mới hỗ trợ nhiều thể loại và các số đếm credits đã biết; trường không biết giữ thiếu.
+
+Không sử dụng trực tiếp `P03.franchise_key` để suy ra membership: The Dark Knight có khóa 3 trong fact, nhưng dimension khóa 3 là Star Wars. Chỉ nhận tên từ P02 đã xác minh, Silver khớp tên/năm và collection Gold; bỏ qua 63 khóa fact chưa được đối chiếu trong catalog hiện tại. Nhãn Star Wars đã được loại khỏi phim này. Lịch sử đầy đủ được fit lại chỉ bằng 2.898 phim train, giữ nguyên trọng số cây/preprocessor/calibration. RMSE/MdAPE doanh thu đầy đủ giữ nguyên; AP/ROC/Brier ROI thay đổi rất nhỏ và đã cập nhật bảng 5.2. Các benchmark đối chứng và OOF trước sửa vẫn là nghiên cứu lịch sử, không tự nhận đã tái huấn luyện chúng.
+
+### 10.2. Profile dành cho phim nhập mới thiếu credits
+
+Không gán median rồi giả rằng credits đã quan sát. Thay vào đó, train một profile GBDT riêng chỉ dùng ngân sách, thời lượng, CPI/năm, mùa vụ, thể loại và metadata tĩnh phù hợp. Không dùng credits hay lịch sử nhân sự/franchise trong profile này; nhóm đó vẫn được sử dụng trong profile đầy đủ. Mỗi phim train có ba view complete/basic/minimal; cùng nhãn và cùng fold thời gian. Không tăng số phim độc lập: train vẫn 2.898 phim, OOF 1.604 phim, hai view kiểm định tạo 3.208 dự đoán.
+
+So sánh bốn cấu hình LightGBM Huber trong ba fold train; chọn RMSE log OOF thấp nhất: hệ số xu thế ngân sách 1,0, 15 lá, 180 cây, learning rate 0,035, min child 40, L2 10. Smearing chọn bằng MAE train OOF; CatBoost cho ba nhiệm vụ ROI được chọn bằng AP OOF so với LightGBM. Platt, ngưỡng F1 và hiệu chỉnh khoảng quantile đều học trong train/OOF. Validation không dùng để fit; được xem lại để kiểm tra phát hành, nên không là đánh giá độc lập.
+
+| Đầu vào / chỉ số | Trước sửa | Profile mới |
 | --- | ---: | ---: |
-| ROI không cao | 217 (TN) | 164 (FP) |
-| ROI cao | 93 (FN) | 172 (TP) |
+| Basic: RMSE log | 1,7242 | 0,8920 |
+| Basic: R² log | -0,9258 | 0,4846 |
+| Basic: MAE triệu USD | 156,06 | 90,10 |
+| Basic: MdAPE | 79,66% | 47,22% |
+| Minimal: RMSE log | 1,7166 | 0,8932 |
+| Minimal: MdAPE | 78,87% | 46,71% |
 
-| Chỉ số | Logistic | Mốc luôn dự đoán ROI cao |
-| --- | ---: | ---: |
-| Precision | 0,5119 | 0,4102 |
-| Recall | 0,6491 | 1,0000 |
-| F1 | 0,5724 | 0,5818 |
-| Average precision | 0,5745 | 0,4102 |
-| PR-AUC hình thang | 0,5726 | — |
-| ROC-AUC | 0,6559 | 0,5000 |
-| Balanced accuracy | 0,6093 | 0,5000 |
+Basic là năm/ngân sách/tháng/thời lượng/thể loại chính; minimal thiếu cả thời lượng. Các số là kết quả cùng 646 phim, không so đầu vào khác nhau để tạo mức cải thiện. Phân loại basic: F1 hòa vốn 0,8869 → 0,9513; ROI ≥ 1 từ 0,1800 → 0,8233; bom tấn 0,1672 → 0,5074. Brier cả ba giảm, nhưng AP ROI ≥ 1 giảm 0,75174 → 0,75165 và AP bom tấn giảm 0,57961 → 0,57848. Minimal AP ROI ≥ 1 cũng giảm 0,75695 → 0,75134. Không kết luận mọi chỉ số cùng tốt lên.
 
-PR-AUC được tính bằng nội suy hình thang trên đường precision–recall, còn average precision dùng tổng có trọng số theo các mức recall; hai giá trị không đồng nhất. Mốc luôn dự đoán ROI cao có F1 nhỉnh hơn nhưng không nhận diện được phim ROI không cao. Mô hình Logistic phân biệt được cả hai lớp ở một mức độ, song vẫn có nhiều dự đoán sai và không nên đánh giá chỉ bằng một chỉ số. Trong một khảo sát khác, `class_weight=balanced` đạt validation F1 **0,5871**, nhưng chênh lệch nhỏ, validation đã được dùng nhiều lần và cấu hình đó chưa thay bundle.
+| Phim | Doanh thu snapshot (triệu USD) | Form cũ | Profile basic mới | Catalog đầy đủ |
+| --- | ---: | ---: | ---: | ---: |
+| The Dark Knight | 1.008,48 | 74,60 | 501,67 | 544,18 |
+| Avatar | 2.923,71 | 89,71 | 510,48 | 751,90 |
+| Iron Man | 585,17 | 69,64 | 260,30 | 441,04 |
+| Finding Nemo | 940,34 | 44,98 | 246,48 | 336,76 |
 
-![Ma trận phân loại và đường precision–recall trên validation](figures/validation_roi.png)
+Đây là minh họa lỗi còn lớn ở các phim doanh thu cực cao, không phải lựa chọn bốn phim để thay đánh giá toàn tập. Khoảng P10/P90 mới có coverage basic 78,33%, minimal 76,63%, thấp hơn danh nghĩa 80%; độ rộng trung bình lần lượt 256,08 và 238,94 triệu USD. Không cam kết doanh thu thật nằm trong khoảng hay dự đoán tương lai chính xác hơn.
 
-### 4.3. Các yếu tố mô hình sử dụng
+### 10.3. Bàn giao và kiểm tra
 
-Hoán vị từng đặc trưng 30 lần trên validation cho mức tăng RMSE log trung bình lớn nhất ở `budget_log1p` **0,3920**, tiếp theo là `is_summer_release` **0,0392**, `budget_per_minute` **0,0367** và `release_month_cos` **0,0299**. Con số thể hiện mức phụ thuộc của mô hình vào từng cột trên tập kiểm tra này; nó không phải phần trăm đóng góp doanh thu, hệ số nhân quả hay bằng chứng rằng một can thiệp sẽ làm doanh thu thay đổi. Các đặc trưng có thể tương quan.
+ZIP chứa cả profile complete và sparse; `BoxOfficePredictor().for_input_profile("sparse")` chạy không cần nguồn. Dashboard mặc định cho chọn phim có sẵn; chỉ metadata đi vào dự đoán, doanh thu thật hiển thị sau đó. Nhập mới thiếu credits tự chọn sparse; SHAP và đường cong ngân sách dùng cùng profile, không giải thích nhầm model. Đã bỏ theme Plotly tự đổi màu chữ gây khó đọc trên nền sáng.
 
-Biểu đồ sau thay đổi kinh phí của một phim giả định, giữ các thông tin còn lại theo kịch bản. Đường biểu diễn là phản ứng của mô hình, **không chứng minh tác động nhân quả của kinh phí**.
-
-![Kịch bản thay đổi kinh phí của phim giả định](figures/budget_response_example.png)
-
-Star Power và franchise đã được khảo sát riêng nhưng chưa đưa vào pipeline chính. Doanh thu quá khứ có năm phát hành trước chưa chứng minh giá trị đã được biết tại cutoff; mapping franchise chỉ bao phủ 15/2.898 phim train và 13/646 phim validation. So sánh hiện có chưa đủ cơ sở kết luận tác động hoặc lợi ích tổng quát của hai nhóm đặc trưng.
-
-## 5. Kiểm thử, bàn giao và tái lập
-
-Gói [bàn giao P04](../../deliveries/p04/p04-release-01/README.md) gồm hai pipeline đã lưu, `predictor.py`, yêu cầu thư viện, manifest và checksum. Sau khi xác minh checksum và cài thư viện, thành viên nhận có thể dùng `BoxOfficePredictor.predict_one_raw` cho một phim hoặc `predict_raw` cho nhiều phim; dự đoán không cần nạp dữ liệu gốc P01–P03. Kết quả gồm doanh thu ước tính, điểm và nhãn ROI, thông tin đặc trưng thiếu cùng cảnh báo `retrospective`. Chỉ nạp joblib từ nguồn tin cậy: checksum phát hiện thay đổi nhưng không tự xác thực người gửi.
-
-Điểm ROI dự đoán của Logistic dành cho nhãn ROI ≥ 2,5; nó không phải xác suất hòa vốn và chưa được chứng minh hiệu chỉnh. P04 chưa cung cấp một mô hình riêng cho xác suất hòa vốn hoặc ước tính ROI liên tục đã được kiểm định. Khi xây giao diện, nhóm cần giữ phân biệt giữa doanh thu dự đoán và nhãn ROI từ hai pipeline.
-
-Trên môi trường đã kiểm tra, mô hình trong gói cho dự đoán trùng bản gốc trên 646 dòng validation. Bộ kiểm thử P04 gần nhất có **157 bài đạt**. Đã tạo venv Python 3.12.14 mới trên cùng máy Windows, cài thư viện offline từ cache, chạy `pip check` và dự đoán từ gói đã giải nén. Chưa kiểm tra tải các wheel từ Internet hoặc cài trên máy/hệ điều hành khác; cache chưa được đối chiếu checksum với nhà phát hành. Hai dấu vân tay nguồn chính trong bundle đã bàn giao không bao phủ mọi tệp bàn giao và đối chiếu định danh.
-
-Chạy lại kiểm thử từ thư mục gốc bằng Git Bash:
-
-```bash
-./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q
-```
-
-Để huấn luyện lại hai mô hình và tạo cả hai báo cáo validation từ dữ liệu nguồn đã chuẩn bị, chạy `python -X utf8 -m src.04_box_office_prediction.experiments --run-revenue --output <thu-muc-moi>`. Kết quả gồm bundle, JSON, CSV và biểu đồ trong các thư mục doanh thu và ROI. Lệnh không ghi đè thư mục có sẵn. Xem [hướng dẫn P04](README.md) để cài thư viện, chuẩn bị dữ liệu và chọn bundle.
-
-### 5.1. Chạy lại khi dữ liệu nhóm cập nhật
-
-P04 không cố định danh sách phim hoặc số dòng huấn luyện. Một lần chạy `--run-revenue` đọc lại snapshot P01–P03 đã chuẩn bị, kiểm tra bàn giao P02 và ghép P03 theo `movie_key`; sau đó huấn luyện lại hai pipeline, tính các chỉ số và ghi báo cáo CSV, JSON cùng biểu đồ vào một thư mục đầu ra mới. Cần cung cấp đồng thời đường dẫn nguồn, các mốc chia và ít nhất hai fold thời gian phù hợp theo [hướng dẫn chạy snapshot mới](README.md#khi-nhóm-cập-nhật-dữ-liệu). Việc chuẩn bị và đồng bộ snapshot là trách nhiệm của các bước P01–P03, không tự thực hiện bởi P04.
-
-Quy trình kiểm tra khóa, định danh và ngân sách giữa P02/P03; ngân sách không khớp ở phim chưa cách ly làm chương trình dừng để đối chiếu. Dấu vân tay của các nguồn được chọn và hash mã phim train được lưu trong bundle mới. Khi so sánh bundle, chương trình kiểm tra trùng mã phim giữa train và validation nếu có bằng chứng; bundle cũ không có dữ liệu này sẽ được cảnh báo. Kiểm tra này dựa trên `movie_key` ổn định và không nhận diện được cùng phim đã đổi khóa.
-
-Tham số `--baseline-bundle` so sánh hai bundle trên cùng tập validation theo 14 chỉ số doanh thu và ROI. Kết quả được ghi vào `comparison_validation.json`; một chỉ số chưa xác định hoặc xấu đi khiến cờ không xấu đi là `false`. Chương trình không tự thay bundle đang bàn giao. Việc ghi vào thư mục mới thay cho ghi đè giúp giữ kết quả cũ để đối chiếu; báo cáo Markdown, LaTeX và PDF trong Git là bản tĩnh, cần cập nhật riêng sau khi rà soát một lần chạy mới.
-
-Thử nghiệm kiểm tra luồng trên snapshot hiện có dùng 2.989 phim train đến năm 2002 và 175 phim validation 2003–2004. MAE doanh thu của bundle cũ và phương án vừa huấn luyện lần lượt là **84,86** và **84,06 triệu USD**; F1 ROI là **0,5912** và **0,5897**, average precision ROI là **0,6592** và **0,6570**. Do có chỉ số giảm, phương án thử không thay bundle cũ. Tập này đã được xem trước đó và bundle cũ thiếu bằng chứng mã phim train, nên đây là phép kiểm tra hồi cứu, không phải đánh giá độc lập. Không so trực tiếp các số này với mục 4 vì tập validation khác nhau.
-
-Việc chạy trên hai snapshot tổng hợp đã được kiểm thử; một số bước handoff P02 được mô phỏng. Cần chạy lại trên bản P02/P03 cập nhật thực tế khi nhóm cung cấp. Nếu cấu trúc hoặc ý nghĩa đặc trưng thay đổi, cần cập nhật hợp đồng và mã P04; việc nhận snapshot mới không tự bảo đảm kết quả tốt hơn.
-
-## 6. Giới hạn và việc cần tiếp tục
-
-- Validation đã tham gia nhiều lần thử nghiệm. Test 2010–2025 từng được xem cho phương án **Huber/Logistic cũ**; các số đó không phải kết quả test của Ridge/Logistic hiện tại. Chưa có tập độc lập mới để kết luận khả năng tổng quát hoặc khẳng định phương án hiện tại vượt phương án khác.
-- Chưa có bằng chứng lịch sử quan sát để chứng nhận các đặc trưng P02 sẵn có trước công chiếu. Cần nguồn có thời điểm ghi nhận và cutoff rõ ràng, đối soát định danh, phạm vi doanh thu và tình trạng hoàn tất trước khi đánh giá dự báo thực tế.
-- Bộ dữ liệu được chọn theo độ sẵn có tài chính, có khác biệt nguồn và thời gian. Kết quả không đại diện cho mọi phim; sai số hiện còn lớn, đặc biệt không nên diễn giải mức lệch trung vị 48,03% thành «độ chính xác 52%».
-- Đề xuất ban đầu nêu LightGBM/CatBoost và các đặc trưng Star Power/franchise. Các phương án đó đã được khảo sát trong phạm vi dữ liệu hiện có; bundle chọn Ridge/Logistic theo quy tắc trên train và chưa sử dụng hai nhóm đặc trưng lịch sử. Nếu cần hoàn tất đánh giá theo điều kiện tiền công chiếu, cần bổ sung dữ liệu và kiểm thử độc lập cùng nhóm.
-
-## 7. Đối chiếu với đề xuất nhóm
-
-| Nội dung đề xuất | Trạng thái ở snapshot P04 |
-| --- | --- |
-| Hồi quy doanh thu, phân loại ROI cao, `BoxOfficePredictor` và gói mô hình | Đã triển khai và có ví dụ sử dụng. Nhãn ROI cao không phải nhãn bom tấn theo doanh thu tuyệt đối. |
-| Khảo sát Ridge/Lasso, LightGBM, CatBoost, XGBoost, Huber và Optuna | Đã thử các cấu hình hữu hạn; bundle hiện chọn Ridge/Logistic theo quy tắc trên train. Không khẳng định đó là phương án tối ưu toàn cục. |
-| Star Power, franchise và mức tăng R² 18,6% | Đã khảo sát nhưng chưa đưa vào bundle; chưa có bằng chứng tăng R² hoặc chứng nhận dữ liệu trước cutoff. |
-| Chia train trước 2021, test 2022–2026 | Snapshot P04 dùng mốc khác: train đến 2001, validation 2002–2009, test cũ 2010–2025. Phim 2026 đã tách vì doanh thu có thể chưa hoàn tất. |
-| R² log 0,742, RMSE log 0,58, PR-AUC 0,795 trên test độc lập | Chưa xác nhận đạt. Các chỉ số validation ở mục 4 được đo trên tập khác, đã xem nhiều lần; không so như cùng một phép đánh giá. |
-| Kiểm định LightGBM cải thiện so với Random Forest và hồi quy | Phép thử thăm dò ở mục 3 không chứng minh cải thiện theo hướng đề xuất. |
-| Chương báo cáo, biểu đồ và tích hợp | Có chương LaTeX và hình P04; PDF chung chưa được biên dịch lại. Gói cung cấp hàm Python; giao diện và thử nghiệm tích hợp là công việc tiếp theo của nhóm. |
-
-Nguồn đối chiếu: [hợp đồng P02](../02_p02/03_handoff_contract.md), [bàn giao P03](../03_p03/README.md), [hướng dẫn và thực nghiệm P04](README.md), cùng CSV dự đoán và JSON của hai báo cáo validation trong `src/04_box_office_prediction/artifacts/` trên máy đã chạy. MAPE, PR-AUC hình thang và ROC-AUC cũng có trong JSON tổng hợp mới; các JSON cũ trong `artifacts/` không tự bổ sung những trường này.
+`run_all.py` tạo/tái sử dụng sparse profile có checksum/fingerprint nguồn, code và khóa train. Pipeline không cố định danh sách phim, số dòng hoặc ngân sách để làm khớp doanh thu. Sáu hình 300 DPI đã cập nhật; biểu đồ what-if dùng sparse profile vì kịch bản thiếu credits. Số liệu và bằng chứng mới ở `input_repair` trong JSON. Lượt bộ kiểm thử sau sửa đầu vào ghi nhận 293 passed; các kiểm tra cuối sau đóng gói được ghi riêng, không coi số test là độ chính xác mô hình.

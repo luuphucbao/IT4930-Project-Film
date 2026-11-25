@@ -11,6 +11,7 @@ import pandas as pd
 DEFAULT_BUNDLE = (
     Path(__file__).resolve().parent / "artifacts" / "training" / "training_plan.joblib"
 )
+DEFAULT_DELIVERY = Path(__file__).resolve().parents[2] / "deliveries/p04/p04-release-01/p04-release-01-team.zip"
 
 RAW_INPUT_COLUMNS = (
     "budget_usd", "runtime_minutes", "release_month", "genre_count", "cast_count",
@@ -26,21 +27,30 @@ class BoxOfficePredictor:
     dự đoán hồi cứu, không phải dự báo trước công chiếu đã được xác minh.
     """
 
-    def __init__(self, bundle_path=DEFAULT_BUNDLE):
-        self.bundle_path = Path(bundle_path)
-        if not self.bundle_path.is_file():
-            delivery_zip = (
-                Path(__file__).resolve().parents[2] / "deliveries" / "p04" / "p04-release-01" / "p04-release-01-team.zip"
-            )
-            if delivery_zip.exists():
+    def __init__(self, bundle_path=None):
+        self.bundle_path = Path(DEFAULT_BUNDLE if bundle_path is None else bundle_path)
+        # Khi không truyền đường dẫn, bản nhóm đã bàn giao có quyền ưu tiên
+        # hơn model huấn luyện thử còn lưu trên máy. Đường dẫn tường minh
+        # vẫn chọn đúng model người gọi yêu cầu.
+        if bundle_path is None or not self.bundle_path.is_file():
+            delivery_zip = DEFAULT_DELIVERY
+            if (bundle_path is None or self.bundle_path.resolve() == DEFAULT_BUNDLE.resolve()) and delivery_zip.exists():
+                import hashlib
+                import io
+                import json
                 import zipfile
-                try:
-                    with zipfile.ZipFile(delivery_zip) as z:
-                        if "training_plan.joblib" in z.namelist():
-                            self.bundle_path.parent.mkdir(parents=True, exist_ok=True)
-                            z.extract("training_plan.joblib", self.bundle_path.parent)
-                except Exception:
-                    pass
+                checksum_path = delivery_zip.with_name(delivery_zip.name + ".sha256.json")
+                expected = json.loads(checksum_path.read_text(encoding="utf-8"))["sha256"]
+                if hashlib.sha256(delivery_zip.read_bytes()).hexdigest() != expected:
+                    raise ValueError("Checksum ZIP P04 khong khop.")
+                with zipfile.ZipFile(delivery_zip) as archive:
+                    payload = archive.read("training_plan.joblib")
+                    manifest = json.loads(archive.read("manifest.json"))
+                    if hashlib.sha256(payload).hexdigest() != manifest["bundle_sha256"]:
+                        raise ValueError("Checksum model trong ZIP P04 khong khop.")
+                self.bundle = joblib.load(io.BytesIO(payload))
+                self._validate_bundle()
+                return
         if not self.bundle_path.is_file():
             raise FileNotFoundError(
                 f"Khong tim thay bundle: {self.bundle_path}. "
@@ -51,6 +61,10 @@ class BoxOfficePredictor:
 
     def _validate_bundle(self):
         bundle = self.bundle
+        self.feature_builder = bundle.get("feature_builder") if isinstance(bundle, dict) else None
+        if isinstance(bundle, dict) and bundle.get("bundle_format_version") == 2:
+            self._validate_v2()
+            return
         if not isinstance(bundle, dict) or bundle.get("bundle_format_version") != 1:
             raise ValueError("Bundle P04 khong dung dinh dang hoac phien ban 1.")
         if bundle.get("mode") != "retrospective":
@@ -97,33 +111,177 @@ class BoxOfficePredictor:
 
         self.feature_columns = list(dict.fromkeys(self.revenue_features + self.roi_features))
 
-    def get_tree_explainer_bundle(self, task="revenue"):
-        """Cung cấp mô hình cây và danh sách đặc trưng cho P09 khởi tạo shap.TreeExplainer."""
-        if task not in ("revenue", "roi"):
-            raise ValueError(f"Tac vu khong hop le: {task}. Chon 'revenue' hoac 'roi'.")
+    def get_tree_explainer_bundle(self, task="revenue", features=None):
+        """Trả cây thực, X đã tiền xử lý và tên cột. Mặc định X là mẫu train.
+
+        SHAP giải thích đầu ra thô của cây: log doanh thu hoặc phần dư sau
+        xu thế ngân sách (xem revenue.tree_target), trước smearing,
+        hoặc raw margin trước Platt/chiếu xác suất ROI. Không giải thích
+        toàn bộ xác suất đã hiệu chỉnh bằng tổng SHAP raw margin.
+        """
+        if self.bundle.get("bundle_format_version") != 2:
+            raise ValueError("Bundle cu khong co hop dong TreeSHAP cua mo hinh chu luc; can bundle Commit 3.")
+        if task not in ("revenue", "roi", "breakeven", "high_roi", "blockbuster"):
+            raise ValueError("Tac vu TreeSHAP khong hop le.")
+        roi_task = "high_roi" if task == "roi" else task
+        refinement = self.bundle.get("blockbuster_refinement")
+        if roi_task == "blockbuster" and refinement is not None:
+            if features is None:
+                transformed = refinement["explanation_background"].copy()
+                return refinement["models"]["blockbuster"], transformed, list(transformed.columns)
+            else:
+                frame = self._prepare_features(features)
+                if frame.reindex(columns=refinement["context_columns"]).notna().any(axis=None):
+                    transformed = self._transform_studio_refinement(frame)
+                    # Studio component before mixing, Platt/PAV and the ROI cap.
+                    return refinement["models"]["blockbuster"], transformed, list(transformed.columns)
+        record = self.bundle["revenue"] if task == "revenue" else self.bundle["roi_models"][roi_task]
+        model = record["model"]
+        if task == "revenue":
+            model = self.bundle["revenue"].get("tree_model", model)
+        if features is None:
+            transformed = record.get("explanation_background", self.bundle["explanation_background"]).copy()
+        else:
+            frame = self._prepare_features(features)
+            transformed = self._transform_v2(frame) if task == "revenue" else self._transform_classifier_v2(roi_task, frame)
+        return model, transformed, list(transformed.columns)
+
+    def for_input_profile(self, profile="complete"):
+        """Explicitly choose a fitted input profile; never invent missing credits."""
+        if profile == "complete":
+            return self
+        if profile != "sparse" or not self.bundle.get("sparse_input_model"):
+            raise ValueError("Gói P04 chưa có profile nhập thiếu metadata; cần huấn luyện và đóng gói sparse-input.")
+        result = type(self).__new__(type(self))
+        result.bundle_path = self.bundle_path
+        result.bundle = self.bundle["sparse_input_model"]
+        result._validate_bundle()
+        return result
+
+    def _validate_v2(self):
         bundle = self.bundle
-        pipe = self.revenue_pipeline if task == "revenue" else self.roi_pipeline
-        tree_model = None
-        if hasattr(pipe, "named_steps"):
-            estimator = pipe.named_steps.get("model", pipe.steps[-1][1])
-        else:
-            estimator = pipe
+        if bundle.get("mode") != "retrospective":
+            raise ValueError("Bundle phai co che do retrospective.")
+        required = {"feature_builder", "preprocessor", "feature_columns", "transformed_feature_names",
+                    "explanation_background", "revenue", "roi_models", "intervals", "budget_log_median"}
+        if required - bundle.keys():
+            raise ValueError("Bundle Commit 3 thieu cau hinh.")
+        self.feature_columns = list(bundle["feature_columns"])
+        if not self.feature_columns or len(set(self.feature_columns)) != len(self.feature_columns) or "budget_log1p" not in self.feature_columns:
+            raise ValueError("Schema dac trung Commit 3 khong hop le.")
+        self.revenue_features = self.roi_features = self.feature_columns
+        self.revenue_pipeline = bundle["revenue"]["model"]
+        self.roi_pipeline = bundle["roi_models"]["high_roi"]["model"]
+        self.roi_method = bundle["roi_models"]["high_roi"]["family"]
+        self.roi_score_type = "xac_suat_calibrated"
+        self.roi_threshold = float(bundle["roi_models"]["high_roi"]["threshold"])
+        self.budget_log_median = float(bundle["budget_log_median"])
+        if bundle["revenue"].get("target") != "log1p(revenue)":
+            raise ValueError("Don vi nhan doanh thu khong hop le.")
+        for task, cutoff in (("breakeven", 0), ("high_roi", 1), ("blockbuster", 2.5)):
+            record = bundle["roi_models"].get(task, {})
+            if record.get("roi_cutoff") != cutoff or not 0 <= record.get("threshold", -1) <= 1:
+                raise ValueError("Cau hinh nguong ROI khong hop le.")
+            if not callable(getattr(record.get("model"), "predict_proba", None)) or not callable(getattr(record.get("calibrator"), "predict_proba", None)):
+                raise ValueError("Thieu classifier/calibrator ROI.")
+        if not np.isfinite(self.budget_log_median) or self.budget_log_median <= 0:
+            raise ValueError("Ngan sach train khong hop le.")
+        factor = bundle["revenue"].get("smearing_factor", 0)
+        if not np.isfinite(factor) or factor <= 0 or bundle["intervals"].get("correction_log", -1) < 0:
+            raise ValueError("Hieu chinh doanh thu/interval khong hop le.")
+        refinement = bundle.get("blockbuster_refinement")
+        if refinement is not None:
+            columns = refinement["context_columns"]
+            if (len(columns) != len(set(columns)) or not set(columns).issubset(self.feature_columns)
+                    or not np.isfinite(refinement["medians"].reindex(columns)).all()
+                    or len(refinement["weights"]) != 3
+                    or not np.isfinite(refinement["weights"]).all()
+                    or ((np.asarray(refinement["weights"]) < 0) | (np.asarray(refinement["weights"]) > 1)).any()):
+                raise ValueError("Cau hinh lich su hang phim khong hop le.")
+            for task in ("breakeven", "high_roi", "blockbuster"):
+                if (not callable(getattr(refinement["models"].get(task), "predict_proba", None))
+                        or not callable(getattr(refinement["calibration"][task]["calibrator"], "predict_proba", None))):
+                    raise ValueError("Thieu mo hinh/ham hieu chinh hang phim.")
 
-        if hasattr(estimator, "booster_") or hasattr(estimator, "tree_") or hasattr(estimator, "estimators_"):
-            tree_model = estimator
-        elif isinstance(bundle.get(task), dict) and bundle[task].get("tree_model") is not None:
-            tree_model = bundle[task]["tree_model"]
-        elif bundle.get("tree_model") is not None:
-            tree_model = bundle["tree_model"]
-        else:
-            import lightgbm as lgb
-            tree_model = lgb.LGBMRegressor(n_estimators=50, max_depth=3, random_state=42, verbose=-1)
-            dummy_X = pd.DataFrame(np.zeros((10, len(self.revenue_features))), columns=self.revenue_features)
-            dummy_y = np.full(10, 16.0)
-            tree_model.fit(dummy_X, dummy_y)
+    def _transform_v2(self, frame):
+        base_columns = self.bundle.get("base_feature_columns", self.feature_columns)
+        result = pd.DataFrame(self.bundle["preprocessor"].transform(frame.reindex(columns=base_columns)), index=frame.index,
+                              columns=self.bundle["transformed_feature_names"])
+        if not np.isfinite(result.to_numpy()).all():
+            raise ValueError("Tien xu ly tra gia tri khong huu han.")
+        return result
 
-        features = list(self.revenue_features if task == "revenue" else self.roi_features)
-        return tree_model, features
+    def _transform_studio_refinement(self, frame, base=None):
+        refinement = self.bundle["blockbuster_refinement"]
+        extra = frame.reindex(columns=refinement["context_columns"])
+        numeric = self._transform_v2(frame) if base is None else base
+        return pd.concat([numeric, extra.fillna(refinement["medians"]),
+                          extra.isna().astype(float).add_prefix("studio_missing_")], axis=1)
+
+    def _transform_classifier_v2(self, task, frame, base=None):
+        record = self.bundle["roi_models"][task]
+        if "preprocessor" not in record:
+            result = self._transform_v2(frame) if base is None else base
+        else:
+            result = pd.DataFrame(record["preprocessor"].transform(frame), index=frame.index,
+                                  columns=record["preprocessor"].get_feature_names_out())
+        result = result.loc[:, record.get("transformed_feature_names", list(result))]
+        if not np.isfinite(result.to_numpy()).all():
+            raise ValueError("Tien xu ly classifier tra gia tri khong huu han.")
+        return result
+
+    def _predict_v2(self, frame):
+        import importlib
+        runtime = importlib.import_module("src.04_box_office_prediction.models")
+        X = self._transform_v2(frame)
+        corrected_log = self.revenue_pipeline.predict(X) + np.log(self.bundle["revenue"]["smearing_factor"])
+        log_revenue = np.maximum(corrected_log, 0)
+        revenue = np.expm1(log_revenue)
+        interval = self.bundle["intervals"]
+        quantiles = np.column_stack([interval["lower_model"].predict(X), interval["upper_model"].predict(X)])
+        lower = np.maximum(np.min(quantiles, axis=1) - interval["correction_log"], 0)
+        upper = np.maximum(np.max(quantiles, axis=1) + interval["correction_log"], 0)
+        probabilities = []
+        raw_probabilities = []
+        for task in runtime.ROI_TASKS:
+            record = self.bundle["roi_models"][task]
+            matrix = self._transform_classifier_v2(task, frame, X)
+            raw_p = record["model"].predict_proba(matrix)[:, 1]
+            raw_probabilities.append(raw_p)
+            probabilities.append(runtime.calibrated_probability(record["calibrator"], raw_p))
+        probabilities = runtime.ordered_probabilities(np.column_stack(probabilities))
+        refinement = self.bundle.get("blockbuster_refinement")
+        if refinement is not None:
+            observed = frame.reindex(columns=refinement["context_columns"]).notna().any(axis=1).to_numpy()
+            if observed.any():
+                matrix = self._transform_studio_refinement(frame, X)
+                new_raw = np.column_stack([refinement["models"][task].predict_proba(matrix)[:, 1] for task in runtime.ROI_TASKS])
+                old_raw = np.column_stack(raw_probabilities)
+                mixed = old_raw + np.asarray(refinement["weights"])*(new_raw-old_raw)
+                calibrated = np.column_stack([runtime.calibrated_probability(refinement["calibration"][task]["calibrator"], mixed[:, i])
+                                              for i, task in enumerate(runtime.ROI_TASKS)])
+                ordered = runtime.ordered_probabilities(calibrated)
+                probabilities[observed, 2] = np.minimum(ordered[observed, 2], probabilities[observed, 1])
+        budget = np.expm1(frame.budget_log1p.fillna(self.budget_log_median).to_numpy())
+        if not np.isfinite(np.column_stack([log_revenue, revenue, lower, upper, probabilities])).all():
+            raise ValueError("Du doan Commit 3 khong huu han.")
+        high = probabilities[:, 1] >= runtime.apply_decision_rule(self.bundle["roi_models"]["high_roi"], frame)
+        blockbuster = probabilities[:, 2] >= runtime.apply_decision_rule(self.bundle["roi_models"]["blockbuster"], frame)
+        return pd.DataFrame({
+            "predicted_revenue_usd": revenue, "predicted_log_revenue": log_revenue,
+            "revenue_usd": revenue, "revenue_log1p": log_revenue,
+            "revenue_clipped_at_zero": corrected_log < 0,
+            "roi_score": probabilities[:, 1], "high_roi_score": probabilities[:, 1],
+            "prob_high_roi": probabilities[:, 1], "roi_score_type": self.roi_score_type,
+            "roi_threshold": self.roi_threshold, "roi_high": high, "is_high_roi": high,
+            "budget_imputed": frame.budget_log1p.isna().to_numpy(),
+            "missing_feature_count": frame.isna().sum(axis=1), "mode": "retrospective",
+            "model_version": self.bundle.get("model_version", "p04-v2"),
+            "revenue_usd_p10": np.expm1(lower), "revenue_usd_p90": np.expm1(upper),
+            "expected_roi_pct": (revenue / budget - 1) * 100,
+            "prob_breakeven": probabilities[:, 0], "prob_blockbuster": probabilities[:, 2],
+            "is_blockbuster_pred": blockbuster,
+        }, index=frame.index)
 
     def _prepare_features(self, features):
         if isinstance(features, Mapping):
@@ -136,6 +294,11 @@ class BoxOfficePredictor:
             raise ValueError("Dau vao khong co phim.")
         if not frame.columns.is_unique:
             raise ValueError("Ten cot dac trung bi trung.")
+        if self.bundle.get("bundle_format_version") == 2 and "competition_density_snapshot" in frame:
+            # P02 cũ dùng tên snapshot; không suy diễn thêm metadata còn thiếu.
+            if "competition_density" in frame:
+                raise ValueError("Chi truyen mot trong competition_density_snapshot va competition_density.")
+            frame = frame.rename(columns={"competition_density_snapshot": "competition_density"})
         unknown = set(frame.columns) - set(self.feature_columns)
         if unknown:
             raise ValueError(f"Cot khong thuoc bundle P04: {sorted(unknown, key=str)}.")
@@ -178,6 +341,53 @@ class BoxOfficePredictor:
         ứng một phim; DataFrame được giữ nguyên index. Đầu vào và kết quả vẫn
         thuộc phạm vi hồi cứu, chưa chứng nhận dữ liệu có trước công chiếu.
         """
+        if self.feature_builder is not None:
+            if isinstance(movies, Mapping):
+                raw = pd.DataFrame([movies])
+            elif isinstance(movies, pd.DataFrame):
+                raw = movies.copy()
+            else:
+                raise TypeError("Dau vao phai la mapping hoac DataFrame.")
+            if raw.empty or not raw.columns.is_unique:
+                raise ValueError("Raw can co phim va ten cot duy nhat.")
+            allowed = set(RAW_INPUT_COLUMNS) | {
+                "movie_key", "year", "genre", "genres_gold", "primary_genre_tmdb", "mpaa",
+                "country", "company", "original_language", "director", "star", "franchise_name",
+                "director_entities", "star_entities", "studio_entities", "franchise_entities",
+                "competition_density", "cpi_multiplier", "release_month_market_proxy", "franchise_known",
+                "studio_context_entities",
+            }
+            if set(raw.columns) - allowed:
+                raise ValueError(f"Cot raw khong thuoc hop dong Commit 2: {sorted(set(raw.columns) - allowed)}")
+            if "budget_usd" not in raw or "year" not in raw:
+                raise ValueError("Bundle Commit 2 can budget_usd va year.")
+            numeric_names = set(RAW_INPUT_COLUMNS) | {"year", "competition_density", "cpi_multiplier", "release_month_market_proxy", "franchise_known"}
+            for name in numeric_names.intersection(raw.columns):
+                if raw[name].map(lambda value: isinstance(value, (bool, np.bool_))).any():
+                    raise ValueError("Truong so khong nhan boolean.")
+                values = pd.to_numeric(raw[name], errors="raise")
+                if np.isinf(values.to_numpy(dtype=float)).any():
+                    raise ValueError("Raw khong nhan vo cuc.")
+                raw[name] = values
+            if raw.year.isna().any() or (raw.year % 1 != 0).any():
+                raise ValueError("Nam du bao phai la so nguyen da biet.")
+            for name in ("budget_usd", "runtime_minutes", "cpi_multiplier"):
+                if name in raw and (raw[name].dropna() <= 0).any():
+                    raise ValueError(f"{name} phai duong.")
+            for name in ("cast_count", "director_count", "lead_cast_count", "genre_count", "competition_density", "competition_density_snapshot"):
+                if name in raw:
+                    values = raw[name].dropna()
+                    if ((values < 0) | (values % 1 != 0)).any():
+                        raise ValueError(f"{name} phai la so nguyen khong am.")
+            if "release_month_market_proxy" in raw and not raw.release_month_market_proxy.dropna().isin([0, 1]).all():
+                raise ValueError("release_month_market_proxy phai la 0/1.")
+            if "franchise_known" in raw and not raw.franchise_known.dropna().isin([0, 1]).all():
+                raise ValueError("franchise_known phai la 0/1.")
+            if "release_month" in raw:
+                months = raw.release_month.dropna()
+                if ((months % 1 != 0) | ~months.between(1, 12)).any():
+                    raise ValueError("Thang phai la so nguyen 1..12.")
+            return self._prepare_features(self.feature_builder.transform(raw))
         if isinstance(movies, Mapping):
             raw = pd.DataFrame([movies])
         elif isinstance(movies, pd.DataFrame):
@@ -238,17 +448,19 @@ class BoxOfficePredictor:
         features = self.prepare_raw_features(movie)
         prediction = self.predict(features).to_dict(orient="records")[0]
         missing = features.columns[features.iloc[0].isna()].tolist()
-        if self.roi_method == "logistic":
+        if self.bundle.get("bundle_format_version") == 2:
+            score_description = "temporal_oof_platt_then_monotone_projection"
+        elif self.roi_method == "logistic":
             score_description = "logistic_score_not_verified_as_calibrated_probability"
         else:
             score_description = "regression_margin_not_probability"
         return {
-            "schema_version": 1,
+            "schema_version": 2 if self.bundle.get("bundle_format_version") == 2 else 1,
             "prediction": prediction,
             "missing_features": missing,
             "pre_release_features_verified": False,
             "roi_score_description": score_description,
-            "roi_definition": "(revenue - budget) / budget >= 2.5",
+            "roi_definition": "(revenue - budget) / budget >= 1.0" if self.bundle.get("bundle_format_version") == 2 else "(revenue - budget) / budget >= 2.5",
         }
 
     def predict(self, features):
@@ -260,6 +472,8 @@ class BoxOfficePredictor:
         trung vị train đã lưu; cờ budget_imputed cho biết những dòng đó.
         """
         frame = self._prepare_features(features)
+        if self.bundle.get("bundle_format_version") == 2:
+            return self._predict_v2(frame)
         predicted_log = np.asarray(self.revenue_pipeline.predict(frame), dtype=float)
         if predicted_log.shape != (len(frame),) or not np.isfinite(predicted_log).all():
             raise ValueError("Mo hinh doanh thu tra gia tri khong hop le.")
@@ -272,7 +486,7 @@ class BoxOfficePredictor:
             raise ValueError("Doanh thu du doan khong huu han.")
 
         budget_missing = frame["budget_log1p"].isna().to_numpy()
-        if self.roi_method == "logistic":
+        if self.roi_method in ("logistic", "lightgbm", "catboost"):
             classes = np.asarray(self.roi_pipeline.classes_)
             positive = np.flatnonzero(classes == 1)
             if len(positive) != 1:
@@ -288,27 +502,11 @@ class BoxOfficePredictor:
             score = np.asarray(self.roi_pipeline.predict(frame), dtype=float) - boundary
         if score.shape != (len(frame),) or not np.isfinite(score).all():
             raise ValueError("Mo hinh ROI tra diem khong hop le.")
-        if self.roi_method == "logistic" and ((score < 0) | (score > 1)).any():
+        if self.roi_method in ("logistic", "lightgbm", "catboost") and ((score < 0) | (score > 1)).any():
             raise ValueError("Xac suat Logistic phai nam trong [0, 1].")
-
-        # Cận dưới 10% và cận trên 90% theo khoảng tin cậy hồi quy (~0.88 log RMSE)
-        rmse_val = 0.88
-        p10_log = np.maximum(predicted_log - 1.2816 * rmse_val, 0)
-        p90_log = predicted_log + 1.2816 * rmse_val
-        revenue_p10 = np.expm1(p10_log)
-        revenue_p90 = np.expm1(p90_log)
 
         budget_arr = np.expm1(frame["budget_log1p"].fillna(self.budget_log_median).to_numpy())
         expected_roi_pct = np.where(budget_arr > 0, ((revenue - budget_arr) / budget_arr) * 100.0, 0.0)
-
-        from scipy.stats import norm
-        log_budget_val = np.log1p(budget_arr)
-        z_breakeven = (predicted_log - log_budget_val) / rmse_val
-        prob_breakeven = np.clip(norm.cdf(z_breakeven), 0.0, 1.0)
-
-        log_blockbuster_val = np.log1p(3.5 * budget_arr)
-        z_blockbuster = (predicted_log - log_blockbuster_val) / rmse_val
-        prob_blockbuster = np.clip(norm.cdf(z_blockbuster), 0.0, 1.0)
 
         return pd.DataFrame({
             "predicted_revenue_usd": revenue,
@@ -321,10 +519,11 @@ class BoxOfficePredictor:
             "budget_imputed": budget_missing,
             "missing_feature_count": frame.isna().sum(axis=1),
             "mode": "retrospective",
-            "revenue_usd_p10": revenue_p10,
-            "revenue_usd_p90": revenue_p90,
+            "revenue_usd_p10": None,
+            "revenue_usd_p90": None,
             "expected_roi_pct": expected_roi_pct,
-            "prob_breakeven": prob_breakeven,
-            "prob_blockbuster": prob_blockbuster,
-            "is_blockbuster_pred": prob_blockbuster >= 0.5,
+            "prob_breakeven": None,
+            "prob_blockbuster": None,
+            "is_blockbuster_pred": None,
+            "uncertainty_status": "UNAVAILABLE_IN_LEGACY_BUNDLE",
         }, index=frame.index)

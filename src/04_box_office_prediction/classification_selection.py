@@ -527,7 +527,7 @@ def evaluate_thresholds(
     return selected_threshold, scores, pd.DataFrame(rows)
 
 
-def roi_validation_table(predictor, features, labels, metadata):
+def roi_validation_table(predictor, features, labels, metadata, *, task="blockbuster"):
     """Đối chiếu nhãn ROI thực tế với kết quả của bundle đã lưu."""
     if features.empty or not features.index.is_unique:
         raise ValueError("Du lieu rong hoac chi muc bi trung.")
@@ -546,6 +546,15 @@ def roi_validation_table(predictor, features, labels, metadata):
     table["roi_score_type"] = predictions["roi_score_type"]
     table["roi_threshold"] = predictions["roi_threshold"]
     table["predicted_roi_high"] = predictions["roi_high"].astype(int)
+    if getattr(predictor, "bundle", {}).get("bundle_format_version") == 2:
+        from .models import ROI_TASKS, apply_decision_rule
+        if task not in ROI_TASKS:
+            raise ValueError("Tac vu ROI khong hop le.")
+        field = {"breakeven": "prob_breakeven", "high_roi": "prob_high_roi", "blockbuster": "prob_blockbuster"}[task]
+        thresholds = apply_decision_rule(predictor.bundle["roi_models"][task], features)
+        table["roi_score"] = predictions[field]
+        table["roi_threshold"] = thresholds
+        table["predicted_roi_high"] = (predictions[field] >= thresholds).astype(int)
     table["outcome"] = np.select(
         [table.actual_roi_high.eq(1) & table.predicted_roi_high.eq(1),
          table.actual_roi_high.eq(0) & table.predicted_roi_high.eq(1),
@@ -620,7 +629,8 @@ def write_roi_validation_report(output_dir=None, bundle_path=None, *, overwrite=
     )
     if output_dir.exists() and not overwrite:
         raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
-    predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
+    config.resolve_inputs()
+    predictor = BoxOfficePredictor(bundle_path)
     bundle_data = predictor.bundle.get("data", {})
     if (bundle_data.get("train_end_year") != config.TRAIN_END_YEAR
             or bundle_data.get("validation_end_year") != config.VALIDATION_END_YEAR):
@@ -641,13 +651,14 @@ def write_roi_validation_report(output_dir=None, bundle_path=None, *, overwrite=
 
     # Cùng bộ lọc nhận diện như lúc huấn luyện; hàm nạp train và validation,
     # nhưng không nạp P03 test và báo cáo chỉ dùng validation.
-    _, _, _, _, features, _, labels, metadata, _ = load_retrospective_study_data()
+    from .error_analysis import load_validation_features
+    features, _, labels, metadata = load_validation_features(predictor)
     table = roi_validation_table(predictor, features, labels, metadata)
     summary = {
         "split": "validation", "mode": "retrospective",
         "roi_definition": "(revenue - budget) / budget >= 2.5",
         "method": predictor.roi_method, "score_type": predictor.roi_score_type,
-        "threshold": float(predictor.roi_threshold),
+        "threshold": float(predictor.bundle["roi_models"]["blockbuster"]["threshold"] if predictor.bundle.get("bundle_format_version") == 2 else predictor.roi_threshold),
         "results": summarize_roi_validation(table),
         "notes": [
             "Validation has been inspected repeatedly; this is not an independent evaluation.",

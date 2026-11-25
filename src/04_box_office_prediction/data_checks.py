@@ -193,11 +193,42 @@ def validate_candidate_budgets(candidates):
         raise ValueError(f"Ngan sach P02/P03 khong khop: {int(mismatch.sum())} phim; vi du movie_key {keys}.")
 
 
+def validate_enriched_features(features):
+    """Kiểm tra X số, không chứa nhãn; để NaN thật cho imputer trong fold."""
+    if not features.index.is_unique or not features.columns.is_unique:
+        raise ValueError("Chi muc/cot dac trung bi trung.")
+    forbidden = {"revenue", "revenue_real", "roi", "profit", "is_blockbuster", "vote_count", "imdb_rating"}
+    if set(features.columns) & forbidden:
+        raise ValueError("Nhan/hau phat hanh lot vao X.")
+    if np.isinf(features.to_numpy(dtype=float)).any():
+        raise ValueError("Dac trung bo sung co vo cuc.")
+    for column in features:
+        if column != "genre_count" and column.startswith(("genre_", "primary_genre_", "mpaa_", "is_")):
+            if not features[column].dropna().isin([0.0, 1.0]).all():
+                raise ValueError(f"Co nhi phan khong hop le: {column}")
+
+
+def enriched_feature_coverage(original, train, valid, train_meta, valid_meta):
+    """Báo tỷ lệ thiếu thật theo tập/cohort, trước khi impute."""
+    result = []
+    for split, features, metadata in (("train", train, train_meta), ("validation", valid, valid_meta)):
+        for cohort in ["all"] + sorted(metadata.cohort.unique()):
+            index = metadata.index if cohort == "all" else metadata.index[metadata.cohort.eq(cohort)]
+            for name in features:
+                before = original.loc[index, name] if name in original else None
+                result.append({"split": split, "cohort": cohort, "feature": name, "count": len(index),
+                               "missing_before_pct": float(before.isna().mean() * 100) if before is not None else None,
+                               "missing_after_pct": float(features.loc[index, name].isna().mean() * 100)})
+    return result
+
+
 def identity_input_paths(input_root):
     """Các nguồn phụ được dùng để kiểm tra và cách ly định danh."""
+    from . import config
+
     root = Path(input_root)
     return {
-        "p03_suspects": root / "src" / "03_eda_analytics" / "extra" / "outputs" / "er_suspects.csv",
+        "p03_suspects": config.ensure_p03_suspects(root, require_exists=False),
         "silver_kaggle": root / "data" / "02_silver" / "silver_kaggle_movie.parquet",
         "gold_movies": root / "data" / "03_gold" / "dim_movie.parquet",
     }
@@ -224,14 +255,9 @@ def verify_identity_inputs(bundle_data, input_root):
 
 
 def report_suspects(merged, project_root):
-    suspects_path = (
-        project_root
-        / "src"
-        / "03_eda_analytics"
-        / "extra"
-        / "outputs"
-        / "er_suspects.csv"
-    )
+    from . import config
+
+    suspects_path = config.ensure_p03_suspects(project_root)
     suspects = pd.read_csv(suspects_path)
 
     flagged = merged[

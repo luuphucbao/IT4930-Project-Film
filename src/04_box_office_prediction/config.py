@@ -12,47 +12,108 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 INPUT_ROOT = PROJECT_ROOT
 P03_PATH = PROJECT_ROOT / "src" / "03_eda_analytics" / "outputs" / "p03_analysis_table.parquet"
-P02_RUN = (PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "team-release-02"
-           / "delivery-656d7637f5714ca081ff")
+P02_RUN = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "p02-release-02"
 TRAIN_END_YEAR = 2001
 VALIDATION_END_YEAR = 2009
 TEST_END_YEAR = 2025
 # Mỗi tuple là (năm cuối fit, năm đầu đánh giá, năm cuối đánh giá).
 FOLD_PERIODS = ((1990, 1991, 1994), (1994, 1995, 1998), (1998, 1999, 2001))
+GOLD_TABLES = (
+    "dim_movie", "bridge_movie_genre", "dim_genre",
+    "bridge_movie_person", "dim_person", "dim_franchise",
+)
 
 
 def ensure_p02_run(run_dir: Path | None = None) -> Path:
-    """Đảm bảo thư mục dữ liệu bàn giao P02 tồn tại, tự động giải nén từ zip nếu cần."""
-    target = Path(run_dir).resolve() if run_dir is not None else P02_RUN
-    if target.exists() and (target / "features" / "p04_candidate_features.parquet").exists():
+    """Tìm run mặc định; đường dẫn tùy chỉnh phải tồn tại, không đổi snapshot."""
+    target = _path(P02_RUN if run_dir is None else run_dir, "p02_run")
+    candidate = Path("features/p04_candidate_features.parquet")
+    if (target / candidate).is_file():
         return target
+    default = PROJECT_ROOT / "src/02_data_quality/artifacts/p02-release-02"
+    if run_dir is not None or target != default.resolve():
+        raise FileNotFoundError(f"Khong tim thay du lieu P02 da chi dinh: {target / candidate}")
+
+    def find_run(directory):
+        if (directory / candidate).is_file():
+            return directory.resolve()
+        matches = sorted(path.parent.parent for path in directory.glob("*/features/p04_candidate_features.parquet"))
+        if len(matches) > 1:
+            raise ValueError(f"Co nhieu run P02 trong {directory}; hay chi dinh --p02-run.")
+        return matches[0].resolve() if matches else None
+
+    for directory in (default, PROJECT_ROOT / "src/02_data_quality/artifacts/team-release-02"):
+        found = find_run(directory)
+        if found is not None:
+            return found
+    cache = PROJECT_ROOT / "src/04_box_office_prediction/artifacts/cache/p02-release-02"
+    found = find_run(cache)
+    if found is not None:
+        return found
     zip_path = PROJECT_ROOT / "deliveries" / "p02" / "p02-release-02" / "p02-release-02-team.zip"
-    if zip_path.exists():
+    if zip_path.is_file():
         import zipfile
-        dest = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "team-release-02"
-        dest.mkdir(parents=True, exist_ok=True)
-        try:
-            with zipfile.ZipFile(zip_path) as z:
-                z.extractall(dest)
-        except Exception:
-            pass
-        if target.exists() and (target / "features" / "p04_candidate_features.parquet").exists():
-            return target
-    alt = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" / "p02-release-02"
-    if alt.exists() and (alt / "features" / "p04_candidate_features.parquet").exists():
-        return alt
-    return target
+        with zipfile.ZipFile(zip_path) as archive:
+            for member in archive.infolist():
+                if not (cache / member.filename).resolve().is_relative_to(cache.resolve()):
+                    raise ValueError(f"Duong dan ngoai cache trong goi P02: {member.filename}")
+            archive.extractall(cache)
+        found = find_run(cache)
+        if found is not None:
+            return found
+        raise ValueError(f"Goi P02 khong chua features/p04_candidate_features.parquet: {zip_path}")
+    raise FileNotFoundError(f"Khong tim thay P02: {target}; can goi {zip_path} hoac --p02-run.")
 
 
 def ensure_p03_path(p03_path: Path | None = None) -> Path:
     """Đảm bảo đường dẫn bảng phân tích P03 tồn tại, fallback tự động nếu cần."""
-    target = Path(p03_path).resolve() if p03_path is not None else P03_PATH
-    if target.exists():
+    target = _path(P03_PATH if p03_path is None else p03_path, "p03_path")
+    if target.is_file():
         return target
+    default = PROJECT_ROOT / "src/03_eda_analytics/outputs/p03_analysis_table.parquet"
+    if p03_path is not None or target != default.resolve():
+        raise FileNotFoundError(f"Khong tim thay du lieu P03 da chi dinh: {target}")
     alt_p03 = PROJECT_ROOT / "deliveries" / "p03" / "p03-release-01" / "data" / "p03_analysis_table.parquet"
-    if alt_p03.exists():
+    if alt_p03.is_file():
         return alt_p03
-    return target
+    raise FileNotFoundError(f"Khong tim thay bang P03: {target}; can --p03-path.")
+
+
+def resolve_inputs():
+    """Dùng cùng đường dẫn đã tìm cho đọc dữ liệu, consumer và fingerprint."""
+    global P02_RUN, P03_PATH
+    p02 = ensure_p02_run()
+    p03 = ensure_p03_path()
+    P02_RUN, P03_PATH = p02, p03
+    return current_config()
+
+
+def ensure_p03_suspects(input_root=None, *, require_exists=True):
+    """Tìm danh sách cách ly P03 trong cùng snapshot, không bỏ qua khi thiếu."""
+    root = _path(INPUT_ROOT if input_root is None else input_root, "input_root")
+    paths = (
+        root / "src/03_eda_analytics/extra/outputs/er_suspects.csv",
+        root / "deliveries/p03/p03-release-01/data/er_suspects.csv",
+    )
+    for path in paths:
+        if path.is_file():
+            return path
+    if not require_exists:
+        return paths[0]
+    raise FileNotFoundError(f"Khong tim thay er_suspects.csv trong snapshot {root}.")
+
+
+def gold_table_paths(input_root=None, *, tables=None):
+    """Định vị các bảng Gold P01 để đọc trực tiếp Parquet ở bước đặc trưng."""
+    root = _path(INPUT_ROOT if input_root is None else input_root, "input_root")
+    names = GOLD_TABLES if tables is None else tuple(tables)
+    if not names or len(set(names)) != len(names) or set(names) - set(GOLD_TABLES):
+        raise ValueError(f"Bang Gold phai thuoc {GOLD_TABLES} va khong trung lap.")
+    paths = {name: root / "data/03_gold" / f"{name}.parquet" for name in names}
+    missing = [str(path) for path in paths.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError("Thieu bang Gold P01: " + ", ".join(missing))
+    return paths
 
 
 @dataclass(frozen=True)

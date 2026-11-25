@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import math
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -53,7 +52,6 @@ def build_blockbuster_gauge(prob: float) -> go.Figure:
                     dict(range=[35, 65], color="rgba(93, 109, 126, 0.15)"),
                     dict(range=[65, 100], color="rgba(212, 175, 55, 0.25)"),
                 ],
-                threshold=dict(line=dict(color=COLOR_SOICT_NAVY, width=3), thickness=0.85, value=75),
             ),
         )
     )
@@ -65,259 +63,212 @@ def build_blockbuster_gauge(prob: float) -> go.Figure:
 
 
 def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: float, pred_log: float) -> go.Figure:
-    """TreeSHAP waterfall showing budget, star, director, seasonal, and franchise impacts."""
-    sorted_feats = sorted(shap_breakdown, key=lambda x: abs(x["shap_value"]), reverse=True)[:6]
-    sorted_feats.reverse()
-
-    measures = ["relative"] * len(sorted_feats) + ["total"]
-    x_vals = [f["shap_value"] for f in sorted_feats] + [pred_log]
-    y_labels = [f["label_vi"] for f in sorted_feats] + ["Doanh thu dự báo"]
-
-    text_vals = [f"{v:+.2f}" for v in x_vals[:-1]] + [f"{pred_log:.2f}"]
-
-    fig = go.Figure(
-        go.Waterfall(
-            name="TreeSHAP",
-            orientation="h",
-            measure=measures,
-            x=x_vals,
-            y=y_labels,
-            text=text_vals,
-            textposition="outside",
-            decreasing=dict(marker=dict(color=COLOR_RUBY_RED)),
-            increasing=dict(marker=dict(color=COLOR_EMERALD)),
-            totals=dict(marker=dict(color=COLOR_SOICT_NAVY)),
-            base=base_log,
-        )
-    )
-
-    layout = get_soict_plotly_layout(
-        title="Bóc Tách Nhân Tố Quyết Định Doanh Thu Phòng Vé Bằng TreeSHAP (log10 Revenue)",
-        height=320,
-    )
-    fig.update_layout(layout)
-    fig.update_layout(showlegend=False)
+    """Show the baseline, top six SHAP effects and the sum of ALL remaining effects."""
+    ranked = sorted(shap_breakdown, key=lambda item: abs(item["shap_value"]), reverse=True)
+    top = ranked[:6]
+    remainder = sum(item["shap_value"] for item in ranked[6:])
+    labels = ["Giá trị nền"] + [item["label_vi"] for item in top] + ["Các đặc trưng còn lại", "Đầu ra cây"]
+    values = [base_log] + [item["shap_value"] for item in top] + [remainder, pred_log]
+    fig = go.Figure(go.Waterfall(
+        orientation="h", measure=["absolute"] + ["relative"] * (len(top) + 1) + ["total"],
+        x=values, y=labels, text=[f"{value:+.3f}" for value in values], textposition="outside",
+        decreasing=dict(marker=dict(color=COLOR_RUBY_RED)),
+        increasing=dict(marker=dict(color=COLOR_EMERALD)),
+        totals=dict(marker=dict(color=COLOR_SOICT_NAVY)),
+    ))
+    fig.update_layout(get_soict_plotly_layout(title="TreeSHAP: phần dư ln(1 + doanh thu)", height=410))
+    fig.update_layout(showlegend=False, xaxis_title="Đơn vị log tự nhiên; trước xu thế ngân sách và smearing")
     return fig
 
 
-def build_budget_roi_curve(budget_usd: float, genre: str) -> go.Figure:
-    """2D simulation curve illustrating Insight 1 (diminishing ROI as budget scales)."""
-    budgets = np.linspace(5_000_000, 300_000_000, 50)
-    log_b = np.log10(budgets)
-
-    # Horror/Animation peaks early; Action scales with budget
-    if genre == "Horror":
-        multiplier = 4.5 * np.exp(-budgets / 45_000_000) + 1.2
-    elif genre in ["Action", "Science Fiction"]:
-        multiplier = 2.4 + 0.6 * np.tanh((budgets - 100_000_000) / 80_000_000)
-    else:
-        multiplier = 2.2 * np.exp(-budgets / 120_000_000) + 1.4
-
-    revenues = budgets * multiplier
-    rois = ((revenues - budgets) / budgets) * 100.0
-
+def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie=None, input_profile="complete") -> go.Figure:
+    """Batch inference with fixed metadata; never synthesize a financial response curve."""
+    if movie is None or "year" not in movie:
+        raise ValueError("Đường cong ngân sách cần metadata và năm của kịch bản đang dự đoán.")
+    if gateway is None:
+        from .data_gateway import get_gateway
+        gateway = get_gateway()
+    predictor = gateway.get_box_office_predictor(input_profile)
+    if predictor is None:
+        raise RuntimeError(f"Không nạp được model P04: {gateway.box_office_error}")
+    scenario = dict(movie)
+    scenario.setdefault("genre", genre)
+    budgets = np.unique(np.r_[np.linspace(max(1e6, budget_usd * 0.25), budget_usd * 2, 25), budget_usd])
+    frame = pd.DataFrame([{**scenario, "budget_usd": float(value)} for value in budgets])
+    predictions = predictor.predict_raw(frame)
+    x = budgets / 1e6
     fig = go.Figure()
-
-    # ROI curve
-    fig.add_trace(
-        go.Scatter(
-            x=budgets / 1e6,
-            y=rois,
-            mode="lines",
-            name="Tỷ suất ROI (%)",
-            line=dict(color=COLOR_EMERALD, width=2.5),
-        )
-    )
-
-    # Current budget point
-    curr_b_m = budget_usd / 1e6
-    curr_mult = np.interp(curr_b_m, budgets / 1e6, multiplier)
-    curr_roi = ((curr_mult * budget_usd - budget_usd) / budget_usd) * 100.0
-
-    fig.add_trace(
-        go.Scatter(
-            x=[curr_b_m],
-            y=[curr_roi],
-            mode="markers+text",
-            name="Dự án hiện tại",
-            marker=dict(color=COLOR_OSCAR_GOLD, size=12, symbol="star"),
-            text=[f"Dự án (${curr_b_m:.0f}M | ROI {curr_roi:.0f}%)"],
-            textposition="top center",
-        )
-    )
-
-    layout = get_soict_plotly_layout(
-        title=f"Đường Cong Quy Luật Kinh Phí - Tỷ Suất Sinh Lời ROI (Insight 1: Nghịch Lý Phim Kinh Phí Lớn)",
-        height=320,
-    )
-    fig.update_layout(layout)
-    fig.update_layout(
-        xaxis=dict(title="Kinh phí sản xuất (Triệu USD)", range=[0, 310]),
-        yaxis=dict(title="Tỷ suất sinh lời ROI (%)"),
-    )
+    fig.add_trace(go.Scatter(x=x, y=predictions.revenue_usd_p90 / 1e6,
+                            mode="lines", line=dict(width=0), name="Cận P90", showlegend=False))
+    fig.add_trace(go.Scatter(x=x, y=predictions.revenue_usd_p10 / 1e6,
+                            mode="lines", line=dict(width=0), fill="tonexty",
+                            fillcolor="rgba(16,44,87,0.12)", name="Khoảng P10–P90"))
+    fig.add_trace(go.Scatter(x=x, y=predictions.revenue_usd / 1e6, name="Doanh thu dự báo",
+                            line=dict(color=COLOR_SOICT_NAVY)))
+    fig.add_trace(go.Scatter(x=x, y=predictions.expected_roi_pct, name="ROI dự báo (%)",
+                            yaxis="y2", line=dict(color=COLOR_EMERALD, dash="dot")))
+    current = predictions.iloc[int(np.flatnonzero(budgets == budget_usd)[0])]
+    fig.add_trace(go.Scatter(x=[budget_usd / 1e6], y=[current.revenue_usd / 1e6],
+                            mode="markers", marker=dict(size=11, color=COLOR_OSCAR_GOLD), name="Kịch bản hiện tại"))
+    fig.update_layout(get_soict_plotly_layout(title="Phản ứng của model khi thay ngân sách", height=410))
+    fig.update_layout(xaxis_title="Ngân sách (triệu USD)", yaxis_title="Doanh thu (triệu USD)",
+                      yaxis2=dict(title="ROI (%)", overlaying="y", side="right", showgrid=False))
     return fig
 
 
-# ---------------------------------------------------------------------------
-# Streamlit View Renderer
-# ---------------------------------------------------------------------------
 def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[str] = None) -> None:
-    """Render Subsystem 3: Box Office Predictor & Studio Simulator."""
-    st.markdown("""
-    <div class="subsystem-card">
-        <h3>💰 Phân Hệ 3: Box Office Predictor & Studio Decision Simulator</h3>
-        <p>Mô phỏng quyết định đầu tư cho nhà sản xuất: Kéo thanh trượt ngân sách, đạo diễn, ngôi sao, mùa phát hành để dự báo <b>Doanh thu toàn cầu</b>, <b>ROI</b> và <b>Xác suất Bom tấn</b> trong thời gian thực.</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    # 1. Preset Scenarios (Live Demo 3 & Insights)
-    st.markdown("<b>⚡ Kịch bản Mô phỏng Mẫu (1-Click Presets):</b>", unsafe_allow_html=True)
-    c1, c2, c3 = st.columns(3)
-
-    preset_name = "scifi_tentpole" if initial_scenario == "scenario3" else None
-    if c1.button("🚀 Kịch bản 1: Siêu Bom Tấn Hè (Sci-Fi Tentpole $150M)", use_container_width=True):
-        preset_name = "scifi_tentpole"
-    if c2.button("👻 Kịch bản 2: Phim Kinh Dị Độc Lập Siêu Lợi Nhuận ($15M)", use_container_width=True):
-        preset_name = "horror_indie"
-    if c3.button("🎨 Kịch bản 3: Hoạt Hình Gia Đình Mùa Lễ Hội ($120M)", use_container_width=True):
-        preset_name = "animated_holiday"
-
-    # Default parameters based on preset
-    def_budget = 150_000_000.0
-    def_genre = "Science Fiction"
-    def_dir = 0.90
-    def_star = 0.85
-    def_month = 7
-    def_franchise = True
-
-    if preset_name == "horror_indie":
-        def_budget = 15_000_000.0
-        def_genre = "Horror"
-        def_dir = 0.55
-        def_star = 0.35
-        def_month = 10
-        def_franchise = False
-    elif preset_name == "animated_holiday":
-        def_budget = 120_000_000.0
-        def_genre = "Animation"
-        def_dir = 0.80
-        def_star = 0.70
-        def_month = 11
-        def_franchise = True
-
-    # 2. Controls Panel
-    st.markdown("---")
-    ctrl_col1, ctrl_col2 = st.columns([1, 1])
-
-    with ctrl_col1:
-        budget_usd = st.slider(
-            "💵 Kinh phí sản xuất dự kiến (Production Budget USD):",
-            min_value=1_000_000,
-            max_value=350_000_000,
-            value=int(def_budget),
-            step=5_000_000,
-            format="$%d",
-        )
-        primary_genre = st.selectbox(
-            "🎭 Thể loại điện ảnh chính:",
-            options=["Science Fiction", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Thriller"],
-            index=["Science Fiction", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Thriller"].index(def_genre),
-        )
-        is_franchise = st.checkbox("🔗 Thuộc chuỗi thương hiệu / Phần tiếp theo (Franchise / Sequel)", value=def_franchise)
-
-    with ctrl_col2:
-        dir_power = st.slider(
-            "🎬 Chỉ số Quyền lực & Uy tín Đạo diễn (Director Power):",
-            min_value=0.1,
-            max_value=1.0,
-            value=def_dir,
-            step=0.05,
-            help="Điểm số phản ánh doanh thu trung bình các phim trước của đạo diễn (P02 Feature Store).",
-        )
-        star_power = st.slider(
-            "⭐ Sức hút Dàn diễn viên Ngôi sao (Star Power):",
-            min_value=0.1,
-            max_value=1.0,
-            value=def_star,
-            step=0.05,
-            help="Sức hút phòng vé tổng hợp của 3 diễn viên chính (P02 Feature Store).",
-        )
-        release_month = st.select_slider(
-            "📅 Tháng phát hành dự kiến (Mùa vụ - Seasonal Clustering):",
-            options=list(range(1, 13)),
-            value=def_month,
-            format_func=lambda m: f"Tháng {m} {'(Hè)' if m in [5,6,7] else ('(Lễ Hội)' if m in [11,12] else '')}",
-        )
-
-    # 3. Execution
-    sim_res = gw.simulate_box_office(
-        budget_usd=float(budget_usd),
-        primary_genre=primary_genre,
-        director_power=dir_power,
-        star_power=star_power,
-        release_month=release_month,
-        is_franchise=is_franchise,
-    )
-
-    # 4. KPI Output Banner
-    st.markdown("---")
-    m1, m2, m3, m4 = st.columns(4)
-    with m1:
-        st.metric(
-            "Doanh Thu Toàn Cầu Dự Báo",
-            f"${sim_res['predicted_revenue_usd'] / 1e6:.1f}M",
-            f"Kinh phí: ${budget_usd / 1e6:.1f}M",
-        )
-    with m2:
-        roi_val = sim_res["roi_pct"]
-        st.metric(
-            "Tỷ Suất Sinh Lời ROI",
-            f"{roi_val:.1f}%",
-            f"Lợi nhuận: ${(sim_res['predicted_revenue_usd'] - budget_usd) / 1e6:.1f}M",
-            delta_color="normal" if roi_val >= 0 else "inverse",
-        )
-    with m3:
-        st.metric(
-            "Xác Suất Hòa Vốn",
-            f"{sim_res['breakeven_prob'] * 100:.1f}%",
-            "Ngưỡng 2.0x Budget",
-        )
-    with m4:
-        st.metric(
-            "Xác Suất Bom Tấn",
-            f"{sim_res['blockbuster_prob'] * 100:.1f}%",
-            "Doanh thu > $400M",
-        )
-
-    # 5. Visualizations Layout
-    v_col1, v_col2 = st.columns([1, 1])
-
-    with v_col1:
-        fig_gauge = build_blockbuster_gauge(sim_res["blockbuster_prob"])
-        st.plotly_chart(fig_gauge, use_container_width=True)
-
-        fig_waterfall = build_box_office_waterfall(
-            shap_breakdown=sim_res["shap_breakdown"],
-            base_log=sim_res["base_value_log"],
-            pred_log=sim_res["pred_log_rev"],
-        )
-        st.plotly_chart(fig_waterfall, use_container_width=True)
-
-    with v_col2:
-        fig_curve = build_budget_roi_curve(budget_usd=float(budget_usd), genre=primary_genre)
-        st.plotly_chart(fig_curve, use_container_width=True)
-
-        # Strategic Recommendation Box
-        st.markdown("#### 📋 Khuyến Nghị Chiến Lược Đầu Tư (Studio Decision)")
-        if sim_res["blockbuster_prob"] >= 0.70:
-            st.success(f"🟢 **BẬT ĐÈN XANH (GREENLIGHT):** Dự án có tiềm năng bom tấn rất cao ({sim_res['blockbuster_prob']*100:.1f}%). Đóng góp lớn nhất đến từ sự kết hợp giữa kinh phí đầu tư vững chắc và sức hút của thương hiệu/đạo diễn.")
-        elif sim_res["roi_pct"] >= 150.0:
-            st.info(f"🟡 **ĐẦU TƯ TỐI ƯU ROI:** Dự án kinh phí tầm trung với tỷ suất sinh lời vượt trội ({sim_res['roi_pct']:.1f}%). Rủi ro phòng vé được kiểm soát chặt chẽ.")
-        else:
-            st.warning(f"🔴 **CẢNH BÁO RỦI RO:** Tỷ suất sinh lời và xác suất hòa vốn thấp ({sim_res['breakeven_prob']*100:.1f}%). Khuyến nghị điều chỉnh thời điểm phát hành sang mùa cao điểm hoặc tối ưu lại chi phí sản xuất.")
+    """Use the shipped P04 model with a compact prediction form."""
+    st.subheader("💰 Dự báo phòng vé & Studio Simulator — P04")
+    if st.button("Nạp lại model và metadata P04"):
+        gw._init_box_office_simulator()
+        gw._p04_catalog_signature = None
+        st.session_state.pop("p04_result", None)
+        st.session_state.pop("p04_curve", None)
+    if gw.box_office_predictor is None:
+        st.error(f"Không nạp được model P04: {gw.box_office_error}")
+        return
+    mode = st.radio("Cách nhập dữ liệu", ["Chọn phim có sẵn", "Nhập phim / kịch bản mới"], horizontal=True)
+    if st.session_state.get("p04_last_mode") != mode:
+        st.session_state.pop("p04_result", None)
+        st.session_state.pop("p04_curve", None)
+        st.session_state.p04_last_mode = mode
+    if mode == "Chọn phim có sẵn":
+        st.caption("Thông tin phim được điền tự động. Có thể xem doanh thu thực tế để đối chiếu sau dự đoán.")
+        try:
+            metadata, _, _ = gw.get_box_office_catalog()
+            split = gw.box_office_predictor.bundle.get("data", {})
+            train_end = split.get("train_end_year", 2001)
+            val_end = split.get("validation_end_year", 2009)
+            show_all = st.checkbox("Hiển thị toàn bộ phim trong kho", value=False,
+                                   help=f"Mặc định hiển thị phim từ {train_end + 1} đến {val_end}.")
+            choices = metadata if show_all else metadata.loc[metadata.year.between(train_end + 1, val_end)]
+            lookup = choices.set_index("movie_key")
+            selected = st.selectbox("Tìm phim theo tên và năm", options=choices.movie_key.tolist(), index=None,
+                                    placeholder="Gõ tên phim, ví dụ The Dark Knight",
+                                    format_func=lambda key: f"{lookup.loc[key, 'title']} ({int(lookup.loc[key, 'year'])}) · {key}")
+            compare_actual = st.checkbox("Hiển thị doanh thu thực tế sau dự đoán", value=True)
+            if st.button("Dự đoán phim đã chọn", type="primary", disabled=selected is None):
+                st.session_state.pop("p04_result", None)
+                st.session_state.pop("p04_curve", None)
+                with st.spinner("Đang nạp metadata và chạy model P04…"):
+                    result = gw.simulate_box_office_catalog(selected)
+                    movie = result["raw_movie"]
+                    curve = build_budget_roi_curve(movie["budget_usd"], movie["genre"], gateway=gw, movie=movie)
+                    if compare_actual:
+                        result["actual_revenue_usd"] = gw.get_box_office_actual_revenue(selected)
+                st.session_state.p04_result = result
+                st.session_state.p04_curve = curve
+        except (ValueError, TypeError, RuntimeError, KeyError, FileNotFoundError) as exc:
+            st.error(f"Không thể dùng catalog: {exc}")
+            st.caption("Nếu máy chưa có nguồn P01–P03, có thể chuyển sang Nhập phim / kịch bản mới.")
+    else:
+        defaults = {"p04_budget": 150_000_000, "p04_genre": "Science Fiction", "p04_month": 7}
+        for key, value in defaults.items():
+            st.session_state.setdefault(key, value)
+        if initial_scenario == "scenario3" and not st.session_state.get("p04_initial_preset"):
+            st.session_state.update(defaults)
+            st.session_state.p04_initial_preset = True
+        presets = [
+            ("Khoa học viễn tưởng · $150M · tháng 7", 150_000_000, "Science Fiction", 7),
+            ("Kinh dị · $15M · tháng 10", 15_000_000, "Horror", 10),
+            ("Hoạt hình · $120M · tháng 11", 120_000_000, "Animation", 11),
+        ]
+        for column, (label, budget, genre, month) in zip(st.columns(3), presets):
+            if column.button(label, width="stretch"):
+                st.session_state.update(p04_budget=budget, p04_genre=genre, p04_month=month)
+                st.session_state.pop("p04_result", None)
+        with st.form("p04_movie_form"):
+            left, right = st.columns(2)
+            with left:
+                budget = st.slider("Ngân sách sản xuất (USD)", 1_000_000, 350_000_000,
+                                   step=1_000_000, key="p04_budget", format="$%d")
+                genres = ["Science Fiction", "Action", "Adventure", "Animation", "Comedy", "Crime", "Drama",
+                          "Family", "Fantasy", "History", "Horror", "Music", "Mystery", "Romance", "Thriller",
+                          "War", "Western", "Documentary", "TV Movie"]
+                genre = st.selectbox("Thể loại chính", genres, key="p04_genre")
+                extra_genres = st.multiselect("Thể loại bổ sung (nếu biết)", genres)
+                all_genres = ", ".join(dict.fromkeys([genre] + extra_genres))
+                year = st.number_input("Năm phát hành", min_value=1900, max_value=2100, value=2009, step=1)
+                month = st.select_slider("Tháng phát hành", options=list(range(1, 13)), key="p04_month")
+                runtime = st.number_input("Thời lượng (phút; 0 = chưa biết)", min_value=0, max_value=1000, value=0)
+                mpaa = st.selectbox("Phân loại độ tuổi", ["Chưa biết", "G", "PG", "PG-13", "R", "NC-17", "Unrated"])
+            with right:
+                company = st.text_input("Hãng sản xuất")
+                country = st.text_input("Quốc gia sản xuất", placeholder="United States")
+                language = st.text_input("Ngôn ngữ chính", placeholder="en")
+                with st.expander("Điều chỉnh lạm phát (tùy chọn)"):
+                    custom_cpi = st.checkbox("Cung cấp hệ số CPI có nguồn đối chiếu",
+                                             help="Bỏ tích để tự tra CPI theo năm phát hành.")
+                    cpi = st.number_input("CPI 2024 / CPI năm phát hành", min_value=0.0001,
+                                          value=1.0, format="%.4f", help="Chỉ sử dụng khi tích ô cung cấp hệ số CPI.")
+            with st.expander("Nhân sự và franchise (tùy chọn)"):
+                st.caption("Điền đủ ba số đếm credits để dùng lịch sử nhân sự, hãng và franchise. "
+                           "Nếu chưa biết, để trống phần này; mô hình vẫn dự đoán từ thông tin phía trên. "
+                           "Tên được đối chiếu với lịch sử phim trước năm phát hành.")
+                people, counts = st.columns(2)
+                with people:
+                    director = st.text_input("Đạo diễn (tên thật; để trống nếu chưa biết)")
+                    star = st.text_input("Diễn viên chính (ngăn cách bằng dấu phẩy)")
+                    franchise_status = st.selectbox("Thông tin franchise", ["Chưa biết", "Không thuộc franchise", "Có franchise"])
+                    franchise = st.text_input("Tên franchise (nếu có)")
+                with counts:
+                    cast_count = st.number_input("Tổng số diễn viên trong credits", min_value=0, value=None, step=1)
+                    director_count = st.number_input("Số đạo diễn", min_value=0, value=None, step=1)
+                    lead_cast_count = st.number_input("Số diễn viên chính theo P02 (tối đa 5)", min_value=0, max_value=5, value=None, step=1)
+            submitted = st.form_submit_button("Dự đoán bằng model P04", type="primary")
+        if submitted:
+            st.session_state.pop("p04_result", None)
+            st.session_state.pop("p04_curve", None)
+            try:
+                with st.spinner("Đang dự đoán và giải thích bằng P04…"):
+                    result = gw.simulate_box_office(
+                        budget_usd=budget, primary_genre=all_genres, release_month=month, year=year,
+                        runtime_minutes=runtime or None, director=director, star=star, company=company,
+                        franchise_name=franchise if franchise_status != "Không thuộc franchise" else None,
+                        franchise_known=0 if franchise_status == "Chưa biết" else 1,
+                        cast_count=cast_count, director_count=director_count, lead_cast_count=lead_cast_count,
+                        input_profile="sparse" if any(value is None for value in (cast_count, director_count, lead_cast_count)) else "complete",
+                        mpaa=None if mpaa == "Chưa biết" else mpaa,
+                        country=country, original_language=language, cpi_multiplier=cpi if custom_cpi else None,
+                    )
+                    curve = build_budget_roi_curve(budget, genre, gateway=gw, movie=result["raw_movie"], input_profile=result["input_profile"])
+                st.session_state.p04_result = result
+                st.session_state.p04_curve = curve
+            except (ValueError, TypeError, RuntimeError, KeyError) as exc:
+                st.error(f"Không thể dự đoán: {exc}")
+    result = st.session_state.get("p04_result")
+    if result is None:
+        st.info("Chọn phim hoặc nhập thông tin rồi bấm Dự đoán.")
+        return
+    st.caption("Kết quả của lần bấm Dự đoán gần nhất; thay thông tin cần bấm lại.")
+    if "catalog_title" in result:
+        st.write(f"**{result['catalog_title']} ({int(result['raw_movie']['year'])})** — ngân sách "
+                 f"${result['budget_usd'] / 1e6:.1f}M, nguồn metadata P01–P03.")
+    if result.get("actual_revenue_usd") is not None:
+        actual = result["actual_revenue_usd"]
+        error = abs(result["revenue_usd"] - actual)
+        st.info(f"Doanh thu thực tế trong snapshot: ${actual / 1e6:.1f}M · "
+                f"Sai lệch tuyệt đối: ${error / 1e6:.1f}M ({100 * error / actual:.1f}%).")
+    columns = st.columns(4)
+    columns[0].metric("Doanh thu dự báo", f"${result['revenue_usd'] / 1e6:.1f}M")
+    columns[1].metric("ROI dự báo", f"{result['expected_roi_pct']:.1f}%")
+    columns[2].metric("P(doanh thu ≥ ngân sách)", f"{result['prob_breakeven']:.1%}")
+    columns[3].metric("P(bom tấn: ROI ≥ 2,5)", f"{result['prob_blockbuster']:.1%}")
+    st.write(f"Khoảng dự báo P10–P90: **${result['revenue_usd_p10'] / 1e6:.1f}M – "
+             f"${result['revenue_usd_p90'] / 1e6:.1f}M**. "
+             f"P(ROI ≥ 1): **{result['high_roi_score']:.1%}**.")
+    st.caption("ROI = 100 × (doanh thu / ngân sách − 1). Bom tấn tương ứng doanh thu ≥ 3,5 lần ngân sách. "
+               "Chưa trừ marketing, chia sẻ doanh thu rạp và các khoản chi khác; không phải lợi nhuận ròng.")
+    left, right = st.columns(2)
+    with left:
+        st.plotly_chart(build_blockbuster_gauge(result["prob_blockbuster"]), width="stretch", theme=None)
+        st.plotly_chart(build_box_office_waterfall(result["shap_breakdown"], result["base_value_log"],
+                                                 result["tree_output_log"]), width="stretch", theme=None)
+    with right:
+        st.plotly_chart(st.session_state.p04_curve, width="stretch", theme=None)
+        st.caption("Giữ cùng metadata và năm, chỉ thay ngân sách rồi chạy lại model. "
+                   "Đường cong không chứng minh tăng ngân sách sẽ làm tăng doanh thu thực tế.")
 
 
-# Backward compatibility aliases
 build_budget_roi_sensitivity_chart = build_budget_roi_curve
 render_subsystem3_simulator = render_subsystem3_view
-

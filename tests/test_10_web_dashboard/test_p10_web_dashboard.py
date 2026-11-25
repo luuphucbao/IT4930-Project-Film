@@ -257,16 +257,15 @@ def test_subsystem3_box_office_simulation_gbdt(gateway):
     sim = gateway.simulate_box_office(
         budget_usd=150_000_000,
         primary_genre="Science Fiction",
-        director_power=0.90,
-        star_power=0.85,
+        year=2009,
         release_month=7,
-        is_franchise=True,
     )
     assert "predicted_revenue_usd" in sim
-    assert sim["predicted_revenue_usd"] > 150_000_000
-    assert sim["roi_pct"] > 0
+    assert sim["predicted_revenue_usd"] >= 0
+    assert np.isfinite(sim["roi_pct"])
     assert 0.0 <= sim["blockbuster_prob"] <= 1.0
-    assert len(sim["shap_breakdown"]) == 7
+    _, matrix, _ = gateway.box_office_predictor.get_tree_explainer_bundle()
+    assert len(sim["shap_breakdown"]) == matrix.shape[1]
 
 
 def test_subsystem3_blockbuster_gauge():
@@ -278,7 +277,7 @@ def test_subsystem3_blockbuster_gauge():
 
 def test_subsystem3_box_office_waterfall(gateway):
     """Verify box office TreeSHAP waterfall figure."""
-    sim = gateway.simulate_box_office(150_000_000, "Sci-Fi", 0.90, 0.85, 7, True)
+    sim = gateway.simulate_box_office(150_000_000, "Sci-Fi", 7, year=2009)
     fig = sub3.build_box_office_waterfall(
         shap_breakdown=sim["shap_breakdown"],
         base_log=sim["base_value_log"],
@@ -287,9 +286,12 @@ def test_subsystem3_box_office_waterfall(gateway):
     assert isinstance(fig, go.Figure)
 
 
-def test_subsystem3_budget_roi_curve():
+def test_subsystem3_budget_roi_curve(gateway):
     """Verify 2D budget vs ROI sensitivity response curve."""
-    fig = sub3.build_budget_roi_curve(150_000_000, "Science Fiction")
+    fig = sub3.build_budget_roi_curve(
+        150_000_000, "Science Fiction", gateway=gateway,
+        movie={"year": 2009, "release_month": 7, "genre": "Science Fiction"},
+    )
     assert isinstance(fig, go.Figure)
     assert len(fig.data) >= 2
 
@@ -371,3 +373,204 @@ def test_platform_audit_json_contract():
     assert data["query_latency_ms"]["sla_passed"] is True
     assert data["query_latency_ms"]["max_subsystem_latency_ms"] < 1000.0
     assert len(data["subsystems_audit"]) >= 4
+
+
+@pytest.fixture(scope="module")
+def p04_gateway():
+    # Isolate P04 inference from unrelated P05/P06/P09 engines and source datasets.
+    gw = data_gateway.PlatformDataGateway.__new__(data_gateway.PlatformDataGateway)
+    gw._init_box_office_simulator()
+    assert gw.box_office_error is None
+    return gw
+
+
+@pytest.mark.parametrize("budget,genre,month", [(15e6, "Horror", 10), (150e6, "Science Fiction", 7),
+                                               (120e6, "Animation", 11)])
+def test_p04_gateway_matches_published_predictor(p04_gateway, budget, genre, month):
+    sim = p04_gateway.simulate_box_office(budget, genre, month, year=2009, director="Steven Spielberg")
+    direct = p04_gateway.box_office_predictor.predict_one_raw(sim["raw_movie"])["prediction"]
+    for key in ("revenue_usd", "revenue_usd_p10", "revenue_usd_p90", "expected_roi_pct",
+                "prob_breakeven", "high_roi_score", "prob_blockbuster"):
+        assert sim[key] == pytest.approx(direct[key])
+    assert sim["model_version"] == direct["model_version"]
+    assert sim["breakeven_prob"] == sim["prob_breakeven"]
+    assert sim["blockbuster_prob"] == sim["prob_blockbuster"]
+    assert sim["base_value_log"] + sum(item["shap_value"] for item in sim["shap_breakdown"]) == pytest.approx(sim["tree_output_log"])
+    fig = sub3.build_box_office_waterfall(sim["shap_breakdown"], sim["base_value_log"], sim["tree_output_log"])
+    # Base plus six visible effects plus the grouped remainder reconstruct the actual tree output.
+    assert sum(fig.data[0].x[:-1]) == pytest.approx(sim["tree_output_log"])
+    assert fig.data[0].measure[0] == "absolute"
+
+
+def test_p04_budget_curve_matches_same_scenario(p04_gateway):
+    with pytest.raises(ValueError, match="metadata"):
+        sub3.build_budget_roi_curve(25e6, "Drama", gateway=p04_gateway)
+    sim = p04_gateway.simulate_box_office(25e6, "Drama", 2, year=2005, runtime_minutes=110)
+    fig = sub3.build_budget_roi_curve(25e6, "Drama", gateway=p04_gateway, movie=sim["raw_movie"])
+    frame = pd.DataFrame([{**sim["raw_movie"], "budget_usd": float(x) * 1e6} for x in fig.data[2].x])
+    direct = p04_gateway.box_office_predictor.predict_raw(frame)
+    np.testing.assert_allclose(fig.data[2].y, direct.revenue_usd / 1e6)
+    np.testing.assert_allclose(fig.data[0].y, direct.revenue_usd_p90 / 1e6)
+    np.testing.assert_allclose(fig.data[3].y, direct.expected_roi_pct)
+    assert fig.data[4].y[0] == pytest.approx(sim["revenue_usd"] / 1e6)
+
+
+def test_p04_gateway_rejects_invalid_year_and_metadata(p04_gateway):
+    with pytest.raises(ValueError):
+        p04_gateway.simulate_box_office(25e6, "Drama", 13, year=2009)
+    with pytest.raises(ValueError):
+        p04_gateway.simulate_box_office(25e6, "Drama", 2, year=2099)
+    # An explicit, user-supplied CPI factor enables a year outside the saved table.
+    sim = p04_gateway.simulate_box_office(25e6, "Drama", 2, year=2099, cpi_multiplier=0.5)
+    assert np.isfinite(sim["revenue_usd"])
+
+
+def test_p04_load_failure_is_visible_without_surrogate(monkeypatch):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError("P04 delivery missing")
+    monkeypatch.setattr(data_gateway, "import_module", missing)
+    gw = data_gateway.PlatformDataGateway.__new__(data_gateway.PlatformDataGateway)
+    gw._init_box_office_simulator()
+    assert gw.box_office_predictor is None
+    with pytest.raises(RuntimeError, match="P04 delivery missing"):
+        gw.simulate_box_office(25e6, "Drama", 2, year=2009)
+
+
+def test_p04_streamlit_form_and_prediction(p04_gateway):
+    from streamlit.testing.v1 import AppTest
+    # Exercise the actual renderer without starting unrelated recommender engines.
+    app = AppTest.from_string("""
+import importlib
+import streamlit as st
+module = importlib.import_module('src.10_web_dashboard.data_gateway')
+view = importlib.import_module('src.10_web_dashboard.subsystem3_box_office_simulator')
+if 'gateway' not in st.session_state:
+    gw = module.PlatformDataGateway.__new__(module.PlatformDataGateway)
+    gw._init_box_office_simulator()
+    st.session_state.gateway = gw
+view.render_subsystem3_view(st.session_state.gateway)
+""", default_timeout=60)
+    app.run()
+    assert not app.exception
+    app.radio[0].set_value("Nhập phim / kịch bản mới").run()
+    assert not app.exception
+    app.button[-1].click().run()
+    assert not app.exception
+    assert not app.error
+    assert len(app.metric) == 4
+    profile = app.session_state['p04_result']['input_profile']
+    assert app.session_state['p04_result']['model_version'] == p04_gateway.get_box_office_predictor(profile).bundle['model_version']
+    first = app.session_state['p04_result']['revenue_usd']
+    app.slider(key='p04_budget').set_value(25_000_000)
+    app.button[-1].click().run()
+    assert not app.exception
+    assert app.session_state['p04_result']['raw_movie']['budget_usd'] == 25_000_000
+    assert app.session_state['p04_result']['revenue_usd'] != first
+    # Unavailable CPI must display an error and clear the preceding successful prediction.
+    app.number_input[0].set_value(2099)
+    app.button[-1].click().run()
+    assert not app.exception
+    assert app.error
+    assert 'p04_result' not in app.session_state
+
+
+def test_p04_catalog_has_no_targets_and_correct_franchise(p04_gateway, monkeypatch):
+    real_read = pd.read_parquet
+    reads = []
+    def inspect_read(path, *args, **kwargs):
+        if str(path).endswith("p03_analysis_table.parquet"):
+            columns = kwargs.get("columns")
+            assert columns is not None
+            assert not set(columns) & {"revenue", "revenue_real", "roi", "profit", "is_blockbuster", "imdb_votes", "vote_count"}
+            reads.append(columns)
+        return real_read(path, *args, **kwargs)
+    monkeypatch.setattr(pd, "read_parquet", inspect_read)
+    module = importlib.import_module("src.04_box_office_prediction.data")
+    metadata, records, provenance = module.load_inference_catalog()
+    assert reads
+    assert not set(records) & {"revenue", "revenue_real", "roi", "profit", "is_blockbuster"}
+    p04_gateway._p04_catalog = (metadata, records, provenance)
+    # Verify the real known incident without fixing any prediction to a target amount.
+    key = metadata.loc[metadata.title.eq("The Dark Knight") & metadata.year.eq(2008), "movie_key"].iloc[0]
+    row = records.loc[records.movie_key.eq(key)].iloc[0]
+    assert "franchise:star wars" not in row.franchise_entities
+    assert "franchise:batman" in row.franchise_entities
+    assert len(row.genres_gold) > 1
+    assert row.cast_count > 0
+    actual = p04_gateway.simulate_box_office_record(row.to_dict())
+    expected = p04_gateway.box_office_predictor.predict_raw(records.loc[records.movie_key.eq(key)]).iloc[0]
+    assert actual["revenue_usd"] == pytest.approx(expected.revenue_usd)
+    assert "actual_revenue_usd" not in actual
+
+
+def test_p04_catalog_streamlit_prediction(p04_gateway):
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_string("""
+import importlib
+import streamlit as st
+module = importlib.import_module('src.10_web_dashboard.data_gateway')
+view = importlib.import_module('src.10_web_dashboard.subsystem3_box_office_simulator')
+if 'gateway' not in st.session_state:
+    gw = module.PlatformDataGateway.__new__(module.PlatformDataGateway)
+    gw._init_box_office_simulator()
+    st.session_state.gateway = gw
+view.render_subsystem3_view(st.session_state.gateway)
+""", default_timeout=90)
+    app.run()
+    assert not app.exception
+    app.selectbox[0].select(155).run()
+    app.button[-1].click().run()
+    assert not app.exception
+    assert not app.error
+    result = app.session_state['p04_result']
+    assert result['catalog_movie_key'] == 155
+    assert result['actual_revenue_usd'] > 0
+    assert 'revenue' not in result['raw_movie']
+    assert 'actual_revenue_usd' not in result['raw_movie']
+    assert len(app.metric) == 4
+
+
+def test_p04_sparse_profile_matches_api_and_curve(p04_gateway):
+    sim = p04_gateway.simulate_box_office(185e6, "Action", 7, year=2008,
+                                        runtime_minutes=152, input_profile="sparse", franchise_known=0)
+    p = p04_gateway.box_office_predictor.for_input_profile("sparse")
+    expected = p.predict_one_raw(sim["raw_movie"])["prediction"]
+    assert sim["input_profile"] == "sparse"
+    assert sim["revenue_usd"] == pytest.approx(expected["revenue_usd"])
+    assert sim["base_value_log"] + sum(x["shap_value"] for x in sim["shap_breakdown"]) == pytest.approx(sim["tree_output_log"])
+    curve = sub3.build_budget_roi_curve(185e6, "Action", gateway=p04_gateway,
+                                      movie=sim["raw_movie"], input_profile="sparse")
+    assert curve.data[4].y[0] == pytest.approx(sim["revenue_usd"] / 1e6)
+    assert sim["input_feature_count"] < len(p.feature_columns)
+    assert "cast_count" not in sim["missing_used_features"]
+    assert "cast_count" not in p.bundle["preprocessor"].transformers_[0][2]
+
+
+def test_p04_sparse_cache_rejects_modified_payload(tmp_path, monkeypatch):
+    models = importlib.import_module("src.04_box_office_prediction.models")
+    delivery = importlib.import_module("src.04_box_office_prediction.delivery")
+    import joblib
+    calls = []
+    class Reference:
+        bundle = {"data": {"training_movie_keys": {"scheme": "test", "hashes": ["one"]}}}
+    def train(output, **kwargs):
+        calls.append(output)
+        output.mkdir(parents=True)
+        payload = {"marker": len(calls)}
+        metrics = {"candidate": {"rmse_log": 1., "mae_usd": 1., "mdape_pct": 1.},
+                   "reference": {"rmse_log": 2., "mae_usd": 2., "mdape_pct": 2.}}
+        report = {"validation": {"basic": metrics, "minimal": metrics}}
+        joblib.dump(payload, output / "training_plan.joblib")
+        (output / "model_selection.json").write_text(json.dumps(report), encoding="utf-8")
+        return payload, report
+    monkeypatch.setattr(models, "train_sparse_input_profile", train)
+    monkeypatch.setattr(models, "sparse_input_source_fingerprints", lambda: {"source": "stable"})
+    first, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    second, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    assert first == second
+    assert len(calls) == 1
+    manifest = json.loads((tmp_path / "sparse_profile_cache.json").read_text())
+    (tmp_path / manifest["relative_model_path"]).write_bytes(b"corrupt")
+    third, _ = models.ensure_sparse_input_profile(Reference(), tmp_path)
+    assert len(calls) == 2
+    assert third != first

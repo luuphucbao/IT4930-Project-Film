@@ -330,6 +330,9 @@ def budget_response_example(predictor):
         "lead_cast_count": 5,
         "competition_density_snapshot": None,
     }
+    if getattr(predictor, "bundle", {}).get("bundle_format_version") == 2 or "feature_builder" in getattr(predictor, "bundle", {}):
+        settings = predictor.bundle.get("data", {})
+        profile["year"] = settings.get("validation_end_year", settings.get("train_end_year"))
     budgets = np.linspace(5_000_000, 100_000_000, 100)
     examples = pd.DataFrame([dict(profile, budget_usd=float(budget)) for budget in budgets])
     predicted = predictor.predict_raw(examples)
@@ -337,6 +340,16 @@ def budget_response_example(predictor):
         "budget_usd": budgets,
         "predicted_revenue_usd": predicted["predicted_revenue_usd"].to_numpy(),
     }), profile
+
+
+def load_validation_features(predictor):
+    """Dùng đúng feature builder đã lưu; không huấn luyện lại khi xuất báo cáo."""
+    from .experiments import load_retrospective_study_data
+    if predictor.bundle.get("bundle_format_version") == 2 or "feature_builder" in predictor.bundle:
+        _, _, _, _, raw, target, labels, metadata, _, _ = load_retrospective_study_data(enriched=True)
+        return predictor.feature_builder.transform(raw), target, labels, metadata
+    _, _, _, _, features, target, labels, metadata, _ = load_retrospective_study_data()
+    return features, target, labels, metadata
 
 
 def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwrite=False):
@@ -363,7 +376,8 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwr
     )
     if output_dir.exists() and not overwrite:
         raise FileExistsError(f"Thu muc da ton tai, khong ghi de: {output_dir}")
-    predictor = BoxOfficePredictor(bundle_path or DEFAULT_BUNDLE)
+    config.resolve_inputs()
+    predictor = BoxOfficePredictor(bundle_path)
     bundle_data = predictor.bundle.get("data", {})
     if (bundle_data.get("train_end_year") != config.TRAIN_END_YEAR
             or bundle_data.get("validation_end_year") != config.VALIDATION_END_YEAR):
@@ -382,7 +396,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwr
 
     data_checks.verify_identity_inputs(bundle_data, config.INPUT_ROOT)
 
-    (_, _, _, _, features, target, _, metadata, _) = load_retrospective_study_data()
+    features, target, _, metadata = load_validation_features(predictor)
     table = revenue_error_table(predictor, features, target, metadata)
     response, profile = budget_response_example(predictor)
     summary = {

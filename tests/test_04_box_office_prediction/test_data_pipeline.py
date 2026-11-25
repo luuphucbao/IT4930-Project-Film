@@ -24,6 +24,195 @@ feature_importance = importlib.import_module(
 )
 
 
+@pytest.fixture
+def raw_feature_movies():
+    return pd.DataFrame({
+        "movie_key": [1, 2, 3, 4, 5], "year": [1990, 1991, 1991, 1992, 1993],
+        "budget": [100.] * 5, "runtime_min": [100.] * 5,
+        "release_month": [7., 8., 12., np.nan, 1.],
+        "genre": ["Sci-Fi", "Action, Adventure", "Drama", "Comedy", "Mystery"],
+        "primary_genre_tmdb": ["Science Fiction", "Action", "Drama", "Comedy", "Mystery"],
+        "mpaa": ["PG", "PG-13", "R", None, "G"],
+        "director_entities": [("person:1",)] * 5,
+        "star_entities": [("person:2",)] * 5,
+        "studio_entities": [("studio:one",)] * 5,
+        "franchise_entities": [("franchise:one",)] * 5,
+        "cpi_multiplier": [2.] * 5,
+    }, index=[10, 11, 12, 13, 14])
+
+
+def test_static_features_use_one_month_convention_and_keep_real_missing(raw_feature_movies):
+    frame = preprocessing.enrich_static_features(raw_feature_movies)
+    assert frame.loc[10, "release_month_sin"] == pytest.approx(np.sin(2 * np.pi * 7 / 12))
+    assert frame.loc[11, "is_summer_release"] == 0  # Tháng 8 không thuộc Hè 5–7.
+    assert frame.loc[12, "is_holiday_release"] == 1
+    assert frame.loc[13, ["release_month_sin", "release_month_cos", "is_summer_release"]].isna().all()
+    assert frame.loc[10, "budget_per_minute"] == pytest.approx(2.)
+    assert frame.loc[10, "genre_science_fiction"] == 1
+    assert frame.loc[10, "genre_count"] == 1
+    assert frame.loc[11, "genre_count"] == 2
+    assert len([c for c in frame if c.startswith("genre_") and c not in {"genre_count", "genre_other"}]) == 19
+    assert frame.loc[11, "mpaa_pg13"] == 1
+    assert frame.loc[13, "mpaa_missing"] == 1
+    data_checks.validate_enriched_features(frame)
+    biography = raw_feature_movies.iloc[[0]].assign(genre="Biography", primary_genre_tmdb=None)
+    extra = preprocessing.enrich_static_features(biography)
+    assert extra.genre_count.iloc[0] == 1
+    assert extra.genre_other.iloc[0] == 1
+
+
+def test_cpi_2024_roundtrip_and_unknown_year():
+    factors = preprocessing.cpi_multipliers(pd.Series([2001, 2024]), {2001: 177.1, 2024: 314.4})
+    assert factors.iloc[0] == pytest.approx(314.4 / 177.1)
+    nominal = np.array([1e6, 5e6])
+    np.testing.assert_allclose(preprocessing.revenue_to_nominal(preprocessing.revenue_to_real(nominal, factors), factors), nominal)
+    with pytest.raises(ValueError, match="Thieu CPI"):
+        preprocessing.cpi_multipliers([2030], {2024: 314.4})
+
+
+def test_HistoricalEntityEncoder_no_future_leakage(raw_feature_movies):
+    history = importlib.import_module("src.04_box_office_prediction.history_audit")
+    y = pd.Series(np.log1p([200, 400, 800, 300, 1000]), index=raw_feature_movies.index)
+    original = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, y)
+    assert {"director_prior_mean_rev_log1p", "star_prior_mean_rev_log1p",
+            "star_prior_hit_rate", "studio_prior_mean_rev_log1p",
+            "franchise_prior_rev_log1p", "is_franchise_film"}.issubset(original.columns)
+    changed = y.copy()
+    changed.loc[raw_feature_movies.year.ge(1991)] += 10
+    after = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, changed)
+    pd.testing.assert_frame_equal(original.loc[raw_feature_movies.year.le(1991)], after.loc[raw_feature_movies.year.le(1991)])
+    missing = y.mask(raw_feature_movies.year.ge(1991))
+    without_labels = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies, missing)
+    pd.testing.assert_frame_equal(original.loc[raw_feature_movies.year.le(1991)],
+                                  without_labels.loc[raw_feature_movies.year.le(1991)], check_exact=True)
+    past = raw_feature_movies.year.le(1991)
+    without_future = history.HistoricalEntityEncoder().fit_transform(raw_feature_movies.loc[past], y.loc[past])
+    pd.testing.assert_frame_equal(original.loc[past], without_future)
+    assert original.loc[11, "director_prior_films_count"] == 1
+    assert original.loc[12, "director_prior_films_count"] == 1  # Không dùng phim cùng năm.
+    assert np.isnan(original.loc[10, "director_prior_mean_rev_log1p"])
+    assert original.loc[11, "star_prior_hit_rate"] == 1
+
+
+def test_history_transform_does_not_learn_validation_targets(raw_feature_movies):
+    from sklearn.base import clone
+    history = importlib.import_module("src.04_box_office_prediction.history_audit")
+    train, valid = raw_feature_movies.iloc[:3], raw_feature_movies.iloc[3:]
+    y = pd.Series(np.log1p([100, 200, 300]), index=train.index)
+    encoder = clone(history.HistoricalEntityEncoder(smoothing=2.)).fit(train, y)
+    before = encoder.transform(valid)
+    modified = valid.assign(revenue=1e20, roi=999, revenue_real=1e25)
+    pd.testing.assert_frame_equal(before, encoder.transform(modified))
+    assert before.director_prior_films_count.tolist() == [3., 3.]
+    cold = valid.copy()
+    cold["director_entities"] = [("new:director",)] * len(cold)
+    assert encoder.transform(cold).director_prior_mean_rev_log1p.isna().all()
+
+
+@pytest.mark.parametrize("cutoff", [1990, 1991, 1992, 1993])
+def test_every_history_stat_is_invariant_to_missing_changed_or_deleted_future(raw_feature_movies, cutoff):
+    history = importlib.import_module("src.04_box_office_prediction.history_audit")
+    y = pd.Series(np.log1p([200, 400, 800, 300, 1000]), index=raw_feature_movies.index)
+    query = raw_feature_movies.year.eq(cutoff)
+    future = raw_feature_movies.year.ge(cutoff)
+    expected = history.HistoricalEntityEncoder().fit(raw_feature_movies, y).transform(raw_feature_movies.loc[query])
+    for mode in ("changed", "missing", "deleted_rows"):
+        target = y.copy()
+        target.loc[future] = np.arange(int(future.sum())) + 100 if mode == "changed" else np.nan
+        frame = raw_feature_movies
+        if mode == "deleted_rows" and (~future).any():
+            frame, target = frame.loc[~future], target.loc[~future]
+        actual = history.HistoricalEntityEncoder().fit(frame, target).transform(raw_feature_movies.loc[query])
+        pd.testing.assert_frame_equal(expected, actual, check_exact=True)
+    report = history.verify_temporal_invariance(raw_feature_movies, y)
+    assert report["passed"] and report["movies_checked"] == len(raw_feature_movies)
+
+
+def test_release_evidence_fills_only_verified_missing_month_and_keeps_year(tmp_path):
+    evidence = tmp_path / "evidence.csv"
+    pd.DataFrame({
+        "imdb_id": ["tt1", "tt2"], "title": ["Film One", "Film Two"], "director": ["Director One", "Director Two"],
+        "release_date": ["1982-11-07", "1988-03-04"], "market": ["United States"] * 2,
+        "source_url": ["https://catalog.afi.com/one", "https://catalog.afi.com/two"], "checked_on": ["2026-11-14"] * 2,
+    }).to_csv(evidence, index=False)
+    frame = pd.DataFrame({"movie_key": [1, 2], "title": ["Film One", "Film Two"], "director": ["Director One", "Director Two"],
+                          "year": [1982, 1987], "release_month": [np.nan, np.nan], "release_country": ["Japan", "United States"]})
+    movies = pd.DataFrame({"movie_key": [1, 2], "imdb_id": ["tt1", "tt2"]})
+    result, audit = data_module.apply_release_date_evidence(frame, movies, evidence)
+    assert result.release_month.iloc[0] == 11
+    assert result.release_month_market_proxy.iloc[0] == 1
+    assert np.isnan(result.release_month.iloc[1])  # Không ghép năm 1988 sang năm 1987.
+    pd.testing.assert_series_equal(frame.year, result.year)
+    assert len(audit["applied"]) == 1 and len(audit["rejected"]) == 1
+    observed = frame.copy()
+    observed.loc[0, "release_month"] = 10
+    assert data_module.apply_release_date_evidence(observed, movies, evidence)[0].release_month.iloc[0] == 10
+
+
+def test_builder_serialization_pipeline_and_target_exclusion(raw_feature_movies, tmp_path):
+    import joblib
+    from sklearn.base import clone
+    from sklearn.linear_model import Ridge, LogisticRegression
+
+    target = pd.Series(np.log1p([200, 300, 500, 400, 600]), index=raw_feature_movies.index)
+    experiments = importlib.import_module("src.04_box_office_prediction.experiments")
+    pipeline = clone(experiments.make_enriched_pipeline(Ridge(), feature_parameters={}))
+    pipeline.fit(raw_feature_movies, target)
+    path = tmp_path / "features.joblib"
+    joblib.dump(pipeline, path)
+    expected = pipeline.predict(raw_feature_movies)
+    np.testing.assert_allclose(joblib.load(path).predict(raw_feature_movies.assign(revenue=1e30)), expected)
+    features = pipeline["features"].transform(raw_feature_movies)
+    assert set(features.columns).isdisjoint({"revenue", "revenue_real", "roi", "budget", "year"})
+    with pytest.raises(ValueError, match="y_reg"):
+        experiments.make_enriched_pipeline(LogisticRegression(), feature_parameters={})
+
+
+def test_builder_raw_names_and_competition_exclude_self():
+    builder = preprocessing.PreReleaseFeatureBuilder(
+        entity_aliases={"actor one": "person:1"}, ambiguous_names={"same name"},
+        release_calendar=[{"movie_key": 1, "year": 2000, "release_month": 6}, {"movie_key": 2, "year": 2000, "release_month": 6}],
+    )
+    raw = pd.DataFrame({"movie_key": [1, 9], "year": [2000, 2000], "release_month": [6, 6], "star": ["Actor One", "Same Name"]})
+    prepared = builder.prepare_records(raw)
+    assert prepared.star_entities.tolist() == [("person:1",), ()]
+    assert prepared.competition_density.tolist() == [1., 2.]
+
+
+def test_source_metadata_joins_gold_and_rejects_bad_franchise_ids(tmp_path):
+    gold = tmp_path / "data/03_gold"
+    gold.mkdir(parents=True)
+    tables = {
+        "dim_movie": pd.DataFrame({"movie_key": [1, 2], "title": ["Movie One", "Another"], "release_year": [1980, 1981], "release_date": pd.to_datetime(["1980-01-01", "1981-01-01"]), "original_language": ["en", "en"], "runtime": [90., 80.], "catalog_source": ["movielens_archive"] * 2, "collection_id": [np.nan, np.nan]}),
+        "dim_genre": pd.DataFrame({"genre_key": [12, 14], "genre_name": ["Adventure", "Fantasy"]}),
+        "bridge_movie_genre": pd.DataFrame({"movie_key": [1, 1], "genre_key": [12, 14]}),
+        "dim_person": pd.DataFrame({"person_key": [7, 8, 9], "person_name": ["Unique Person", "Same Name", "Same Name"]}),
+        "bridge_movie_person": pd.DataFrame({"movie_key": [1, 1], "person_key": [7, 7], "credit_type": ["crew", "cast"], "job": ["Director", ""], "credit_order": [0, 0]}),
+        "dim_franchise": pd.DataFrame({"franchise_key": [1], "franchise_name": ["Series One"]}),
+    }
+    for name, table in tables.items():
+        table.to_parquet(gold / f"{name}.parquet", index=False)
+    cpi = tmp_path / "src/03_eda_analytics/config.py"
+    cpi.parent.mkdir(parents=True)
+    cpi.write_text("BASE_CPI_YEAR = 2001\nCPI_U = {1980: 82.4, 2001: 177.1, 2024: 314.4}\n", encoding="utf-8")
+    silver = tmp_path / "data/02_silver/silver_franchise_movie.parquet"
+    silver.parent.mkdir(parents=True)
+    pd.DataFrame({"tmdb_id": [1], "title_source": ["Wrong Movie"], "release_year": [1980], "franchise_name": ["Bad Series"]}).to_parquet(silver)
+    frame = pd.DataFrame({"movie_key": [1], "year": [1980], "title": ["Movie One"], "budget": [100.], "budget_real": [100 * 177.1 / 82.4], "release_month": [7.], "director": ["Unique Person"], "star": ["Same Name"], "genre": ["Adventure"], "primary_genre_tmdb": ["Adventure"]})
+    frame["franchise_key"] = 1  # A fact FK alone is not verified membership.
+    raw, parameters, provenance = data_module.attach_source_metadata(frame, input_root=tmp_path, p02_run=tmp_path / "p02")
+    assert raw.director_entities.iloc[0] == ("person:7",)
+    assert raw.star_entities.iloc[0] == ("person:7",)  # Gold ID giữ, tên trùng bị loại.
+    assert raw.franchise_entities.iloc[0] == ()
+    assert raw.runtime_minutes.iloc[0] == 90
+    assert raw.cpi_multiplier.iloc[0] == pytest.approx(314.4 / 82.4)
+    assert provenance["unverified_franchise_keys_ignored"] == 1
+    assert provenance["silver_franchise_rows_unmatched_or_ambiguous"] == 1
+    assert provenance["ambiguous_person_names"] == 1
+    features = preprocessing.enrich_static_features(raw, annual_cpi=parameters["annual_cpi"])
+    assert features.genre_count.iloc[0] == 2
+
+
 def test_matching_or_missing_p02_budgets_are_allowed():
     frame = pd.DataFrame({"movie_key": [1, 2], "budget": [100.0, 200.0],
                           "budget_log1p": [np.log1p(100), np.nan]})
@@ -274,3 +463,16 @@ def test_model_comparison_rejects_overlapping_train_and_validation(sample_data):
             X_train.loc[overlap], y_reg_train.loc[overlap], y_train.loc[overlap],
             n_trials=1,
         )
+
+
+def test_unknown_franchise_is_not_a_negative_label(raw_feature_movies):
+    builder = preprocessing.PreReleaseFeatureBuilder().fit(raw_feature_movies, np.log1p([100, 200, 300, 400, 500]))
+    movie = raw_feature_movies.iloc[[-1]].copy()
+    movie["franchise_entities"] = [()]
+    movie["franchise_known"] = 0
+    unknown = builder.transform(movie)
+    assert np.isnan(unknown.is_franchise_film.iloc[0])
+    assert np.isnan(unknown.franchise_prior_films_count.iloc[0])
+    movie["franchise_known"] = 1
+    confirmed_absent = builder.transform(movie)
+    assert confirmed_absent.is_franchise_film.iloc[0] == 0
