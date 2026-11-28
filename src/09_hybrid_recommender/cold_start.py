@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Dict, Optional
 
+import numpy as np
+
 from .corpus_bridge import MovieMetadata, UnifiedMovieCatalog
 
 
@@ -41,7 +43,13 @@ class ColdStartRouter:
         # 1. Determine user familiarity
         user_known = False
         if user_id is not None and self.catalog.svd_model is not None:
-            user_known = int(user_id) in self.catalog.svd_model._user_index
+            svd = self.catalog.svd_model
+            uid = int(user_id)
+            if hasattr(svd, "_user_index"):
+                user_known = uid in svd._user_index
+            elif hasattr(svd, "user_ids") and len(svd.user_ids) > 0:
+                pos = int(np.searchsorted(svd.user_ids, uid))
+                user_known = pos < len(svd.user_ids) and int(svd.user_ids[pos]) == uid
 
         # 2. Determine seed movie metadata
         seed_known = False

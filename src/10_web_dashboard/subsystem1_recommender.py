@@ -286,36 +286,36 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
     """Render Subsystem 1: Smart Movie Discovery & TreeSHAP Recommender."""
     st.markdown("""
     <div class="subsystem-card">
-        <h3>🎬 Phân Hệ 1: Smart Movie Discovery & Explainable Recommender</h3>
+        <h3>Phân Hệ 1: Smart Movie Discovery & Explainable Recommender</h3>
         <p>Tra cứu phim yêu thích, nhận Top-5 đề xuất tương đồng về phong cách nghệ thuật kèm giải thích đóng góp nhân quả bằng mô hình <b>TreeSHAP</b>.</p>
     </div>
     """, unsafe_allow_html=True)
 
     # 1. Quick scenario buttons
-    st.markdown("<b>⚡ Kịch bản Live Demo 1 (Nhanh):</b>", unsafe_allow_html=True)
+    st.markdown("<b>Kịch bản Live Demo 1 (Nhanh):</b>", unsafe_allow_html=True)
     col1, col2, col3, col4 = st.columns(4)
 
     selected_quick = None
-    if col1.button("🪐 Inception (2010)", use_container_width=True):
+    if col1.button("Inception (2010)", use_container_width=True):
         selected_quick = "Inception (2010)"
-    if col2.button("🌌 Interstellar (2014)", use_container_width=True):
+    if col2.button("Interstellar (2014)", use_container_width=True):
         selected_quick = "Interstellar"
-    if col3.button("👑 The Godfather (1972)", use_container_width=True):
+    if col3.button("The Godfather (1972)", use_container_width=True):
         selected_quick = "The Godfather (1972)"
-    if col4.button("🧸 Toy Story (1995)", use_container_width=True):
+    if col4.button("Toy Story (1995)", use_container_width=True):
         selected_quick = "Toy Story (1995)"
 
     # 2. Search & Filter Bar
     search_col, filter_col = st.columns([3, 2])
     with search_col:
         search_query = st.text_input(
-            "🔎 Nhập tựa phim hoặc mô tả kịch bản (VD: 'mind bending psychological thriller')",
+            "Nhập tựa phim hoặc mô tả kịch bản (VD: 'mind bending psychological thriller')",
             value=selected_quick or default_movie or "Inception (2010)",
         )
     with filter_col:
         top_k_select = st.select_slider("Số lượng phim gợi ý (Top-K):", options=[3, 5, 8, 10], value=5)
 
-    with st.expander("🛠️ Bộ lọc Nâng cao (Thể loại, Năm phát hành, Chế độ Offline)"):
+    with st.expander("Bộ lọc Nâng cao (Thể loại, Năm phát hành, Chế độ Offline)"):
         f_col1, f_col2, f_col3 = st.columns(3)
         with f_col1:
             all_genres = sorted(["Action", "Adventure", "Animation", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Science Fiction", "Thriller"])
@@ -330,15 +330,18 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
 
     # Call P09 API or Fallback
     res = None
-    if gw.p09_api is not None and seed_key:
+    if gw.p09_api is not None and (seed_key or str(search_query or "").strip()):
         try:
             res = gw.p09_api.recommend(
                 seed_title_or_key=seed_key,
+                query_text=str(search_query or "").strip() if not seed_key else None,
                 top_k=top_k_select,
                 genre_filter=selected_genres if selected_genres else None,
                 year_range=year_range,
                 include_shap=True,
             )
+            if not res or not res.get("recommendations"):
+                res = None
         except Exception:
             res = None
 
@@ -353,11 +356,26 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
         )
 
     if not res or res.get("status") == "empty" or not res.get("recommendations"):
-        st.warning("⚠️ Không tìm thấy tác phẩm phù hợp. Vui lòng thử từ khóa khác!")
+        st.warning("Không tìm thấy tác phẩm phù hợp. Vui lòng thử từ khóa khác!")
         return
 
-    # 4. Display Seed Movie Summary
-    seed_meta = res.get("seed_movie", {})
+    engine_tag = res.get("engine_source", "fallback_heuristic")
+    if engine_tag == "p09_hybrid_gbdt":
+        st.caption(f"Động cơ đang chạy: **P09 Two-Stage Hybrid GBDT + TreeSHAP** (`{res.get('svd_source', 'svd')}`)")
+    else:
+        st.caption("Đang chạy ở chế độ dự phòng (Fallback Mode) do chưa nạp được đầy đủ artifacts P09.")
+
+    # Enrich poster_path & overview from Lakehouse gateway metadata when missing
+    seed_meta = res.get("seed_movie") or {}
+    if seed_meta and seed_meta.get("movie_key") in gw.movie_meta:
+        gw_seed = gw.movie_meta[seed_meta["movie_key"]]
+        seed_meta.setdefault("poster_path", gw_seed.get("poster_path", ""))
+        seed_meta.setdefault("overview", gw_seed.get("overview_display") or gw_seed.get("overview", ""))
+        seed_meta.setdefault("collection_name", gw_seed.get("collection_name") or "Độc lập")
+    for rec in res["recommendations"]:
+        gw_rec = gw.movie_meta.get(rec.get("movie_key"), {})
+        if not rec.get("poster_path"):
+            rec["poster_path"] = gw_rec.get("poster_path", "")
     if seed_meta:
         st.markdown("---")
         seed_col1, seed_col2 = st.columns([1, 4])
@@ -373,14 +391,14 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
             )
             st.image(poster_uri, use_container_width=True)
         with seed_col2:
-            st.markdown(f"### 🎯 Phim Gốc Đã Chọn: **{seed_meta.get('title')}** ({seed_meta.get('release_year', 'N/A')})")
+            st.markdown(f"### Phim Gốc Đã Chọn: **{seed_meta.get('title')}** ({seed_meta.get('release_year', 'N/A')})")
             st.markdown(f"**Đạo diễn:** {seed_meta.get('director', 'Unknown')} | **Thể loại:** {', '.join(seed_meta.get('genres', []))}")
-            st.markdown(f"**Chất lượng Bayesian:** ★ {seed_meta.get('bayesian_rating', 8.5):.1f} / 10 | **Vũ trụ:** {seed_meta.get('collection_name', 'Độc lập')}")
-            st.info(f"💡 **Tóm tắt cốt truyện:** {seed_meta.get('overview', 'Tác phẩm điện ảnh kinh điển với chiều sâu kịch bản và sự đón nhận nồng nhiệt từ khán giả toàn cầu.')[:280]}...")
+            st.markdown(f"**Chất lượng Bayesian:** {seed_meta.get('bayesian_rating', 8.5):.1f} / 10 | **Vũ trụ:** {seed_meta.get('collection_name', 'Độc lập')}")
+            st.info(f"**Tóm tắt cốt truyện:** {seed_meta.get('overview', 'Tác phẩm điện ảnh kinh điển với chiều sâu kịch bản và sự đón nhận nồng nhiệt từ khán giả toàn cầu.')[:280]}...")
 
     # 5. Display Recommendation Gallery (Cards)
     st.markdown("---")
-    st.markdown(f"### 🏆 Danh Sách Top-{len(res['recommendations'])} Tác Phẩm Đề Xuất Tương Đồng Nhất")
+    st.markdown(f"### Danh Sách Top-{len(res['recommendations'])} Tác Phẩm Đề Xuất Tương Đồng Nhất")
 
     recs = res["recommendations"]
     cols = st.columns(len(recs))
@@ -401,7 +419,7 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
             st.markdown(f"**#{rec['rank']} {rec['title']}**")
             st.caption(f"{rec.get('release_year', '')} • {rec.get('director', '')[:16]}")
             st.markdown(f"<span class='metric-pill gold'>Score: {rec['predicted_score']:.3f}</span>", unsafe_allow_html=True)
-            if st.button(f"🔎 Xem XAI #{rec['rank']}", key=f"btn_xai_{rec['movie_key']}"):
+            if st.button(f"Xem XAI #{rec['rank']}", key=f"btn_xai_{rec['movie_key']}"):
                 st.session_state["p10_selected_rec_idx"] = idx
 
     current_idx = st.session_state.get("p10_selected_rec_idx", 0)
@@ -410,7 +428,7 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
 
     # 6. TreeSHAP Explainable AI Section
     st.markdown("---")
-    st.markdown(f"### 🧠 Bảng Giải Thích Nhân Quả AI Bằng TreeSHAP: **{target_rec['title']}**")
+    st.markdown(f"### Bảng Giải Thích Nhân Quả AI Bằng TreeSHAP: **{target_rec['title']}**")
 
     xai_col1, xai_col2 = st.columns([3, 2])
     with xai_col1:
@@ -430,7 +448,7 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
 
     # Natural Language Summary Card
     if "shap_explanation" in target_rec:
-        st.success(f"**💡 Lời Giải Thích Ngôn Ngữ Tự Nhiên (Định Lượng):**\n\n{target_rec['shap_explanation']}")
+        st.success(f"**Lời Giải Thích Ngôn Ngữ Tự Nhiên (Định Lượng):**\n\n{target_rec['shap_explanation']}")
 
 
 # Backward compatibility aliases

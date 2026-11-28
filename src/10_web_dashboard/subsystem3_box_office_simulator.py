@@ -118,7 +118,7 @@ def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie
 
 def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[str] = None) -> None:
     """Use the shipped P04 model with a compact prediction form."""
-    st.subheader("💰 Dự báo phòng vé & Studio Simulator — P04")
+    st.subheader("Dự báo phòng vé & Studio Simulator — P04")
     if st.button("Nạp lại model và metadata P04"):
         gw._init_box_office_simulator()
         gw._p04_catalog_signature = None

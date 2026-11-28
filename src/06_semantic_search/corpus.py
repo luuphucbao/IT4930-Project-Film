@@ -147,12 +147,28 @@ def load_corpus(
     connection: duckdb.DuckDBPyConnection | None = None,
     catalog_source: str = CATALOG_SOURCE,
     min_overview_chars: int = MIN_OVERVIEW_CHARS,
+    include_archive_min_tags: int | None = None,
 ) -> pd.DataFrame:
-    """Return the retrieval corpus, one row per movie, with a ``text`` column."""
+    """Return the retrieval corpus, one row per movie, with a ``text`` column.
+
+    When ``include_archive_min_tags`` is set, also indexes ``movielens_archive``
+    films that have at least that many community tags or an OMDb plot.
+    """
     own_connection = connection is None
     connection = connection or duckdb.connect()
     try:
         frame = connection.execute(CORPUS_SQL, [catalog_source, min_overview_chars, min_overview_chars]).df()
+        if include_archive_min_tags is not None and include_archive_min_tags >= 0:
+            archive_sql = CORPUS_SQL.replace(
+                "WHERE m.catalog_source = ?",
+                "WHERE m.catalog_source != ?",
+            ).replace(
+                "AND (\n      (m.overview IS NOT NULL AND length(trim(m.overview)) >= ?)\n      OR (oe.omdb_plot IS NOT NULL AND length(trim(oe.omdb_plot)) >= ?)\n  )",
+                "AND (tt.tags_text IS NOT NULL OR oe.omdb_plot IS NOT NULL)",
+            )
+            archive_df = connection.execute(archive_sql, [catalog_source]).df()
+            if not archive_df.empty:
+                frame = pd.concat([frame, archive_df], ignore_index=True).drop_duplicates(subset=["movie_key"])
     finally:
         if own_connection:
             connection.close()

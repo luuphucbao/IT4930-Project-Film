@@ -1,0 +1,84 @@
+% ===========================================================================
+% CHUONG CHUYEN MON P08 - Co-Watching Mining, Franchise Dynamics & Animated Trends
+% File nay duoc nap tu BaoCao_TongKet_IT4930.tex bang lenh \input.
+% So lieu lay truc tiep tu src/08_association_franchise/outputs/p08_key_findings.json
+% va cac tep Parquet dau ra tren nhanh main.
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 8: KHAI PHÁ LUẬT KẾT HỢP XEM PHIM, ĐỘNG HỌC 20 VŨ TRỤ ĐIỆN ẢNH VÀ XU HƯỚNG HOẠT HÌNH (P08)}
+\label{chap:p08}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Hồ sơ đóng góp chuyên đề P08.}
+\label{tab:p08-profile}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P08}} \\
+\midrule
+\textbf{Sinh viên thực hiện} & \textbf{Hoàng Ngọc Nam} --- MSSV: \textbf{20235172}. \\
+\textbf{Nhiệm vụ chính} & Khai phá luật kết hợp ``xem cùng'' (\emph{co-watching}) bằng thuật toán FP-Growth trên MovieLens 32M và đối sánh hiệu năng với Apriori; phân tích động học phòng vé và hiện tượng mệt mỏi thương hiệu (\emph{Sequel Decay}) của 20 vũ trụ điện ảnh lớn nhất (217 phim); phân tích xu hướng sinh lời và phân phối doanh thu của Top 50 phim hoạt hình kỷ lục; xuất đồ thị mạng lưới xem kèm và bảng kết quả cho P09/P10. \\
+\textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} \path{fact_movie_ratings.parquet}, \path{dim_movie.parquet}, \path{silver_franchise.parquet}, \path{silver_franchise_movie.parquet}, \path{silver_wikipedia_benchmarks.parquet} (P01) và \path{trusted_franchise_membership.parquet} (P02). \newline \textbf{Bàn giao:} Mã nguồn \path{src/08_association_franchise/}; các bảng kết quả \path{p08_association_rules.parquet}, \path{p08_franchise_metrics.parquet}, \path{p08_sequel_trajectories.parquet}, \path{p08_animated_benchmarks.parquet}, \path{p08_key_findings.json}; đồ thị tương tác \path{franchise_cowatch_network.html}; bộ 6 biểu đồ 300 DPI tại \path{docs/08_p08/figures/}. \\
+\textbf{Giải pháp kỹ thuật} & Khai phá tập phổ biến bằng cây tiền tố FP-Tree nén 2 lượt quét cơ sở dữ liệu; lọc luật theo bộ đa thước đo (Support, Confidence, Lift $> 2{,}0$, Zhang's Metric); quy đổi doanh thu toàn cầu về USD thực qua CPI-U; phân loại 4 chế độ động học thương hiệu (\emph{Dynamics Regimes}). \\
+\textbf{Kết quả đạt được} & Khai phá thành công \textbf{2.500 luật kết hợp} từ 9.996 giỏ người dùng (938 luật nội bộ vũ trụ, 1.562 luật liên thương hiệu; $\text{Lift}_{\max} = 15{,}93$, $\overline{\text{Lift}} = 5{,}64$, $\overline{\text{Zhang}} = 0{,}874$); phân loại 20 vũ trụ điện ảnh (tổng doanh thu thực \$241,47 tỷ USD) với 11 vũ trụ thuộc nhóm \emph{Post-Peak Sequel Decay}; tích hợp trực tiếp lên Phân hệ 4 Web Dashboard P10. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Bài toán và Cơ sở lý thuyết}
+
+Mảng chuyên môn P08 giải quyết bài toán khai phá hành vi xem phim đồng thời và động học thương hiệu điện ảnh trên Hồ dữ liệu Lakehouse:
+\begin{enumerate}
+    \item \textbf{Khai phá luật kết hợp xem kèm (FP-Growth):} Biểu diễn mỗi người dùng như một giỏ giao dịch các phim được đánh giá tích cực ($\ge 4{,}0$ sao). Với hai tập phim rời nhau $X, Y$, độ hỗ trợ, độ tin cậy và độ nâng được định nghĩa:
+    \begin{align}
+        \operatorname{supp}(X \Rightarrow Y) &= P(X \cup Y), \qquad
+        \operatorname{conf}(X \Rightarrow Y) = \frac{P(X \cup Y)}{P(X)}, \\
+        \operatorname{lift}(X \Rightarrow Y) &= \frac{P(X \cup Y)}{P(X)P(Y)}.
+    \end{align}
+    Ngoài Lift, P08 bổ sung thước đo bất đối xứng \textbf{Zhang's Metric} $\in [-1, 1]$ nhằm tách biệt quan hệ liên kết thực sự khỏi hiệu ứng độ phổ biến.
+    \item \textbf{Động học 20 Vũ trụ điện ảnh \& Sequel Decay:} Quy đổi doanh thu toàn cầu về giá trị USD thực qua chỉ số CPI-U, đo hệ số suy giảm theo số thứ tự phần phát hành ($k = 1, 2, \dots, n$) và tỷ lệ giữ chân so với phần gốc (\texttt{baseline\_retention\_ratio}).
+    \item \textbf{Phân tích Top 50 phim hoạt hình:} Đánh giá tỷ trọng phim thuộc franchise so với tác phẩm nguyên bản (\emph{original IP}) và so sánh tỷ suất sinh lời ROI với phim người đóng.
+\end{enumerate}
+
+\section{Kết quả thực nghiệm và Trực quan hóa}
+
+\subsection{Khai phá luật kết hợp và đối sánh FP-Growth vs. Apriori}
+Trên tập 9.996 giỏ giao dịch chất lượng cao, hệ thống trích xuất được \textbf{2.500 luật kết hợp} có $\text{Lift} > 2{,}0$ (trong đó \textbf{938 luật nội bộ franchise} và \textbf{1.562 luật liên thương hiệu}), đạt $\text{Lift}_{\max} = 15{,}93$ (cụm \emph{Harry Potter}), $\overline{\text{Lift}} = 5{,}64$ và chỉ số Zhang trung bình $0{,}8743$. Kiểm định tương đương tập phổ biến giữa FP-Growth và Apriori tại các mức \texttt{min\_support} $\in \{0{,}08;\, 0{,}06;\, 0{,}04\}$ xác nhận trùng khớp 100\% (839; 2.310 và 9.499 tập phổ biến), với số lượt quét dữ liệu giảm từ 3 xuống 2 lượt.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{docs/08_p08/figures/02_association_rules_support_conf_lift.png}
+\caption{Phân bố không gian Support -- Confidence -- Lift của 2.500 luật kết hợp xem kèm phim (P08).}
+\label{fig:p08-rules-scatter}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{docs/08_p08/figures/03_franchise_cowatch_network.png}
+\caption{Đồ thị mạng lưới xem kèm các vũ trụ điện ảnh (Co-watching Network) từ luật FP-Growth.}
+\label{fig:p08-cowatch-network}
+\end{figure}
+
+\subsection{Động học 20 Vũ trụ điện ảnh và Top 50 Phim hoạt hình}
+Tổng hợp trên 20 vũ trụ điện ảnh lớn nhất (217 phim, tổng doanh thu thực đạt \textbf{\$241,47 tỷ USD}), P08 phân loại thành 4 chế độ động học:
+\begin{itemize}
+    \item \textbf{Post-Peak Sequel Decay (11/20 vũ trụ):} Suy giảm rõ rệt sau đỉnh thương hiệu (điển hình: \emph{Batman}, \emph{Star Wars}).
+    \item \textbf{Cyclic Reboot Resilience (4/20 vũ trụ):} Duy trì sức hút qua các chu kỳ tái khởi động (\emph{Marvel Cinematic Universe}, \emph{James Bond}).
+    \item \textbf{Compounding / Event Universe (3/20 vũ trụ)} và \textbf{Compact Trilogy / Quadrilogy (2/20 vũ trụ)}.
+\end{itemize}
+Đối với Top 50 phim hoạt hình doanh thu cao nhất (tổng doanh thu thực \$63,12 tỷ USD, trung bình \$1,26 tỷ USD/phim), \textbf{60,0\%} thuộc các chuỗi thương hiệu và \textbf{40,0\%} là tác phẩm nguyên bản. Toàn bộ bảng kết quả P08 và đồ thị mạng lưới tương tác đã được tích hợp trực tiếp lên Phân hệ 4 của Web Dashboard P10.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{docs/08_p08/figures/04_franchise_sequel_decay_trajectories.png}
+\caption{Quỹ đạo suy giảm doanh thu theo phần tiếp theo (Sequel Decay) của các vũ trụ điện ảnh lớn.}
+\label{fig:p08-sequel-decay}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{docs/08_p08/figures/05_top20_franchises_efficiency_matrix.png}
+\caption{Ma trận hiệu suất quy mô -- doanh thu trung bình của 20 vũ trụ điện ảnh lớn nhất.}
+\label{fig:p08-franchise-matrix}
+\end{figure}

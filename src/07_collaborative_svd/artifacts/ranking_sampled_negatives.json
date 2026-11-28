@@ -6,9 +6,9 @@
   "heldout_positive_users": 390,
   "negative_samples_per_user_requested": 100,
   "average_candidates_per_user": 101.0,
-  "hit_rate@10": 0.6846153846153846,
-  "ndcg@10": 0.40941342793616786,
-  "precision@10": 0.06846153846153874,
+  "hit_rate@10": 0.676923076923077,
+  "ndcg@10": 0.4043592454173179,
+  "precision@10": 0.06769230769230797,
   "protocol": {
     "split": "temporal_timestamp",
     "relevance_threshold": 4.0,

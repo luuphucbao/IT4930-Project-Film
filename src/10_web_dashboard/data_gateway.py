@@ -41,6 +41,7 @@ P02_TEAM_EXTRACTED_DIR = PROJECT_ROOT / "src" / "02_data_quality" / "artifacts" 
 
 P05_ZIP = DELIVERIES_DIR / "p05" / "p05-release-01-team.zip"
 P06_ARTIFACTS = PROJECT_ROOT / "src" / "06_semantic_search" / "artifacts"
+P08_OUTPUTS = PROJECT_ROOT / "src" / "08_association_franchise" / "outputs"
 P10_ARTIFACTS = P10_DIR / "artifacts"
 P02_CACHE_DIR = P10_ARTIFACTS / "p02_cache"
 P05_CACHE_DIR = P10_ARTIFACTS / "p05_cache"
@@ -109,6 +110,16 @@ class PlatformDataGateway:
         self.df_franchises: pd.DataFrame = pd.DataFrame()
         self.df_prestige: pd.DataFrame = pd.DataFrame()
         self.df_tags: pd.DataFrame = pd.DataFrame()
+        self.p05_prestige_by_key: Dict[int, Dict[str, Any]] = {}
+        self.p05_tag_sentiment: Dict[str, str] = {}
+        self.p05_tags_by_ml_id: Dict[int, List[Tuple[str, int]]] = {}
+        self.p05_topic_by_key: Dict[int, str] = {}
+
+        # P08 Association Rules & Franchise Dynamics outputs
+        self.df_p08_franchises: pd.DataFrame = pd.DataFrame()
+        self.df_p08_sequels: pd.DataFrame = pd.DataFrame()
+        self.df_p08_rules: pd.DataFrame = pd.DataFrame()
+        self.p08_network_html_path: Optional[Path] = None
 
         # P02 Feature Store & Data Quality Governance artifacts
         self.p02_run_dir: Optional[Path] = None
@@ -142,6 +153,7 @@ class PlatformDataGateway:
         self._load_core_catalogs()
         self._load_p05_artifacts()
         self._load_p06_artifacts()
+        self._load_p08_artifacts()
         self._init_box_office_simulator()
         self.gateway_init_ms: float = (time.perf_counter() - t_init_start) * 1000.0
 
@@ -1001,21 +1013,106 @@ class PlatformDataGateway:
         return self._cached_telemetry
 
     def _load_p05_artifacts(self) -> None:
-        """Unzip and load P05 deliveries: Prestige, Canonical tags, BERTopic."""
+        """Unzip and load P05 deliveries: Prestige, Canonical tags, Sentiment, BERTopic."""
         target_p05 = P05_CACHE_DIR / "p05-release-01"
         if not target_p05.exists() and P05_ZIP.exists():
             P05_CACHE_DIR.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(P05_ZIP, "r") as archive:
                 archive.extractall(P05_CACHE_DIR)
 
-        if target_p05.exists():
-            prestige_file = target_p05 / "prestige" / "movie_prestige.parquet"
-            if prestige_file.exists():
-                self.df_prestige = pd.read_parquet(prestige_file)
+        if not target_p05.exists():
+            return
 
-            tags_file = target_p05 / "tags" / "canonical_tags.parquet"
-            if tags_file.exists():
-                self.df_tags = pd.read_parquet(tags_file)
+        prestige_file = target_p05 / "prestige" / "movie_prestige.parquet"
+        if prestige_file.exists():
+            self.df_prestige = pd.read_parquet(prestige_file)
+            for rec in self.df_prestige.to_dict(orient="records"):
+                mk = _to_optional_int(rec.get("movie_key"))
+                if mk is not None:
+                    self.p05_prestige_by_key[mk] = rec
+
+        tags_file = target_p05 / "tags" / "canonical_tags.parquet"
+        if tags_file.exists():
+            self.df_tags = pd.read_parquet(tags_file)
+
+        mtc_file = target_p05 / "tags" / "movie_tag_counts.parquet"
+        if mtc_file.exists():
+            mtc_df = pd.read_parquet(mtc_file, columns=["movielens_movie_id", "tag", "event_count"])
+            mtc_df = mtc_df.sort_values(by="event_count", ascending=False)
+            for row in mtc_df.itertuples(index=False):
+                ml_id = int(row.movielens_movie_id)
+                bucket = self.p05_tags_by_ml_id.setdefault(ml_id, [])
+                if len(bucket) < 15:
+                    bucket.append((str(row.tag), int(row.event_count)))
+
+        # Load reviewed & predicted sentiment polarity dictionary
+        pred_file = target_p05 / "sentiment" / "test_predictions.csv"
+        if pred_file.exists():
+            pred_df = pd.read_csv(pred_file, usecols=["tag", "prediction"])
+            for row in pred_df.itertuples(index=False):
+                t_key = str(row.tag).strip().lower()
+                lbl = str(row.prediction).strip().capitalize()
+                if t_key and lbl in ("Positive", "Neutral", "Negative"):
+                    self.p05_tag_sentiment.setdefault(t_key, lbl)
+
+        rev_file = target_p05 / "sentiment" / "reviewed_tag_labels.csv"
+        if rev_file.exists():
+            rev_df = pd.read_csv(rev_file, usecols=["tag", "label"])
+            for row in rev_df.itertuples(index=False):
+                t_key = str(row.tag).strip().lower()
+                lbl = str(row.label).strip().capitalize()
+                if t_key and lbl in ("Positive", "Neutral", "Negative"):
+                    self.p05_tag_sentiment[t_key] = lbl
+
+        # Map BERTopic topics if available
+        assign_file = target_p05 / "semantic" / "bertopic_assignments.parquet"
+        topics_file = target_p05 / "semantic" / "bertopic_topics.csv"
+        docs_file = target_p05 / "semantic" / "movie_documents.parquet"
+        if assign_file.exists() and topics_file.exists() and docs_file.exists():
+            try:
+                t_df = pd.read_csv(topics_file)
+                topic_names = {
+                    int(r["Topic"]): str(r.get("Name", f"Topic {r['Topic']}"))
+                    for r in t_df.to_dict(orient="records")
+                    if "Topic" in r
+                }
+                d_df = pd.read_parquet(docs_file, columns=["document_id", "movie_key"])
+                a_df = pd.read_parquet(assign_file, columns=["document_id", "topic_id"])
+                merged = d_df.merge(a_df, on="document_id", how="inner")
+                for row in merged.itertuples(index=False):
+                    tid = int(row.topic_id)
+                    if tid >= 0 and row.movie_key is not None:
+                        self.p05_topic_by_key[int(row.movie_key)] = topic_names.get(tid, f"Topic {tid}")
+            except Exception:
+                pass
+
+    def get_movie_tags_p05(self, movie_key: int, limit: int = 12) -> List[Tuple[str, int]]:
+        """Query top community tags for a movie from P05 movie_tag_counts or silver_tags DuckDB view."""
+        meta = self.movie_meta.get(movie_key, {})
+        ml_id = _to_optional_int(meta.get("movielens_movie_id"))
+        if ml_id is not None and ml_id in self.p05_tags_by_ml_id:
+            return self.p05_tags_by_ml_id[ml_id][:limit]
+
+        try:
+            registered = {r[0] for r in self.con.execute("SHOW TABLES").fetchall()}
+            if "silver_tags" in registered:
+                if ml_id is not None:
+                    rows = self.con.execute(
+                        "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
+                        "WHERE movielens_movie_id = ? OR tmdb_id = ? "
+                        "GROUP BY tag ORDER BY cnt DESC LIMIT ?",
+                        [ml_id, movie_key, limit],
+                    ).fetchall()
+                else:
+                    rows = self.con.execute(
+                        "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
+                        "WHERE tmdb_id = ? GROUP BY tag ORDER BY cnt DESC LIMIT ?",
+                        [movie_key, limit],
+                    ).fetchall()
+                return [(str(r[0]), int(r[1])) for r in rows if r[0]]
+        except Exception:
+            pass
+        return []
 
     def _load_p06_artifacts(self) -> None:
         """Load P06 Sentence-BERT corpus and matrix."""
@@ -1029,6 +1126,24 @@ class PlatformDataGateway:
                 mk = int(mk_val)
                 self.p06_key_to_row[mk] = idx
                 self.p06_row_to_key[idx] = mk
+
+    def _load_p08_artifacts(self) -> None:
+        """Load P08 FP-Growth association rules, 20-franchise metrics, and sequel trajectories."""
+        fran_metrics_f = P08_OUTPUTS / "p08_franchise_metrics.parquet"
+        if fran_metrics_f.exists():
+            self.df_p08_franchises = pd.read_parquet(fran_metrics_f)
+
+        sequels_f = P08_OUTPUTS / "p08_sequel_trajectories.parquet"
+        if sequels_f.exists():
+            self.df_p08_sequels = pd.read_parquet(sequels_f)
+
+        rules_f = P08_OUTPUTS / "p08_association_rules.parquet"
+        if rules_f.exists():
+            self.df_p08_rules = pd.read_parquet(rules_f)
+
+        net_html = P08_OUTPUTS / "franchise_cowatch_network.html"
+        if net_html.exists():
+            self.p08_network_html_path = net_html
 
     def _init_box_office_simulator(self) -> None:
         """Load the published P04 model once; never train a substitute on web startup."""

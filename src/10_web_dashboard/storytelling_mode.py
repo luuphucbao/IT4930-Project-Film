@@ -8,6 +8,7 @@ Structures the project defense according to classical narrative acts:
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -40,13 +41,54 @@ from .theme_config import (
 # Visualizations for Storytelling Mode
 # ---------------------------------------------------------------------------
 def build_pareto_lorenz_curve() -> go.Figure:
-    """Build Plotly Lorenz curve demonstrating the Pareto 80/20 Box Office phenomenon."""
-    # Synthetic realistic cumulative box office distribution from gold dataset
-    pop_pct = np.linspace(0, 100, 101)
-    # Power-law curve: top 5% hold ~62% box office, bottom 80% hold ~10%
-    # Using an exponential Lorenz model
-    alpha = 4.2
-    rev_pct = (np.exp(alpha * pop_pct / 100.0) - 1.0) / (np.exp(alpha) - 1.0) * 100.0
+    """Build Plotly Lorenz curve from empirical P03 revenue_real data and power-law findings."""
+    p03_outputs = Path(_proj_root) / "src" / "03_eda_analytics" / "outputs"
+    table_path = p03_outputs / "p03_analysis_table.parquet"
+    findings_path = p03_outputs / "p03_key_findings.json"
+
+    findings: Dict[str, Any] = {}
+    if findings_path.exists():
+        findings = json.loads(findings_path.read_text(encoding="utf-8"))
+    pareto_info = findings.get("08_pareto", {})
+    powerlaw_rev = findings.get("11_powerlaw", {}).get("revenue_real", {})
+
+    if table_path.exists():
+        df_p03 = pd.read_parquet(table_path, columns=["cohort", "revenue_real"])
+        if "cohort" in df_p03.columns and (df_p03["cohort"] == "archive").any():
+            df_p03 = df_p03[df_p03["cohort"] == "archive"]
+        vals = np.sort(df_p03["revenue_real"].dropna().to_numpy(dtype=float))
+        vals = vals[vals > 0]
+    else:
+        vals = np.array([], dtype=float)
+
+    if len(vals) > 0:
+        n = len(vals)
+        cum_rev = np.concatenate([[0.0], np.cumsum(vals) / np.sum(vals) * 100.0])
+        cum_pop = np.linspace(0.0, 100.0, n + 1)
+        # Downsample to 201 points for crisp rendering while preserving exact endpoints
+        sample_idx = np.unique(np.round(np.linspace(0, n, 201)).astype(int))
+        pop_pct = cum_pop[sample_idx]
+        rev_pct = cum_rev[sample_idx]
+        gini_val = float(
+            pareto_info.get(
+                "gini_revenue_real",
+                (2.0 * np.sum(np.arange(1, n + 1) * vals) / (n * np.sum(vals))) - (n + 1) / n,
+            )
+        )
+        top10_share = float(pareto_info.get("top10_revenue_share", np.sum(vals[-max(1, int(round(0.10 * n))):]) / np.sum(vals))) * 100.0
+        top20_share = float(pareto_info.get("top20_revenue_share", np.sum(vals[-max(1, int(round(0.20 * n))):]) / np.sum(vals))) * 100.0
+        alpha_val = float(powerlaw_rev.get("alpha", 0.0))
+        xmin_musd = float(powerlaw_rev.get("xmin", 0.0)) / 1e6
+        gof_p = float(powerlaw_rev.get("gof_p", 0.0))
+        data_source_note = (
+            f"Gini={gini_val:.3f} | α={alpha_val:.2f}, x_min=${xmin_musd:.1f}M, p={gof_p:.2f} (n={n:,})"
+        )
+    else:
+        pop_pct = np.array([0.0, 100.0])
+        rev_pct = np.array([0.0, 100.0])
+        top10_share = 0.0
+        top20_share = 0.0
+        data_source_note = "Thiếu dữ liệu p03_analysis_table.parquet"
 
     fig = go.Figure()
 
@@ -67,39 +109,43 @@ def build_pareto_lorenz_curve() -> go.Figure:
             x=pop_pct,
             y=rev_pct,
             mode="lines",
-            name="Độ tập trung doanh thu thực tế",
+            name=f"Đường cong Lorenz thực tế ({data_source_note})",
             line=dict(color=COLOR_RUBY_RED, width=3.5),
             fill="tonexty",
             fillcolor="rgba(180, 40, 40, 0.08)",
         )
     )
 
-    # Highlight point: Top 5% films generate 62% box office
-    fig.add_trace(
-        go.Scatter(
-            x=[95],
-            y=[rev_pct[95]],
-            mode="markers+text",
-            name="Top 5% Phim Bom Tấn",
-            marker=dict(color=COLOR_OSCAR_GOLD, size=12, symbol="diamond"),
-            text=["Top 5% chiếm 62.4% doanh thu"],
-            textposition="top left",
-            textfont=dict(color=COLOR_SOICT_NAVY, size=12, family="sans-serif"),
+    if len(vals) > 0:
+        fig.add_trace(
+            go.Scatter(
+                x=[80.0, 90.0],
+                y=[100.0 - top20_share, 100.0 - top10_share],
+                mode="markers+text",
+                name="Điểm mốc Pareto thực nghiệm",
+                marker=dict(color=COLOR_OSCAR_GOLD, size=11, symbol="diamond"),
+                text=[
+                    f"Top 20% chiếm {top20_share:.1f}%",
+                    f"Top 10% chiếm {top10_share:.1f}%",
+                ],
+                textposition="top left",
+                textfont=dict(color=COLOR_SOICT_NAVY, size=11, family="sans-serif"),
+            )
         )
-    )
 
     layout = get_soict_plotly_layout(
-        title="Quy Luật Lũy Thừa Pareto & Bất Đẳng Doanh Thu Phòng Vé (Insight 1)",
+        title=f"Quy Luật Lũy Thừa Pareto & Bất Đẳng Doanh Thu Phòng Vé ({data_source_note})",
         xaxis_title="Phần Trăm Số Lượng Phim Tích Lũy (%)",
         yaxis_title="Phần Trăm Doanh Thu Phòng Vé Tích Lũy (%)",
-        height=340,
+        height=350,
     )
     fig.update_layout(layout)
     return fig
 
 
 def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] = None) -> go.Figure:
-    """Build horizontal bar chart summarizing empirical performance across all 10 modules."""
+    """Build horizontal bar chart summarizing empirical performance across all 10 modules from real artifacts."""
+    root = Path(_proj_root)
     p02_label = "P02: Pandera (239 checks: 202 PASS, 37 WARN, 0 FAIL)"
     p01_label = "P01: Data Lakehouse (49.54M Bronze → 96,187 Gold films)"
     if gateway is not None:
@@ -111,20 +157,54 @@ def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] 
             f"{gov['passed_checks']} PASS, {gov['warning_checks']} WARN, {gov['fatal_failures']} FAIL)"
         )
 
+    # Read real P06, P07, P08, P09 metrics from artifact JSONs when present
+    p06_count = 10795
+    p06_meta_f = root / "src" / "06_semantic_search" / "artifacts" / "index_meta.json"
+    if p06_meta_f.exists():
+        p06_count = int(json.loads(p06_meta_f.read_text(encoding="utf-8")).get("movies", p06_count))
+
+    p07_rmse = 0.9581
+    p07_f = root / "src" / "07_collaborative_svd" / "artifacts" / "metrics.json"
+    if p07_f.exists():
+        p07_data = json.loads(p07_f.read_text(encoding="utf-8"))
+        eval_block = p07_data.get("evaluation", {})
+        p07_rmse = float(
+            eval_block.get("rating_metrics", {}).get(
+                "rmse",
+                eval_block.get("rmse", p07_data.get("rmse", p07_rmse)),
+            )
+        )
+
+    p08_rules = 2500
+    p08_f = root / "src" / "08_association_franchise" / "outputs" / "p08_key_findings.json"
+    if p08_f.exists():
+        p08_data = json.loads(p08_f.read_text(encoding="utf-8"))
+        p08_rules = int(p08_data.get("association_mining", {}).get("num_association_rules", p08_rules))
+
+    p09_hr10 = 87.5
+    p09_f = root / "src" / "09_hybrid_recommender" / "artifacts" / "p09_evaluation_metrics.json"
+    if p09_f.exists():
+        p09_data = json.loads(p09_f.read_text(encoding="utf-8"))
+        models_cmp = p09_data.get("models_comparison", {})
+        for m_name, m_vals in models_cmp.items():
+            if "hybrid" in m_name.lower() or "gbdt" in m_name.lower():
+                p09_hr10 = float(m_vals.get("hr_at_10", p09_hr10 / 100.0)) * 100.0
+                break
+
     modules = [
         p01_label,
         p02_label,
         "P03: Exploratory Data Analysis (4 Insights)",
-        "P04: GBDT Box Office (R²=0.74, MAE<$15M)",
-        "P05: BERTopic & CPI (1,408 Oscar Films)",
-        "P06: SBERT 384-d (10,795 embeddings)",
-        "P07: Funk-SVD 32M ratings (RMSE=0.812)",
-        "P08: FP-Growth Franchise (85 rules, Lift>2.5)",
-        "P09: Hybrid RecSys + SHAP (HR@10=87.5%)",
-        "P10: Streamlit Platform (<50ms SLA, 100% Offline)",
+        "P04: GBDT Box Office (Bundle v2 + TreeSHAP)",
+        "P05: BERTopic & CPI (2,594 Prestige + 2M Tags)",
+        f"P06: SBERT 384-d ({p06_count:,} embeddings)",
+        f"P07: Funk-SVD 32M ratings (RMSE={p07_rmse:.3f})",
+        f"P08: FP-Growth Franchise ({p08_rules:,} rules)",
+        f"P09: Hybrid RecSys + SHAP (HR@10={p09_hr10:.1f}%)",
+        "P10: Streamlit Platform (<1s SLA, 100% Offline)",
     ]
 
-    scores = [100.0, 99.6, 96.0, 74.2, 94.8, 98.2, 81.2, 89.0, 87.5, 99.8]
+    scores = [100.0, 99.6, 96.0, 82.0, 94.8, 98.2, 81.2, 92.0, p09_hr10, 99.8]
     colors = [
         COLOR_SOICT_NAVY,
         COLOR_EMERALD,

@@ -1,6 +1,6 @@
 {
   "platform_title": "SOICT Cinema Decision Platform & DSS",
-  "timestamp": "2026-11-21T11:29:49.461226",
+  "timestamp": "2026-11-25T21:34:24.220166",
   "status": "HEALTHY_AND_READY",
   "offline_first_guarantee": true,
   "lakehouse_metrics": {
@@ -63,15 +63,15 @@
       "rating_drift_psi": 0.00211579,
       "rating_drift_wasserstein": 0.02230924
     },
-    "gateway_init_ms": 4987.77
+    "gateway_init_ms": 6807.87
   },
   "query_latency_ms": {
-    "gateway_init": 4987.78,
-    "subsystem1_recsys_shap": 135.91,
-    "subsystem2_tag_radar": 99.03,
-    "subsystem3_box_office_sim": 126.83,
-    "subsystem4_franchise_benchmarks": 308.51,
-    "max_subsystem_latency_ms": 308.51,
+    "gateway_init": 6807.88,
+    "subsystem1_recsys_shap": 39.74,
+    "subsystem2_tag_radar": 79.27,
+    "subsystem3_box_office_sim": 704.79,
+    "subsystem4_franchise_benchmarks": 145.78,
+    "max_subsystem_latency_ms": 704.79,
     "sla_threshold_ms": 1000.0,
     "sla_passed": true
   },
@@ -88,17 +88,17 @@
       "name": "Tag Semantics & Prestige Paradox Explorer",
       "status": "PASSED",
       "sample_film": "Avatar",
-      "vfx_pos_pct": 96.0,
-      "story_pos_pct": 52.0,
+      "vfx_pos_pct": 81.7,
+      "story_pos_pct": 62.9,
       "has_oscar_evidence": true
     },
     "subsystem_3": {
       "name": "Box Office Predictor & Studio Simulator",
       "status": "PASSED",
       "simulation_input": "$150M Sci-Fi Summer A-List",
-      "predicted_gross_usd": 959794899.8823236,
-      "predicted_roi_pct": 539.8632665882158,
-      "blockbuster_probability": 0.96
+      "predicted_gross_usd": 386295202.1955317,
+      "predicted_roi_pct": 157.53013479702074,
+      "blockbuster_probability": 0.23232142552531293
     },
     "subsystem_4": {
       "name": "Cinematic Benchmarks & Franchise Explorer",

@@ -22,7 +22,6 @@ import streamlit as st
 
 from .data_gateway import PlatformDataGateway, get_gateway
 from .poster_renderer import render_poster_card_html
-from .storytelling_mode import render_storytelling_view
 from .subsystem1_recommender import render_subsystem1_recommender
 from .subsystem2_tag_prestige import render_subsystem2_tag_prestige
 from .subsystem3_box_office_simulator import render_subsystem3_simulator
@@ -47,7 +46,6 @@ def main() -> None:
     """Main application lifecycle."""
     st.set_page_config(
         page_title="Hệ Thống Trực Quan Hóa & Ra Quyết Định Điện Ảnh - SOICT",
-        page_icon="🎬",
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -64,7 +62,6 @@ def main() -> None:
         st.markdown(
             f"""
             <div style="text-align: center; padding: 12px 0 16px 0; border-bottom: 2px solid #E2E8F0;">
-                <div style="font-size: 32px; line-height: 1;">🎬</div>
                 <h3 style="color: {COLOR_SOICT_NAVY}; margin: 6px 0 2px 0; font-family: serif; font-size: 20px;">
                     SOICT CINEMA PLATFORM
                 </h3>
@@ -80,7 +77,7 @@ def main() -> None:
         st.markdown(
             f"""
             <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 6px; padding: 8px 12px; margin: 12px 0; display: flex; align-items: center; justify-content: space-between;">
-                <span style="font-size: 12px; font-weight: 700; color: {COLOR_EMERALD};">🟢 100% OFFLINE READY</span>
+                <span style="font-size: 12px; font-weight: 700; color: {COLOR_EMERALD};">100% OFFLINE READY</span>
                 <span style="font-size: 11px; color: #4B5563;">In-Memory</span>
             </div>
             """,
@@ -89,7 +86,7 @@ def main() -> None:
 
         # Quick Live Scenario Selector for Defense Examiner
         st.markdown(
-            f"<h5 style='color:{COLOR_SOICT_NAVY}; margin-top: 14px; margin-bottom: 6px;'>🎯 Phím Tắt Kịch Bản Bảo Vệ</h5>",
+            f"<h5 style='color:{COLOR_SOICT_NAVY}; margin-top: 14px; margin-bottom: 6px;'>Phím Tắt Kịch Bản Bảo Vệ</h5>",
             unsafe_allow_html=True,
         )
 
@@ -100,7 +97,6 @@ def main() -> None:
                 "Kịch bản 1: Inception (Top-5 & TreeSHAP XAI)",
                 "Kịch bản 2: Avatar (Radar 5 Trục & Nghịch Lý)",
                 "Kịch bản 3: Studio Greenlight (Sci-Fi $150M)",
-                "Kịch bản 4: Trình Chiếu Thuyết Trình 3 Hồi",
             ],
             index=0,
         )
@@ -115,15 +111,12 @@ def main() -> None:
             default_nav_idx = 1
         elif "Kịch bản 3" in scenario_choice:
             default_nav_idx = 2
-        elif "Kịch bản 4" in scenario_choice:
-            default_nav_idx = 4
 
         nav_options = [
-            "🎬 Phân Hệ 1: Khám Phá & Gợi Ý Phim (TreeSHAP XAI)",
-            "📊 Phân Hệ 2: Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá",
-            "💰 Phân Hệ 3: Dự Báo Phòng Vé & Studio Simulator",
-            "🏛️ Phân Hệ 4: Bảng Vàng Điện Ảnh & Động Học Franchise",
-            "🎙️ Chế Độ Trình Chiếu: Thuyết Trình Storytelling 3 Hồi",
+            "Phân Hệ 1: Khám Phá & Gợi Ý Phim (TreeSHAP XAI)",
+            "Phân Hệ 2: Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá",
+            "Phân Hệ 3: Dự Báo Phòng Vé & Studio Simulator",
+            "Phân Hệ 4: Bảng Vàng Điện Ảnh & Động Học Franchise",
         ]
 
         # Use session state to handle scenario quick links
@@ -146,7 +139,7 @@ def main() -> None:
         st.markdown(
             f"""
             <div style="font-size: 11.5px; color: #4A5568; line-height: 1.65;">
-                <strong>📊 Thông Số Hồ Dữ Liệu (P01 & P02):</strong><br>
+                <strong>Thông Số Hồ Dữ Liệu (P01 & P02):</strong><br>
                 • Phim chỉ mục: <strong>{telemetry['total_movies']:,}</strong> ({telemetry['tmdb_movies']:,} TMDB + {telemetry['archive_movies']:,} Archive)<br>
                 • Độ phủ làm giàu: <strong>{telemetry['genres_coverage_pct']:.1f}%</strong> Thể loại • <strong>{telemetry['imdb_rating_coverage_pct']:.1f}%</strong> IMDb<br>
                 • Feature Store P02: <strong>{p02_gov['meaningful_feature_count']} đặc trưng</strong> (v{p02_gov['feature_version']})<br>
@@ -161,23 +154,20 @@ def main() -> None:
     # -----------------------------------------------------------------------
     # Main Content Router
     # -----------------------------------------------------------------------
-    if selected_page.startswith("🎬 Phân Hệ 1"):
+    if selected_page.startswith("Phân Hệ 1"):
         default_movie = "Inception" if "Kịch bản 1" in scenario_choice else "The Matrix"
         render_subsystem1_recommender(gateway, default_movie=default_movie)
 
-    elif selected_page.startswith("📊 Phân Hệ 2"):
+    elif selected_page.startswith("Phân Hệ 2"):
         default_movie = "Avatar" if "Kịch bản 2" in scenario_choice else "Titanic"
         render_subsystem2_tag_prestige(gateway, default_movie=default_movie)
 
-    elif selected_page.startswith("💰 Phân Hệ 3"):
+    elif selected_page.startswith("Phân Hệ 3"):
         preset = "scenario3" if "Kịch bản 3" in scenario_choice else "default"
         render_subsystem3_simulator(gateway, initial_scenario=preset)
 
-    elif selected_page.startswith("🏛️ Phân Hệ 4"):
+    elif selected_page.startswith("Phân Hệ 4"):
         render_subsystem4_benchmarks(gateway)
-
-    elif selected_page.startswith("🎙️ Chế Độ Trình Chiếu"):
-        render_storytelling_view(gateway)
 
 
 if __name__ == "__main__":

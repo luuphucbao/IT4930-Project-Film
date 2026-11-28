@@ -204,7 +204,7 @@ Mỗi thành viên sau khi sửa xong phần của mình có thể chạy lại 
 | **P04** | `feature/p04-box-office-prediction` | `python -m src.04_box_office_prediction.run_all` | `python -m pytest tests/test_04_box_office_prediction -v` |
 | **P05** | `feature/p05-movie-tag-semantics` | `python -m src.05_nlp_movie_absa.run_all` | `python -m pytest tests/test_05_nlp_movie_absa -v` |
 | **P06** | `feature/p06-semantic-search` | `python -m src.06_semantic_search.run` | `python -m pytest tests/test_06_semantic_search -v` |
-| **P07** | `feature/p07-collaborative-svd` | `python -m src.07_collaborative_svd.run_pipeline` | `python -m pytest tests/test_07_collaborative_svd -v` |
+| **P07** | `feature/p07-collaborative-svd` | `python -m src.07_collaborative_svd.run_all` | `python -m pytest tests/test_07_collaborative_svd -v` |
 | **P08** | `feature/p08-association-franchise` | `python -m src.08_association_franchise.run_all` | `python -m pytest tests/test_08_association_franchise -v` |
 | **P09** | `feature/p09-hybrid-recommender` | `python -m src.09_hybrid_recommender.run_pipeline` | `python -m pytest tests/test_09_hybrid_recommender -v` |
 | **P10** | `feature/p10-streamlit-web-platform` | `python -m src.10_web_dashboard.run_pipeline` | `python -m pytest tests/test_10_web_dashboard -v` |
