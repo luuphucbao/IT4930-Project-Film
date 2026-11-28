@@ -491,7 +491,19 @@ class SilverLayerBuilder:
                         b.title AS title_source,
                         CAST(b.release_year AS INT) AS release_year,
                         b.rank,
-                        b.worldwide_gross_usd AS benchmark_metric_usd,
+                        COALESCE(
+                            TRY_CAST(
+                                NULLIF(
+                                    REPLACE(
+                                        regexp_extract(CAST(b.worldwide_gross AS VARCHAR), '\\$\\s*([0-9,]+(?:\\.[0-9]+)?)', 1),
+                                        ',',
+                                        ''
+                                    ),
+                                    ''
+                                ) AS DOUBLE
+                            ),
+                            b.worldwide_gross_usd
+                        ) AS benchmark_metric_usd,
                         NULL::VARCHAR AS notes,
                         NULL::INT AS awards_count,
                         NULL::INT AS nominations_count

@@ -72,9 +72,20 @@ def extract_single_pair_features(
 
     # 5. P07 User/Item Latent Affinity
     latent_affinity = 0.5
-    if seed_meta and catalog.svd_model is not None and hasattr(catalog.svd_model, "get_movie_factor"):
-        s_fac = catalog.svd_model.get_movie_factor(seed_meta.movie_key)
-        c_fac = catalog.svd_model.get_movie_factor(cand_meta.movie_key)
+    if seed_meta and catalog.svd_model is not None:
+        svd = catalog.svd_model
+        s_fac = None
+        c_fac = None
+        if hasattr(svd, "get_movie_factor"):
+            s_fac = svd.get_movie_factor(seed_meta.movie_key)
+            c_fac = svd.get_movie_factor(cand_meta.movie_key)
+        elif hasattr(svd, "movie_ids") and hasattr(svd, "movie_factors") and len(svd.movie_ids) > 0:
+            s_pos = int(np.searchsorted(svd.movie_ids, int(seed_meta.movie_key)))
+            if s_pos < len(svd.movie_ids) and int(svd.movie_ids[s_pos]) == int(seed_meta.movie_key):
+                s_fac = svd.movie_factors[s_pos]
+            c_pos = int(np.searchsorted(svd.movie_ids, int(cand_meta.movie_key)))
+            if c_pos < len(svd.movie_ids) and int(svd.movie_ids[c_pos]) == int(cand_meta.movie_key):
+                c_fac = svd.movie_factors[c_pos]
         if s_fac is not None and c_fac is not None:
             norm_s = float(np.linalg.norm(s_fac))
             norm_c = float(np.linalg.norm(c_fac))

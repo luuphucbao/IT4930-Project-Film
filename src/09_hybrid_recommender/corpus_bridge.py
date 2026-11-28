@@ -539,6 +539,9 @@ class UnifiedMovieCatalog:
 
         # 7. Load P07 SVD Recommender
         self.svd_model = build_or_load_svd_model(GOLD_DIR, P09_ARTIFACTS_DIR)
+        self.p07_full_loaded = (
+            self.svd_model is not None and not isinstance(self.svd_model, SVDFallbackRecommender)
+        )
 
         # 8. Load P08 Co-Watching & Franchise Bridge
         self.cowatch_bridge = build_cowatch_bridge(GOLD_DIR, SILVER_DIR)

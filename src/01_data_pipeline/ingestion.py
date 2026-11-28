@@ -1342,10 +1342,15 @@ class MovieDataIngestionPipeline:
 
     @staticmethod
     def _parse_currency(val) -> Optional[float]:
-        """Chuyen doi chuoi tien te ($2,923,710,708) thanh so thuc float."""
+        """Chuyen doi chuoi tien te ($2,923,710,708 hoac F8$1,238,764,765) thanh so thuc float."""
         if not val or pd.isna(val):
             return None
-        cleaned = re.sub(r"[^\d.]", "", str(val))
+        text = str(val)
+        dollar_match = re.search(r"\$\s*([\d,]+(?:\.\d+)?)", text)
+        if dollar_match:
+            cleaned = dollar_match.group(1).replace(",", "")
+        else:
+            cleaned = re.sub(r"[^\d.]", "", text)
         try:
             return float(cleaned) if cleaned else None
         except ValueError:

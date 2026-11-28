@@ -1,6 +1,6 @@
 {
   "num_test_cases": 8,
-  "benchmark_timestamp": "2026-11-12 09:16:46",
+  "benchmark_timestamp": "2026-11-28 19:55:55",
   "models_comparison": {
     "Popularity / Bayesian Baseline": {
       "hr_at_5": 0.125,
@@ -27,12 +27,12 @@
     "Single-Stage SVD (Pure P07)": {
       "hr_at_5": 0.25,
       "hr_at_10": 0.25,
-      "ndcg_at_5": 0.0614,
-      "ndcg_at_10": 0.0662,
-      "precision_at_10": 0.05,
-      "recall_at_10": 0.0833,
-      "mrr_at_10": 0.0875,
-      "ild_at_10": 0.7086,
+      "ndcg_at_5": 0.0819,
+      "ndcg_at_10": 0.104,
+      "precision_at_10": 0.0625,
+      "recall_at_10": 0.1167,
+      "mrr_at_10": 0.1562,
+      "ild_at_10": 0.7067,
       "catalog_coverage_pct": 0.03
     },
     "Single-Stage Co-Watch & Franchise (Pure P08)": {
@@ -49,12 +49,12 @@
     "Proposed: P09 Two-Stage Hybrid + GBDT Reranker": {
       "hr_at_5": 0.75,
       "hr_at_10": 0.875,
-      "ndcg_at_5": 0.4095,
-      "ndcg_at_10": 0.4248,
+      "ndcg_at_5": 0.4039,
+      "ndcg_at_10": 0.4197,
       "precision_at_10": 0.2375,
       "recall_at_10": 0.3911,
       "mrr_at_10": 0.6845,
-      "ild_at_10": 0.5369,
+      "ild_at_10": 0.5314,
       "catalog_coverage_pct": 0.08
     }
   },

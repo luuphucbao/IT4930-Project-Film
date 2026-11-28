@@ -215,17 +215,45 @@ def test_subsystem1_group_contribution_figure(gateway):
     assert len(fig.data) > 0
 
 
+def test_subsystem1_p09_api_contract(gateway):
+    """Verify P09 API returns TreeSHAP feature_breakdown, base_value, and poster_path when available."""
+    if gateway.p09_api is None:
+        pytest.skip("P09 API not available in current environment")
+    res = gateway.p09_api.recommend(seed_title_or_key="Inception", top_k=3, include_shap=True)
+    assert res["status"] == "success"
+    assert len(res["recommendations"]) >= 1
+    top1 = res["recommendations"][0]
+    assert "feature_breakdown" in top1
+    assert "base_value" in top1
+    assert "poster_path" in top1
+    fig = sub1.build_recsys_waterfall_figure(
+        candidate_title=top1["title"],
+        base_val=top1["base_value"],
+        pred_val=top1["predicted_score"],
+        feature_breakdown=top1["feature_breakdown"],
+    )
+    assert isinstance(fig, go.Figure)
+
+
 # ---------------------------------------------------------------------------
 # 5. Subsystem 2 Tests (Tag Radar & Prestige Paradox)
 # ---------------------------------------------------------------------------
 def test_subsystem2_aspect_sentiment_profile(gateway):
-    """Verify sentiment profile synthesis for Avatar (2009)."""
+    """Verify sentiment profile uses real P05/Lakehouse tags & awards for demo and arbitrary movies."""
     avatar_key = gateway.resolve_movie("Avatar") or 19995
     profile = sub2.get_movie_aspect_sentiment_profile(gateway, avatar_key)
     assert isinstance(profile, dict)
     assert "aspects" in profile
-    assert profile["vfx_pos_pct"] >= 90.0
+    assert len(profile["top_tags"]) > 0
+    assert profile["oscar_wins"] >= 3
     assert profile["has_evidence"] is True
+
+    # Verify non-demo movie also gets real Lakehouse/P05 profile without crashing
+    dk_key = gateway.resolve_movie("The Dark Knight")
+    if dk_key is not None:
+        dk_prof = sub2.get_movie_aspect_sentiment_profile(gateway, dk_key)
+        assert dk_prof["imdb_scaled"] >= 80.0
+        assert len(dk_prof["aspects"]) == 5
 
 
 def test_subsystem2_polar_radar_figure():
@@ -300,33 +328,56 @@ def test_subsystem3_budget_roi_curve(gateway):
 # 7. Subsystem 4 Tests (Franchises & Benchmarks)
 # ---------------------------------------------------------------------------
 def test_subsystem4_top_grossing_bar(gateway):
-    """Verify top grossing benchmark bar chart."""
-    df_top = gateway.query_top_grossing(10)
+    """Verify top grossing benchmark bar chart uses real silver_wikipedia_benchmarks."""
+    df_top = gateway.query_top_grossing(50)
     fig = sub4.build_top_grossing_bar(df_top, limit=10)
     assert isinstance(fig, go.Figure)
+    assert len(fig.data) == 1
+    assert len(fig.data[0].x) == 10
 
 
 def test_subsystem4_franchise_bubbles(gateway):
-    """Verify 20 major franchises bubble chart."""
-    fig = sub4.build_franchise_bubbles_figure(gateway.franchise_df)
+    """Verify 20 major franchises bubble chart uses real P08 franchise metrics."""
+    src_df = gateway.df_p08_franchises if not gateway.df_p08_franchises.empty else gateway.df_franchises
+    fig = sub4.build_franchise_bubbles_figure(src_df)
     assert isinstance(fig, go.Figure)
+    assert len(fig.data) >= 1
+    total_points = sum(len(trace.x) for trace in fig.data)
+    assert total_points >= 15
 
 
-def test_subsystem4_sequel_decay_curve():
-    """Verify franchise fatigue / sequel decay trajectory curve."""
-    fig = sub4.build_sequel_decay_figure()
+def test_subsystem4_sequel_decay_curve(gateway):
+    """Verify franchise fatigue / sequel decay trajectory curve uses P08 trajectories."""
+    fig = sub4.build_sequel_decay_figure(gateway.df_p08_sequels if not gateway.df_p08_sequels.empty else None)
     assert isinstance(fig, go.Figure)
     assert len(fig.data) >= 2
+    assert len(fig.data[0].x) >= 4
 
 
 # ---------------------------------------------------------------------------
 # 8. Storytelling Mode Tests
 # ---------------------------------------------------------------------------
 def test_storytelling_lorenz_curve():
-    """Verify Pareto 80/20 Lorenz curve."""
+    """Verify Pareto 80/20 Lorenz curve matches empirical P03 data and key findings."""
     fig = story.build_pareto_lorenz_curve()
     assert isinstance(fig, go.Figure)
-    assert len(fig.data) >= 2
+    assert len(fig.data) >= 3
+    lorenz_trace = fig.data[1]
+    x_vals = np.asarray(lorenz_trace.x, dtype=float)
+    y_vals = np.asarray(lorenz_trace.y, dtype=float)
+    assert x_vals[0] == pytest.approx(0.0)
+    assert x_vals[-1] == pytest.approx(100.0)
+    assert y_vals[0] == pytest.approx(0.0)
+    assert y_vals[-1] == pytest.approx(100.0)
+    assert np.all(np.diff(y_vals) >= -1e-9)
+    findings_path = Path(__file__).resolve().parent.parent.parent / "src" / "03_eda_analytics" / "outputs" / "p03_key_findings.json"
+    if findings_path.exists():
+        findings = json.loads(findings_path.read_text(encoding="utf-8"))
+        gini_expected = findings["08_pareto"]["gini_revenue_real"]
+        area_under_lorenz = float(np.trapezoid(y_vals / 100.0, x_vals / 100.0)) if hasattr(np, "trapezoid") else float(np.trapz(y_vals / 100.0, x_vals / 100.0))
+        gini_from_curve = 1.0 - 2.0 * area_under_lorenz
+        assert gini_from_curve == pytest.approx(gini_expected, abs=0.01)
+        assert f"α={findings['11_powerlaw']['revenue_real']['alpha']:.2f}" in fig.layout.title.text
 
 
 def test_storytelling_pipeline_dag_chart():

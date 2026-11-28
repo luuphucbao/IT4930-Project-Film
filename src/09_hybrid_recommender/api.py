@@ -124,14 +124,18 @@ class HybridMovieRecommenderAPI:
                 "collection_name": m_meta.collection_name,
                 "bayesian_rating": round(m_meta.bayesian_rating, 2),
                 "predicted_score": round(float(row["gbdt_score"]), 4),
+                "poster_path": getattr(m_meta, "poster_path", ""),
+                "engine_source": "p09_hybrid_gbdt",
             }
 
-            if include_shap and rank <= 5:
+            if include_shap:
                 shap_res = self.explainer.explain_recommendation(
                     seed_movie_key=seed_movie_key,
                     cand_movie_key=mk,
                     user_id=user_id,
                 )
+                rec_item["base_value"] = shap_res["base_value"]
+                rec_item["feature_breakdown"] = shap_res["feature_breakdown"]
                 rec_item["shap_explanation"] = shap_res["natural_language_summary"]
                 rec_item["group_percentages"] = shap_res["group_percentages"]
                 rec_item["shap_local_error"] = shap_res["local_additivity_error"]
@@ -145,12 +149,15 @@ class HybridMovieRecommenderAPI:
 
         return {
             "status": "success",
+            "engine_source": "p09_hybrid_gbdt",
+            "svd_source": "p07_full" if getattr(self.catalog, "p07_full_loaded", False) else "p09_svd_fallback",
             "seed_movie": {
                 "movie_key": seed_movie_key,
                 "title": seed_meta.title if seed_meta else None,
                 "release_year": seed_meta.release_year if seed_meta else None,
                 "director": seed_meta.director if seed_meta else None,
                 "genres": sorted(list(seed_meta.genres)) if seed_meta else [],
+                "poster_path": getattr(seed_meta, "poster_path", "") if seed_meta else "",
             } if seed_meta else None,
             "cold_start": {
                 "mode": decision.mode.value,
