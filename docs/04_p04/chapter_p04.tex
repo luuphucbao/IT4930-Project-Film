@@ -12,7 +12,7 @@
 \end{tcolorbox}
 
 \section{Mục tiêu và ranh giới bài toán}
-P04 dự đoán doanh thu phòng vé danh nghĩa USD và nhận diện phim có ROI cao theo quy ước nhóm. Kết quả được tính từ mô hình GBDT đã chọn, không còn là Ridge/Logistic của bản bàn giao cũ. Chương này lấy số liệu từ JSON validation trong thư mục tài liệu P04; các bảng lịch sử được giữ riêng, không trộn với kết quả hiện tại.
+P04 dự đoán doanh thu phòng vé danh nghĩa USD và nhận diện phim có ROI cao theo quy ước nhóm. Kết quả được tính từ mô hình GBDT đã chọn, không còn là Ridge/Logistic của bản bàn giao cũ. Chương này lấy số liệu từ JSON validation trong thư mục tài liệu P04; bản chọn là \texttt{studio\_refinement\_train\_oof}, đuôi phiên bản \path{input-repair-v1/studio-blockbuster-90c536f40175}. Các bảng lịch sử được giữ riêng, không trộn với kết quả hiện tại.
 
 P02 đánh dấu ứng viên chưa được chứng nhận tiền phát hành. Mặc dù encoder lịch sử không dùng nhãn phim cùng năm hoặc tương lai, chưa có bằng chứng ngày công bố doanh thu, credit và membership franchise. Vì vậy đây là \textbf{thực nghiệm hồi cứu}, không phải mô hình đầu tư đã được xác minh.
 
@@ -135,7 +135,7 @@ Dummy & 2.0058 & -1.6061 & 83.82 & 0.4102 \\
 Ridge & 0.9006 & 0.4747 & 50.53 & 0.6753 \\
 Huber & 0.8483 & 0.5339 & 47.00 & 0.6753 \\
 Random Forest & 1.0086 & 0.3411 & 53.93 & 0.6654 \\
-XGBoost & 0.8805 & 0.4978 & 48.09 & 0.6448 \\
+XGBoost & 0.9373 & 0.4309 & 50.92 & 0.6448 \\
 LightGBM & 0.8060 & 0.5792 & 43.94 & 0.6633 \\
 CatBoost & 1.7149 & -0.9050 & 48.32 & 0.6822 \\
 Selected GBDT & 0.7875 & 0.5982 & 45.21 & 0.6878 \\
@@ -184,7 +184,7 @@ Phân tích phần dư theo thập kỷ và thể loại chính ghi rõ số m�
 \end{figure}
 
 \subsection{What-if cho giao diện P10}
-Kịch bản phim hành động mùa Hè và phim chính kịch tháng 2 giữ cùng năm quan sát, thay ngân sách và hiển thị doanh thu/P10--P90 cùng xác suất. Đây là phim giả định với metadata hữu hạn, không phải nhóm đối chứng hay bằng chứng tăng ngân sách gây tăng doanh thu. Một số thông tin thiếu được điền theo train và phải được công bố trên giao diện.
+Kịch bản phim hành động mùa Hè và phim chính kịch tháng 2 giữ cùng năm quan sát, thay ngân sách và hiển thị doanh thu/P10--P90 cùng xác suất. Đây là phim giả định với metadata hữu hạn, không phải nhóm đối chứng hay bằng chứng tăng ngân sách gây tăng doanh thu. Một số thông tin thiếu được điền theo train; trạng thái thiếu được giữ trong đầu ra API và tài liệu, không coi đó là dữ liệu đã quan sát.
 \begin{figure}[p]\centering
 \includegraphics[width=\textwidth]{docs/04_p04/figures/budget_response_example.png}
 \caption{Phản ứng doanh thu và xác suất theo ngân sách của hai kịch bản giả định.}\label{fig:p04-budget}
@@ -196,7 +196,7 @@ Pipeline một lệnh gồm định vị/kiểm định, đặc trưng/kiểm to
 
 API gồm \texttt{predict}, \texttt{predict\_raw}, \texttt{predict\_one\_raw} và \texttt{get\_tree\_explainer\_bundle}. Mặc định đọc ZIP đã chọn, không cần nguồn. Raw yêu cầu năm/ngân sách; năm chưa có CPI cần hệ số phù hợp. API số nhận 11 cột P02 cũ nhưng metadata thiếu có thể giảm chất lượng.
 
-311 test P04/P10 đạt sau tích hợp bản studio: data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; bản studio giữ nguyên hồi quy và hai nhiệm vụ ROI cha, thay riêng tầng bom tấn. Hash không xác thực nguồn pickle.
+Ngày 30/11/2026, 312 test P04/P10 đạt trong 240,59 giây, mã thoát 0 và coi warning là lỗi. Đây là kiểm thử hai phân hệ, không phải toàn repository. Phạm vi gồm data/split, lịch sử, schema, clone tối thiểu, TreeSHAP, P10 và integrity. Tắt cache pytest tùy chọn để tránh lỗi quyền Windows, không che warning. ZIP chạy bằng Python \texttt{-I}; bản studio giữ nguyên hồi quy và hai nhiệm vụ ROI cha, thay riêng tầng bom tấn. Hash không xác thực nguồn pickle.
 
 Dashboard Phân hệ 3 đã nạp ZIP P04, trả USD, P10/P90, ROI và ba xác suất thật. TreeSHAP giải thích phần dư log của phim nhập; đường cong ngân sách chạy model thật. Không thay trọng số. P09 nhận cây/X/tên cột theo README.
 
@@ -211,7 +211,6 @@ Tham khảo phương pháp từ LightGBM (2017), CatBoost (2018), XGBoost (2016)
 \item Chưa có ablation thích hợp để tách lợi ích CPI, thể loại, Star Power/franchise. Phần dư/permutation không thay phép thử đó.
 \item ROI thiếu nhiều khoản chi và chia sẻ doanh thu; không phải lợi nhuận ròng hay khuyến nghị đầu tư.
 \end{enumerate}
-Hướng tiếp theo là thống nhất protocol, bổ sung chứng cứ point-in-time và tập độc lập, tối ưu trong train rồi đồng bộ model/JSON/hình/báo cáo/ZIP. Chưa có bằng chứng mới thì giữ nguyên các giới hạn.
 
 
 \clearpage
@@ -253,3 +252,5 @@ Các phim trên minh họa hạn chế ở đuôi doanh thu lớn, không thay t
 ZIP mang cả hai profile. API chọn profile bằng \texttt{for\_input\_profile}; dashboard dùng complete cho catalog, sparse cho nhập mới thiếu credits. Đường cong ngân sách và TreeSHAP dùng đúng profile. Bảng thiếu đầu vào chỉ đếm trường được profile sử dụng, không giả lập sức mạnh nghệ sĩ hay số diễn viên.
 
 Pipeline một lệnh tạo/tái sử dụng profile với checksum, fingerprint nguồn/code và khóa train. Chưa biết franchise được giữ thiếu, khác xác nhận không thuộc franchise. Các bản sao metadata không vượt sang fold khác. Sáu hình 300 DPI đã đồng bộ; biểu đồ what-if dùng sparse vì thiếu credits. Lượt kiểm thử sau sửa đầu vào có 293 test đạt; bằng chứng kiểm tra cuối được ghi trong JSON. Những kết quả validation vẫn là thực nghiệm phát triển đã được xem nhiều lần, không phải đánh giá độc lập mới.
+
+Hướng tiếp theo là thống nhất protocol, bổ sung chứng cứ point-in-time và tập độc lập, tối ưu trong train rồi đồng bộ model/JSON/hình/báo cáo/ZIP. Chưa có bằng chứng mới thì giữ nguyên các giới hạn.

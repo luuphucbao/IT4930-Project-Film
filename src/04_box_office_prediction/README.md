@@ -1,6 +1,6 @@
 # P04 — Dự báo doanh thu phòng vé và phân loại ROI
 
-**Trạng thái:** Đã chọn `commit3_classifier_baseline_guard` làm bản bàn giao GBDT hồi cứu. `BoxOfficePredictor()` mặc định nạp ZIP được nhóm bàn giao; chưa đánh giá trên dữ liệu độc lập mới.
+**Trạng thái:** Bản bàn giao hiện tại là `studio_refinement_train_oof`, đuôi phiên bản `input-repair-v1/studio-blockbuster-90c536f40175`. Đạt 20/21 phép so sánh; F1 hòa vốn chưa vượt baseline luôn dương. `BoxOfficePredictor()` mặc định nạp ZIP được nhóm bàn giao; chưa đánh giá trên dữ liệu độc lập mới.
 
 ## Dashboard Phân hệ 3
 
@@ -8,7 +8,7 @@
 
 ## Commit 6 — tài liệu và chương báo cáo hiện tại
 
-[README bàn giao](../../docs/04_p04/README.md) được chuẩn hóa thành bốn phần: sản phẩm, ví dụ P09/P10, schema và tài liệu nghiên cứu. [Báo cáo P04](../../docs/04_p04/BAO_CAO_P04.md), [tổng quan](../../docs/04_p04/TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](../../docs/04_p04/chapter_p04.tex) đã đồng bộ với GBDT đang bàn giao và sáu hình 300 DPI. Hai tiêu chí F1 chưa đạt và các giới hạn hồi cứu vẫn được giữ rõ. Các mục Commit 3–5 và nghiên cứu phía dưới ghi lại lịch sử, không thay thế README bàn giao hiện tại.
+[README bàn giao](../../docs/04_p04/README.md) được chuẩn hóa thành bốn phần: sản phẩm, ví dụ P09/P10, schema và tài liệu nghiên cứu. [Báo cáo P04](../../docs/04_p04/BAO_CAO_P04.md), [tổng quan](../../docs/04_p04/TONG_QUAN_NGHIEN_CUU.md) và [chương LaTeX](../../docs/04_p04/chapter_p04.tex) đã đồng bộ với GBDT đang bàn giao và sáu hình 300 DPI. Còn một tiêu chí F1 hòa vốn chưa đạt. Ngày 30/11/2026, toàn bộ hai thư mục test P04/dashboard đạt **312 passed**, warning được coi là lỗi. Các mục Commit 3–5 và nghiên cứu phía dưới ghi lại lịch sử, không thay thế README bàn giao hiện tại.
 
 ## Commit 5 — kiểm thử hợp đồng P04
 
@@ -46,7 +46,7 @@ Kiểm tra nội bộ Commit 4: **244 test pass**, không warning; hai lượt p
 
 ## Commit 3 — bản được chọn và nghiệm thu
 
-Model nguồn ở `artifacts/commit3_classifier_baseline_guard/`; bản dùng khi clone nằm trong `deliveries/p04/p04-release-01/p04-release-01-team.zip`, kèm checksum và runtime. Không cần có artifacts huấn luyện để suy luận. **238 test P04 đạt**, không warning với `-p no:cacheprovider`; xem `commit3_candidate.unit_tests` trong JSON validation.
+Checkpoint lịch sử trước bản studio ở `artifacts/commit3_classifier_baseline_guard/`; không dùng checkpoint này để xác định model hiện tại. Phiên bản đang chọn được ghi tại `selected_model` trong JSON; bản dùng khi clone nằm trong `deliveries/p04/p04-release-01/p04-release-01-team.zip`, kèm checksum và runtime. Không cần có artifacts huấn luyện để suy luận. **238 test P04 đạt tại thời điểm Commit 3**, không warning với `-p no:cacheprovider`; xem `commit3_candidate.unit_tests` trong JSON validation.
 
 Bộ X hiện có 74 cột nền và 11 thống kê hiệu quả hãng; cây nền dùng 95 cột sau imputer/prior, cây tinh chỉnh bom tấn dùng 117 cột. Prior chỉ fit nhãn `year < t`, đã kiểm thử thay/xóa nhãn tương lai. Hồi quy dùng LightGBM Huber học phần dư `log1p(revenue) - 0.75 * log1p(budget)`, sau đó cộng lại xu thế ngân sách và sửa bias USD. Hệ số 0,75 chọn từ ba giá trị bằng train OOF, không phải trọng số nhân quả suy từ SHAP. LightGBM phân loại hòa vốn; CatBoost cho ROI ≥ 1 và bom tấn. Trọng số nguồn/thời gian được chọn trên train.
 
@@ -95,7 +95,7 @@ Bộ hòa vốn mới tăng AP **0,95527 → 0,95644**, ROC-AUC **0,67264 → 0,
 
 OOF có 1.578 `archive` và 26 `tmdb_historical` **theo nhãn cohort P03**, không phải số phim có dữ liệu TMDB trong Gold. Đối chiếu khóa duy nhất, tên chuẩn hóa và năm xác minh **1.617 phim train / 953 phim OOF được catalog TMDB hỗ trợ**. Phim lệch tên/năm vẫn được giữ, nhưng không được gán là đã xác minh. Coverage catalog là proxy metadata hồi cứu, không chứng nhận thông tin đã có trước công chiếu.
 
-### Nghiên cứu sâu hơn: giữ bản mốc, hai tiêu chí F1 vẫn thiếu
+### Lịch sử trước bản studio: hai tiêu chí F1 còn thiếu tại thời điểm đó
 
 Đã thử prior doanh thu phi tuyến theo từng năm, mở rộng bank OOF lên 2.814 phim trong train, cây tầng hai trên dự báo OOF tài chính, Logistic teacher OOF có ràng buộc đơn điệu, trọng số và calibration theo catalog đã xác minh. Mọi tầng chỉ học nhãn trước cutoff; không thêm phim từ validation/test vào train.
 
@@ -232,7 +232,7 @@ Chạy nghiệm thu (thư mục output phải mới):
 ./.venv/Scripts/python.exe -X utf8 -m pytest tests/test_04_box_office_prediction -q -p no:cacheprovider
 ```
 
-Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu theo tập/cohort, các fold, kiểm tra nghiệm thu, SHA-256 nguồn), `feature_preparation.joblib` (builder và ma trận phục vụ Commit 3). Báo cáo ghi `acceptance_checks.passed=true` khi đạt cả hai tiêu chí; nếu không đạt thì chương trình báo lỗi sau khi lưu báo cáo để đối chiếu. Thư mục `commit2_verified/` lưu lần kiểm chứng Commit 2. Chỉ nạp joblib tin cậy. Lệnh chuẩn bị này không sửa ZIP, mô hình, hình hoặc số liệu validation. **Tại Commit 2 có 187 test đạt**; kết quả mới nhất ở Commit 5 là 252 test đạt.
+Output gồm đúng hai file local: `feature_preparation.json` (độ thiếu theo tập/cohort, các fold, kiểm tra nghiệm thu, SHA-256 nguồn), `feature_preparation.joblib` (builder và ma trận phục vụ Commit 3). Báo cáo ghi `acceptance_checks.passed=true` khi đạt cả hai tiêu chí; nếu không đạt thì chương trình báo lỗi sau khi lưu báo cáo để đối chiếu. Thư mục `commit2_verified/` lưu lần kiểm chứng Commit 2. Chỉ nạp joblib tin cậy. Lệnh chuẩn bị này không sửa ZIP, mô hình, hình hoặc số liệu validation. **Tại Commit 2 có 187 test đạt**; tại Commit 5 có 252 test đạt. Lượt mới nhất ngày 30/11/2026 đạt 312 test P04/dashboard, xem phần đầu tài liệu.
 
 Trên Windows từng gặp `PermissionError [WinError 5]` trong thư mục `%TEMP%/pytest-of-*` do quyền sở hữu thư mục tạm. Fixture `tests/test_04_box_office_prediction/conftest.py` chỉ chuyển `tmp_path` của test P04 vào `artifacts/pytest_tmp/` có quyền ghi, tạo thư mục riêng cho mỗi case và dọn sau test. Không thay vị trí tạm của các bộ test khác.
 
@@ -311,7 +311,7 @@ Tạo báo cáo của **bundle hiện tại** bằng `./.venv/Scripts/python.exe
 
 Bundle v1 từng đạt precision **0,5119**, recall **0,6491**, F1 **0,5724**, AP **0,5745**, balanced accuracy **0,6093**. Mốc dự đoán tất cả ROI cao có F1 **0,5818**, AP **0,4102** và balanced accuracy **0,5000**. Cấu hình Logistic cân bằng lớp từng đạt AP trung bình fold **0,4229** so với **0,4220** của v1; validation F1 **0,5871**, AP **0,5754**. Những kết quả này không mô tả model mặc định hiện nay.
 
-Trên validation của v1, MAPE doanh thu từng là **81,61%**, PR-AUC ROI hình thang **0,5726**. Đây là lịch sử, không thay cho MAPE **84,91%** và AP bom tấn **0,6853** của GBDT hiện tại. MAPE khác MdAPE; PR-AUC hình thang khác average precision.
+Trên validation của v1, MAPE doanh thu từng là **81,61%**, PR-AUC ROI hình thang **0,5726**. Đây là lịch sử, không thay cho MAPE **84,91%** và AP bom tấn **0,6878** của GBDT studio hiện tại. MAPE khác MdAPE; PR-AUC hình thang khác average precision.
 
 Lần kiểm tra bản bàn giao cũ: **157 bài kiểm thử P04 đạt**; nghiệm thu Commit 3 xem phần đầu tài liệu.
 

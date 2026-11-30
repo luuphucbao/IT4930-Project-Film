@@ -4,7 +4,7 @@
 
 **Phiên bản kết quả:** `p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/studio-blockbuster-90c536f40175`.
 
-**Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `commit3_candidate`, `pipeline`, `commit5_verification` và `commit6_verification`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
+**Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `selected_model`, `commit3_candidate`, `pipeline`, `studio_refinement_release` và `commit6_verification`. Bằng chứng cập nhật tài liệu ngày 30/11/2026 nằm tại `commit6_verification.latest_review`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
 
 ## 1. Mục tiêu và phạm vi đóng góp
 
@@ -112,7 +112,7 @@ TreeSHAP bom tấn trả cây thành phần và 117 cột khớp chiều; không
 | Ridge | 0.9006 | 0.4747 | 50.53 | 0.6753 |
 | Huber | 0.8483 | 0.5339 | 47.00 | 0.6753 |
 | Random Forest | 1.0086 | 0.3411 | 53.93 | 0.6654 |
-| XGBoost | 0.8805 | 0.4978 | 48.09 | 0.6448 |
+| XGBoost | 0.9373 | 0.4309 | 50.92 | 0.6448 |
 | LightGBM | 0.8060 | 0.5792 | 43.94 | 0.6633 |
 | CatBoost | 1.7149 | -0.9050 | 48.32 | 0.6822 |
 | Selected GBDT | 0.7875 | 0.5982 | 45.21 | 0.6878 |
@@ -162,9 +162,9 @@ Chẩn đoán phần dư trình bày theo thập kỷ và thể loại chính v�
 
 `run_all.py` thực hiện sáu bước: định vị/giải nén và kiểm định; xây đặc trưng/audit; temporal CV/Optuna/benchmark; lưu model/JSON; sáu hình 300 DPI; ZIP/checksum. Chạy lại ghi đè mặc định, cache có fingerprint và checksum. Không hardcode số dòng hay bảng điểm để vượt nghiệm thu.
 
-252 test P04 đạt trong môi trường ghi nhận, warning được coi là lỗi. Test gồm dữ liệu/split, lịch sử, schema 11 cột cũ, zero-config trong clone tối thiểu, TreeSHAP thật bốn nhiệm vụ, đầu ra P10, CRC/checksum và từ chối gói bị sửa. Pytest tắt cache tùy chọn để tránh lỗi quyền Windows giữa các phiên; không che cảnh báo. Những kiểm tra này xác nhận hành vi phần mềm, không chứng minh model chính xác tuyệt đối.
+Ngày 30/11/2026, toàn bộ hai thư mục `tests/test_04_box_office_prediction` và `tests/test_10_web_dashboard` đạt **312 passed** trong 240,59 giây, mã thoát 0; warning được coi là lỗi. Đây không phải kiểm thử toàn repository. Mốc 252 test trong `commit5_verification` là bằng chứng lịch sử. Test gồm dữ liệu/split, lịch sử, schema 11 cột cũ, zero-config trong clone tối thiểu, TreeSHAP thật bốn nhiệm vụ, đầu ra P10, CRC/checksum và từ chối gói bị sửa. Pytest tắt cache tùy chọn để tránh lỗi quyền Windows giữa các phiên; không che cảnh báo. Những kiểm tra này xác nhận hành vi phần mềm, không chứng minh model chính xác tuyệt đối.
 
-ZIP chứa model cùng runtime tối thiểu và đã kiểm tra suy luận độc lập bằng Python `-I`. Bản studio thay tầng bom tấn, giữ nguyên hồi quy và hai nhiệm vụ ROI cha; runtime vẫn hỗ trợ schema số cũ. Lượt kiểm tra sau tích hợp đạt **311 test P04/dashboard**. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
+ZIP chứa model cùng runtime tối thiểu và đã kiểm tra suy luận độc lập bằng Python `-I`. Bản studio thay tầng bom tấn, giữ nguyên hồi quy và hai nhiệm vụ ROI cha; runtime vẫn hỗ trợ schema số cũ. Lượt kiểm tra sau tích hợp trước đây đạt 311 test P04/dashboard; lượt mới nhất là 312 test nêu trên. Các ví dụ tiêu thụ, đơn vị và ràng buộc ở [README](README.md). Phân hệ 3 đã nối ZIP P04 qua `_init_box_office_simulator()` và `simulate_box_office()` tại `src/10_web_dashboard/data_gateway.py`; không còn fit 500 mẫu ngẫu nhiên hoặc tính xác suất bằng công thức giả lập. Khi model không nạp được, phân hệ báo lỗi thay vì dựng dự báo thay thế.
 
 Giao diện nhận năm, ngân sách, tháng, thể loại, thời lượng và metadata nhân sự/hãng/franchise; tra lịch sử đã fit theo năm và xử lý thiếu theo train. Không gán thanh trượt sức mạnh 0–1 thành dữ liệu lịch sử thật. Đầu ra USD, ROI, khoảng P10/P90 và ba xác suất được lấy trực tiếp từ API. TreeSHAP dùng đúng phim được nhập, gồm giá trị nền và tổng đóng góp 95 cột; phần ngoài sáu cột lớn được gộp để giữ tính cộng. Nó giải thích cây phần dư log, không bao gồm xu thế ngân sách hoặc smearing. Đường cong ngân sách dùng batch inference trên cùng metadata/năm, không dùng công thức ROI theo thể loại.
 
@@ -175,7 +175,7 @@ Kiểm thử tích hợp đối chiếu ba kịch bản với API P04, tính c�
 1. Chưa có dữ liệu đánh giá độc lập mới; validation đã xem lặp, test cũ từng được xem.
 2. Temporal encoder loại nhãn cùng/tương lai theo năm, chưa chứng nhận lịch công bố doanh thu/credit/franchise theo ngày. Competition density dùng lịch hồi cứu.
 3. Tài chính có độ phủ hạn chế, cohort lệch thời gian/nguồn; 4.036 phim ứng viên không đại diện hàng trăm nghìn phim trong kho.
-4. Hai yêu cầu F1 còn thiếu; không cam kết tối ưu toàn cục hoặc mọi chỉ số cùng tăng.
+4. F1 hòa vốn còn bằng baseline luôn dương, chưa vượt như tiêu chí yêu cầu; không cam kết tối ưu toàn cục hoặc mọi chỉ số cùng tăng.
 5. Chưa có ablation phù hợp để tách riêng lợi ích CPI, thể loại, Star Power/franchise; residual/permutation không thay thế phép thử đó.
 6. ROI thiếu chi phí marketing/phân phối và phần doanh thu rạp giữ lại; không diễn giải thành lợi nhuận ròng hay tư vấn đầu tư.
 
@@ -187,7 +187,7 @@ README đã theo khung bốn phần; ba ví dụ P02/P10/P09 đã chạy trên b
 
 Phạm vi tài liệu P04 đã hoàn thành. Không tính các cảnh báo bố cục của thành viên khác thành lỗi riêng của P04. Theo yêu cầu khôi phục Chương 1 về `main`, các đoạn tổng quan dùng chung còn nhắc Ridge/Logistic cũ được giữ nguyên; khi trình bày bản hiện tại phải dùng hồ sơ P04, Chương P04 và JSON. Cần nhóm trưởng thống nhất cập nhật các đoạn tổng quan đó trong báo cáo chung.
 
-Hai lượt `pdflatex` kết thúc mã 0, không lỗi LaTeX, glyph thiếu hoặc tham chiếu `??`. Riêng chương P04 không cảnh báo tràn và đã kiểm tra bố cục qua ảnh render. **Toàn báo cáo còn 14 cảnh báo tràn ngang, 4 tràn dọc ở các phần khác**. Người phụ trách chọn giữ đúng phạm vi P04, nên không sửa các phần đó và không tuyên bố đạt tiêu chí 0 tràn trên toàn PDF. Không huấn luyện lại hoặc sửa chỉ số mô hình trong công việc tài liệu.
+Ngày 30/11/2026, báo cáo được biên dịch lại từ mã nguồn chung mới nhất và chương P04 đã cập nhật. Hai lượt cuối `pdflatex` kết thúc mã 0, không lỗi LaTeX, glyph thiếu hoặc tham chiếu `??`. Riêng chương P04 không cảnh báo tràn và đã kiểm tra bố cục qua ảnh render toàn chương. **Toàn báo cáo còn 16 cảnh báo tràn ngang, 6 tràn dọc ở các phần khác**. Người phụ trách chọn giữ đúng phạm vi P04, nên giữ nguyên mã nguồn báo cáo chung và không tuyên bố đạt tiêu chí 0 tràn trên toàn PDF. Bằng chứng mới, hash tài liệu/PDF và ba ví dụ tiêu thụ nằm tại `commit6_verification.latest_review`; các lần kiểm tra trước vẫn được giữ như lịch sử. Không huấn luyện lại hoặc sửa chỉ số mô hình trong công việc tài liệu.
 
 
 ## 10. Sửa đầu vào dashboard và huấn luyện profile thiếu metadata

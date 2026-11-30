@@ -33,13 +33,13 @@ Kiểm định t ghép cặp của bản chọn có p thô 0,03734 trên 1.604 p
 
 ## 4. Giải thích kết quả đúng phạm vi
 
-19/21 phép so sánh đạt không phải độ chính xác 90,48%. F1 hòa vốn còn bằng baseline luôn dương; F1 bom tấn còn thấp hơn Logistic. Gain đo chia nhánh cây phần dư, permutation nhóm đo thay đổi lỗi toàn mô hình; hai loại importance không được đổi thành hệ số nhân quả. Star Power có permutation nhỏ so với dao động, không đủ để tuyên bố ảnh hưởng mạnh. Franchise có tín hiệu trong phép hoán vị nhưng chưa có ablation phù hợp tách riêng lợi ích.
+Bản `studio_refinement_train_oof` đạt 20/21 phép so sánh; tỷ lệ 95,24% không phải độ chính xác dự đoán. F1 hòa vốn còn bằng baseline luôn dương (0,9513). F1 bom tấn đã tăng lên 0,6577 và vượt Logistic 0,6483. Cải thiện này gồm lịch sử hãng, phối hợp mô hình và hiệu chỉnh; chưa tách riêng tác động của từng thành phần. Gain đo chia nhánh cây phần dư, permutation nhóm đo thay đổi lỗi toàn mô hình; hai loại importance không được đổi thành hệ số nhân quả. Star Power có permutation nhỏ so với dao động, không đủ để tuyên bố ảnh hưởng mạnh. Franchise có tín hiệu trong phép hoán vị nhưng chưa có ablation phù hợp tách riêng lợi ích.
 
 Biểu đồ phần dư theo thập kỷ/thể loại giúp chẩn đoán cohort, không chứng minh CPI/thể loại là nguyên nhân cải thiện. What-if là phản ứng mô hình khi thay đầu vào, không phải kết quả can thiệp thực tế. ROI dự án không bao gồm toàn bộ chi phí và chia sẻ doanh thu nên khác lợi nhuận ròng.
 
 ## 5. Điều kiện để kết luận mạnh hơn
 
-Ưu tiên bằng chứng thời điểm ghi nhận, mapping đáng tin cậy và tập đánh giá độc lập mới. Định trước cách chọn/chỉ số/cutoff, thực hiện ablation cùng split và không học từ validation/test. Cho tới khi có bằng chứng, giữ nguyên hai tiêu chí F1 chưa đạt và các giới hạn hồi cứu. [Báo cáo P04](BAO_CAO_P04.md) trình bày số liệu; [README](README.md) mô tả API và cách chạy.
+Ưu tiên bằng chứng thời điểm ghi nhận, mapping đáng tin cậy và tập đánh giá độc lập mới. Định trước cách chọn/chỉ số/cutoff, thực hiện ablation cùng split và không học từ validation/test. Cho tới khi có bằng chứng mới, giữ nguyên tiêu chí F1 hòa vốn chưa đạt và các giới hạn hồi cứu. [Báo cáo P04](BAO_CAO_P04.md) trình bày số liệu; [README](README.md) mô tả API và cách chạy.
 
 ## 6. Đánh giá khi giao diện thiếu metadata
 

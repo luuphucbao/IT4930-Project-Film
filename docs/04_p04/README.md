@@ -1,6 +1,6 @@
 # P04 - Dự báo doanh thu phòng vé và phân loại phim bom tấn
 
-**Nguyễn Đức Nguyên - MSSV 202416305.** Bản bàn giao: GBDT hồi cứu, `commit3_classifier_baseline_guard`. Hai yêu cầu F1 còn thiếu; chưa chứng nhận dự báo tiền phát hành hay đánh giá độc lập mới. ROI ở đây là `(revenue - budget) / budget`, không phải lợi nhuận ròng.
+**Nguyễn Đức Nguyên - MSSV 202416305.** Bản bàn giao: GBDT hồi cứu, `studio_refinement_train_oof` (đuôi phiên bản `input-repair-v1/studio-blockbuster-90c536f40175`). Đạt 20/21 phép so sánh hiệu năng; F1 hòa vốn chưa vượt baseline luôn dương. Chưa chứng nhận dự báo tiền phát hành hay đánh giá độc lập mới. ROI ở đây là `(revenue - budget) / budget`, không phải lợi nhuận ròng.
 
 ## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables Manifest)
 
@@ -14,7 +14,7 @@ Các đường dẫn dưới đây tính từ thư mục gốc repository.
 | API dự đoán | `src/04_box_office_prediction/predictor.py` | `predict`, `predict_raw`, `predict_one_raw`, `get_tree_explainer_bundle` |
 | Số liệu và bằng chứng | `docs/04_p04/ket_qua_validation.json` | `selected_model`, `commit3_candidate`, `pipeline`, `commit5_verification`, `commit6_verification` |
 | Sáu biểu đồ 300 DPI | `docs/04_p04/figures/` | Danh sách bên dưới; bản sao tại `src/04_box_office_prediction/outputs/figures/` |
-| Kiểm thử P04 | `tests/test_04_box_office_prediction/` | Lượt Commit 5 đạt 252 test; lượt nghiên cứu gần nhất đạt 261 test |
+| Kiểm thử P04 và dashboard | `tests/test_04_box_office_prediction/`, `tests/test_10_web_dashboard/` | Lượt ngày 30/11/2026 đạt 312 test; warning được coi là lỗi |
 | Model/bảng dự đoán sinh tại máy | `src/04_box_office_prediction/artifacts/training/` | `training_plan.joblib`, `model_selection.json`, `validation_predictions.csv`, `roi_predictions.csv`; Git bỏ qua |
 
 Sáu hình: `validation_revenue.png`, `validation_roi.png`, `budget_response_example.png`, `model_comparison_benchmark.png`, `feature_importance_drivers.png`, `residual_cohort_diagnostics.png`. Metadata PNG khoảng 299,9994 DPI là cách biểu diễn 300 DPI theo pixels/mét, không phải ảnh thiếu độ phân giải.
@@ -29,7 +29,7 @@ Khuyến nghị Python 3.10-3.12; mới kiểm tra thực tế trên Windows/Pyt
 ./.venv/Scripts/python.exe -m pytest tests/test_04_box_office_prediction -q
 ```
 
-Pipeline ghi đè mặc định. Chạy hai lần liên tiếp và dùng `echo $?` ngay sau mỗi lần trong Git Bash để kiểm tra mã thoát 0. `CACHE HIT` tái sử dụng checkpoint có checksum/fingerprint khớp; đổi nguồn/cấu hình/code huấn luyện sẽ tính lại, `--force-retrain` buộc chạy lại. `performance_passed=false` phản ánh hai so sánh F1 chưa đạt, không phải lỗi thực thi. Pytest P04 tắt cache tùy chọn để tránh lỗi quyền Windows, vẫn coi warning là lỗi. Không cần xóa cache hay đổi quyền hệ thống.
+Pipeline ghi đè mặc định. Chạy hai lần liên tiếp và dùng `echo $?` ngay sau mỗi lần trong Git Bash để kiểm tra mã thoát 0. `CACHE HIT` tái sử dụng checkpoint có checksum/fingerprint khớp; đổi nguồn/cấu hình/code huấn luyện sẽ tính lại, `--force-retrain` buộc chạy lại. Bản bàn giao hiện có `performance_passed=false` vì F1 hòa vốn chưa vượt baseline luôn dương, không phải lỗi thực thi. Pytest P04 tắt cache tùy chọn để tránh lỗi quyền Windows, vẫn coi warning là lỗi. Không cần xóa cache hay đổi quyền hệ thống.
 
 ### Khi nhóm cập nhật dữ liệu
 
@@ -43,18 +43,17 @@ Tên thư mục bắt đầu bằng số nên dùng `importlib`, không viết c
 
 ```python
 import importlib
+import pandas as pd
 
 P04 = "src.04_box_office_prediction"
 config = importlib.import_module(f"{P04}.config")
-loader = importlib.import_module(f"{P04}.data")
+consumer = importlib.import_module("src.02_data_quality.consumer")
 Predictor = importlib.import_module(f"{P04}.predictor").BoxOfficePredictor
-config.resolve_inputs()
-_, candidates = loader.load_raw_data()
-columns = [
-    "budget_log1p", "runtime_minutes", "release_month_sin", "release_month_cos",
-    "is_summer_release", "genre_count", "cast_count", "director_count",
-    "lead_cast_count", "competition_density_snapshot", "budget_per_minute",
-]
+run = config.ensure_p02_run()
+columns = consumer.candidate_feature_names(run)  # Kiểm tra bundle; opt-in hồi cứu.
+candidates = pd.read_parquet(
+    run / "features/p04_candidate_features.parquet", columns=["movie_key", *columns]
+)
 # Chỉ chọn vài dòng để thử; bỏ head khi thực sự cần suy luận toàn bộ bảng.
 sample = candidates.set_index("movie_key")[columns].head(5)
 result = Predictor().predict(sample)
@@ -147,8 +146,8 @@ Hiện đạt **20/21 phép so sánh hiệu năng**; tỷ lệ 95,24% không ph�
 | 1. Môi trường và định vị nguồn | Đã nghiệm thu trên Windows/Python 3.12; không suy rộng sang mọi môi trường |
 | 2. Đặc trưng và lịch sử | Đạt tiêu chí độ thiếu và bất biến trước nhãn cùng năm/tương lai |
 | 3. GBDT và API | Đã bàn giao bản studio; còn một so sánh F1 hòa vốn chưa đạt |
-| 4. Pipeline và biểu đồ | Hai lượt liên tiếp mã 0; sáu hình 300 DPI |
-| 5. Kiểm thử P04 | Commit 5 đã nghiệm thu 252 test; lượt kiểm tra mới nhất đạt 311 test P04/dashboard |
+| 4. Pipeline và biểu đồ | Có bằng chứng lịch sử hai lượt liên tiếp mã 0; sáu hình hiện tại đạt 300 DPI. Lượt cập nhật tài liệu không chạy lại huấn luyện |
+| 5. Kiểm thử P04 | Ngày 30/11/2026: 312 test P04/dashboard đạt, warning được coi là lỗi; không phải kiểm thử toàn repo |
 | 6. Tài liệu P04 | Đã cập nhật; chương P04 biên dịch sạch. Cảnh báo ngoài P04 cần phối hợp nhóm |
 | Hướng dẫn chung: dashboard thật | Phân hệ 3 nạp ZIP P04, suy luận và giải thích phim được nhập; xem `dashboard_integration` trong JSON |
 
@@ -182,7 +181,7 @@ Profile mới chọn trong bốn cấu hình LightGBM Huber qua ba fold thời g
 
 `run_all.py` tự tạo/tái sử dụng profile có checksum và fingerprint nguồn/code. Có thể nghiên cứu riêng bằng `python -m src.04_box_office_prediction.models --sparse-input --output <thu-muc-moi>`; sau nghiệm thu, `--attach-sparse-input <bundle-profile> --output <bundle-moi>` gắn profile mà không thay trọng số cây đầy đủ. Bundle và ZIP mang cả hai profile, đọc được khi không có dữ liệu nguồn; catalog cần nguồn P01–P03 tại máy.
 
-Kiểm thử tích hợp bằng `python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider`: lượt kết hợp đạt **288 test**, gồm bảy test P04 mới trong suite dashboard. Luồng form và điều hướng `app.py` tới Phân hệ 3 được kiểm tra bằng Streamlit `AppTest`; kiểm tra luồng trang không đồng nghĩa chứng nhận chất lượng dự báo trên phim tương lai. Sau khi thay đổi form phải bấm Dự đoán lại; kết quả giữ từ lần bấm gần nhất và xóa khi lần dự đoán mới bị lỗi.
+Kiểm thử tích hợp bằng `python -m pytest tests/test_04_box_office_prediction tests/test_10_web_dashboard -q -p no:cacheprovider -W error`: lượt ngày 30/11/2026 đạt **312 test** trong 240,59 giây, mã thoát 0. Luồng form và điều hướng `app.py` tới Phân hệ 3 được kiểm tra bằng Streamlit `AppTest`; kiểm tra luồng trang không đồng nghĩa chứng nhận chất lượng dự báo trên phim tương lai. Sau khi thay đổi form phải bấm Dự đoán lại; kết quả giữ từ lần bấm gần nhất và xóa khi lần dự đoán mới bị lỗi.
 
 ### Nghiệm thu tài liệu và biên dịch
 
@@ -195,6 +194,6 @@ pdflatex -interaction=nonstopmode BaoCao_TongKet_IT4930.tex
 
 Trên máy hiện tại, công cụ portable nằm trong `src/04_box_office_prediction/artifacts/report-tools/TinyTeX/bin/windows/`; có thể gọi trực tiếp `pdflatex.exe` tại đó, không cần sửa PATH hệ thống. Công cụ này là artifact cục bộ, không nằm trong gói Git.
 
-PDF đã được biên dịch hai lượt mã thoát 0, không lỗi LaTeX/thiếu tham chiếu/glyph; chương P04 có đủ sáu hình, không cảnh báo tràn. Đã kiểm tra trực quan 11 trang P04. Báo cáo chung vẫn có **14 cảnh báo tràn ngang và 4 tràn dọc ngoài P04**; theo lựa chọn của người phụ trách, giữ nguyên các phần khác như `main`. Vì vậy **chưa đạt tiêu chí 0 cảnh báo tràn trên toàn PDF**, không đánh dấu tiêu chí này pass. Xem `commit6_verification` trong JSON để biết bằng chứng và phạm vi.
+Lượt cập nhật ngày 30/11/2026 biên dịch lại báo cáo theo mã nguồn `main` hiện tại và chương P04 mới. Hai lượt cuối kết thúc mã 0, không lỗi LaTeX/thiếu tham chiếu/glyph; chương P04 có đủ sáu hình, không cảnh báo tràn. Đã kiểm tra ảnh render toàn bộ chương P04. Báo cáo chung còn **16 cảnh báo tràn ngang và 6 tràn dọc ngoài P04**; theo lựa chọn của người phụ trách, giữ nguyên nội dung và bố cục các phần khác như `main`. Vì vậy **chưa đạt tiêu chí 0 cảnh báo tràn trên toàn PDF**, không đánh dấu tiêu chí này pass. Bằng chứng, SHA-256 PDF và phạm vi hiện tại được ghi tại `commit6_verification.latest_review` trong JSON; các mục biên dịch cũ là lịch sử.
 
 Theo yêu cầu giữ Chương 1 theo `main` của kế hoạch Commit 6, một số đoạn tổng quan dùng chung vẫn mô tả Ridge/Logistic cũ. Hồ sơ chuyên đề P04, Chương P04 và kết luận P04 đã mô tả GBDT hiện tại; dùng các phần đó và JSON khi tra cứu kết quả. Những đoạn tổng quan cũ cần thống nhất với nhóm trưởng trước khi sửa định hướng chung, không dùng chúng làm thông số bản bàn giao mới.
