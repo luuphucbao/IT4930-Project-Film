@@ -81,6 +81,17 @@ def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: f
     return fig
 
 
+def _budget_curve_layout():
+    """Keep the legend below the axes, clear of the title on narrow columns."""
+    return get_soict_plotly_layout(
+        title="Phản ứng khi thay ngân sách", height=500,
+        margin=dict(l=60, r=65, t=65, b=155),
+        legend=dict(orientation="h", x=0, xanchor="left", y=-0.22, yanchor="top"),
+        xaxis_title="Ngân sách (triệu USD)", yaxis_title="Doanh thu (triệu USD)",
+        yaxis2=dict(title="ROI (%)", overlaying="y", side="right", showgrid=False),
+    )
+
+
 def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie=None, input_profile="complete") -> go.Figure:
     """Batch inference with fixed metadata; never synthesize a financial response curve."""
     if movie is None or "year" not in movie:
@@ -110,9 +121,7 @@ def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie
     current = predictions.iloc[int(np.flatnonzero(budgets == budget_usd)[0])]
     fig.add_trace(go.Scatter(x=[budget_usd / 1e6], y=[current.revenue_usd / 1e6],
                             mode="markers", marker=dict(size=11, color=COLOR_OSCAR_GOLD), name="Kịch bản hiện tại"))
-    fig.update_layout(get_soict_plotly_layout(title="Phản ứng của model khi thay ngân sách", height=410))
-    fig.update_layout(xaxis_title="Ngân sách (triệu USD)", yaxis_title="Doanh thu (triệu USD)",
-                      yaxis2=dict(title="ROI (%)", overlaying="y", side="right", showgrid=False))
+    fig.update_layout(_budget_curve_layout())
     return fig
 
 
@@ -265,6 +274,8 @@ def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[s
         st.plotly_chart(build_box_office_waterfall(result["shap_breakdown"], result["base_value_log"],
                                                  result["tree_output_log"]), width="stretch", theme=None)
     with right:
+        # Refresh presentation even when the last prediction is kept in session state.
+        st.session_state.p04_curve.update_layout(_budget_curve_layout())
         st.plotly_chart(st.session_state.p04_curve, width="stretch", theme=None)
         st.caption("Giữ cùng metadata và năm, chỉ thay ngân sách rồi chạy lại model. "
                    "Đường cong không chứng minh tăng ngân sách sẽ làm tăng doanh thu thực tế.")
