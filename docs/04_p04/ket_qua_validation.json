@@ -12392,7 +12392,101 @@
       "unit_tests_rerun": false
     },
     "latest_document_update_at": "2026-11-15T14:38:07.505725+00:00",
-    "historical_scope_note": "Original commit-6 model-training statements describe that documentation-only step. Current model/training verification is input_repair.final_verification; file fingerprints/PDF below refreshed after input repair."
+    "historical_scope_note": "Earlier fields retain historical compilation and runtime evidence. Use latest_review for the current selected model, documentation and shared PDF verification.",
+    "latest_review": {
+      "date": "2026-11-30",
+      "scope": "Commit 6: current P04 documentation and regenerated shared PDF only.",
+      "selected_model_version": "p04-commit3-classifier-refinement-2026-11-14T14:37:33.977817+00:00/input-repair-v1/studio-blockbuster-90c536f40175",
+      "archive_sha256": "2e5d64a03adfee2852f631288b382e068b5bf985ff31bcdec17093f0aa31e3bc",
+      "model_retrained": false,
+      "model_archive_changed": false,
+      "measured_model_results_unchanged": true,
+      "test_dataset_evaluated": false,
+      "readme_primary_sections": [
+        "## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables Manifest)",
+        "## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Start cho P09 & P10)",
+        "## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Schema & Data Contracts)",
+        "## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive Documentation)"
+      ],
+      "quick_start_examples_executed": [
+        "P02 batch",
+        "P10 raw what-if",
+        "P09 TreeSHAP"
+      ],
+      "quick_start_p02_reads_only_candidate_features": true,
+      "local_markdown_targets_checked": 30,
+      "displayed_numerical_cells_checked_against_json": 140,
+      "benchmark_xgboost_documentation_corrected": {
+        "rmse_log": 0.937279290347082,
+        "r2_log": 0.43094904474104423,
+        "mdape_pct": 50.9158721763442,
+        "average_precision": 0.6447568227607852
+      },
+      "four_selected_tree_parameters_and_dimensions_verified": true,
+      "figure_count": 6,
+      "figures_300dpi_hashes_and_copies_match": true,
+      "delivery_readme_matches_inside_zip": true,
+      "delivery_readme_comparison": "UTF-8 text, normalized Windows/Unix line endings.",
+      "shared_master_source_unchanged_from_main": true,
+      "shared_master_source_sha256": "eab272d57b922d58c9e603cbb537a2b7f8cc9f57814b82a0d1c28d007eb0a400",
+      "latex": {
+        "final_consecutive_exit_codes": [
+          0,
+          0
+        ],
+        "p04": {
+          "overfull_hbox": 0,
+          "overfull_vbox": 0,
+          "undefined_references": 0,
+          "missing_glyphs": 0,
+          "latex_errors": 0,
+          "destination_warnings": 0
+        },
+        "whole_report": {
+          "overfull_hbox": 16,
+          "overfull_vbox": 6,
+          "undefined_references": 0,
+          "missing_glyphs": 0,
+          "latex_errors": 0,
+          "destination_warnings": 0
+        },
+        "whole_report_zero_overfull_acceptance": false,
+        "remaining_warnings_outside_p04_preserved_per_user_request": true
+      },
+      "pdf": {
+        "file": "BaoCao_TongKet_IT4930.pdf",
+        "sha256": "e30ec2fadbc3e702946ee55eb82d33362183d440c502f5ca3f3451ca0bc6bf01",
+        "pages": 116,
+        "p04_physical_pages": [
+          54,
+          66
+        ],
+        "p04_pages_visually_reviewed": 13,
+        "six_figures_visually_reviewed": true
+      },
+      "latest_scoped_unit_tests": {
+        "date": "2026-11-30",
+        "passed": 312,
+        "failed": 0,
+        "exit_code": 0,
+        "warnings_are_errors": true,
+        "duration_seconds": 240.59,
+        "scope": "P04 and P10 directories after cleanup; runtime unchanged by this documentation-only update.",
+        "rerun_after_documentation_only_changes": false
+      },
+      "document_sha256": {
+        "docs/04_p04/README.md": "3346b13bdc4917ce61bbf305691dffbb7e1f0ec3281dff698b0ac89b26ee8202",
+        "docs/04_p04/BAO_CAO_P04.md": "11e5eae4b11511abec6855f42f751b9b15da6529987ed2b66715a989cf8d7c59",
+        "docs/04_p04/TONG_QUAN_NGHIEN_CUU.md": "78c6f320245886438fe2a03250ebf77bf570d1110d69dcc832d947e867281fc7",
+        "docs/04_p04/chapter_p04.tex": "96a005a1f23f98352b6a0696855a078afa768cf2a0c7eb806e9babe054e3fad4",
+        "src/04_box_office_prediction/README.md": "5b58c27ce7bd64bb5a7105d762a2837ffb810efcffcb8a718039aed18d9479c4",
+        "deliveries/p04/p04-release-01/README.md": "625169fa80ed5f3f54e5b9d5ba50e2ec9c9b1f30a98cbc22dde41607e010f4a6",
+        "BaoCao_TongKet_IT4930.tex": "eab272d57b922d58c9e603cbb537a2b7f8cc9f57814b82a0d1c28d007eb0a400",
+        "BaoCao_TongKet_IT4930.pdf": "e30ec2fadbc3e702946ee55eb82d33362183d440c502f5ca3f3451ca0bc6bf01"
+      },
+      "p04_documentation_checks_passed": true,
+      "all_shared_pdf_requirements_passed": false
+    }
   },
   "dashboard_integration": {
     "verified_at": "2026-11-15T12:53:16.963485+00:00",
