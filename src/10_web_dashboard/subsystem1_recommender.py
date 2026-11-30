@@ -43,15 +43,24 @@ def build_recsys_waterfall_figure(
     top_n: int = 8,
 ) -> go.Figure:
     """Build a publication-grade TreeSHAP Waterfall Chart for individual recommendation."""
-    # Sort features by absolute contribution
+    # Sort features by absolute contribution descending (strongest at top)
     sorted_feats = sorted(feature_breakdown, key=lambda x: abs(x["shap_value"]), reverse=True)[:top_n]
-    sorted_feats.reverse()
 
-    measures = ["relative"] * len(sorted_feats) + ["total"]
-    x_vals = [f["shap_value"] for f in sorted_feats] + [pred_val]
-    y_labels = [f["label_vi"] for f in sorted_feats] + ["Dự báo cuối cùng"]
+    measures = ["absolute"] + ["relative"] * len(sorted_feats) + ["total"]
+    x_vals = [base_val] + [float(f["shap_value"]) for f in sorted_feats] + [pred_val]
+    y_labels = ["Giá trị nền (Baseline)"] + [str(f["label_vi"]) for f in sorted_feats] + ["Điểm dự báo cuối cùng"]
+    text_vals = [f"{base_val:.3f}"] + [f"{v:+.3f}" for v in x_vals[1:-1]] + [f"{pred_val:.3f}"]
 
-    text_vals = [f"{v:+.3f}" for v in x_vals[:-1]] + [f"{pred_val:.3f}"]
+    # Compute running cumulative positions to pad x-axis so outside text never clips
+    running = [base_val]
+    acc = base_val
+    for v in x_vals[1:-1]:
+        acc += v
+        running.append(acc)
+    running.append(pred_val)
+    xmin = min(min(running), 0.0)
+    xmax = max(max(running), 0.0)
+    span = max(xmax - xmin, 0.25)
 
     fig = go.Figure(
         go.Waterfall(
@@ -62,43 +71,68 @@ def build_recsys_waterfall_figure(
             y=y_labels,
             text=text_vals,
             textposition="outside",
-            connector=dict(line=dict(color="#CBD5E0", width=1)),
+            cliponaxis=False,
+            textfont=dict(size=12, color="#1A202C"),
+            connector=dict(line=dict(color="#CBD5E0", width=1.2, dash="dot")),
             decreasing=dict(marker=dict(color=COLOR_RUBY_RED)),
             increasing=dict(marker=dict(color=COLOR_EMERALD)),
             totals=dict(marker=dict(color=COLOR_SOICT_NAVY)),
-            base=base_val,
+            hovertemplate="<b>%{y}</b><br>Đóng góp TreeSHAP: %{x:+.4f}<extra></extra>",
         )
     )
 
     layout = get_soict_plotly_layout(
-        title=f"Phân Tích Thác Nước TreeSHAP: Lý Do Gợi Ý '{candidate_title}' (Base={base_val:.3f} → Dự báo={pred_val:.3f})",
-        height=380,
+        title=(
+            f"<b>Thác Nước TreeSHAP: Lý Do Gợi Ý '{candidate_title}'</b><br>"
+            f"<sup>Giá trị nền: {base_val:.3f} → Điểm dự báo: {pred_val:.3f} "
+            f"(Xanh: kéo tăng · Đỏ: kéo giảm)</sup>"
+        ),
+        height=440,
     )
     fig.update_layout(layout)
-    fig.update_layout(showlegend=False)
+    fig.update_layout(
+        showlegend=False,
+        margin=dict(l=20, r=50, t=80, b=45),
+        xaxis=dict(
+            title="Điểm đóng góp TreeSHAP (thang log-odds / điểm dự báo)",
+            range=[xmin - 0.16 * span, xmax + 0.24 * span],
+            zeroline=True,
+            zerolinecolor="#94A3B8",
+            zerolinewidth=1,
+            gridcolor="#E2E8F0",
+        ),
+        yaxis=dict(
+            title="",
+            autorange="reversed",
+            automargin=True,
+            tickfont=dict(size=12),
+        ),
+    )
     return fig
 
 
 def build_group_contribution_figure(group_percentages: Dict[str, float]) -> go.Figure:
     """Build a horizontal bar chart showing the percentage contribution of the 6 reasons."""
     group_labels = {
-        "plot_semantics": "Tương đồng Cốt truyện & Ngữ nghĩa (P06 SBERT)",
-        "director_cast_genre": "Cùng Đạo diễn, Diễn viên & Thể loại",
-        "cowatch_franchise": "Thói quen Xem cùng & Thương hiệu (P08)",
-        "collaborative_svd": "Khán giả Tương đồng & Sở thích (P07 SVD)",
-        "quality_prestige": "Đánh giá & Uy tín Giải thưởng (P05 CPI)",
+        "plot_semantics": "Cốt truyện & Ngữ nghĩa (P06 SBERT)",
+        "director_cast_genre": "Đạo diễn, Diễn viên & Thể loại",
+        "cowatch_franchise": "Xem cùng & Thương hiệu (P08)",
+        "collaborative_svd": "Khán giả Tương đồng (P07 SVD)",
+        "quality_prestige": "Uy tín & Giải thưởng (P05 CPI)",
         "community_tags": "Nhãn & Chủ đề Cộng đồng (P05)",
     }
 
     labels = [group_labels.get(k, k) for k in group_percentages.keys()]
-    vals = list(group_percentages.values())
+    vals = [float(v) for v in group_percentages.values()]
 
-    # Sort descending
-    sorted_pairs = sorted(zip(labels, vals), key=lambda t: t[1])
+    # Sort descending so strongest group appears at top
+    sorted_pairs = sorted(zip(labels, vals), key=lambda t: t[1], reverse=True)
     sorted_labels = [p[0] for p in sorted_pairs]
     sorted_vals = [p[1] for p in sorted_pairs]
 
     colors = [COLOR_OSCAR_GOLD if v >= 20.0 else COLOR_SOICT_NAVY for v in sorted_vals]
+    max_val = max(sorted_vals) if sorted_vals else 50.0
+    x_upper = min(max(max_val * 1.28, 35.0), 115.0)
 
     fig = go.Figure(
         go.Bar(
@@ -106,17 +140,38 @@ def build_group_contribution_figure(group_percentages: Dict[str, float]) -> go.F
             y=sorted_labels,
             orientation="h",
             marker=dict(color=colors, line=dict(color="#1A202C", width=0.5)),
-            text=[f"{v:.1f}%" for v in sorted_vals],
-            textposition="inside",
+            text=[f" {v:.1f}%" for v in sorted_vals],
+            textposition="outside",
+            cliponaxis=False,
+            textfont=dict(size=12, color="#1A202C"),
+            hovertemplate="<b>%{y}</b><br>Tỷ trọng đóng góp: %{x:.1f}%<extra></extra>",
         )
     )
 
     layout = get_soict_plotly_layout(
-        title="Tỷ Trọng Đóng Góp 6 Nhóm Lý Do Gợi Ý Phim (%)",
-        height=320,
+        title=(
+            "<b>Tỷ Trọng Đóng Góp 6 Nhóm Lý Do Gợi Ý (%)</b><br>"
+            "<sup>Vàng: nhóm đóng góp chủ lực (≥ 20%) · Xanh navy: nhóm bổ trợ</sup>"
+        ),
+        height=340,
     )
     fig.update_layout(layout)
-    fig.update_layout(xaxis=dict(range=[0, 100], title="Tỷ trọng (%)"))
+    fig.update_layout(
+        showlegend=False,
+        margin=dict(l=20, r=50, t=78, b=45),
+        xaxis=dict(
+            range=[0, x_upper],
+            title="Tỷ trọng đóng góp (%)",
+            gridcolor="#E2E8F0",
+            ticksuffix="%",
+        ),
+        yaxis=dict(
+            title="",
+            autorange="reversed",
+            automargin=True,
+            tickfont=dict(size=12),
+        ),
+    )
     return fig
 
 
@@ -291,26 +346,30 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
     </div>
     """, unsafe_allow_html=True)
 
-    # 1. Quick scenario buttons
+    # 1. Quick scenario buttons (backed by session_state so clicks update & persist in text_input)
     st.markdown("<b>Kịch bản Live Demo 1 (Nhanh):</b>", unsafe_allow_html=True)
     col1, col2, col3, col4 = st.columns(4)
 
-    selected_quick = None
+    default_text = default_movie or "Inception (2010)"
+    if "sub1_search_q" not in st.session_state or st.session_state.get("sub1_last_default") != default_movie:
+        st.session_state["sub1_search_q"] = default_text
+        st.session_state["sub1_last_default"] = default_movie
+
     if col1.button("Inception (2010)", use_container_width=True):
-        selected_quick = "Inception (2010)"
+        st.session_state["sub1_search_q"] = "Inception (2010)"
     if col2.button("Interstellar (2014)", use_container_width=True):
-        selected_quick = "Interstellar"
+        st.session_state["sub1_search_q"] = "Interstellar (2014)"
     if col3.button("The Godfather (1972)", use_container_width=True):
-        selected_quick = "The Godfather (1972)"
+        st.session_state["sub1_search_q"] = "The Godfather (1972)"
     if col4.button("Toy Story (1995)", use_container_width=True):
-        selected_quick = "Toy Story (1995)"
+        st.session_state["sub1_search_q"] = "Toy Story (1995)"
 
     # 2. Search & Filter Bar
     search_col, filter_col = st.columns([3, 2])
     with search_col:
         search_query = st.text_input(
             "Nhập tựa phim hoặc mô tả kịch bản (VD: 'mind bending psychological thriller')",
-            value=selected_quick or default_movie or "Inception (2010)",
+            key="sub1_search_q",
         )
     with filter_col:
         top_k_select = st.select_slider("Số lượng phim gợi ý (Top-K):", options=[3, 5, 8, 10], value=5)
@@ -426,25 +485,22 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
     current_idx = min(current_idx, len(recs) - 1)
     target_rec = recs[current_idx]
 
-    # 6. TreeSHAP Explainable AI Section
+    # 6. TreeSHAP Explainable AI Section (full-width stacked for clean readability)
     st.markdown("---")
     st.markdown(f"### Bảng Giải Thích Nhân Quả AI Bằng TreeSHAP: **{target_rec['title']}**")
 
-    xai_col1, xai_col2 = st.columns([3, 2])
-    with xai_col1:
-        if "feature_breakdown" in target_rec:
-            fig_waterfall = build_recsys_waterfall_figure(
-                candidate_title=target_rec["title"],
-                base_val=target_rec.get("base_value", 0.30),
-                pred_val=target_rec["predicted_score"],
-                feature_breakdown=target_rec["feature_breakdown"],
-            )
-            st.plotly_chart(fig_waterfall, use_container_width=True)
+    if "feature_breakdown" in target_rec:
+        fig_waterfall = build_recsys_waterfall_figure(
+            candidate_title=target_rec["title"],
+            base_val=target_rec.get("base_value", 0.30),
+            pred_val=target_rec["predicted_score"],
+            feature_breakdown=target_rec["feature_breakdown"],
+        )
+        st.plotly_chart(fig_waterfall, use_container_width=True)
 
-    with xai_col2:
-        if "group_percentages" in target_rec:
-            fig_groups = build_group_contribution_figure(target_rec["group_percentages"])
-            st.plotly_chart(fig_groups, use_container_width=True)
+    if "group_percentages" in target_rec:
+        fig_groups = build_group_contribution_figure(target_rec["group_percentages"])
+        st.plotly_chart(fig_groups, use_container_width=True)
 
     # Natural Language Summary Card
     if "shap_explanation" in target_rec:

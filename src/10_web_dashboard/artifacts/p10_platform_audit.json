@@ -1,6 +1,6 @@
 {
   "platform_title": "SOICT Cinema Decision Platform & DSS",
-  "timestamp": "2026-11-25T21:34:24.220166",
+  "timestamp": "2026-11-30T23:47:54.948049",
   "status": "HEALTHY_AND_READY",
   "offline_first_guarantee": true,
   "lakehouse_metrics": {
@@ -33,11 +33,11 @@
     "gold_records": 33469883,
     "genres_covered_count": 94477,
     "genres_coverage_pct": 98.2,
-    "imdb_rating_covered_count": 85442,
+    "imdb_rating_covered_count": 85446,
     "imdb_rating_coverage_pct": 88.8,
-    "directors_covered_count": 13902,
-    "metascore_covered_count": 242,
-    "omdb_plot_recovered_count": 43,
+    "directors_covered_count": 13927,
+    "metascore_covered_count": 3132,
+    "omdb_plot_recovered_count": 131,
     "poster_tmdb_count": 11354,
     "poster_svg_fallback_count": 84833,
     "p02_feature_coverage_pct": 100.0,
@@ -63,15 +63,15 @@
       "rating_drift_psi": 0.00211579,
       "rating_drift_wasserstein": 0.02230924
     },
-    "gateway_init_ms": 6807.87
+    "gateway_init_ms": 1208.68
   },
   "query_latency_ms": {
-    "gateway_init": 6807.88,
-    "subsystem1_recsys_shap": 39.74,
-    "subsystem2_tag_radar": 79.27,
-    "subsystem3_box_office_sim": 704.79,
-    "subsystem4_franchise_benchmarks": 145.78,
-    "max_subsystem_latency_ms": 704.79,
+    "gateway_init": 1208.69,
+    "subsystem1_recsys_shap": 50.0,
+    "subsystem2_tag_radar": 76.59,
+    "subsystem3_box_office_sim": 398.37,
+    "subsystem4_franchise_benchmarks": 234.81,
+    "max_subsystem_latency_ms": 398.37,
     "sla_threshold_ms": 1000.0,
     "sla_passed": true
   },
@@ -88,7 +88,7 @@
       "name": "Tag Semantics & Prestige Paradox Explorer",
       "status": "PASSED",
       "sample_film": "Avatar",
-      "vfx_pos_pct": 81.7,
+      "vfx_pos_pct": 84.0,
       "story_pos_pct": 62.9,
       "has_oscar_evidence": true
     },
@@ -96,9 +96,9 @@
       "name": "Box Office Predictor & Studio Simulator",
       "status": "PASSED",
       "simulation_input": "$150M Sci-Fi Summer A-List",
-      "predicted_gross_usd": 386295202.1955317,
-      "predicted_roi_pct": 157.53013479702074,
-      "blockbuster_probability": 0.23232142552531293
+      "predicted_gross_usd": 162798263.13404387,
+      "predicted_roi_pct": 8.532175422695731,
+      "blockbuster_probability": 0.13609378183920093
     },
     "subsystem_4": {
       "name": "Cinematic Benchmarks & Franchise Explorer",

@@ -2651,6 +2651,7 @@ def train_sparse_input_profile(output_dir, *, reference=None):
             print("SPARSE CLASS", task, family, flush=True)
     bundle = deepcopy(reference.bundle)
     bundle.pop("sparse_input_model", None)
+    bundle.pop("blockbuster_refinement", None)
     from . import data_checks
     from .delivery import sha256
     bundle["data"] = {

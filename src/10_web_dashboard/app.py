@@ -51,7 +51,7 @@ def main() -> None:
     )
 
     # Ingest custom SOICT cinema CSS theme
-    apply_soict_cinema_theme()
+    st.markdown(apply_soict_cinema_theme(), unsafe_allow_html=True)
 
     gateway = load_gateway()
 

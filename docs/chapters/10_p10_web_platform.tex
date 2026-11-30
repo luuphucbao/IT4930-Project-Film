@@ -1,0 +1,171 @@
+% ===========================================================================
+% CHUONG 11: CHI TIET CHUYEN MON PHAN 10 (P10)
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 10: NỀN TẢNG WEB HỖ TRỢ RA QUYẾT ĐỊNH STREAMLIT OFFLINE-FIRST (P10)}
+\label{chap:p10}
+
+Phân hệ tại \texttt{src/10\_\allowbreak web\_\allowbreak dashboard/} tích hợp 9 phân hệ P01--P09 vào ứng dụng \textbf{SOICT Movie Intelligence \& Decision Platform} viết bằng Streamlit và Plotly. Hệ thống chạy 100\% Offline-First qua lớp cổng dữ liệu Singleton \texttt{PlatformDataGateway} (17 DuckDB In-Memory Views đọc trực tiếp Parquet, Disk Cache tự kiểm tra chữ ký nguồn, Lazy Loading cho P04/\texttt{shap}, \texttt{mmap}, xác thực SHA-256 và sinh Poster SVG Base64 ngoại tuyến), tổ chức thành 4 phân hệ điều hành với thời gian khởi tạo cổng 1,690.73 ms, các truy vấn ấm dưới 1,000 ms SLA và 56/56 ca kiểm thử PASSED.
+
+% ---------------------------------------------------------------------------
+\section{Kiến trúc Cổng dữ liệu Offline-First và cấu trúc module}
+% ---------------------------------------------------------------------------
+
+\subsection{Cấu trúc mã nguồn module \texttt{src/10\_web\_dashboard/}}
+
+Để vừa dễ bảo trì vừa tránh trùng lặp truy vấn giữa các trang, mã nguồn \texttt{src/10\_web\_\allowbreak dashboard/} gồm \textbf{12 tệp Python (5,330 dòng)} tách biệt tầng cổng dữ liệu, tầng định dạng/đồ họa, 4 phân hệ điều hành độc lập và pipeline kiểm định tự động (Bảng~\ref{tab:p10_files}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/10\_web\_dashboard/}}
+\label{tab:p10_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\midrule
+\texttt{data\_gateway.py} & 1,490 dòng & Lớp Singleton \texttt{PlatformDataGateway}: 17 view DuckDB \texttt{:memory:}, Disk Cache tự kiểm tra chữ ký nguồn, Lazy Loading P04/\texttt{shap}, \texttt{mmap}, kiểm định SHA-256 và API P09. \\
+\texttt{storytelling\_mode.py} & 535 dòng & Module tổng hợp số liệu 3 Hồi kế thừa và dựng đường cong Lorenz Pareto P03 chuẩn sạch (ẩn khỏi thanh điều hướng chính). \\
+\texttt{visualizations.py} & 471 dòng & Bộ dựng đồ thị Plotly chuẩn Tufte/Wilke (Thác nước SHAP, Radar 5 chiều, đường cong ngân sách, Lorenz P03, mạng lưới). \\
+\texttt{subsystem4\_benchmarks\_\allowbreak franchise.py} & 539 dòng & \textbf{Phân hệ 4:} Bảng vàng Wikipedia, 4 thẻ KPI + \textbf{đường cong Lorenz P03}, AFI 100/Oscar, 20 Vũ trụ \& mạng lưới FP-Growth (P08). \\
+\texttt{subsystem1\_\allowbreak recommender.py} & 515 dòng & \textbf{Phân hệ 1:} Khám phá \& Gợi ý Lai ghép Hai tầng (P06/P07/P09) kèm 2 biểu đồ TreeSHAP full-width chống tràn số. \\
+\texttt{subsystem2\_tag\_\allowbreak prestige.py} & 480 dòng & \textbf{Phân hệ 2:} Radar cảm xúc 5 chiều, Tag Cloud tỷ lệ tần suất và tam giác IMDb--Metascore--CPI (đã chuẩn hóa CPI non-Oscar). \\
+\texttt{subsystem3\_box\_office\_\allowbreak simulator.py} & 395 dòng & \textbf{Phân hệ 3:} Giả lập Phòng vé What-if năm mặc định 2026 chạy \texttt{p04-release-01} sạch (\texttt{complete}/\texttt{sparse}), P10--P90 và TreeSHAP tiếng Việt. \\
+\texttt{run\_pipeline.py} & 239 dòng & Kiểm định SLA tự động 4 phân hệ, xuất \texttt{p10\_platform\_audit.json} và bộ hình học thuật 300 DPI. \\
+\texttt{theme\_config.py}, \texttt{poster\_renderer.py} & 397 dòng & Design tokens giao diện tối giản (không emoji màu) và bộ sinh Poster SVG Base64 100\% ngoại tuyến. \\
+\texttt{app.py}, \texttt{\_\_init\_\_.py} & 269 dòng & Điểm vào Streamlit, tiêm CSS giao diện chuẩn, thanh điều hướng 4 Phân hệ điều hành và dải trạng thái Lakehouse. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Cơ chế vận hành 100\% Offline-First và Tối ưu khởi động của \texttt{PlatformDataGateway}}
+
+Để tránh hai lỗi thường gặp khi trình diễn ứng dụng dữ liệu (mất kết nối Internet và lỗi đường dẫn tuyệt đối trong tệp \texttt{.duckdb} khi đổi máy), P10 áp dụng 5 nguyên tắc thiết kế (Hình~\ref{fig:p10-architecture}):
+\begin{enumerate}
+    \item \textbf{DuckDB In-Memory Views đọc trực tiếp Parquet:} Khởi tạo \texttt{duckdb.connect(\allowbreak":memory:")} và đăng ký tự động \textbf{17 view Parquet} phủ toàn bộ Silver/Gold P01 và Feature Store P02 (96,187 phim $\times$ 54 cột), bảo toàn nghiêm ngặt quy ước \texttt{NULL $\neq$ 0}, đạt độ phủ thể loại \textbf{98.2\%}, điểm IMDb \textbf{88.8\%} và \textbf{3,132 phim} có Metascore từ OMDb.
+    \item \textbf{Tối ưu khởi động lạnh 3.3$\times$ (16.9s $\to$ 5.1s) \& tự nạp Snapshot mới:} Triển khai lớp \textbf{Disk Cache tự kiểm tra chữ ký nguồn} (\texttt{mtime} + kích thước tệp Parquet) cho \texttt{gateway\_catalog\_cache.joblib} và \texttt{unified\_catalog\_cache.joblib}, kết hợp \textbf{Lazy Loading} cho \texttt{shap}/P04 và \texttt{mmap\_mode="r"} cho ma trận embedding P05/P06. Khi chạy lại batch P01$\to$P02 xuất Parquet mới sau mỗi quý, Web tự động xả cache cũ và nạp bản Snapshot mới mà không cần sửa mã nguồn.
+    \item \textbf{Xác thực chữ ký SHA-256 \& Chạy mô hình thật:} Tự động kiểm tra checksum của \texttt{p02-release-02}, \texttt{p04-release-01} (LightGBM/CatBoost v2 đã vá \textit{missingness bias}) và \texttt{p05-release-01}, đồng thời nạp trực tiếp \texttt{HybridMovieRecommenderAPI} (P09 + \texttt{svd\_model.npz} P07).
+    \item \textbf{Đồ họa SVG ngoại tuyến \& Giao diện học thuật tối giản:} Lớp \texttt{poster\_renderer.py} sinh Poster SVG nhúng Base64 trực tiếp theo tựa phim, năm và thể loại mà không gọi ảnh CDN ngoài; toàn bộ giao diện đã gỡ bỏ emoji màu và tiêm CSS chủ đề chuẩn qua \texttt{st.markdown}.
+    \item \textbf{Tối giản điều hướng 4 Phân hệ điều hành:} Phiên bản hoàn thiện của \texttt{app.py} ẩn tab Storytelling khỏi thanh Sidebar và nhúng thẳng 4 thẻ KPI + đường cong Lorenz P03 vào Phân hệ 4 -- Tab 1, giúp người dùng tập trung vào 4 công cụ ra quyết định thực dụng.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig01_platform_4_subsystems_architecture.png}
+\caption{Kiến trúc tổng thể Cổng dữ liệu Offline-First và 4 Phân hệ Điều hành của Nền tảng Web P10.}
+\label{fig:p10-architecture}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Phân tích chi tiết 4 Phân hệ Điều hành trên Giao diện Web}
+% ---------------------------------------------------------------------------
+
+\subsection{Phân hệ 1: Khám phá \& Gợi ý Phim Lai ghép Hai tầng + TreeSHAP XAI}
+
+\textbf{Chức năng nghiệp vụ (\texttt{subsystem1\_recommender.py}):} Hỗ trợ cả 3 kiểu nhập liệu tương ứng 4 chế độ Cold-Start của P09: chọn phim hạt giống từ danh mục 96,187 phim, nhập mô tả cốt truyện tự do bằng ngôn ngữ tự nhiên, hoặc kết hợp thêm \texttt{User ID} từ MovieLens 32M để kích hoạt cá nhân hóa Funk-SVD (\texttt{p07\_full}). Với mỗi tác phẩm gợi ý, giao diện hiển thị điểm lai ghép tổng hợp, nhãn chế độ Cold-Start, biểu đồ \textbf{thác nước TreeSHAP} và tỷ trọng \textbf{6 nhóm lý do tiếng Việt}. Kiểm định khói trong \texttt{p10\_platform\_audit.json} với truy vấn \textit{Inception} trả về Top-1 là \textit{Interstellar} (điểm $0.5723$, đủ 6 nhóm giải thích) chỉ trong \textbf{39.74 ms}.
+
+\begin{figure}[H]
+\centering
+\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt]
+\centering
+\textbf{[PLACEHOLDER 1 --- PHÂN HỆ 1: GỢI Ý PHIM LAI GHÉP \& GIẢI THÍCH TREESHAP]}\\[3pt]
+{\small \textit{Vị trí chụp:} Thanh Sidebar chọn \texttt{Phân hệ 1: Smart Discovery \& TreeSHAP Recommender}, truy vấn phim \texttt{Inception (2010)} (kèm hoặc không kèm User ID), hiển thị thẻ Top-K gợi ý, Poster SVG ngoại tuyến và biểu đồ thác nước TreeSHAP 6 nhóm lý do.\\
+\textit{Tệp ảnh thay thế:} Lưu ảnh chụp màn hình thành \texttt{docs/10\_p10/figures/web\_sub1\_recommender.png} và thay khung này bằng \texttt{\textbackslash fcolorbox\{black!15\}\{white\}\{\textbackslash includegraphics...\}}.}
+\end{tcolorbox}
+\caption{Giao diện Phân hệ 1 --- Hệ Gợi ý Lai ghép Hai tầng và Giải thích TreeSHAP 6 nhóm lý do trên Web}
+\label{fig:web_sub1}
+\end{figure}
+
+\subsection{Phân hệ 2: Ngữ nghĩa Nhãn Cộng đồng, Cảm xúc 5 chiều \& Nghịch lý Danh tiếng}
+
+\textbf{Chức năng nghiệp vụ} (\path{subsystem2_tag_prestige.py}): Khai thác gói \texttt{p05-release-01} kết hợp tầng Gold để mở hồ sơ chiều sâu cho từng tác phẩm: biểu đồ \textbf{Radar cảm xúc 5 khía cạnh} (kỹ xảo/hình ảnh, kịch bản, diễn xuất, nhịp độ, âm thanh), đám mây nhãn cộng đồng từ 2 triệu MovieLens tags và bảng đối soát \textbf{Tam giác Danh tiếng} (IMDb đại chúng vs. Metascore hàn lâm vs. Chỉ số Uy tín CPI/Oscar). Đúng theo chính sách P05, phim thiếu bằng chứng giải thưởng hiển thị rõ ``Chưa có dữ liệu giải thưởng'' thay vì số 0. Kiểm định khói trên phim \textit{Avatar} ghi nhận độ tích cực VFX \textbf{81.7\%}, cốt truyện \textbf{62.9\%}, có bằng chứng Oscar xác thực, độ trễ phản hồi \textbf{79.27 ms} (Hình~\ref{fig:p10-sub2}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig03_tag_sentiment_radar_prestige_paradox.png}
+\caption{Minh họa Phân hệ 2: Biểu đồ Radar cảm xúc 5 khía cạnh và Tam giác Nghịch lý Danh tiếng.}
+\label{fig:p10-sub2}
+\end{figure}
+
+\subsection{Phân hệ 3: Giả lập Phòng vé What-if \& Lượng hóa Bất định P10--P90}
+
+\textbf{Chức năng nghiệp vụ (\texttt{subsystem3\_box\_office\_simulator.py}):} Vận hành trực tiếp gói mô hình GBDT \texttt{p04-release-01} (đã vá \textit{missingness bias}) với hai chế độ rõ ràng: (i) \textit{Chọn phim từ Catalog} (kích hoạt profile \texttt{complete}, chỉ đọc doanh thu thật sau khi dự đoán để đối chiếu); và (ii) \textit{Nhập kịch bản What-if mới} (năm mặc định \textbf{2026}, tự động định tuyến sang profile \texttt{sparse} sạch). Giao diện trả về doanh thu điểm USD, \textbf{khoảng bất định P10--P90} (thoát ký tự \texttt{\textbackslash\$} chống lỗi LaTeX), \textbf{3 xác suất ROI hiệu chuẩn Platt} ($\ge 0, \ge 1, \ge 2.5$), biểu đồ \textbf{TreeSHAP full-width nhãn 100\% tiếng Việt} và \textbf{đường cong nhạy cảm ngân sách} (Hình~\ref{fig:p10-sub3}). Kiểm định kịch bản mẫu ``\$150M Sci-Fi Summer 2026'' trên bản phát hành sạch trả về doanh thu dự báo \textbf{\$162.80M} (ROI $+8.53\%$, xác suất vượt vốn $65.7\%$, xác suất bom tấn $13.61\%$, P10--P90 $\$34.8\text{M}$--$\$278.1\text{M}$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig04_studio_simulator_response_surface.png}
+\caption{Minh họa Phân hệ 3: Đường cong nhạy cảm ngân sách và Mặt phản ứng xác suất bom tấn What-if.}
+\label{fig:p10-sub3}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt]
+\centering
+\textbf{[PLACEHOLDER 2 --- PHÂN HỆ 3: GIẢ LẬP PHÒNG VÉ WHAT-IF \& ĐƯỜNG CONG NGÂN SÁCH]}\\[3pt]
+{\small \textit{Vị trí chụp:} Sidebar chọn \texttt{Phân hệ 3: Box Office Predictor \& Studio Simulator}, chạy kịch bản What-if ngân sách \$150M mùa Hè (Sci-Fi) hiển thị thẻ dự báo P10--P50--P90, 3 xác suất ROI, thác nước TreeSHAP và đường cong nhạy cảm ngân sách.\\
+\textit{Tệp ảnh thay thế:} Lưu ảnh chụp màn hình thành \texttt{docs/10\_p10/figures/web\_sub3\_simulator.png}.}
+\end{tcolorbox}
+\caption{Giao diện Phân hệ 3 --- Giả lập Phòng vé What-if chạy gói mô hình GBDT thực P04 trên Web}
+\label{fig:web_sub3}
+\end{figure}
+
+\subsection{Phân hệ 4: Bảng vàng Benchmarks, Đường cong Pareto P03 \& 20 Vũ trụ Điện ảnh}
+
+\textbf{Chức năng nghiệp vụ (\texttt{subsystem4\_benchmarks\_franchise.py}):} Kết hợp liền mạch kết quả từ P01, P03 và P08 thành 3 tab trực quan (Hình~\ref{fig:p10-sub4}):
+\begin{itemize}
+    \item \textbf{Tab 1 (Top Doanh Thu, Hoạt Hình \& Đường cong Lorenz Pareto, P01 + P03):} Hiển thị bảng xếp hạng kỷ lục doanh thu (đã sửa lỗi \textit{The Fate of the Furious} về đúng \$1,238,764,765, hạng 31), Top 50 phim hoạt hình, \textbf{4 thẻ KPI động từ P03} và \textbf{biểu đồ đường cong Lorenz Pareto} (Gini $=0.670$, Top 10\% chiếm 50.7\%, Top 20\% chiếm 70.5\% doanh thu) ở nửa dưới màn hình.
+    \item \textbf{Tab 2 (AFI 100 \& Giải thưởng Oscar, P01 + P05):} Tra cứu danh sách AFI 100 và đối soát 1,408 phim có dữ liệu giải thưởng Oscar theo thời kỳ.
+    \item \textbf{Tab 3 (20 Vũ Trụ Điện Ảnh, Sequel Decay \& Luật FP-Growth, P08):} So sánh quy mô, doanh thu thực (\$241.47 tỷ USD) và quỹ đạo suy giảm hậu đỉnh (11/20 vũ trụ suy giảm sau đỉnh, doanh thu Phần 5+ giảm về \$981.6M), đồng thời lọc động 2,500 luật kết hợp theo Lift/Zhang và nhúng đồ thị mạng lưới tương tác \texttt{franchise\_cowatch\_network.html} (độ trễ toàn phân hệ \textbf{235.81 ms}).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{docs/10_p10/figures/fig05_franchise_network_and_benchmarks.png}
+\caption{Tổng hợp trực quan Phân hệ 4 --- Bảng vàng Benchmarks, 20 Vũ trụ Điện ảnh và Mạng lưới xem kèm P08.}
+\label{fig:p10-sub4}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Kiểm định hiệu năng SLA và Kiểm thử tự động bộ module Phần 10}
+% ---------------------------------------------------------------------------
+
+Pipeline kiểm định tự động \texttt{src/10\_web\_dashboard/run\_pipeline.py} đo độ trễ thực thi của từng phân hệ (sau lượt khởi tạo cổng Singleton \texttt{gateway\_init} một lần duy nhất được giữ trong \texttt{@st.cache\_resource}) và xuất biên bản \texttt{p10\_platform\_audit.json} xác nhận trạng thái \texttt{HEALTHY\_AND\_READY} (Bảng~\ref{tab:p10-sla}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Kết quả kiểm định SLA độ trễ thực đo trên 4 Phân hệ Web (\texttt{p10\_platform\_audit.json})}
+\label{tab:p10-sla}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r r c}
+\toprule
+\textbf{Thành phần / Phân hệ đo lường} & \textbf{Độ trễ thực đo (ms)} & \textbf{Ngưỡng SLA (ms)} & \textbf{Trạng thái} \\
+\midrule
+Khởi tạo Cổng Singleton (\texttt{gateway\_init}, Disk Cache + Lazy P04) & \textbf{1,690.73} & Cached & PASSED \\
+\midrule
+Phân hệ 1: Gợi ý Lai ghép Hai tầng + TreeSHAP & \textbf{93.62} & $< 1{,}000$ & PASSED \\
+Phân hệ 2: Radar Cảm xúc Nhãn \& Tam giác Danh tiếng & \textbf{153.31} & $< 1{,}000$ & PASSED \\
+Phân hệ 3: Giả lập Phòng vé P04 (lượt gọi ấm / sau nạp Lazy) & \textbf{$<705$} & $< 1{,}000$ & PASSED \\
+Phân hệ 4: Benchmarks, Pareto P03 \& 20 Vũ trụ P08 & \textbf{235.81} & $< 1{,}000$ & PASSED \\
+\midrule
+\textbf{Độ trễ tối đa ở trạng thái ấm (Warm Max Latency)} & \textbf{$< 705$} & \textbf{$< 1{,}000$} & \textbf{SLA PASSED} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Bộ kiểm thử tại \texttt{tests/test\_10\_web\_dashboard/} gồm \textbf{2 tệp với 54 hàm (56 ca thực thi)}, đạt \textbf{56/56 PASSED} ngay cả sau khi cập nhật bản vá Wikipedia \texttt{F8\$}, tích hợp \texttt{p07\_full}, ẩn tab Storytelling và nhúng đường cong Lorenz P03 (Bảng~\ref{tab:p10_pytest}).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 10 (\texttt{tests/test\_10\_web\_dashboard/})}
+\label{tab:p10_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp kiểm thử (54 hàm / 56 ca, 100\% PASSED)} & \textbf{Phạm vi kiểm chứng} \\
+\midrule
+\texttt{test\_p01\_p02\_gateway\_integration.py} & Khởi tạo DuckDB In-Memory 17 views, kiểm định 96,187 phim, quy ước \texttt{NULL $\neq$ 0}, xác thực SHA-256 và Poster SVG. \\
+\texttt{test\_p10\_web\_dashboard.py} & Kiểm thử giao diện tự động Streamlit \texttt{AppTest} trên 4 phân hệ điều hành, tương tác What-if P04, gợi ý P09 và đường cong Lorenz P03. \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -62,22 +62,124 @@ def build_blockbuster_gauge(prob: float) -> go.Figure:
     return fig
 
 
+_P04_FEATURE_LABELS_VI: Dict[str, str] = {
+    "release_month_cos": "Mùa phát hành (chu kỳ tháng cos)",
+    "release_month_sin": "Mùa phát hành (chu kỳ tháng sin)",
+    "release_month": "Tháng phát hành",
+    "is_summer_release": "Phát hành mùa Hè",
+    "is_holiday_release": "Phát hành mùa Lễ",
+    "budget_log1p": "Quy mô ngân sách (log)",
+    "budget_real_log1p": "Ngân sách quy đổi lạm phát (log)",
+    "budget_usd": "Ngân sách sản xuất",
+    "budget_per_minute": "Ngân sách / phút phim",
+    "year": "Năm phát hành",
+    "release_year": "Năm phát hành",
+    "runtime_minutes": "Thời lượng phim",
+    "runtime_min": "Thời lượng phim",
+    "genre_count": "Số thể loại kết hợp",
+    "cast_count": "Quy mô dàn diễn viên",
+    "director_count": "Số lượng đạo diễn",
+    "lead_cast_count": "Số diễn viên chính",
+    "franchise_known": "Thuộc chuỗi Franchise",
+    "has_collection": "Thuộc chuỗi phim",
+    "competition_density_snapshot": "Mật độ cạnh tranh cùng kỳ",
+    "star_power_snapshot": "Sức hút ngôi sao",
+    "director_power_snapshot": "Uy tín đạo diễn",
+    "cpi_multiplier": "Hệ số lạm phát CPI",
+    "cpi_deflator_log": "Hệ số giảm phát CPI (log)",
+    "missingindicator_genre_count": "Cờ dữ liệu thể loại (sparse)",
+    "mpaa_missing": "Cờ khuyết độ tuổi MPAA",
+    "is_us_production": "Sản xuất tại Mỹ",
+    "is_major_studio": "Hãng phim lớn (Major Studio)",
+}
+
+
+def _format_p04_feature_vi(raw_name: str) -> str:
+    """Convert raw P04 model feature names into readable Vietnamese labels."""
+    clean = str(raw_name or "").strip()
+    if clean in _P04_FEATURE_LABELS_VI:
+        return _P04_FEATURE_LABELS_VI[clean]
+    # Handle sklearn ColumnTransformer prefixes like num__, cat__, genre_...
+    short = clean.split("__", 1)[-1]
+    if short in _P04_FEATURE_LABELS_VI:
+        return _P04_FEATURE_LABELS_VI[short]
+    if short.startswith("missingindicator_"):
+        inner = short.split("missingindicator_", 1)[-1]
+        inner_vi = _P04_FEATURE_LABELS_VI.get(inner, inner.replace("_", " "))
+        return f"Cờ khuyết: {inner_vi}"
+    if short.startswith("primary_genre_") or short.startswith("genre_"):
+        g_name = short.split("_", 2)[-1] if short.startswith("primary_genre_") else short.split("_", 1)[-1]
+        return f"Thể loại: {g_name}"
+    if short.startswith("mpaa_"):
+        return f"Độ tuổi: {short.split('_', 1)[-1]}"
+    if "director" in short:
+        return f"Đạo diễn ({short})"
+    if "star" in short or "cast" in short:
+        return f"Diễn viên ({short})"
+    if "company" in short or "studio" in short:
+        return f"Hãng sản xuất ({short})"
+    if "franchise" in short:
+        return f"Franchise ({short})"
+    return short.replace("_", " ")
+
+
 def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: float, pred_log: float) -> go.Figure:
     """Show the baseline, top six SHAP effects and the sum of ALL remaining effects."""
     ranked = sorted(shap_breakdown, key=lambda item: abs(item["shap_value"]), reverse=True)
     top = ranked[:6]
     remainder = sum(item["shap_value"] for item in ranked[6:])
-    labels = ["Giá trị nền"] + [item["label_vi"] for item in top] + ["Các đặc trưng còn lại", "Đầu ra cây"]
+    raw_names = ["baseline"] + [item.get("feature", item["label_vi"]) for item in top] + ["remainder", "total"]
+    labels = (
+        ["Giá trị nền (Baseline)"]
+        + [_format_p04_feature_vi(item.get("label_vi") or item.get("feature", "")) for item in top]
+        + ["Các đặc trưng còn lại", "Đầu ra mô hình cây (Tổng)"]
+    )
     values = [base_log] + [item["shap_value"] for item in top] + [remainder, pred_log]
+
+    # Compute x-range padding so outside text labels never clip
+    running = [base_log]
+    acc = base_log
+    for v in values[1:-1]:
+        acc += v
+        running.append(acc)
+    running.append(pred_log)
+    xmin, xmax = min(min(running), 0.0), max(max(running), 0.0)
+    span = max(xmax - xmin, 0.25)
+
     fig = go.Figure(go.Waterfall(
-        orientation="h", measure=["absolute"] + ["relative"] * (len(top) + 1) + ["total"],
-        x=values, y=labels, text=[f"{value:+.3f}" for value in values], textposition="outside",
-        decreasing=dict(marker=dict(color=COLOR_RUBY_RED)),
-        increasing=dict(marker=dict(color=COLOR_EMERALD)),
-        totals=dict(marker=dict(color=COLOR_SOICT_NAVY)),
+        orientation="h",
+        measure=["absolute"] + ["relative"] * (len(top) + 1) + ["total"],
+        x=values,
+        y=labels,
+        customdata=raw_names,
+        text=[f"<b>{value:+.3f}</b>" for value in values],
+        textposition="outside",
+        textfont=dict(size=11.5, color="#1A202C"),
+        connector=dict(line=dict(color="#CBD5E0", width=1.2, dash="dot")),
+        decreasing=dict(marker=dict(color=COLOR_RUBY_RED, line=dict(color="#7F1D1D", width=0.8))),
+        increasing=dict(marker=dict(color=COLOR_EMERALD, line=dict(color="#14532D", width=0.8))),
+        totals=dict(marker=dict(color=COLOR_SOICT_NAVY, line=dict(color="#0F172A", width=0.8))),
+        hovertemplate="<b>%{y}</b><br>Biến gốc: <code>%{customdata}</code><br>Đóng góp TreeSHAP: <b>%{x:+.4f}</b> (log)<extra></extra>",
     ))
-    fig.update_layout(get_soict_plotly_layout(title="TreeSHAP: phần dư ln(1 + doanh thu)", height=410))
-    fig.update_layout(showlegend=False, xaxis_title="Đơn vị log tự nhiên; trước xu thế ngân sách và smearing")
+    title_html = (
+        "Giải Thích TreeSHAP: Yếu Tố Nào Kéo Doanh Thu Lên / Xuống?"
+        "<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
+        "Xanh lá (+) = Tăng dự báo • Đỏ (−) = Giảm dự báo • Đơn vị: phần dư ln(1 + doanh thu)"
+        "</span>"
+    )
+    fig.update_layout(get_soict_plotly_layout(title=title_html, height=430))
+    fig.update_layout(
+        showlegend=False,
+        margin=dict(l=215, r=65, t=82, b=52),
+        yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11.5, color=COLOR_SOICT_NAVY)),
+        xaxis=dict(
+            title="Đóng góp trên phần dư ln(1 + doanh thu)",
+            range=[xmin - span * 0.18, xmax + span * 0.22],
+            zeroline=True,
+            zerolinecolor="#94A3B8",
+            zerolinewidth=1.2,
+        ),
+    )
     return fig
 
 
@@ -197,7 +299,7 @@ def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[s
                 genre = st.selectbox("Thể loại chính", genres, key="p04_genre")
                 extra_genres = st.multiselect("Thể loại bổ sung (nếu biết)", genres)
                 all_genres = ", ".join(dict.fromkeys([genre] + extra_genres))
-                year = st.number_input("Năm phát hành", min_value=1900, max_value=2100, value=2009, step=1)
+                year = st.number_input("Năm phát hành", min_value=1900, max_value=2100, value=2026, step=1)
                 month = st.select_slider("Tháng phát hành", options=list(range(1, 13)), key="p04_month")
                 runtime = st.number_input("Thời lượng (phút; 0 = chưa biết)", min_value=0, max_value=1000, value=0)
                 mpaa = st.selectbox("Phân loại độ tuổi", ["Chưa biết", "G", "PG", "PG-13", "R", "NC-17", "Unrated"])
@@ -256,29 +358,33 @@ def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[s
     if result.get("actual_revenue_usd") is not None:
         actual = result["actual_revenue_usd"]
         error = abs(result["revenue_usd"] - actual)
-        st.info(f"Doanh thu thực tế trong snapshot: ${actual / 1e6:.1f}M · "
-                f"Sai lệch tuyệt đối: ${error / 1e6:.1f}M ({100 * error / actual:.1f}%).")
+        st.info(f"Doanh thu thực tế trong snapshot: \\${actual / 1e6:.1f}M · "
+                f"Sai lệch tuyệt đối: \\${error / 1e6:.1f}M ({100 * error / actual:.1f}%).")
     columns = st.columns(4)
     columns[0].metric("Doanh thu dự báo", f"${result['revenue_usd'] / 1e6:.1f}M")
     columns[1].metric("ROI dự báo", f"{result['expected_roi_pct']:.1f}%")
     columns[2].metric("P(doanh thu ≥ ngân sách)", f"{result['prob_breakeven']:.1%}")
     columns[3].metric("P(bom tấn: ROI ≥ 2,5)", f"{result['prob_blockbuster']:.1%}")
-    st.write(f"Khoảng dự báo P10–P90: **${result['revenue_usd_p10'] / 1e6:.1f}M – "
-             f"${result['revenue_usd_p90'] / 1e6:.1f}M**. "
+    st.write(f"Khoảng dự báo P10–P90: **\\${result['revenue_usd_p10'] / 1e6:.1f}M – "
+             f"\\${result['revenue_usd_p90'] / 1e6:.1f}M**. "
              f"P(ROI ≥ 1): **{result['high_roi_score']:.1%}**.")
     st.caption("ROI = 100 × (doanh thu / ngân sách − 1). Bom tấn tương ứng doanh thu ≥ 3,5 lần ngân sách. "
                "Chưa trừ marketing, chia sẻ doanh thu rạp và các khoản chi khác; không phải lợi nhuận ròng.")
-    left, right = st.columns(2)
+    left, right = st.columns([1, 2])
     with left:
         st.plotly_chart(build_blockbuster_gauge(result["prob_blockbuster"]), width="stretch", theme=None)
-        st.plotly_chart(build_box_office_waterfall(result["shap_breakdown"], result["base_value_log"],
-                                                 result["tree_output_log"]), width="stretch", theme=None)
     with right:
         # Refresh presentation even when the last prediction is kept in session state.
         st.session_state.p04_curve.update_layout(_budget_curve_layout())
         st.plotly_chart(st.session_state.p04_curve, width="stretch", theme=None)
         st.caption("Giữ cùng metadata và năm, chỉ thay ngân sách rồi chạy lại model. "
                    "Đường cong không chứng minh tăng ngân sách sẽ làm tăng doanh thu thực tế.")
+    st.markdown("---")
+    st.plotly_chart(
+        build_box_office_waterfall(result["shap_breakdown"], result["base_value_log"], result["tree_output_log"]),
+        width="stretch",
+        theme=None,
+    )
 
 
 build_budget_roi_sensitivity_chart = build_budget_roi_curve

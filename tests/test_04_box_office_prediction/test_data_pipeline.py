@@ -53,7 +53,8 @@ def test_static_features_use_one_month_convention_and_keep_real_missing(raw_feat
     assert frame.loc[11, "genre_count"] == 2
     assert len([c for c in frame if c.startswith("genre_") and c not in {"genre_count", "genre_other"}]) == 19
     assert frame.loc[11, "mpaa_pg13"] == 1
-    assert frame.loc[13, "mpaa_missing"] == 1
+    assert "mpaa_missing" not in frame.columns
+    assert frame.loc[13, ["mpaa_g_pg", "mpaa_pg13", "mpaa_r", "mpaa_other"]].eq(0).all()
     data_checks.validate_enriched_features(frame)
     biography = raw_feature_movies.iloc[[0]].assign(genre="Biography", primary_genre_tmdb=None)
     extra = preprocessing.enrich_static_features(biography)
@@ -377,7 +378,7 @@ def test_split_rejects_year_after_test_end(split_sample):
 
 
 def test_imputer_uses_train_median_for_validation():
-    """Validation dùng trung vị train và có cột báo thiếu."""
+    """Validation dùng trung vị train và mặc định không sinh cột missingindicator_*."""
     train = pd.DataFrame({"budget": [2.0, np.nan, 6.0]})
     validation = pd.DataFrame({"budget": [np.nan, 1000.0]})
 
@@ -386,7 +387,10 @@ def test_imputer_uses_train_median_for_validation():
     transformed = imputer.transform(validation)
 
     np.testing.assert_allclose(imputer.statistics_, [4.0])
-    np.testing.assert_allclose(transformed, [[4.0, 1.0], [1000.0, 0.0]])
+    np.testing.assert_allclose(transformed, [[4.0], [1000.0]])
+
+    with_indicator = preprocessing.create_imputer(add_indicator=True).fit(train)
+    np.testing.assert_allclose(with_indicator.transform(validation), [[4.0, 1.0], [1000.0, 0.0]])
 
 
 def test_roi_label_includes_threshold_and_preserves_index():
@@ -476,3 +480,47 @@ def test_unknown_franchise_is_not_a_negative_label(raw_feature_movies):
     movie["franchise_known"] = 1
     confirmed_absent = builder.transform(movie)
     assert confirmed_absent.is_franchise_film.iloc[0] == 0
+
+
+def test_enrich_mpaa_from_omdb_fills_missing_without_overwriting(tmp_path):
+    enrichment = tmp_path / "silver_movie_enrichment.parquet"
+    pd.DataFrame({
+        "imdb_id": ["tt0000001", "tt0000002", "tt0000003", "tt0000004", "tt0000005"],
+        "rated": ["PG-13", "M/PG", "Approved", "Not Rated", "R"],
+    }).to_parquet(enrichment)
+    movies = pd.DataFrame({
+        "movie_key": [1, 2, 3, 4, 5],
+        "imdb_id": ["tt0000001", "tt0000002", "tt0000003", "tt0000004", "tt0000005"],
+    })
+    frame = pd.DataFrame({
+        "movie_key": [1, 2, 3, 4, 5],
+        "mpaa": [None, "", np.nan, None, "PG"],
+    })
+    filled, audit = data_module.enrich_mpaa_from_omdb(frame, movies, enrichment)
+    assert filled.iloc[0] == "PG-13"
+    assert filled.iloc[1] == "PG"
+    assert filled.iloc[2] == "Other"
+    assert pd.isna(filled.iloc[3])
+    assert filled.iloc[4] == "PG"  # Existing value must never be overwritten
+    assert audit["missing_before"] == 4
+    assert audit["filled_rows"] == 3
+    assert audit["missing_after"] == 1
+
+
+def test_p04_sparse_profile_has_no_missingness_bias_on_mpaa():
+    """Chống tái phát: sparse profile phát hành không chứa mpaa_missing/missingindicator_* và ổn định khi điền PG-13."""
+    predictor_mod = importlib.import_module("src.04_box_office_prediction.predictor")
+    sparse = predictor_mod.BoxOfficePredictor().for_input_profile("sparse")
+    assert "mpaa_missing" not in sparse.bundle["feature_columns"]
+    assert not any(
+        str(col).startswith("missingindicator_")
+        for col in sparse.bundle["transformed_feature_names"]
+    )
+    base_rev = sparse.predict_one_raw({
+        "year": 2026, "budget_usd": 150e6, "release_month": 7, "genre": "Science Fiction",
+    })["prediction"]["revenue_usd"]
+    pg13_rev = sparse.predict_one_raw({
+        "year": 2026, "budget_usd": 150e6, "release_month": 7, "genre": "Science Fiction", "mpaa": "PG-13",
+    })["prediction"]["revenue_usd"]
+    ratio = pg13_rev / base_rev
+    assert 0.75 <= ratio <= 1.25, f"MPAA PG-13 sensitivity out of bounds: ratio={ratio:.3f}"

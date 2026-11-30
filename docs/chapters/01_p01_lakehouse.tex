@@ -1,0 +1,199 @@
+% ===========================================================================
+% CHUONG 2: CHI TIET CHUYEN MON PHAN 1 (P01)
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 1: KỸ NGHỆ HỒ DỮ LIỆU ĐA NGUỒN, HỢP NHẤT THỰC THỂ VÀ STAR SCHEMA TRÊN DUCKDB (P01)}
+\label{chap:p01}
+
+Phân hệ tại \texttt{src/01\_\allowbreak data\_\allowbreak pipeline/} phụ trách tầng lưu trữ và chuẩn hóa dữ liệu cho toàn bộ hệ thống. Pipeline thu thập tự động từ 6 nguồn độc lập vào 20 tệp Bronze (49,537,893 bản ghi, 703.68 MB), làm sạch và hợp nhất thực thể 2 lớp xuống 20 tệp Silver (37,950,565 bản ghi, gồm 7,976 bản ghi OMDb enrichment), rồi chuẩn hóa thành Lược đồ Hình sao tầng Gold gồm 10 tệp Parquet (33,469,883 bản ghi, 0.00\% khóa ngoại mồ côi) cho các phân hệ P02--P10 truy vấn OLAP trên DuckDB.
+
+% ---------------------------------------------------------------------------
+\section{Nguồn dữ liệu đa kênh, danh mục Bronze và kiến trúc module}
+% ---------------------------------------------------------------------------
+
+\subsection{Cấu trúc mã nguồn module \texttt{src/01\_data\_pipeline/}}
+
+Toàn bộ vòng đời thu thập, làm sạch, hợp nhất thực thể và xây dựng Star Schema được tổ chức thành \textbf{12 tệp mã nguồn Python (4,940 dòng)} như Bảng~\ref{tab:p01_files}.
+
+\begin{table}[H]
+\centering
+\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/01\_data\_pipeline/}}
+\label{tab:p01_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\midrule
+\texttt{ingestion.py} & 2,125 dòng (87.6 KB) & Thu nạp đa nguồn (TMDB, OMDb, MovieLens, Wikipedia, Kaggle, IMDb), checkpoint/resume, bắc cầu MovieLens-to-TMDB và parser tiền tệ Wikipedia. \\
+\texttt{silver\_builder.py} & 716 dòng (34.0 KB) & Động cơ SQL DuckDB chuẩn hóa 20 bảng Silver, unnest JSON, bóc tách tiền tệ an toàn và chuyển $0 \to \texttt{NULL}$ tài chính. \\
+\texttt{gold\_builder.py} & 491 dòng (24.4 KB) & Xây dựng 10 bảng Star Schema tầng Gold (2 Fact, 6 Dim, 2 Bridge) và kiểm định 0.00\% Orphan Foreign Keys. \\
+\texttt{entity\_\allowbreak resolution.py} & 397 dòng (16.5 KB) & Hợp nhất thực thể 2 lớp: Exact Key Matching (IMDb/TMDB/MovieLens) và Fuzzy Matching Jaro-Winkler ($\ge 0.88, |\Delta y| \le 1$). \\
+\texttt{bronze\_to\_silver.py} & 281 dòng (10.9 KB) & Điều phối pipeline chuyển tầng Bronze $\to$ Silver và lưu vết kiểm toán thực thể. \\
+\texttt{silver\_to\_gold.py} & 280 dòng (10.9 KB) & Điều phối pipeline chuyển tầng Silver $\to$ Gold và đồng bộ danh mục DuckDB. \\
+\texttt{benchmark\_olap.py} & 200 dòng (8.0 KB) & Thực nghiệm đối chứng hiệu năng truy vấn DuckDB OLAP so với Pandas trên 32M ratings. \\
+\texttt{cleaning.py} & 177 dòng (6.3 KB) & Tiện ích chuẩn hóa Unicode NFC, lọc ký tự đặc biệt và chuẩn hóa chuỗi tựa phim/tiền tệ. \\
+\texttt{daily\_omdb.py} & 143 dòng (5.2 KB) & Thu nạp tăng trưởng tự động 1,000 phim/ngày từ OMDb API tuân thủ hạn mức Free Tier. \\
+\texttt{connection.py} & 58 dòng (2.0 KB) & Lớp quản lý kết nối \texttt{DuckDBManager} hỗ trợ chế độ \texttt{read\_only=True} và giới hạn RAM. \\
+\texttt{config.py}, \texttt{\_\_init\_\_.py} & 72 dòng (2.1 KB) & Khai báo đường dẫn tầng Medallion, hằng số cấu hình và public API module. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Danh mục 6 nguồn dữ liệu và 20 tệp Parquet tầng Bronze}
+
+Hệ thống thu thập đồng bộ từ 6 nguồn độc lập: (1) \textbf{TMDB API v3/v4} (dùng \texttt{append\_to\_response=credits,external\_ids} gộp 3 request thành 1, giảm 67\% lưu lượng mạng); (2) \textbf{OMDb API} (tích lũy đều đặn qua \texttt{daily\_omdb.py} đạt 7,976 bản ghi); (3) \textbf{MovieLens 32M} (32 triệu ratings và 2 triệu tags); (4) \textbf{Wikipedia Curated Benchmarks} (7 bảng lịch sử bóc tách bằng \texttt{BeautifulSoup}); (5) \textbf{Kaggle Movies Dataset} (4,000 phim đối sánh); và (6) \textbf{IMDb Non-Commercial Datasets} (\texttt{title\_basics}, \texttt{title\_ratings}). Bảng~\ref{tab:bronze_inventory} đối soát chính xác hiện trạng 20 tệp Parquet tầng Bronze trên đĩa.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\caption{Danh mục 20 tệp Parquet thực tế tầng Bronze (49,537,893 bản ghi, 703.68 MB, tiền tố \texttt{bronze\_raw\_})}
+\label{tab:bronze_inventory}
+\begin{tabularx}{\textwidth}{r L{5.15cm} L{1.55cm} R{1.65cm} R{1.30cm} X}
+\toprule
+\textbf{STT} & \textbf{Tên tệp} (\texttt{bronze\_raw\_*}) & \textbf{Nguồn} & \textbf{Số dòng} & \textbf{Dung lượng} & \textbf{Khóa thực thể \& Nghiệp vụ chính} \\
+\midrule
+1 & \texttt{tmdb\_movies.parquet} & TMDB API & 11,757 & 3.10 MB & Tựa phim, ngày chiếu, điểm vote (\texttt{tmdb\_id}) \\
+2 & \texttt{tmdb\_details.parquet} & TMDB API & 11,851 & 1.11 MB & Kinh phí, doanh thu, thời lượng, franchise \\
+3 & \texttt{tmdb\_credits.parquet} & TMDB API & 727,080 & 15.87 MB & Diễn viên (\texttt{cast}), đạo diễn/đoàn phim (\texttt{crew}) \\
+4 & \texttt{tmdb\_external\_ids.parquet} & TMDB API & 11,851 & 240.5 KB & Cầu nối liên nguồn (\texttt{imdb\_id}, \texttt{wikidata\_id}) \\
+5 & \texttt{tmdb\_genres.parquet} & TMDB API & 19 & 3.3 KB & Danh mục 19 thể loại chuẩn TMDB \\
+6 & \texttt{omdb\_movies.parquet} & OMDb API & 7,976 & 2.07 MB & Điểm Metascore, Rotten Tomatoes, giải thưởng \\
+7 & \texttt{movielens\_ratings.parquet} & MovieLens & 32,000,204 & 205.20 MB & 32 triệu lượt đánh giá (\texttt{userId}, \texttt{movieId}) \\
+8 & \texttt{movielens\_tags.parquet} & MovieLens & 2,000,072 & 20.03 MB & 2 triệu nhãn tự do do người dùng gán \\
+9 & \texttt{movielens\_movies.parquet} & MovieLens & 87,585 & 2.32 MB & Danh mục phim \& chuỗi thể loại MovieLens \\
+10 & \texttt{movielens\_links.parquet} & MovieLens & 87,585 & 1.68 MB & Khóa ánh xạ (\texttt{movieId} $\leftrightarrow$ \texttt{imdbId} $\leftrightarrow$ \texttt{tmdbId}) \\
+11 & \texttt{wikipedia\_highest\_grossing.parquet} & Wikipedia & 50 & 7.8 KB & Top 50 phim doanh thu cao nhất mọi thời đại \\
+12 & \texttt{wikipedia\_most\_expensive.parquet} & Wikipedia & 72 & 7.2 KB & Top 72 phim kinh phí đắt đỏ nhất lịch sử \\
+13 & \texttt{wikipedia\_afi\_100.parquet} & Wikipedia & 100 & 10.8 KB & 100 tác phẩm vĩ đại nhất của Viện Phim Mỹ \\
+14 & \texttt{wikipedia\_franchises.parquet} & Wikipedia & 20 & 8.2 KB & 20 thương hiệu điện ảnh lớn nhất thế giới \\
+15 & \texttt{wikipedia\_franchise\_movies.parquet} & Wikipedia & 217 & 13.7 KB & 217 phim cấu thành nên 20 vũ trụ điện ảnh \\
+16 & \texttt{wikipedia\_oscars.parquet} & Wikipedia & 1,408 & 30.0 KB & 1,408 tác phẩm đoạt giải Oscar qua các kỳ \\
+17 & \texttt{wikipedia\_animated.parquet} & Wikipedia & 50 & 7.5 KB & Top 50 phim hoạt hình doanh thu cao nhất \\
+18 & \texttt{kaggle\_movies\_dataset.parquet} & Kaggle & 4,000 & 253.3 KB & 4,000 phim đối sánh độc lập về điểm, phòng vé \\
+19 & \texttt{imdb\_title\_basics.parquet} & IMDb & 12,865,169 & 439.11 MB & Xương sống định danh, năm, thể loại (\texttt{tconst}) \\
+20 & \texttt{imdb\_title\_ratings.parquet} & IMDb & 1,720,827 & 12.61 MB & Điểm \& lượt vote IMDb chính thống (\texttt{tconst}) \\
+\midrule
+\multicolumn{3}{c}{\textbf{TỔNG CỘNG HỒ DỮ LIỆU TẦNG BRONZE}} & \textbf{49,537,893} & \textbf{703.68 MB} & \textbf{20 tệp Parquet hoàn chỉnh (Snappy)} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Cơ sở lý thuyết và Xử lý các bất thường dữ liệu thực tế}
+% ---------------------------------------------------------------------------
+
+\subsection{Thuật toán hợp nhất thực thể 2 lớp và Jaro-Winkler Similarity}
+
+Để hợp nhất phim từ 6 nguồn độc lập trong \texttt{entity\_resolution.py}, hệ thống triển khai cơ chế 2 tầng:
+\begin{itemize}
+    \item \textbf{Tầng 1 (Đối khớp khóa chính xác):} Liên kết trực tiếp qua bảng cầu nối \texttt{bronze\_\allowbreak raw\_\allowbreak movielens\_\allowbreak links.parquet} (\texttt{movieId} $\leftrightarrow$ \texttt{tmdbId} $\leftrightarrow$ \texttt{imdbId}) và mã định danh \texttt{imdb\_id} (\texttt{tt...}) giữa TMDB, OMDb và IMDb.
+    \item \textbf{Tầng 2 (Đối khớp mờ Jaro-Winkler, Winkler 1990):} Cho hai chuỗi tựa phim đã chuẩn hóa $s_1, s_2$ với khoảng khớp tối đa $\Delta_{\max} = \lfloor \max(|s_1|, |s_2|)/2 \rfloor - 1$, $m$ ký tự khớp và $t$ nửa số hoán vị:
+    \begin{align}
+    d_j(s_1, s_2) &= \frac{1}{3}\left(\frac{m}{|s_1|} + \frac{m}{|s_2|} + \frac{m - t}{m}\right), \\
+    d_w(s_1, s_2) &= d_j(s_1, s_2) + \ell \cdot p \cdot \big(1 - d_j(s_1, s_2)\big),
+    \end{align}
+    với độ dài tiền tố chung $\ell \le 4$ và $p = 0.1$. Hai bản ghi Wikipedia/Kaggle và TMDB được hợp nhất khi và chỉ khi:
+    \begin{equation}
+    d_w\big(\text{CleanTitle}(s_1), \text{CleanTitle}(s_2)\big) \ge 0.88 \quad \text{và} \quad |\text{Year}_1 - \text{Year}_2| \le 1.
+    \end{equation}
+    Ràng buộc độ lệch năm $|\Delta \text{year}| \le 1$ tránh nhầm lẫn giữa phim gốc và bản làm lại (\textit{The Lion King 1994} vs \textit{2019}). Kết quả trên tầng Silver khớp thành công \textbf{100,774 bản ghi} trong \texttt{silver\_entity\_match.parquet}, còn \textbf{525 bản ghi} chưa khớp được lưu riêng để kiểm toán tại \texttt{silver\_entity\_unresolved.parquet}.
+\end{itemize}
+
+\subsection{Xử lý ba bất thường thực tế từ dữ liệu gốc}
+
+\begin{enumerate}
+    \item \textbf{Khắc phục khoảng trống 24 năm (2002--2025) và đứt gãy với MovieLens:}
+    Ở phiên bản Discover đầu tiên, TMDB API dồn 500 trang vào năm hiện hành 2026 khiến 96.16\% phim có \texttt{revenue = 0} và chỉ \textbf{2 bộ phim} khớp với 32M ratings MovieLens (giai đoạn 1995--2023). Nhóm bổ sung \texttt{crawl\_tmdb\_for\_movielens\_cohort} (dùng DuckDB chọn Top phim nhiều rating nhất từ MovieLens rồi gọi TMDB API theo mã ánh xạ) kết hợp phân bổ trang theo năm \texttt{pages\_per\_year} và checkpoint resume-safe. Độ phủ TMDB tăng lên \textbf{11,757 phim} trải dài 106 năm (\textbf{1920--2026}), trong đó \textbf{2,996 phim} khớp trực tiếp với \textbf{26,562,820 lượt ratings (83.01\% toàn bộ 32M ratings)}.
+
+    \item \textbf{Bổ sung IMDb Master Spine và loại bỏ \texttt{title.principals.tsv}:}
+    Tích hợp trực tiếp \texttt{imdb\_title\_basics} (12.87M dòng) và \texttt{imdb\_title\_ratings} (1.72M dòng) giúp khớp 99.08\% danh mục MovieLens, tăng độ phủ thời lượng trên \texttt{dim\_movie} từ 12.2\% lên \textbf{95.40\% (91,766/96,187 phim)} và độ phủ điểm IMDb lên gấp 6.2 lần. Riêng tệp \texttt{title.principals.tsv} (102.3 triệu dòng, 4.57 GB) bị loại bỏ vì kiểm toán DuckDB cho thấy 98.43\% là tập TV lẻ, không chứa tên thật nghệ sĩ, trong khi \texttt{tmdb\_credits} (727,080 dòng) đã có đủ tên, vai diễn và thứ tự diễn viên chính.
+
+    \item \textbf{Sửa lỗi phân tích cú pháp tiền tệ chú thích Wikipedia (\texttt{F8\$1,238,764,765}):}
+    Trong bảng Top 50 doanh thu Wikipedia, ô doanh thu của \textit{The Fate of the Furious (2017)} có tiền tố chú thích \texttt{F8\$1,238,764,765}. Biểu thức chính quy cũ chỉ xóa chữ cái nên gộp chữ số \texttt{8} vào đầu chuỗi số, biến doanh thu \$1.24 tỷ thành ngoại lai \textbf{\$81.24 tỷ USD} (làm méo biểu đồ cột trên Phân hệ 4 Web P10). Nhóm đã sửa đồng bộ hàm \texttt{\_parse\_currency} trong \texttt{ingestion.py} và câu lệnh SQL \texttt{regexp\_extract} trong \texttt{silver\_builder.py} để chỉ lấy phần số ngay sau ký hiệu tiền tệ \texttt{\$}, tái dựng \texttt{silver\_wikipedia\_benchmarks.parquet} về đúng \textbf{\$1,238,764,765} (hạng 31).
+\end{enumerate}
+
+\begin{tcolorbox}[colback=orange!5!white, colframe=orange!70!black, boxrule=0.7pt, arc=2pt, left=8pt, right=8pt, top=5pt, bottom=5pt]
+\textbf{Quy ước chuẩn hóa Silver (\texttt{NULL $\neq$ 0}):} Mọi giá trị \texttt{budget = 0} hoặc \texttt{revenue = 0} từ TMDB đều được chuyển tường minh về \texttt{NULL} tại tầng Silver thay vì giữ số 0, ngăn chặn sai lệch hàm mất mát cho mô hình P04 và sai lệch thống kê phân phối ở P03. Mọi tệp Bronze đều giữ nguyên vẹn kèm 2 cột kiểm toán \texttt{\_ingested\_at} (UTC ISO-8601) và \texttt{\_source\_file}.
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Thiết kế Lược đồ Hình sao tầng Gold và Thực nghiệm OLAP}
+% ---------------------------------------------------------------------------
+
+\subsection{Đặc tả Lược đồ Hình sao Kimball (10 bảng Gold, 0.00\% Orphan Keys)}
+
+Tầng Gold (\texttt{data/03\_gold/}, tổng cộng \textbf{33,469,883 bản ghi}, \textbf{459.54 MB}) được chuẩn hóa theo phương pháp luận Ralph Kimball (2013) gồm 2 bảng Fact, 6 bảng Dimension và 2 bảng Bridge (Bảng~\ref{tab:gold_star_schema}). Mọi phép nối khóa ngoại từ Fact/Bridge sang Dimension đều được kiểm định tự động đạt \textbf{0.00\% Orphan Foreign Keys}.
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc 10 bảng Lược đồ Hình sao tầng Gold (33,469,883 bản ghi, 459.54 MB Parquet)}
+\label{tab:gold_star_schema}
+\footnotesize
+\begin{tabularx}{\textwidth}{l l r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Bảng tầng Gold} & \textbf{Loại} & \textbf{Số dòng} & \textbf{Dung lượng} & \textbf{Hạt dữ liệu (Grain) \& Vai trò chính} \\
+\midrule
+\texttt{fact\_movie\_ratings} & Fact & 32,000,204 & 436.13 MB & 1 lượt chấm điểm (0.5--5.0) kèm UNIX epoch \texttt{rating\_timestamp}. \\
+\texttt{fact\_box\_office\_\allowbreak financials} & Fact & 14,144 & 431.0 KB & Doanh thu, kinh phí, profit, ROI, Metascore, IMDb rating/votes, cờ kỷ lục. \\
+\midrule
+\texttt{dim\_movie} & Dim & 96,187 & 7.42 MB & 11,757 phim TMDB (1920--2026) + 84,430 archive MovieLens; phủ 95.40\% runtime. \\
+\texttt{dim\_person} & Dim & 361,233 & 6.23 MB & Danh mục nghệ sĩ chuẩn hóa (diễn viên, đạo diễn, biên kịch, sản xuất). \\
+\texttt{dim\_user} & Dim & 200,948 & 2.40 MB & Hồ sơ người dùng MovieLens (số rating, mean, min, max, ngày đầu/cuối). \\
+\texttt{dim\_date} & Dim & 47,847 & 383.7 KB & Lịch liên tục 01/01/1900--31/12/2030 (năm, quý, tháng, mùa hè/lễ hội). \\
+\texttt{dim\_genre} & Dim & 19 & 0.6 KB & Danh mục 19 thể loại chuẩn TMDB. \\
+\texttt{dim\_franchise} & Dim & 20 & 2.8 KB & 20 vũ trụ điện ảnh lớn nhất toàn cầu kèm tổng doanh thu thực. \\
+\midrule
+\texttt{bridge\_movie\_person} & Bridge & 727,072 & 6.49 MB & Quan hệ N--N giữa phim và đoàn làm phim kèm thứ tự vai diễn. \\
+\texttt{bridge\_movie\_genre} & Bridge & 22,209 & 74.1 KB & Quan hệ N--N giữa phim và thể loại chuẩn 1NF. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Thực nghiệm đối chứng hiệu năng OLAP (DuckDB vs. Pandas)}
+
+Kịch bản \texttt{src/01\_data\_pipeline/benchmark\_olap.py} đo lường trực tiếp hiệu năng thực thi vector hóa SIMD của DuckDB (Raasveldt \& Mühleisen, 2019) trên Parquet hướng cột so với Pandas DataFrame truyền thống trên tập Gold 32 triệu bản ghi (Bảng~\ref{tab:p01_olap_benchmark}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Đo lường hiệu năng truy vấn OLAP thực tế trên 32 triệu ratings (\texttt{benchmark\_olap.py})}
+\label{tab:p01_olap_benchmark}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r r >{\raggedright\arraybackslash}L{3.5cm}}
+\toprule
+\textbf{Tác vụ phân tích trên tầng Gold} & \textbf{DuckDB} & \textbf{Pandas} & \textbf{Mức độ cải thiện} \\
+\midrule
+Quét toàn bộ 32M ratings \& tính điểm trung bình & \textbf{17.18 ms} & 912.74 ms & Nhanh gấp \textbf{53.1 lần} \\
+Tổng hợp doanh thu \& ROI theo năm (JOIN 2 bảng) & \textbf{3.83 ms} & 25.33 ms & Nhanh gấp \textbf{6.6 lần} \\
+Phép JOIN 3 bảng (Fact + Dim + Bridge) & \textbf{5.93 ms} & 11.60 ms & Nhanh gấp \textbf{2.0 lần} \\
+Lọc \& tính ROI nhóm phim bom tấn & \textbf{1.45 ms} & 7.34 ms & Nhanh gấp \textbf{5.1 lần} \\
+\midrule
+Dung lượng RAM khi đọc toàn bộ 32M ratings & \textbf{$<$ 30 MB} & 427.7 MB & Tiết kiệm \textbf{$>$ 90\% RAM} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cơ chế đọc trực tiếp Parquet qua DuckDB In-Memory Views (\texttt{duckdb.connect(\allowbreak":memory:")}) không chỉ loại bỏ lỗi đường dẫn tuyệt đối giữa các máy trạm mà còn là nền tảng trực tiếp để P02 kiểm toán toàn bảng và P10 đạt SLA phản hồi $< 1{,}000$ ms.
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động bộ module Phần 1}
+% ---------------------------------------------------------------------------
+
+Bộ kiểm thử tại \texttt{tests/test\_01\_pipeline/} gồm \textbf{4 tệp với 25 ca kiểm thử tự động}, đạt \textbf{25/25 PASSED} (kể cả sau khi cập nhật bản vá parser tiền tệ Wikipedia \texttt{F8\$}) như tổng hợp tại Bảng~\ref{tab:p01_pytest}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 1 (\texttt{tests/test\_01\_pipeline/})}
+\label{tab:p01_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp kiểm thử (25 ca, 100\% PASSED)} & \textbf{Phạm vi kiểm chứng} \\
+\midrule
+\texttt{test\_connection.py} & Kết nối DuckDB in-memory/read-only, context manager và cấu hình giới hạn bộ nhớ. \\
+\texttt{test\_ingestion.py} & Pre-flight checks, rate limit, cấu trúc Parquet Bronze, MovieLens cohort TMDB và parser tiền tệ \texttt{F8\$}. \\
+\texttt{test\_bronze\_to\_silver.py} & Chuẩn hóa Unicode NFC, làm sạch tiền tệ, unnest JSON và thuật toán Jaro-Winkler. \\
+\texttt{test\_silver\_to\_gold.py} & Toàn vẹn lược đồ Star Schema 10 bảng và xác nhận 0.00\% Orphan Foreign Keys. \\
+\bottomrule
+\end{tabularx}
+\end{table}

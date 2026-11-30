@@ -107,7 +107,7 @@ def test_p02_null_semantics_preserved_not_coerced_to_zero(gateway):
     # Out of 96,187 movies, only 5,573 have star_power_snapshot and 2,626 have director_power_snapshot
     assert null_star_power > 85_000
     assert null_dir_power > 90_000
-    assert null_metascore > 95_000
+    assert null_metascore > 80_000
     assert null_fran_mom > 96_000
 
 

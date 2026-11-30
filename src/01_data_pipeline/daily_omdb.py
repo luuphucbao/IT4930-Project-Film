@@ -9,6 +9,7 @@ import time
 import argparse
 from datetime import datetime
 from pathlib import Path
+import duckdb
 import pandas as pd
 
 # Them thu muc goc vao sys.path de import cac module noi bo
@@ -20,36 +21,96 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from ingestion import MovieDataIngestionPipeline
-from config import BRONZE_DIR
+from config import BRONZE_DIR, GOLD_DIR, SILVER_DIR
+
+
+def _build_popular_omdb_queue() -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """Build candidate queue prioritizing most-voted IMDb films across the full Gold Lakehouse."""
+    dim_movie_path = Path(GOLD_DIR) / "dim_movie.parquet"
+    imdb_ratings_path = Path(SILVER_DIR) / "silver_imdb_title_ratings.parquet"
+
+    if dim_movie_path.exists():
+        con = duckdb.connect(":memory:")
+        try:
+            if imdb_ratings_path.exists():
+                df = con.execute(
+                    """
+                    SELECT
+                        CAST(dm.movie_key AS BIGINT) AS tmdb_id,
+                        dm.title,
+                        CAST(dm.release_year AS VARCHAR) AS release_date,
+                        dm.imdb_id,
+                        COALESCE(CAST(ir.num_votes AS BIGINT), 0) AS vote_count,
+                        COALESCE(CAST(ir.num_votes AS DOUBLE), 0.0) AS popularity
+                    FROM read_parquet(?) dm
+                    LEFT JOIN read_parquet(?) ir ON dm.imdb_id = ir.imdb_id
+                    WHERE dm.imdb_id IS NOT NULL AND dm.imdb_id LIKE 'tt%'
+                    QUALIFY ROW_NUMBER() OVER (
+                        PARTITION BY dm.imdb_id
+                        ORDER BY COALESCE(ir.num_votes, 0) DESC, dm.movie_key ASC
+                    ) = 1
+                    ORDER BY vote_count DESC
+                    """,
+                    [str(dim_movie_path), str(imdb_ratings_path)],
+                ).df()
+            else:
+                df = con.execute(
+                    """
+                    SELECT
+                        CAST(movie_key AS BIGINT) AS tmdb_id,
+                        title,
+                        CAST(release_year AS VARCHAR) AS release_date,
+                        imdb_id,
+                        0::BIGINT AS vote_count,
+                        0.0::DOUBLE AS popularity
+                    FROM read_parquet(?)
+                    WHERE imdb_id IS NOT NULL AND imdb_id LIKE 'tt%'
+                    QUALIFY ROW_NUMBER() OVER (PARTITION BY imdb_id ORDER BY movie_key ASC) = 1
+                    """,
+                    [str(dim_movie_path)],
+                ).df()
+        finally:
+            con.close()
+
+        movies_df = df[["tmdb_id", "title", "release_date", "vote_count", "popularity"]].copy()
+        external_df = df[["tmdb_id", "imdb_id"]].copy()
+        return movies_df, external_df, "Gold Lakehouse (dim_movie + IMDb num_votes)"
+
+    # Fallback: Bronze TMDB only
+    bronze_dir = Path(BRONZE_DIR)
+    movies_path = bronze_dir / "bronze_raw_tmdb_movies.parquet"
+    external_ids_path = bronze_dir / "bronze_raw_tmdb_external_ids.parquet"
+    if not movies_path.exists() or not external_ids_path.exists():
+        return pd.DataFrame(), pd.DataFrame(), "missing"
+
+    all_movie_cols = pd.read_parquet(movies_path).columns.tolist()
+    use_cols = [c for c in ["tmdb_id", "title", "release_date", "vote_count", "popularity"] if c in all_movie_cols]
+    movies_df = pd.read_parquet(movies_path, columns=use_cols)
+    external_df = pd.read_parquet(external_ids_path, columns=["tmdb_id", "imdb_id"])
+    return movies_df, external_df, "Bronze TMDB"
 
 
 def run_daily_omdb(omdb_limit: int = 1000):
     """
     Thuc hien mot phien lay du lieu OMDb hang ngay (toi da 1,000 phim theo han muc Free Tier).
+    Uu tien Top phim pho bien nhat (IMDb num_votes cao nhat) chua co trong bronze_raw_omdb_movies.
     """
     print("\n" + "=" * 70)
     print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] BAT DAU TIEN TRINH DAILY OMDB INGESTION")
     print("=" * 70)
 
     bronze_dir = Path(BRONZE_DIR)
-    movies_path = bronze_dir / "bronze_raw_tmdb_movies.parquet"
-    external_ids_path = bronze_dir / "bronze_raw_tmdb_external_ids.parquet"
     omdb_path = bronze_dir / "bronze_raw_omdb_movies.parquet"
 
-    if not movies_path.exists() or not external_ids_path.exists():
-        print("[LOI] Khong tim thay cac tep TMDB can thiet trong bronze_dir:")
-        print(f"  - {movies_path}: {'OK' if movies_path.exists() else 'THIEU'}")
-        print(f"  - {external_ids_path}: {'OK' if external_ids_path.exists() else 'THIEU'}")
+    # 1. Doc hang doi phim uu tien theo do pho bien
+    print("[1/3] Doc danh muc phim va IMDb IDs uu tien theo luot binh chon IMDb...")
+    movies_df, external_df, source_label = _build_popular_omdb_queue()
+    if movies_df.empty or external_df.empty:
+        print("[LOI] Khong tim thay du lieu dim_movie.parquet hoac bronze TMDB de tao hang doi OMDb.")
         return False
 
-    # 1. Doc du lieu TMDB co san
-    print("[1/3] Doc danh muc phim va IMDb IDs tu TMDB...")
-    all_movie_cols = pd.read_parquet(movies_path).columns.tolist()
-    use_cols = [c for c in ["tmdb_id", "title", "release_date", "vote_count", "popularity"] if c in all_movie_cols]
-    movies_df = pd.read_parquet(movies_path, columns=use_cols)
-    external_df = pd.read_parquet(external_ids_path, columns=["tmdb_id", "imdb_id"])
-    print(f"  + Tong so phim TMDB: {len(movies_df):,}")
-    print(f"  + Tong so external IDs: {len(external_df):,}")
+    print(f"  + Nguon hang doi: {source_label}")
+    print(f"  + Tong so phim co IMDb ID hop le: {len(movies_df):,}")
 
     # 2. Khoi tao Pipeline
     pipeline = MovieDataIngestionPipeline(resume=True)

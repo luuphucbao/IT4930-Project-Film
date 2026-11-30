@@ -8,18 +8,20 @@
 
 ## 📌 1. Trạng Thái Hiện Tại Của Hệ Thống
 
-Hiện tại, **toàn bộ 10 mảng chuyên môn (`P01` $\to$ `P10`)** đã được đẩy lên các nhánh `feature/p0X-...` tương ứng và **đã hợp nhất (merge) đầy đủ vào nhánh `main`**.
+Hiện tại (đối chiếu nhánh `main` tại commit `d6be80d`), **toàn bộ 10 mảng chuyên môn (`P01` $\to$ `P10`)** đã được hợp nhất vào `main` và **đã kết nối dữ liệu/mô hình thật lên giao diện Web Streamlit (`src/10_web_dashboard/`)**, loại bỏ các bảng/biểu đồ hardcode mẫu trước đây.
 
 ```text
 IT4930-Project-Film/
 ├── data/                               # Kho dữ liệu Medallion Lakehouse (Tải từ Google Drive)
-│   ├── 01_bronze/                      # 20 bảng Parquet dữ liệu thô (49.5M bản ghi)
+│   ├── 01_bronze/                      # 20 bảng Parquet dữ liệu thô (49.54M bản ghi)
 │   ├── 02_silver/                      # 20 bảng Parquet đã làm sạch & chuẩn hóa thực thể
 │   ├── 03_gold/                        # 10 bảng Fact / Dimension chuẩn Star Schema
+│   ├── p05_sentiment_annotation/       # Nhãn cảm xúc P05 đã rà soát (có sẵn trên Git)
 │   └── movie_lakehouse.duckdb          # CSDL DuckDB (30 views)
 ├── deliveries/                         # Các gói bàn giao đóng gói sẵn trên Git
-│   ├── p02/p02-release-02/             # Feature Store 96.187 phim (~6.3 MB)
-│   ├── p04/p04-release-01/             # Mô hình dự báo doanh thu & kết quả P04
+│   ├── p02/p02-release-02/             # Feature Store 96.187 phim (~6.3 MB, tự giải nén khi bật Web)
+│   ├── p03/                            # Tài liệu & checksum gói EDA P03
+│   ├── p04/p04-release-01/             # Mô hình dự báo doanh thu & kết quả P04 (bundle v2)
 │   └── p05/p05-release-01-team.zip     # Bộ từ điển cảm xúc, chủ đề BERTopic & CPI giải thưởng
 ├── src/                                # Mã nguồn 10 phân hệ chuyên môn
 │   ├── 01_data_pipeline/               # P01: Ingestion & Medallion Lakehouse
@@ -31,7 +33,7 @@ IT4930-Project-Film/
 │   ├── 07_collaborative_svd/           # P07: Lọc cộng tác phân rã ma trận Funk-SVD (32M ratings)
 │   ├── 08_association_franchise/       # P08: Luật kết hợp FP-Growth & Động học 20 Vũ trụ điện ảnh
 │   ├── 09_hybrid_recommender/          # P09: Hệ gợi ý lai ghép 2 giai đoạn & Giải thích TreeSHAP
-│   └── 10_web_dashboard/               # P10: Nền tảng Web Streamlit 4 phân hệ & Storytelling 3 Hồi
+│   └── 10_web_dashboard/               # P10: Nền tảng Web Streamlit 4 phân hệ điều hành
 ├── docs/                               # Tài liệu bàn giao & Đồ họa học thuật (01_p01 -> 10_p10)
 └── tests/                              # Hệ thống kiểm thử tự động Pytest cho cả 10 mảng
 ```
@@ -78,13 +80,26 @@ python -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-# 3. Cài đặt toàn bộ thư viện chuẩn của dự án + Streamlit & SHAP
+# 3. Cài đặt toàn bộ thư viện chuẩn của dự án (đã gồm lightgbm/catboost/xgboost/optuna/shap/sentence-transformers) + Streamlit
 python -m pip install -r requirements.txt
-python -m pip install streamlit shap
+python -m pip install streamlit
 ```
+> **💡 Lưu ý:** `requirements.txt` đã bao gồm đầy đủ `lightgbm>=4.3.0`, `catboost>=1.2.3`, `xgboost>=2.0.3`, `optuna>=3.6.0`, `seaborn>=0.13.0`, `sentence-transformers>=3.0.0`, `shap>=0.45.0,<1.0.0`. Chỉ cần cài thêm `streamlit` để chạy giao diện Web.
 
-### Bước 4: Giải nén gói Feature Store P02 (Nếu cần chạy lại P03, P04)
-Gói bàn giao của P02 đã có sẵn trong repo tại `deliveries/p02/p02-release-02/`. Chạy lệnh sau để giải nén:
+### Bước 4: Khởi tạo các tệp mô hình cục bộ (Dành cho máy mới clone)
+Các gói dữ liệu của **P02, P03, P04, P05, P08** đã có sẵn trên Git (Web tự động giải nén và nạp). Riêng các tệp nhị phân dung lượng lớn của **P06, P07, P09** bị loại trừ trong `.gitignore` nên nếu máy mới clone muốn chạy **đầy đủ động cơ thật trên Phân Hệ 1** (không dùng fallback), hãy chạy lần lượt:
+```powershell
+# 1. Tạo chỉ mục vector Sentence-BERT cho P06 (src/06_semantic_search/artifacts/)
+python -m src.06_semantic_search.run
+
+# 2. Huấn luyện mô hình Funk-SVD đầy đủ cho P07 (~61 MB: src/07_collaborative_svd/artifacts/svd_model.npz)
+#    (Nếu bỏ qua bước này, P09 sẽ tự sinh bản svd_fallback_model.npz nhẹ từ Gold ratings)
+python -m src.07_collaborative_svd.run_all
+
+# 3. Tạo bộ xếp hạng lai ghép GBDT cho P09 (src/09_hybrid_recommender/artifacts/gbdt_meta_ranker.joblib)
+python -m src.09_hybrid_recommender.run_pipeline
+```
+*(Tùy chọn — chỉ cần chạy nếu muốn chạy lại pipeline P03/P04 từ đầu)* Giải nén gói Feature Store P02:
 ```powershell
 Expand-Archive -LiteralPath 'deliveries/p02/p02-release-02/p02-release-02-team.zip' -DestinationPath 'src/02_data_quality/artifacts/team-release-02' -Force
 ```
@@ -99,96 +114,82 @@ Expand-Archive -LiteralPath 'deliveries/p02/p02-release-02/p02-release-02-team.z
 python -m streamlit run src/10_web_dashboard/app.py
 ```
 
-Sau khi chạy lệnh, trình duyệt sẽ mở tại `http://localhost:8501` gồm **4 Phân hệ điều hành** và **Chế độ Trình chiếu Storytelling 3 Hồi**.
+Sau khi chạy lệnh, trình duyệt sẽ mở tại `http://localhost:8501` gồm **4 Phân hệ điều hành** cùng **3 Phím tắt Kịch bản Bảo vệ** trên Sidebar:
+1. **Phân Hệ 1:** Khám Phá & Gợi Ý Phim (`P06` + `P07` + `P08` + `P09` Two-Stage Hybrid GBDT & TreeSHAP XAI)
+2. **Phân Hệ 2:** Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá (`P05` Radar 5 trục, Tag Cloud, BERTopic & Oscar/CPI)
+3. **Phân Hệ 3:** Dự Báo Phòng Vé & Studio Simulator (`P04` GBDT Bundle v2, khoảng tin cậy P10–P90 & TreeSHAP)
+4. **Phân Hệ 4:** Bảng Vàng Điện Ảnh & Động Học Franchise (`P01` Wikipedia Benchmarks, `P03` Pareto Lorenz, `P08` 20 Vũ trụ, Sequel Decay & Luật kết hợp FP-Growth)
+
+> **💡 Ghi chú giao diện:** Từ commit `30d7325`, menu điều hướng đã được tinh gọn (bỏ emoji rườm rà và bỏ tab Storytelling 3 Hồi khỏi thanh điều hướng chính để tập trung demo trực tiếp 4 Phân hệ). Biểu đồ Lorenz Pareto từ `storytelling_mode.py` đã được nhúng vào **Tab 1 của Phân hệ 4**, còn kịch bản thuyết trình 3 Hồi được lưu riêng tại `KichBan_ThuyetTrinh_Storytelling_Nhom8_IT5425.md`.
 
 ---
 
-## 🧩 4. Bản Đồ Ánh Xạ Mảng Chuyên Môn Lên Web & Các Vấn Đề Cần Từng Thành Viên Chỉnh Sửa
+## 🧩 4. Bản Đồ Ánh Xạ Mảng Chuyên Môn Lên Web & Trạng Thái Tích Hợp
 
-> **⚠️ LƯU Ý QUAN TRỌNG CHO CẢ NHÓM:**  
-> Hiện tại khung Web (`src/10_web_dashboard/`) đã chạy lên giao diện đầy đủ, **NHƯNG nhiều bộ phận trên Web đang phải dùng dữ liệu/mô hình dự phòng (fallback/heuristic)** do chưa khớp tên cột hoặc chưa nối trực tiếp vào artifacts thật của từng mảng.  
-> Dưới đây là bảng chỉ dẫn chính xác **Mảng của ai $\to$ Nằm ở đâu trên Web $\to$ File nào cần sửa $\to$ Vấn đề cụ thể cần khắc phục**:
+> **✅ CẬP NHẬT TRẠNG THÁI (Đối chiếu nhánh `main` tại commit `d6be80d`):**  
+> **Cả 10 mảng chuyên môn (`P01` $\to$ `P10`) đã được tích hợp dữ liệu/mô hình thật lên Web (`src/10_web_dashboard/`).**  
+> Bảng dưới đây mô tả chính xác **Vị trí hiển thị trên Web**, **Nguồn dữ liệu/mô hình đang nạp**, và **File mã nguồn liên quan** của từng mảng:
 
-### 🔹 Bảng Tổng Hợp Nhanh Vị Trí Trên Web Theo Từng Mảng
+### 🔹 Bảng Tổng Hợp Vị Trí Trên Web & Trạng Thái Từng Mảng
 
-| Mảng | Thành Viên Phụ Trách | Vị Trí Hiển Thị Trên Giao Diện Web (`app.py`) | File Mã Nguồn Web Cần Chỉnh Sửa (`src/10_web_dashboard/`) |
-| :---: | :--- | :--- | :--- |
-| **P01** | Lưu Phúc Bảo | Sidebar (Thông số Lakehouse) & **Chế độ Storytelling — Hồi 1** | `data_gateway.py`, `storytelling_mode.py` |
-| **P02** | Nguyễn Tất Lê Huy | Tầng nạp dữ liệu & Feature Store cho toàn bộ 4 Phân hệ + **Storytelling — Hồi 1** | `data_gateway.py` (hàm `_load_core_catalogs`) |
-| **P03** | Nguyễn Văn Phú Thái | **Chế độ Storytelling — Hồi 1** (Biểu đồ Lorenz Pareto & 4 Insights) + Đường cong Ngân sách – ROI ở **Phân hệ 3** | `storytelling_mode.py`, `subsystem3_box_office_simulator.py` |
-| **P04** | Thành viên P04 | **💰 Phân Hệ 3: Dự Báo Phòng Vé & Studio Simulator** (Live Demo 3) | `data_gateway.py` (`_init_box_office_simulator`, `simulate_box_office`), `subsystem3_box_office_simulator.py` |
-| **P05** | Hồ Đoàn Bảo Châu | **📊 Phân Hệ 2: Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá** (Live Demo 2: Radar 5 trục, Đám mây Tag, Chỉ số CPI/Oscar) | `data_gateway.py` (`_load_p05_artifacts`), `subsystem2_tag_prestige.py` |
-| **P06** | Phạm Đức Mạnh | **🎬 Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Tìm kiếm ngữ nghĩa SBERT & Cosine Similarity) | `data_gateway.py` (`_load_p06_artifacts`), `subsystem1_recommender.py` |
-| **P07** | Nguyễn Hoàng Anh | **🎬 Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Điểm dự báo Lọc cộng tác Funk-SVD trong bộ xếp hạng lai ghép) | `data_gateway.py`, `subsystem1_recommender.py`, `src/09_hybrid_recommender/candidate_retrieval.py` |
-| **P08** | Thành viên P08 | **🏛️ Phân Hệ 4: Bảng Vàng Điện Ảnh & Động Học Franchise** (Tab 3: Bản đồ 20 Vũ trụ, Luật kết hợp & Suy giảm Sequel) | `subsystem4_benchmarks_franchise.py`, `data_gateway.py` |
-| **P09** | Thành viên P09 | **🎬 Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Live Demo 1: Two-Stage Hybrid Ranking & Biểu đồ thác nước TreeSHAP) | `subsystem1_recommender.py`, `src/09_hybrid_recommender/api.py` |
-| **P10** | Thành viên P10 | Toàn bộ bố cục `app.py`, `theme_config.py`, `poster_renderer.py` & **Chế độ Storytelling — Hồi 3** | Tất cả các file trong `src/10_web_dashboard/` |
+| Mảng | Thành Viên Phụ Trách | Trạng Thái Trên `main` | Vị Trí Hiển Thị Trên Giao Diện Web (`app.py`) | File Mã Nguồn Web Liên Quan (`src/10_web_dashboard/`) |
+| :---: | :--- | :---: | :--- | :--- |
+| **P01** | Lưu Phúc Bảo | ✅ Đã tích hợp | Sidebar (Thông số Lakehouse) & **Phân Hệ 4 — Tab 1, 2** (Wikipedia Benchmarks) | `data_gateway.py`, `subsystem4_benchmarks_franchise.py`, `app.py` |
+| **P02** | Nguyễn Tất Lê Huy | ✅ Đã tích hợp | Tầng nạp dữ liệu & Feature Store cho toàn bộ 4 Phân hệ + Sidebar (Pandera 239 checks) | `data_gateway.py` (`_load_p02_feature_store`, `_load_core_catalogs`), `app.py` |
+| **P03** | Nguyễn Văn Phú Thái | ✅ Đã tích hợp | **Phân Hệ 4 — Tab 1** (Biểu đồ đường cong Lorenz Pareto thực nghiệm) | `storytelling_mode.py` (`build_pareto_lorenz_curve`), `subsystem4_benchmarks_franchise.py` |
+| **P04** | Thành viên P04 | ✅ Đã tích hợp | **Phân Hệ 3: Dự Báo Phòng Vé & Studio Simulator** (Live Demo 3) | `data_gateway.py`, `subsystem3_box_office_simulator.py` |
+| **P05** | Hồ Đoàn Bảo Châu | ✅ Đã tích hợp | **Phân Hệ 2: Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá** (Live Demo 2: Radar 5 trục, Tag Cloud, CPI/Oscar) | `data_gateway.py` (`_load_p05_artifacts`, `get_movie_tags_p05`), `subsystem2_tag_prestige.py` |
+| **P06** | Phạm Đức Mạnh | ✅ Đã tích hợp* | **Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Tìm kiếm ngữ nghĩa SBERT 384-d & `query_text`) | `data_gateway.py` (`_load_p06_artifacts`), `subsystem1_recommender.py`, `src/06_semantic_search/corpus.py` |
+| **P07** | Nguyễn Hoàng Anh | ✅ Đã tích hợp* | **Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Lọc cộng tác Funk-SVD đầy đủ nối vào P09) | `src/09_hybrid_recommender/corpus_bridge.py`, `cold_start.py`, `hybrid_ranker.py` |
+| **P08** | Thành viên P08 | ✅ Đã tích hợp | **Phân Hệ 4 — Tab 3** (Bản đồ 20 Vũ trụ, Sequel Decay, Top 15 Luật FP-Growth & Mạng lưới xem kèm) | `data_gateway.py` (`_load_p08_artifacts`), `subsystem4_benchmarks_franchise.py` |
+| **P09** | Thành viên P09 | ✅ Đã tích hợp* | **Phân Hệ 1: Khám Phá & Gợi Ý Phim** (Live Demo 1: Two-Stage Hybrid GBDT + TreeSHAP) | `data_gateway.py` (`_init_recommender_bridge`), `subsystem1_recommender.py`, `src/09_hybrid_recommender/api.py` |
+| **P10** | Thành viên P10 | ✅ Đã hoàn thiện | Toàn bộ bố cục `app.py`, `theme_config.py`, `poster_renderer.py`, `run_pipeline.py` | Tất cả các file trong `src/10_web_dashboard/` |
+
+*\*Ghi chú cho P06, P07, P09: Code tích hợp đã có sẵn trên `main`, nhưng các tệp trọng số/embedding lớn nằm trong `.gitignore`; trên máy mới clone cần chạy các lệnh ở **Mục 2 — Bước 4** để kích hoạt đầy đủ động cơ thật.*
 
 ---
 
-### 🔍 Chi Tiết Vấn Đề Hiện Tại Trên Web & Việc Cần Làm Của Từng Mảng
+### 🔍 Chi Tiết Tích Hợp Hiện Tại Của Từng Mảng Trên `main`
 
-#### 1️⃣ Mảng P01 & P02 (Hồ Dữ Liệu & Feature Store) — ✅ ĐÃ HOÀN TẤT TÍCH HỢP LÊN WEB
-* **File liên quan trên Web:** `src/10_web_dashboard/data_gateway.py`, `poster_renderer.py`, `app.py`, `storytelling_mode.py`, `run_pipeline.py`.
-* **Vấn đề trước khi sửa:**
-  * `data_gateway.py` trước đây chỉ đọc `dim_movie.parquet` và `fact_box_office_financials.parquet`, chưa nạp bảng 29 đặc trưng (`54` cột) `movie_features_snapshot.parquet` từ gói `deliveries/p02/p02-release-02/p02-release-02-team.zip` (`delivery-656d7637f5714ca081ff`, `v1.1.0`).
-  * Trong `dim_movie.parquet` (`96.187` phim = `11.757` phim `tmdb_2026` + `84.430` phim `movielens_archive`), **84.430 phim `movielens_archive`** bị `overview = NULL`, `poster_path = NULL` và chưa có thể loại trong `bridge_movie_genre`; **957 phim `tmdb_2026`** bị `overview = NULL` (trong đó `43` phim có sẵn `plot` trong `silver_movie_enrichment.parquet`).
-* **Giải pháp đã triển khai trên nhánh `feature/p01-lakehouse-star-schema`:**
-  * Tự động xác thực SHA-256 + `COMPLETED.json` và giải nén `deliveries/p02/p02-release-02/p02-release-02-team.zip` vào `src/10_web_dashboard/artifacts/p02_cache/`; nạp `movie_features_snapshot.parquet` (`96.187 × 54`) và `trusted_franchise_membership.parquet` (`74` cặp) vào `PlatformDataGateway` bảo toàn nghiêm ngặt `NULL ≠ 0`.
-  * Hợp nhất bằng truy vấn DuckDB Arrow 1 lần giữa `dim_movie`, `fact_box_office_financials` (`14.144` bản ghi), `bridge_movie_person` + `dim_person` (`13.902` phim có đạo diễn khi kết hợp OMDb/Kaggle), `silver_imdb_title_basics` (`83.441` phim archive có thể loại IMDb $\to$ nâng độ phủ thể loại toàn hệ thống lên **98,2%**), `silver_imdb_title_ratings` (nâng độ phủ điểm IMDb lên **88,8%**), và khôi phục `43` cốt truyện `tmdb_2026` từ OMDb `plot` kèm `overview_display` minh bạch nguồn (`overview_source`).
-  * Đồng bộ số liệu sống và trạng thái quản trị P02 (`239 checks: 202 PASS, 37 WARN, 0 FAIL — Status: WARN`, `as-of: NOT_AVAILABLE`, Rating Drift `KS D = 0.00897`, `PSI = 0.00212`) lên Sidebar (`app.py`) và Chế độ Storytelling Hồi 1 (`storytelling_mode.py`).
+#### 1️⃣ Mảng P01 & P02 (Hồ Dữ Liệu & Feature Store) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/data_gateway.py`, `poster_renderer.py`, `app.py`, `src/01_data_pipeline/ingestion.py`, `src/01_data_pipeline/silver_builder.py`.
+* **Những điểm đã hoàn thiện:**
+  * Tự động xác thực SHA-256 + `COMPLETED.json` và giải nén `deliveries/p02/p02-release-02/p02-release-02-team.zip` vào `src/10_web_dashboard/artifacts/p02_cache/`; nạp `movie_features_snapshot.parquet` (`96.187 × 54`) và `trusted_franchise_membership.parquet` (`74` cặp) bảo toàn nghiêm ngặt `NULL ≠ 0`.
+  * Hợp nhất bằng truy vấn DuckDB Arrow 1 lần giữa `dim_movie` (`96.187` phim = `11.757` `tmdb_2026` + `84.430` `movielens_archive`), `fact_box_office_financials` (`14.144` bản ghi), `bridge_movie_person` + `dim_person`, `silver_imdb_title_basics` (nâng độ phủ thể loại lên **98,2%**), `silver_imdb_title_ratings` (nâng độ phủ điểm IMDb lên **88,8%**), và khôi phục `43` cốt truyện `tmdb_2026` từ OMDb `plot`.
+  * Sửa lỗi tách chuỗi tiền tệ Wikipedia có tiền tố ghi chú (ví dụ `F8$1,238,764,765`) trong `ingestion.py` và `silver_builder.py` để dữ liệu Top Doanh thu ở Phân hệ 4 hiển thị chính xác.
+  * Đồng bộ telemetry sống và trạng thái quản trị P02 (`239 checks: 202 PASS, 37 WARN, 0 FAIL`, `Feature Store v1.1.0 — 29 đặc trưng`) lên Sidebar (`app.py`).
 
-#### 2️⃣ Mảng P03 (EDA & Quy Luật Lũy Thừa Pareto)
-* **File liên quan trên Web:** `src/10_web_dashboard/storytelling_mode.py` (hàm `build_pareto_lorenz_curve` ở dòng 30–89).
-* **Vấn đề hiện tại:**
-  * Biểu đồ đường cong Lorenz Pareto ở Hồi 1 đang vẽ bằng hàm toán học giả lập (`alpha = 4.2`) thay vì lấy từ dữ liệu thực tế `src/03_eda_analytics/outputs/p03_analysis_table.parquet`.
-* **Hướng dẫn sửa:**
-  * Sửa hàm `build_pareto_lorenz_curve()` trong `storytelling_mode.py` để đọc trực tiếp cột doanh thu từ `p03_analysis_table.parquet` và hiển thị chính xác hệ số $\alpha$, $x_{\min}$, $p\text{-value}$ từ `src/03_eda_analytics/outputs/p03_key_findings.json`.
+#### 2️⃣ Mảng P03 (EDA & Quy Luật Lũy Thừa Pareto) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/storytelling_mode.py` (`build_pareto_lorenz_curve`), `src/10_web_dashboard/subsystem4_benchmarks_franchise.py`.
+* **Những điểm đã hoàn thiện:**
+  * Hàm `build_pareto_lorenz_curve()` đã loại bỏ đường cong giả lập, chuyển sang đọc trực tiếp `src/03_eda_analytics/outputs/p03_analysis_table.parquet` (cột `revenue_real`, lọc `cohort == "archive"`) và `p03_key_findings.json`.
+  * Hiển thị trực tiếp chỉ số `Gini`, hệ số lũy thừa $\alpha$, ngưỡng $x_{\min}$, $p\text{-value}$ kiểm định Goodness-of-Fit và các điểm mốc thực nghiệm Top 10% / Top 20% ngay trong **Tab 1 của Phân hệ 4**.
 
-#### 3️⃣ Mảng P04 (Dự Báo Doanh Thu Phòng Vé & Phân Loại Bom Tấn)
-* **File liên quan trên Web:**
-  * `src/10_web_dashboard/data_gateway.py` (hàm `_init_box_office_simulator` dòng 264–318 và `simulate_box_office` dòng 368–440).
-  * `src/10_web_dashboard/subsystem3_box_office_simulator.py` (**Phân Hệ 3 trên Web**).
-* **Vấn đề hiện tại:**
-  * Hàm `_init_box_office_simulator()` trong `data_gateway.py` đang tự sinh 500 điểm dữ liệu ngẫu nhiên để fit tạm một mô hình `GradientBoostingRegressor` giả lập khi bật Web, **chưa nạp mô hình thật đã huấn luyện của P04** trong `deliveries/p04/p04-release-01/p04-release-01-team.zip` (hoặc `src/04_box_office_prediction/predictor.py`).
-* **Hướng dẫn sửa:**
-  * Thành viên P04 chỉnh sửa `_init_box_office_simulator()` và `simulate_box_office()` để load đúng pipeline/model từ gói `deliveries/p04/p04-release-01/p04-release-01-team.zip`, nhận đầu vào từ các thanh trượt trên giao diện `subsystem3_box_office_simulator.py` và trả về dự báo doanh thu, ROI cùng giá trị SHAP thực tế của mô hình P04.
+#### 3️⃣ Mảng P04 (Dự Báo Doanh Thu Phòng Vé & Phân Loại Bom Tấn) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/data_gateway.py` (`_init_box_office_simulator`, `simulate_box_office`, `get_box_office_catalog`, `simulate_box_office_record`), `src/10_web_dashboard/subsystem3_box_office_simulator.py`, `deliveries/p04/p04-release-01/p04-release-01-team.zip`.
+* **Những điểm đã hoàn thiện:**
+  * `_init_box_office_simulator()` nạp trực tiếp `src.04_box_office_prediction.predictor.BoxOfficePredictor()` (xác thực SHA-256 và đọc `training_plan.joblib` v2 từ gói bàn giao P04, không tự train mô hình giả lập khi bật Web).
+  * Hỗ trợ cả 2 cấu hình đầu vào `complete` và `sparse`, trả về doanh thu dự báo, khoảng bất định P10–P90, `expected_roi_pct`, các xác suất đã hiệu chuẩn (`prob_breakeven`, `high_roi_score`, `prob_blockbuster`) và giá trị TreeSHAP thật kiểm tra cộng tính đúng đầu ra cây.
+  * Giao diện Phân hệ 3 hỗ trợ 2 chế độ: *"Chọn phim có sẵn"* (tách biệt hoàn toàn cột target, có tùy chọn đối chiếu doanh thu thực tế sau dự đoán) và *"Nhập phim / kịch bản mới"*, kèm đường cong ngân sách–ROI chạy suy luận hàng loạt trực tiếp từ model P04.
 
-#### 4️⃣ Mảng P05 (Khai Phá Nhãn Tag, Cảm Xúc ABSA & Giải Thưởng Oscar/CPI)
-* **File liên quan trên Web:**
-  * `src/10_web_dashboard/subsystem2_tag_prestige.py` (**Phân Hệ 2 trên Web** — đặc biệt là hàm `get_movie_aspect_sentiment_profile` ở dòng 161–295).
-  * `src/10_web_dashboard/data_gateway.py` (hàm `_load_p05_artifacts` ở dòng 234–250).
-* **Vấn đề hiện tại:**
-  * Dù `data_gateway.py` đã giải nén `deliveries/p05/p05-release-01-team.zip` vào `self.df_prestige` và `self.df_tags`, nhưng hàm `get_movie_aspect_sentiment_profile()` trong `subsystem2_tag_prestige.py` hiện đang **hardcode cứng số liệu cho 4 bộ phim mẫu** (*Inception, Interstellar, The Godfather, Avatar*), còn khi người dùng tìm phim khác thì lại tính nhẩm bằng công thức heuristic (`b_rating * 0.95`)!
-* **Hướng dẫn sửa:**
-  * Thành viên P05 sửa hàm `get_movie_aspect_sentiment_profile(gw, movie_key)` trong `subsystem2_tag_prestige.py` để truy vấn trực tiếp điểm cảm xúc 5 khía cạnh, danh sách `top_tags`, điểm `cpi_score`, `oscar_wins`, `metascore` từ các bảng Parquet trong `deliveries/p05/p05-release-01-team.zip` (`movie_prestige.parquet`, `canonical_tags.parquet`, v.v.).
+#### 4️⃣ Mảng P05 (Khai Phá Nhãn Tag, Cảm Xúc ABSA & Giải Thưởng Oscar/CPI) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/data_gateway.py` (`_load_p05_artifacts`, `get_movie_tags_p05`), `src/10_web_dashboard/subsystem2_tag_prestige.py` (`get_movie_aspect_sentiment_profile`).
+* **Những điểm đã hoàn thiện:**
+  * `data_gateway.py` tự động giải nén `deliveries/p05/p05-release-01-team.zip` vào `src/10_web_dashboard/artifacts/p05_cache/`, nạp `movie_prestige.parquet`, `canonical_tags.parquet`, `movie_tag_counts.parquet`, từ điển cực tính cảm xúc (`reviewed_tag_labels.csv`, `test_predictions.csv`) và ánh xạ chủ đề BERTopic (`bertopic_assignments.parquet`, `bertopic_topics.csv`, `movie_documents.parquet`).
+  * `get_movie_aspect_sentiment_profile()` trong `subsystem2_tag_prestige.py` đã xóa hoàn toàn dữ liệu hardcode cho 4 phim mẫu; truy vấn trực tiếp nhãn cộng đồng thực tế (từ P05 hoặc view `silver_tags`), tính điểm cảm xúc 5 khía cạnh, hiển thị chủ đề BERTopic, điểm IMDb/Metascore thật và chỉ số Oscar/CPI.
 
-#### 5️⃣ Mảng P06 (Sentence-BERT), P07 (Funk-SVD) & P09 (Two-Stage Hybrid RecSys + TreeSHAP)
-* **File liên quan trên Web:**
-  * `src/10_web_dashboard/subsystem1_recommender.py` (**Phân Hệ 1 trên Web**).
-  * `src/10_web_dashboard/data_gateway.py` (`_load_p06_artifacts`, `_init_recommender_bridge`).
-  * `src/09_hybrid_recommender/api.py`, `candidate_retrieval.py`, `hybrid_ranker.py`.
-* **Vấn đề hiện tại:**
-  * **P06:** Corpus nhúng trong `src/06_semantic_search/` hiện chỉ có 7.758 phim TMDB 2026 (do 87.423 phim MovieLens cũ bị thiếu `overview` trong `dim_movie`). Khi tìm các phim kinh điển trước 2026 trên Web, hệ thống không tìm thấy vector SBERT nên phải rơi vào nhánh dự phòng (`compute_fallback_recommendations`).
-  * **P07:** Điểm lọc cộng tác SVD (`svd_pred_score`) trên Web đang dùng giá trị xấp xỉ khi chưa có file trọng số `src/07_collaborative_svd/artifacts/svd_model.npz`.
-  * **P09:** Khi `gw.p09_api` chưa khởi tạo được đầy đủ artifacts của P06/P07, Phân hệ 1 tự động chạy hàm dự phòng `compute_fallback_recommendations()` (trong `subsystem1_recommender.py` dòng 126–270) với trọng số tuyến tính giả lập thay vì LightGBM Ranker + TreeSHAP thật.
-* **Hướng dẫn sửa:**
-  * **P06:** Chạy tạo/bổ sung corpus cho các phim phổ biến trước 2026 (hoặc kết hợp title + genres + tags từ `silver_tags` / `silver_imdb_title_basics` như đề xuất trong `docs/06_p06/01_corpus_scope.md`).
-  * **P07 & P09:** Đảm bảo pipeline `src/07_collaborative_svd/run_pipeline.py` và `src/09_hybrid_recommender/run_pipeline.py` xuất đầy đủ model artifacts và kết nối trơn tru vào `gw.p09_api` trong `subsystem1_recommender.py`.
+#### 5️⃣ Mảng P06 (Sentence-BERT), P07 (Funk-SVD) & P09 (Two-Stage Hybrid RecSys + TreeSHAP) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/subsystem1_recommender.py`, `src/10_web_dashboard/data_gateway.py`, `src/06_semantic_search/corpus.py`, `src/09_hybrid_recommender/` (`api.py`, `corpus_bridge.py`, `cold_start.py`, `hybrid_ranker.py`).
+* **Những điểm đã hoàn thiện:**
+  * **P06:** `corpus.py` đã bổ sung tùy chọn `include_archive_min_tags` cho phép mở rộng chỉ mục ngữ nghĩa sang các phim `movielens_archive` có nhãn cộng đồng hoặc OMDb plot; `data_gateway.py` nạp ma trận embedding 384 chiều từ `src/06_semantic_search/artifacts/`.
+  * **P07 $\to$ P09:** `corpus_bridge.py`, `cold_start.py` và `hybrid_ranker.py` đã nối trực tiếp mô hình Funk-SVD đầy đủ (`src/07_collaborative_svd/artifacts/svd_model.npz`) vào quy trình định tuyến cold-start và trích xuất đặc trưng ẩn (`p07_full_loaded = True`), giữ cơ chế tự động chuyển sang `svd_fallback_model.npz` nếu máy chưa huấn luyện P07.
+  * **P09 $\to$ Web:** `subsystem1_recommender.py` gọi trực tiếp `gw.p09_api.recommend()` cho cả hai chế độ nhập tên phim mồi (`seed_title_or_key`) lẫn mô tả ngữ nghĩa tự do (`query_text`), hiển thị rõ nguồn động cơ đang chạy (`P09 Two-Stage Hybrid GBDT + TreeSHAP` kèm `svd_source`), và tự động làm giàu poster/cốt truyện từ `gw.movie_meta`.
 
-#### 6️⃣ Mảng P08 (Luật Kết Hợp FP-Growth & Động Học 20 Vũ Trụ Điện Ảnh)
-* **File liên quan trên Web:** `src/10_web_dashboard/subsystem4_benchmarks_franchise.py` (**Phân Hệ 4 trên Web**).
-* **Vấn đề hiện tại:**
-  * Trong `subsystem4_benchmarks_franchise.py`:
-    1. Hàm `build_top_grossing_bar()` (dòng 37–76) kiểm tra cột `"benchmark_name"` và `"worldwide_gross_usd"` trong `gw.df_benchmarks`, nhưng thực tế bảng `silver_wikipedia_benchmarks.parquet` dùng tên cột là `category`, `title_raw`, `metric_value`. Vì lệch tên cột nên biểu đồ luôn rơi vào nhánh `else` (chỉ vẽ 5 bộ phim hardcode tĩnh)!
-    2. Hàm `build_franchise_bubbles_figure()` (dòng 79–143) kiểm tra cột `"worldwide_gross_usd"` trong `gw.df_franchises`, nhưng bảng `silver_franchise_movie.parquet` không có cột đó, khiến biểu đồ bong bóng cũng rơi vào nhánh dữ liệu hardcode tĩnh!
-    3. Hàm `build_sequel_decay_figure()` (dòng 146–185) đang vẽ mảng tĩnh `[100.0, 114.2, 92.5, 76.1, 62.4]` thay vì đọc từ kết quả thật của P08.
-* **Hướng dẫn sửa:**
-  * Thành viên P08 sửa `subsystem4_benchmarks_franchise.py` để nạp trực tiếp các bảng kết quả đã xuất sẵn của P08 tại `src/08_association_franchise/outputs/`:
-    * `p08_franchise_metrics.parquet` $\to$ truyền vào `build_franchise_bubbles_figure()`.
-    * `p08_sequel_trajectories.parquet` $\to$ truyền vào `build_sequel_decay_figure()`.
-    * `p08_association_rules.parquet` và `franchise_cowatch_network.html` $\to$ nhúng trực tiếp đồ thị mạng lưới xem kèm vào Tab 3 của Phân hệ 4.
-    * Sửa lại tên cột truy vấn `silver_wikipedia_benchmarks.parquet` (`category`, `title_raw`, `metric_value`) ở Tab 1 & Tab 2.
+#### 6️⃣ Mảng P08 (Luật Kết Hợp FP-Growth & Động Học 20 Vũ Trụ Điện Ảnh) — ✅ ĐÃ TÍCH HỢP
+* **File liên quan:** `src/10_web_dashboard/data_gateway.py` (`_load_p08_artifacts`), `src/10_web_dashboard/subsystem4_benchmarks_franchise.py`.
+* **Những điểm đã hoàn thiện:**
+  * `data_gateway.py` nạp trực tiếp các bảng kết quả thực nghiệm đã có sẵn trên Git trong `src/08_association_franchise/outputs/`: `p08_franchise_metrics.parquet`, `p08_sequel_trajectories.parquet`, `p08_association_rules.parquet` và đồ thị `franchise_cowatch_network.html`.
+  * `subsystem4_benchmarks_franchise.py` đã sửa đúng schema `silver_wikipedia_benchmarks.parquet` (`benchmark_type`, `benchmark_metric_usd`, `title_source`) ở Tab 1 & Tab 2; đồng thời Tab 3 hiển thị trực tiếp **Bản đồ 20 Vũ trụ** (tô màu theo `dynamics_regime`), **Động học suy giảm Sequel** thực nghiệm, **Top 15 Luật kết hợp FP-Growth** (theo `lift`) và tùy chọn bật đồ thị mạng lưới xem kèm tương tác `franchise_cowatch_network.html`.
 
 ---
 
@@ -232,10 +233,10 @@ Mỗi thành viên sau khi sửa xong phần của mình có thể chạy lại 
 4. **Bước 4 — Commit và Push lên nhánh riêng:**
    ```powershell
    git add src/0X_<ten_mang> src/10_web_dashboard docs/0X_p0x tests/
-   git commit -m "fix(p0X): ket noi du lieu va mo hinh p0X len web dashboard"
+   git commit -m "fix(p0X): cap nhat mo hinh va giao dien p0X"
    git push origin feature/p0X-<ten-nhanh-cua-ban>
    ```
-   > **⚠️ Tuyệt đối lưu ý:** Không `git add -f` các tệp dữ liệu lớn (`.parquet`, `.duckdb`, `.npz`, `.venv`) trong thư mục `data/` hoặc `artifacts/`.
+   > **⚠️ Tuyệt đối lưu ý:** Không `git add -f` các tệp dữ liệu lớn (`.parquet`, `.duckdb`, `.npz`, `.npy`, `.joblib`, `.venv`) nằm trong danh sách bị bỏ qua của `.gitignore`.
 
 ---
 
@@ -249,5 +250,8 @@ Mỗi thành viên sau khi sửa xong phần của mình có thể chạy lại 
    * **Cách khắc phục:**
      * Trong cùng một phân hệ: Sử dụng relative import (`from .config import ...`) và chạy bằng cờ `-m` (ví dụ `python -m src.08_association_franchise.run_all`).
      * Khi gọi chéo từ phân hệ khác (ví dụ từ Web P10 gọi sang P04, P06, P07, P08, P09): Sử dụng `importlib.import_module("src.08_association_franchise.engine")`.
-3. **Lỗi thiếu bộ nhớ khi cài đặt `torch` hoặc `sentence-transformers`:**
+3. **Phân Hệ 1 hiển thị thông báo *"Đang chạy ở chế độ dự phòng (Fallback Mode)"* hoặc không dùng `svd_model.npz`:**
+   * **Nguyên nhân:** Các tệp mô hình lớn của P06 (`movie_embeddings.npy`), P07 (`svd_model.npz`) và P09 (`gbdt_meta_ranker.joblib`) không lưu trên Git (`.gitignore`).
+   * **Cách khắc phục:** Chạy lại 3 lệnh khởi tạo ở **Mục 2 — Bước 4**, sau đó khởi động lại Streamlit (`python -m streamlit run src/10_web_dashboard/app.py`).
+4. **Lỗi thiếu bộ nhớ khi cài đặt `torch` hoặc `sentence-transformers`:**
    * Luôn cài bản CPU bằng lệnh: `pip install torch --index-url https://download.pytorch.org/whl/cpu` trước khi chạy `pip install -r requirements.txt`.

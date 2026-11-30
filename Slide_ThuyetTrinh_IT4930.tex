@@ -1,0 +1,523 @@
+% !TeX program = xelatex
+% !TEX TS-program = xelatex
+% !TEX encoding = UTF-8 Unicode
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% ==============================================================================
+% THEME & HUST SOICT COLOR PALETTE (Matched to Slide_BaoCao_TienDo_IT4930.tex)
+% ==============================================================================
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamerfont{frametitle}{size=\large\bfseries}
+
+\definecolor{hustRed}{HTML}{A71A14}
+\definecolor{hustNavy}{HTML}{0D2B45}
+\definecolor{positive}{HTML}{0173B2}
+\definecolor{negative}{HTML}{DE8F05}
+\definecolor{emphasis}{HTML}{029E73}
+\definecolor{neutral}{gray}{0.50}
+\definecolor{cardBg}{HTML}{F8F9FA}
+\definecolor{borderGray}{HTML}{CBD5E1}
+
+\setbeamercolor{palette primary}{bg=hustNavy,fg=white}
+\setbeamercolor{palette secondary}{bg=hustNavy!85,fg=white}
+\setbeamercolor{palette tertiary}{bg=hustRed,fg=white}
+\setbeamercolor{structure}{fg=hustNavy}
+\setbeamercolor{title}{bg=hustNavy,fg=white}
+\setbeamercolor{frametitle}{bg=hustNavy,fg=white}
+\setbeamercolor{block title}{bg=hustNavy!90,fg=white}
+\setbeamercolor{block body}{bg=cardBg,fg=black}
+\setbeamercolor{block title example}{bg=emphasis!85,fg=white}
+\setbeamercolor{block body example}{bg=cardBg,fg=black}
+\setbeamercolor{block title alerted}{bg=hustRed!90,fg=white}
+\setbeamercolor{block body alerted}{bg=cardBg,fg=black}
+
+% ==============================================================================
+% FONTS & PACKAGES (XeLaTeX Vietnamese Unicode)
+% ==============================================================================
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \usefonttheme{professionalfonts}
+  \setsansfont{Arial}
+\else\ifLuaTeX
+  \usepackage{fontspec}
+  \usefonttheme{professionalfonts}
+  \setsansfont{Arial}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+\fi\fi
+
+\usepackage{amsmath,amssymb,amsthm,booktabs,mathtools}
+\usepackage{graphicx}
+\usepackage{colortbl}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,calc,shapes.geometric}
+
+% Semantic helper macros
+\newcommand{\pos}[1]{\textcolor{positive}{\textbf{#1}}}
+\newcommand{\con}[1]{\textcolor{negative}{\textbf{#1}}}
+\newcommand{\HL}[1]{\textcolor{emphasis}{\textbf{#1}}}
+\newcommand{\alertt}[1]{\textcolor{hustRed}{\textbf{#1}}}
+\newcommand{\muted}[1]{\textcolor{neutral}{#1}}
+
+% Compact KPI metric card (safe vertical height)
+\newcommand{\kpicard}[4]{%
+  \begin{tikzpicture}
+    \node[draw=#1!60, fill=#1!7, rounded corners=3pt, inner sep=3.5pt,
+          minimum width=#2, align=center] {
+      {\scriptsize\textcolor{neutral}{\textbf{#3}}}\\[1pt]
+      {\normalsize\textcolor{#1}{\textbf{#4}}}
+    };
+  \end{tikzpicture}%
+}
+
+% Metadata
+\title[IT4930 -- SOICT Cinema Platform]{%
+  \large BÁO CÁO BÀI TẬP LỚN NHẬP MÔN KHOA HỌC DỮ LIỆU \texorpdfstring{\\}{ }
+  \textbf{NỀN TẢNG TRÍ TUỆ DỮ LIỆU \& HỖ TRỢ RA QUYẾT ĐỊNH ĐIỆN ẢNH ĐA NGUỒN}
+}
+\subtitle{SOICT Movie Intelligence \& Decision Platform (P01 -- P10) --- Storytelling with Data}
+\author[Nhóm 4 -- IT4930]{Nhóm 4 (10 Phân hệ chuyên môn: P01 -- P10)}
+\institute[HUST - SOICT]{%
+  Trường Công nghệ Thông tin \& Truyền thông --- Đại học Bách khoa Hà Nội \texorpdfstring{\\}{ }
+  \textbf{Giảng viên hướng dẫn:} TS. Nguyễn Văn Sơn
+}
+\date{Học kỳ 2026.1}
+
+\begin{document}
+
+% ==============================================================================
+% TRANG BÌA
+% ==============================================================================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ==============================================================================
+% SLIDE 1: TỔNG QUAN 3 TRỤ CỘT & PHÂN CÔNG NHÓM
+% ==============================================================================
+\begin{frame}{Tổng Quan Hệ Thống 3 Trụ Cột \& Phân Công 10 Phân Hệ (P01--P10)}
+  \begin{columns}[T]
+    \column{0.42\textwidth}
+    \begin{block}{3 Trụ Cột Kiến Trúc Khép Kín}
+      \footnotesize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Dữ liệu (P01--P02):} 6 nguồn (\pos{49.54M} Bronze $\to$ \pos{96,187} phim Gold), 239 Pandera checks, 29 đặc trưng.
+        \item \textbf{Mô hình (P03--P09):} Pareto, dự báo P10--P90, 2M nhãn cảm xúc, 20 vũ trụ \& gợi ý lai TreeSHAP.
+        \item \textbf{Web DSS (P10):} 4 phân hệ \HL{100\% Offline}, DuckDB In-Memory, gợi ý \pos{\~{}50 ms}.
+      \end{itemize}
+    \end{block}
+    \vspace{3pt}
+    \begin{exampleblock}{Mạch Kể Chuyện 20 Phút}
+      \footnotesize
+      Theo chân \textbf{Robert} (Giám đốc Đầu tư \& Chiến lược nội dung) trong 60 phút trước cuộc họp duyệt \alertt{\$150M Sci-Fi chiếu Tháng 7} --- giải đáp 4 câu hỏi của CEO, Đội sáng tạo, CFO \& Marketing.
+    \end{exampleblock}
+
+    \column{0.56\textwidth}
+    \vspace{2pt}
+    \begin{center}
+      \scriptsize\setlength{\tabcolsep}{2.5pt}
+      \resizebox{\linewidth}{!}{%
+      \begin{tabular}{cllc}
+        \toprule
+        \textbf{Mảng} & \textbf{Thành viên} & \textbf{Phạm vi chuyên môn} & \textbf{Đóng góp} \\
+        \midrule
+        \textbf{P01} & Lưu Phúc Bảo & Lakehouse 6 nguồn \& Star Schema & ? \\
+        \textbf{P02} & Nguyễn Tất Lê Huy & Pandera (239 checks) \& Feature Store & ? \\
+        \textbf{P03} & Nguyễn Văn Phú Thái & EDA, Power-Law Pareto \& Mùa vụ & ? \\
+        \textbf{P04} & Nguyễn Đức Nguyên & Dự báo phòng vé GBDT \& P10--P90 & ? \\
+        \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & ? \\
+        \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,795 phim) & ? \\
+        \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & ? \\
+        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (2,500 luật) \& 20 Franchise & ? \\
+        \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & ? \\
+        \textbf{P10} & Lê Quang Phúc & Web Streamlit 4 phân hệ Offline & ? \\
+        \bottomrule
+      \end{tabular}%
+      }
+    \end{center}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 2: HỒI 1.1 — 9:00 SÁNG & CÚ SỐC "ẢO TƯỞNG BOM TẤN"
+% ==============================================================================
+\begin{frame}{66.6\% Phim Không Hòa Vốn Thực; Top 10\% Gom 50.7\% Doanh Thu}
+  \label{slide:lorenz}
+  \begin{columns}[T]
+    \column{0.39\textwidth}
+    \begin{alertblock}{9:00 Sáng: Đề Xuất \$150M}
+      \footnotesize
+      Hồ sơ duyệt phim \textbf{Sci-Fi gốc}, vốn \alertt{\$150M}, chiếu \textbf{Tháng 7}. 96,187 phim từ 6 nguồn đã hợp nhất sạch (P01--P02).
+    \end{alertblock}
+    \vspace{3pt}
+    \begin{center}
+      \kpicard{hustRed}{0.96\linewidth}{Tỷ lệ dưới hòa vốn thực 2.5$\times$ (n = 2,588)}{66.6\% {\scriptsize (39.7\% lỗ trên giấy)}}\\[3pt]
+      \kpicard{negative}{0.96\linewidth}{Tăng trưởng thực hàng năm (P03)}{Vốn +3.56\% vs Thu +1.60\%}\\[3pt]
+      \kpicard{hustNavy}{0.96\linewidth}{Bất bình đẳng phòng vé (Gini)}{0.670 {\scriptsize (Mỹ \~{}0.40 $\cdot$ Nam Phi \~{}0.54)}}
+    \end{center}
+    \vspace{2pt}
+    {\scriptsize\textit{\textbf{Câu hỏi CEO:} 6/7 phim đầu bảng là Franchise --- sao không mua bản quyền làm phần tiếp theo?}}
+
+    \column{0.58\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.20cm,keepaspectratio]{slides_figures/s2_top_grossing.png}\\[2pt]
+    \includegraphics[width=\linewidth,height=3.55cm,keepaspectratio]{slides_figures/s2_pareto_lorenz.png}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 3: HỒI 1.2 — TRẢ LỜI CEO: 20 VŨ TRỤ & CÁI BẪY PHẦN 5+
+% ==============================================================================
+\begin{frame}{Franchise Gấp 12 Lần Phim Độc Lập, Nhưng 11/20 Vũ Trụ Mệt Mỏi \& Phần 5+ Tụt 30\%}
+  \label{slide:franchise}
+  \begin{columns}[T]
+    \column{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.65cm,keepaspectratio]{slides_figures/s3_franchise_bubbles.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{20 vũ trụ (217 phim, \$241.5B thực):} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}; \alertt{11/20 mệt mỏi} (DC: \emph{The Flash} \$200M$\to$\$271M; Star Wars tụt về 38\%).}
+
+    \column{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.65cm,keepaspectratio]{slides_figures/s3_sequel_decay.png}
+    \vspace{2pt}
+    {\scriptsize\textbf{Cú rơi Phần 5+:} Doanh thu TB tụt từ \pos{\$1.41B} (Phần 1) về \alertt{\$981.6M} (-30\%). Fan gốc vẫn dính (FP-Growth Harry Potter: Conf \pos{91.8\%}, Lift \pos{15.93}).}
+  \end{columns}
+  \vspace{4pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
+      \textbf{Chốt với CEO:} MCU (38 phim, \$44.2B) \& 007 (25 phim) trụ nhờ \emph{thay máu có lộ trình}. Nổi bật: \textbf{Avatar} (3 phim, \$8.6B = \pos{\$2.87B/phim}) $\to$ \textit{Đội sáng tạo hỏi: Kỹ xảo hay Kịch bản?}
+    }}
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 4: HỒI 2.1 — TRẢ LỜI ĐỘI SÁNG TẠO: AVATAR VS THE MATRIX
+% ==============================================================================
+\begin{frame}{Metascore Không Kéo Doanh Thu ($\rho=0.05$): Avatar vs. The Matrix}
+  \label{slide:prestige}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{slides_figures/s4_radar_avatar.png}
+    \vspace{1pt}
+    \begin{block}{\scriptsize Avatar (2009) --- IMDb 7.9 | Meta 83 | 3/96 giải | CPI 99}
+      \scriptsize
+      \pos{Kỹ xảo 84.0\%} áp đảo \alertt{Kịch bản 62.9\%} (lệch 21.1đ); thu \$2.92B (73.1\% quốc tế).\\
+      Tags: \HL{beautiful scenery 88\%}, \HL{visually stunning 86\%} vs \alertt{predictable 74\%}.
+    \end{block}
+
+    \column{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{slides_figures/s4_radar_matrix.png}
+    \vspace{1pt}
+    \begin{exampleblock}{\scriptsize The Matrix (1999) --- IMDb 8.7 | Meta 73 | 4 Oscar / 46 giải | CPI 97.3}
+      \scriptsize
+      Cân bằng: \pos{Kỹ xảo 83.5\%} \& \HL{Kịch bản 77.3\%} (+14.4đ); vốn \$63M $\to$ \$464M (\pos{7.4$\times$}).\\
+      Tags: \pos{virtual reality 86\%}, \pos{thought-provoking 83\%}, \HL{philosophy 81\%}, \HL{AI 76\%}.
+    \end{exampleblock}
+  \end{columns}
+  \vspace{3pt}
+  \begin{center}
+    \colorbox{cardBg}{\parbox{0.96\textwidth}{\centering\scriptsize
+      \textbf{Nghịch lý Danh giá (P03 \& P05):} \emph{Transformers 4} (Meta 32, \$1.1B) \& \emph{Venom} (Meta 35, \$856M); $\rho=0.05$ ($p=0.62$); Oscar trung vị \$155M. \textbf{Chốt chuẩn:} \HL{The Matrix} $\to$ \textit{CFO chọn ``viên thuốc đỏ''!}
+    }}
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 5: HỒI 2.2 (CAO TRÀO 1) — TRẢ LỜI CFO: KỲ VỌNG $162.8M VS BIÊN XẤU P10
+% ==============================================================================
+\begin{frame}{Sci-Fi \$150M Tháng 7/2026: Kỳ Vọng \$162.8M (+8.5\%), Nhưng P10 Tụt Về \$34.8M}
+  \label{slide:p04sim}
+  \begin{center}
+    \kpicard{positive}{0.22\textwidth}{Doanh thu dự báo (P04)}{\$162.8M}\hspace{4pt}
+    \kpicard{negative}{0.22\textwidth}{ROI dự báo*}{+8.5\%}\hspace{4pt}
+    \kpicard{hustNavy}{0.22\textwidth}{P(Thu $\ge$ Vốn SX)}{65.7\%}\hspace{4pt}
+    \kpicard{hustRed}{0.26\textwidth}{Biên rủi ro P10 -- P90}{\$34.8M -- \$278.1M}
+  \end{center}
+  \vspace{2pt}
+  \begin{columns}[T]
+    \column{0.36\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.45cm,keepaspectratio]{slides_figures/s5_p04_gauge.png}
+    \vspace{2pt}
+    {\scriptsize
+      \textbf{Cảnh báo cho CFO:} Xác suất bom tấn ($\text{ROI}\ge 2.5$) chỉ \alertt{13.6\%}. Ở mốc xấu \alertt{P10 = \$34.8M}, lỗ trắng \alertt{\$115.2M} vốn quay (\emph{Valerian, Jupiter Ascending, Tomorrowland}).
+    }
+
+    \column{0.61\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=3.95cm,keepaspectratio]{slides_figures/s5_p04_waterfall.png}
+    \vspace{1pt}
+    {\scriptsize
+      \textbf{TreeSHAP (\texttt{sparse} sạch):} \HL{Tháng 7 (+0.264)} là thanh xanh \emph{duy nhất}; \con{vốn lớn (-0.150)} + 4 thanh thể loại đỏ kéo xuống $\to$ \textit{3 phép thử What-if!}
+    }
+  \end{columns}
+  \vspace{3pt}
+  {\scriptsize\muted{*ROI P04 = $100\times(\text{Doanh thu}/\text{Ngân sách}-1)$, chưa trừ marketing \& chia rạp; +8.5\% thực chất chưa hòa vốn thực.}}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 6: HỒI 2.3 (CAO TRÀO 2) — 3 PHÉP THỬ WHAT-IF: MÙA, VỐN & PHỐI THỂ LOẠI
+% ==============================================================================
+\begin{frame}{Dời Tháng 9 Mất \$73.3M; Hạ Về \$120M Cắt \$27.9M Lỗ P10; Phối Thể Loại Bật \$394.3M}
+  \label{slide:whatif}
+  \begin{columns}[T]
+    \column{0.47\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.65cm,keepaspectratio]{slides_figures/s6_p04_budget_curve.png}
+    \vspace{1pt}
+    {\scriptsize\muted{Phản ánh \emph{xu hướng lịch sử} khi đổi vốn/thể loại, không phải phép màu nhân quả tuyệt đối.}}
+
+    \column{0.50\textwidth}
+    \renewcommand{\arraystretch}{0.90}
+    \textbf{\footnotesize 1. Đổi tháng chiếu (Sci-Fi \$150M $\cdot$ 2026)}
+    \vspace{1pt}
+    \begin{center}
+      \scriptsize\setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Mùa phát hành} & \textbf{Dự báo} & \textbf{ROI} & \textbf{P(Bom tấn)} \\
+        \midrule
+        \rowcolor{emphasis!12}\textbf{Tháng 7 (Hè)} & \textbf{\$162.8M} & \textbf{+8.5\%} & \textbf{13.6\%} \\
+        \rowcolor{hustRed!10}\alertt{Tháng 9 (Dump Month)} & \alertt{\$89.5M} & \alertt{-40.3\%} & \alertt{6.6\%} \\
+        \bottomrule
+      \end{tabular}
+    \end{center}
+    {\scriptsize Dời 2 tháng mất \alertt{\$73.3M} (khớp P03: mùa Hè cao hơn \pos{+54.8\%}; Back-to-School \& NFL).}
+
+    \vspace{2pt}
+    \textbf{\footnotesize 2. Hạ vốn, Danh mục Blumhouse \& Phối thể loại}
+    \vspace{1pt}
+    \begin{center}
+      \scriptsize\setlength{\tabcolsep}{3pt}
+      \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Kịch bản (P04 $\cdot$ 2026)} & \textbf{Dự báo} & \textbf{ROI} & \textbf{Lỗ P10 / P(BB)} \\
+        \midrule
+        Sci-Fi \$150M (T7) & \$162.8M & +8.5\% & \alertt{-\$115.2M} \\
+        \rowcolor{positive!12}\textbf{Sci-Fi \$120M (T7)} & \textbf{\$130.2M} & \textbf{+8.5\%} & \pos{-\$87.3M (-27.9M)} \\
+        Sci-Fi \$100M (T7) & \$110.9M & +10.9\% & -\$67.3M \\
+        \rowcolor{emphasis!10}\textbf{Kinh dị \$15M (T10)} & \textbf{\$29.4M} & \HL{+96.3\%} & P(BB) \pos{18.1\%} \\
+        \rowcolor{negative!14}\textbf{Sci-Fi+Act+Adv \$150M} & \textbf{\$394.3M} & \HL{+162.8\%} & P(BB) \pos{31.3\%} \\
+        \bottomrule
+      \end{tabular}
+    \end{center}
+    {\scriptsize Hạ về \$120M giải phóng \HL{\$30M} ghép 2 phim Kinh dị (mô hình Blumhouse: \emph{Get Out, M3GAN}).}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 7: HỒI 2.4 (CAO TRÀO 3) — TRẢ LỜI MARKETING: TREE-SHAP & P07 FULL
+% ==============================================================================
+\begin{frame}{Soi Tệp Khán Giả Từ Inception (\~{}52 ms) \& Giải Mã \#5 Catch Me If You Can}
+  \label{slide:recsys}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.97\textwidth}{\centering\scriptsize
+      \textbf{Comp title:} \textbf{Inception (2010)} (ACM Netflix: \pos{\~{}80\%} giờ xem, \pos{>\$1B/năm}) $\to$
+      \textbf{\#1} The Dark Knight $\cdot$
+      \textbf{\#2} Total Recall $\cdot$
+      \textbf{\#3} Interstellar (64.5\% cốt truyện) $\cdot$
+      \textbf{\#4} Déjà Vu $\cdot$
+      \alertt{\#5 Catch Me If You Can}
+    }}
+  \end{center}
+  \vspace{2pt}
+  \begin{columns}[T]
+    \column{0.51\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.00cm,keepaspectratio]{slides_figures/s7_p09_waterfall_dk.png}
+    \vspace{1pt}
+    {\scriptsize\textbf{\#1 The Dark Knight:} \pos{30.9\%} Nolan/Thể loại, \HL{26.1\%} Cốt truyện (SBERT), \con{25.0\%} Xem kèm (P08), \pos{14.3\%} Funk-SVD (P07).}
+
+    \column{0.46\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=4.00cm,keepaspectratio]{slides_figures/s7_p09_groups_cmiyc.png}
+    \vspace{1pt}
+    {\scriptsize\textbf{Bất ngờ \#5 Catch Me If You Can (\texttt{Đạo diễn/Thể loại = 0\%}):} \HL{75.8\% ngữ nghĩa cốt truyện SBERT} (mô-típ siêu lừa đảo) + \alertt{17.4\% Funk-SVD} (fan chung DiCaprio)!}
+  \end{columns}
+  \vspace{3pt}
+  {\scriptsize\textbf{Giá trị TreeSHAP cho Marketing:} Tách rạch ròi lực kéo \HL{Nội dung} (64.5\% Interstellar, 75.8\% CMIYC) để nhắm fan thể loại khỏi \con{Hào quang đạo diễn/ngôi sao} (30.9\% Nolan, 17.4\% DiCaprio) để tư vấn khâu Casting.}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 8: HỒI 3 (CHANGE) — 10:00 SÁNG: 3 QUYẾT ĐỊNH CHỐT PHÒNG HỌP
+% ==============================================================================
+\begin{frame}{10:00 Sáng: Ba Quyết Định Hành Động Chốt Trên Bàn Họp Greenlight (CHANGE)}
+  \label{slide:change}
+  \vspace{2pt}
+  \begin{columns}[T]
+    \column{0.31\textwidth}
+    \begin{block}{1. Chốt Vốn với CFO}
+      \small
+      \centering\alertt{-\$115.2M $\to$ -\$87.3M (P10)}\\[4pt]
+      \raggedright
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item Thu gọn vốn từ \$150M về \pos{\$120M} (giữ vững ROI +8.5\%, cắt \$27.9M lỗ P10).
+        \item Phân bổ \HL{\$30M} giải phóng sang 2 phim Kinh dị \$15M (ROI +96.3\%, P(vượt vốn) 84.2\%).
+      \end{itemize}
+    \end{block}
+
+    \column{0.31\textwidth}
+    \begin{exampleblock}{2. Chốt Lịch \& Nội Dung}
+      \small
+      \centering\HL{Cứu \$73.3M kỳ vọng}\\[4pt]
+      \raggedright
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Khóa cứng Tháng 7}, không dời Tháng 9; tránh Phần 5+ mệt mỏi (11/20 vũ trụ).
+        \item Pha chất \textbf{Hành động -- Phiêu lưu} chuẩn \textbf{The Matrix}: kỹ xảo đỉnh + kịch bản chắc.
+      \end{itemize}
+    \end{exampleblock}
+
+    \column{0.31\textwidth}
+    \begin{block}{3. Chốt Marketing \& Casting}
+      \small
+      \centering\pos{TreeSHAP 6 Nhóm (\~{}52 ms)}\\[4pt]
+      \raggedright
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item Nhắm đúng tệp fan nội dung cốt truyện \& nhóm xem nối tiếp (rạp + streaming).
+        \item Dùng tín hiệu đạo diễn/ngôi sao (SVD) làm căn cứ tư vấn khâu Casting.
+      \end{itemize}
+    \end{block}
+  \end{columns}
+  \vspace{10pt}
+  \begin{center}
+    \begin{tikzpicture}
+      \node[fill=hustNavy, text=white, rounded corners=4pt, inner sep=8pt, text width=0.92\textwidth, align=center] {
+        \small Dữ liệu cho ta sự thật (\textbf{Explain}). Trực quan cho ta góc nhìn (\textbf{Enlighten}).\\
+        Câu chuyện kết nối cả hai để tạo ra \textbf{\textcolor{negative!50!yellow}{HÀNH ĐỘNG (CHANGE)}}.
+      };
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 9: HẬU TRƯỜNG KỸ THUẬT 1 — VÌ SAO PERIODIC BATCH SNAPSHOT? (P01–P02)
+% ==============================================================================
+\begin{frame}{Hậu Trường Kỹ Thuật 1: Vì Sao Dùng Periodic Batch Snapshot Thay Vì Real-Time?}
+  \label{slide:tech1}
+  \begin{center}
+    \begin{tikzpicture}[
+      box/.style={draw=hustNavy, rounded corners=3pt, minimum width=2.55cm, minimum height=1.05cm,
+                  align=center, font=\scriptsize, fill=hustNavy!6, inner sep=3.5pt},
+      arr/.style={-{Stealth}, thick, color=hustNavy}
+    ]
+      \node[box] (src) {\textbf{6 Nguồn Thực Tế}\\TMDB, OMDb, ML-32M,\\IMDb, Wiki, Kaggle};
+      \node[box, right=0.55cm of src] (br) {\textbf{Bronze (P01)}\\20 tệp Parquet\\\alertt{49.54M} bản ghi};
+      \node[box, right=0.55cm of br] (sv) {\textbf{Silver (P01)}\\ER + 7,976 OMDb\\\pos{37.95M} bản ghi};
+      \node[box, right=0.55cm of sv, fill=emphasis!10, draw=emphasis] (gd) {\textbf{Gold + P02 Gate}\\10 bảng (\HL{96,187 phim})\\239 Pandera (\HL{0 FAIL})};
+      \draw[arr] (src) -- (br);
+      \draw[arr] (br) -- (sv);
+      \draw[arr] (sv) -- (gd);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{2pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
+      \textbf{Tách 2 bài toán điện ảnh:} Theo dõi bán vé rạp (cần chạy theo giây) $\neq$ \textbf{Duyệt đầu tư trước khi quay (\emph{Pre-Release Greenlight DSS})} --- 3 bằng chứng nghiệp vụ:
+    }}
+  \end{center}
+  \vspace{3pt}
+  \begin{columns}[T]
+    \column{0.315\textwidth}
+    \begin{alertblock}{\scriptsize 1. Chống Right-Censoring}
+      \scriptsize
+      Bom tấn \$150M chiếu 1--2 tuần mới thu \alertt{30--40\%} vòng đời (quốc tế đối soát chậm; Oscar trao tháng 3 năm sau) $\to$ đổ real-time sẽ \textbf{dán nhãn nhầm bom tấn thành phim lỗ}.
+    \end{alertblock}
+
+    \column{0.315\textwidth}
+    \begin{block}{\scriptsize 2. Chu Kỳ Dài \& Dữ Liệu Thưa}
+      \scriptsize
+      Phim mất \textbf{1--3 năm} sản xuất. Thực đo TMDB 2026: \alertt{97.8\%} trong 8,764 bản ghi khuyết vốn/doanh thu (chỉ 195 đủ số). Rating Drift 2015--2023 $\approx 0$ (\pos{KS 0.009}, \pos{PSI 0.002}).
+    \end{block}
+
+    \column{0.315\textwidth}
+    \begin{exampleblock}{\scriptsize 3. Nhịp Họp \& Chuẩn Ngành}
+      \scriptsize
+      Hãng phim họp Greenlight theo \textbf{quý/mùa}. Chuẩn ngành (\emph{Comscore, Box Office Mojo}) chốt theo tuần; \emph{Cinelytic, Largo.ai} chạy \HL{batch định kỳ} + qua đủ 239 cổng kiểm định.
+    \end{exampleblock}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 10: HẬU TRƯỜNG KỸ THUẬT 2 — TÁCH 2 TẦNG: SUY LUẬN ĐỘNG & TỰ NẠP SNAPSHOT
+% ==============================================================================
+\begin{frame}{Hậu Trường Kỹ Thuật 2: Suy Luận 100\% Động (\~{}50 ms) \& Tự Nạp Snapshot Mới}
+  \label{slide:tech2}
+  \begin{center}
+    \begin{tikzpicture}[
+      tier/.style={draw=positive, rounded corners=4pt, text width=3.90cm, minimum height=2.05cm,
+                   align=left, font=\scriptsize, fill=positive!6, inner sep=5pt},
+      web/.style={draw=hustNavy, rounded corners=4pt, text width=12.6cm, minimum height=1.25cm,
+                  align=center, font=\small, fill=hustNavy!10, inner sep=5pt},
+      batch/.style={draw=emphasis, rounded corners=4pt, text width=12.6cm, minimum height=1.05cm,
+                    align=center, font=\scriptsize, fill=emphasis!10, inner sep=5pt},
+      arr/.style={-{Stealth}, thick, color=hustNavy}
+    ]
+      \node[tier] (c1) {
+        \textbf{\textcolor{hustNavy}{Tầng Động 1: Dự báo (P04)}}\\[2pt]
+        $\bullet$ Đổi vốn, tháng, phối thể loại\\
+        $\bullet$ LightGBM CPI (\texttt{complete}/\texttt{sparse})\\
+        $\bullet$ Khoảng P10--P90 \& TreeSHAP tức thời
+      };
+      \node[tier, right=0.38cm of c1, draw=hustRed, fill=hustRed!6] (c2) {
+        \textbf{\textcolor{hustNavy}{Tầng Động 2: Gợi ý (P06--P09)}}\\[2pt]
+        $\bullet$ SBERT 384-d + Funk-SVD 32M\\
+        $\bullet$ 2,500 luật FP-Growth + LightGBM\\
+        $\bullet$ HR@10 \pos{87.5\%} $\cdot$ Phản hồi \HL{\~{}50 ms}
+      };
+      \node[tier, right=0.38cm of c2, draw=negative, fill=negative!8] (c3) {
+        \textbf{\textcolor{hustNavy}{Tầng Web Offline (P10)}}\\[2pt]
+        $\bullet$ DuckDB In-Memory (\textbf{17 views})\\
+        $\bullet$ Poster SVG tự sinh \HL{100\% Offline}\\
+        $\bullet$ \HL{\textbf{82/82 tests P09+P10 PASS}}
+      };
+      \node[batch, below=0.45cm of c2] (b1) {
+        \textbf{\textcolor{hustNavy}{Tầng Cập Nhật Theo Kỳ (Không Sửa 1 Dòng Code Web):}}\\[2pt]
+        Cuối quý/mùa phim chạy lại batch \texttt{P01 $\to$ P02} xuất Parquet mới $\to$ \textbf{Disk Cache kiểm tra chữ ký nguồn (\texttt{mtime} + size)} trong \texttt{data\_gateway.py} tự xả cache cũ \& nạp Snapshot mới (khởi động lạnh giảm \pos{3.3$\times$: 16.9s $\to$ 5.1s}).
+      };
+      \draw[arr] (b1.north -| c1.south) -- (c1.south);
+      \draw[arr] (b1.north) -- (c2.south);
+      \draw[arr] (b1.north -| c3.south) -- (c3.south);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{3pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.92\textwidth}{\centering\small
+      \textbf{Sẵn sàng Live Demo \& Phản biện:} Web Dashboard đã mở sẵn 100\% Offline --- cảm ơn Thầy và các bạn đã lắng nghe!
+    }}
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% CẢM ƠN & PHẢN BIỆN
+% ==============================================================================
+\begin{frame}[plain]
+  \begin{center}
+    \vspace{1.0cm}
+    {\Huge\textcolor{hustNavy}{\textbf{XIN TRÂN TRỌNG CẢM ƠN!}}}\\[10pt]
+    {\large\textcolor{neutral}{Kính mời Thầy và các bạn đặt câu hỏi phản biện}}\\[16pt]
+    \begin{tikzpicture}
+      \node[draw=hustNavy!40, fill=cardBg, rounded corners=4pt, inner sep=10pt, text width=0.80\textwidth, align=center] {
+        \small \textbf{SOICT Movie Intelligence \& Decision Platform (IT4930 --- Nhóm 4)}\\[4pt]
+        {\scriptsize 100\% Offline Web DSS $\cdot$ 96,187 Phim $\cdot$ 49.54M Bản ghi Lakehouse $\cdot$ 82/82 Kiểm thử P09--P10 PASS}
+      };
+    \end{tikzpicture}\\[14pt]
+    {\scriptsize
+      \hyperlink{backup:p01p02}{\beamerbutton{Backup: P01--P02 Quality \& Drift}}\hspace{6pt}
+      \hyperlink{backup:p04}{\beamerbutton{Backup: P04 Complete vs Sparse}}\hspace{6pt}
+      \hyperlink{backup:p05p09}{\beamerbutton{Backup: P05--P09 Benchmarks}}
+    }
+  \end{center}
+\end{frame}
+
+\end{document}

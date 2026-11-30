@@ -47,6 +47,13 @@ def build_aspect_sentiment_radar(
         "Âm nhạc & Không khí",
         "Tính Giải trí",
     ]
+    display_labels = [
+        "Kịch bản &<br>Chiều sâu",
+        "Kỹ xảo &<br>Hình ảnh",
+        "Diễn xuất &<br>Đạo diễn",
+        "Âm nhạc &<br>Không khí",
+        "Tính<br>Giải trí",
+    ]
 
     # Close the radar loop
     r_movie = [aspect_scores.get(c, 75.0) for c in categories]
@@ -64,7 +71,7 @@ def build_aspect_sentiment_radar(
     r_base = [baseline_scores.get(c, 65.0) for c in categories]
     r_base.append(r_base[0])
 
-    theta = categories + [categories[0]]
+    theta = display_labels + [display_labels[0]]
 
     fig = go.Figure()
 
@@ -74,9 +81,10 @@ def build_aspect_sentiment_radar(
             r=r_base,
             theta=theta,
             fill="toself",
-            fillcolor="rgba(93, 109, 126, 0.15)",
-            line=dict(color=COLOR_SLATE, dash="dash", width=1.5),
+            fillcolor="rgba(93, 109, 126, 0.14)",
+            line=dict(color=COLOR_SLATE, dash="dash", width=1.6),
             name="Mức Chuẩn Toàn Ngành",
+            hovertemplate="<b>Mức chuẩn</b><br>%{theta}: %{r:.1f}/100<extra></extra>",
         )
     )
 
@@ -86,34 +94,49 @@ def build_aspect_sentiment_radar(
             r=r_movie,
             theta=theta,
             fill="toself",
-            fillcolor="rgba(16, 44, 87, 0.25)",
-            line=dict(color=COLOR_SOICT_NAVY, width=2.5),
+            fillcolor="rgba(16, 44, 87, 0.24)",
+            line=dict(color=COLOR_SOICT_NAVY, width=2.8),
             name=f"{movie_title}",
-            marker=dict(size=7, color=COLOR_OSCAR_GOLD),
+            marker=dict(size=8, color=COLOR_OSCAR_GOLD, line=dict(color=COLOR_SOICT_NAVY, width=1.2)),
+            hovertemplate=f"<b>{movie_title}</b><br>%{{theta}}: <b>%{{r:.1f}}/100</b><extra></extra>",
         )
     )
 
     layout = get_soict_plotly_layout(
-        title=f"Biểu Đồ Radar Sắc Thái 5 Trục Cảm Xúc Khán Giả: '{movie_title}'",
-        height=380,
+        title=f"Radar 5 Trục Cảm Xúc Khán Giả: {movie_title}",
+        height=450,
     )
     fig.update_layout(layout)
     fig.update_layout(
+        margin=dict(l=78, r=78, t=78, b=72),
         polar=dict(
+            domain=dict(x=[0.06, 0.94], y=[0.06, 0.94]),
             radialaxis=dict(
                 visible=True,
                 range=[0, 100],
+                dtick=25,
                 showline=False,
                 gridcolor="#E2E8F0",
-                tickfont=dict(size=9),
+                tickfont=dict(size=9.5, color="#718096"),
             ),
             angularaxis=dict(
                 tickfont=dict(size=11, family="sans-serif", color=COLOR_SOICT_NAVY),
                 rotation=90,
                 direction="clockwise",
+                layer="above traces",
             ),
         ),
-        legend=dict(x=0.8, y=1.1),
+        legend=dict(
+            orientation="h",
+            x=0.5,
+            y=-0.12,
+            xanchor="center",
+            yanchor="top",
+            bgcolor="rgba(255,255,255,0.92)",
+            bordercolor="#E2E8F0",
+            borderwidth=1,
+            font=dict(size=11),
+        ),
     )
     return fig
 
@@ -127,7 +150,7 @@ def build_prestige_paradox_comparison(
     has_evidence: bool = True,
 ) -> go.Figure:
     """Build a grouped comparison bar comparing Audience (IMDb) vs Critic (Metascore) vs Prestige (CPI)."""
-    labels = ["Điểm Đại chúng (IMDb / ML)", "Điểm Hàn lâm (Metascore)", "Chỉ số Uy tín (CPI P05)"]
+    labels = ["Đại chúng<br>(IMDb / ML)", "Hàn lâm<br>(Metascore)", "Giải thưởng<br>(CPI P05)"]
     cpi_val = cpi_score if (has_evidence and cpi_score is not None) else 50.0
     values = [imdb_scaled, metascore, cpi_val]
 
@@ -137,19 +160,25 @@ def build_prestige_paradox_comparison(
         go.Bar(
             x=labels,
             y=values,
+            width=0.52,
             marker=dict(color=colors, line=dict(color="#1A202C", width=0.8)),
-            text=[f"{v:.1f}/100" for v in values],
+            text=[f"<b>{v:.1f}/100</b>" for v in values],
             textposition="outside",
         )
     )
 
+    title_html = (
+        f"Đối Soát Nghịch Lý Phê Bình: {movie_title}"
+        "<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>Đại chúng (IMDb) vs. Hàn lâm (Metascore) vs. Giải thưởng (Oscar/CPI)</span>"
+    )
     layout = get_soict_plotly_layout(
-        title=f"Đối Soát Nghịch Lý Phê Bình: Đại Chúng (IMDb) vs. Hàn Lâm (Metascore) vs. Giải Thưởng (Oscar/CPI)",
-        height=320,
+        title=title_html,
+        height=450,
     )
     fig.update_layout(layout)
     fig.update_layout(
-        yaxis=dict(range=[0, 115], title="Điểm số (Thang 100)"),
+        margin=dict(l=60, r=25, t=82, b=55),
+        yaxis=dict(range=[0, 118], title="Điểm số (Thang 100)"),
         showlegend=False,
     )
     return fig
@@ -235,12 +264,27 @@ def get_movie_aspect_sentiment_profile(gw: PlatformDataGateway, movie_key: int) 
     )
 
     raw_pi = p05_rec.get("prestige_index")
+    is_oscar = bool(meta.get("is_oscar_winner") or (p05_rec.get("oscar_wins_used") or 0) > 0)
     if raw_pi is not None and not pd.isna(raw_pi):
         # Scale P05 log-prestige index (~10..16) cleanly onto [0, 100]
         cpi_score = round(min(max((float(raw_pi) / 16.0) * 100.0, 0.0), 100.0), 1)
+    elif has_evidence and is_oscar:
+        # Verified Oscar winner: log-scaled prestige on [70, 99]
+        cpi_score = round(
+            min(70.0 + 4.5 * float(np.log1p(max(oscar_wins, 0))) + 2.5 * float(np.log1p(max(oscar_noms, 0))), 99.0),
+            1,
+        )
     elif has_evidence:
-        # Derive transparent Oscar/Award CPI on 0-100 scale from real Gold awards counts
-        cpi_score = round(min(45.0 + oscar_wins * 12.0 + oscar_noms * 3.0, 99.0), 1)
+        # Non-Oscar general OMDb awards (e.g., Teen Choice / Razzie): cap strictly below Oscar prestige
+        raw_non_oscar = min(
+            15.0 + 7.0 * float(np.log1p(max(oscar_wins, 0))) + 3.5 * float(np.log1p(max(oscar_noms, 0))),
+            58.0,
+        )
+        if metascore_val is not None:
+            quality_factor = 0.45 + 0.55 * (min(max(metascore_val, 0.0), 100.0) / 100.0)
+            cpi_score = round(raw_non_oscar * quality_factor, 1)
+        else:
+            cpi_score = round(raw_non_oscar * 0.75, 1)
     else:
         cpi_score = 0.0
 
@@ -322,28 +366,36 @@ def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str]
     </div>
     """, unsafe_allow_html=True)
 
-    # Quick selection buttons
+    # Quick selection buttons (backed by session_state so button clicks update the search box cleanly)
     st.markdown("<b>Kịch bản Live Demo 2 (Đối soát Nghịch lý Phê bình):</b>", unsafe_allow_html=True)
     col1, col2, col3, col4 = st.columns(4)
 
-    selected_movie_key = 27205  # Default Inception
-    if default_movie and "avatar" in default_movie.lower():
-        selected_movie_key = 19995
-    if col1.button("Avatar (2009) [Kỹ xảo vs Kịch bản]", use_container_width=True):
-        selected_movie_key = 19995
-    if col2.button("Inception (2010)", use_container_width=True):
-        selected_movie_key = 27205
-    if col3.button("The Godfather (1972)", use_container_width=True):
-        selected_movie_key = 238
-    if col4.button("Interstellar (2014)", use_container_width=True):
-        selected_movie_key = 157336
+    default_text = default_movie or "Avatar (2009)"
+    if "sub2_search_q" not in st.session_state or st.session_state.get("sub2_last_default") != default_movie:
+        st.session_state["sub2_search_q"] = default_text
+        st.session_state["sub2_last_default"] = default_movie
 
-    # Or search
-    initial_search = default_movie or ("Avatar (2009)" if selected_movie_key == 19995 else "Inception")
-    search_q = st.text_input("Hoặc chọn phim bất kỳ để soi chiếu nhãn cảm xúc:", value=initial_search)
-    resolved_key = gw.resolve_movie(search_q)
-    if resolved_key:
-        selected_movie_key = resolved_key
+    quick_clicked_key: Optional[int] = None
+    if col1.button("Avatar (2009) [Kỹ xảo vs Kịch bản]", use_container_width=True):
+        st.session_state["sub2_search_q"] = "Avatar (2009)"
+        quick_clicked_key = 19995
+    if col2.button("Inception (2010)", use_container_width=True):
+        st.session_state["sub2_search_q"] = "Inception (2010)"
+        quick_clicked_key = 27205
+    if col3.button("The Godfather (1972)", use_container_width=True):
+        st.session_state["sub2_search_q"] = "The Godfather (1972)"
+        quick_clicked_key = 238
+    if col4.button("Interstellar (2014)", use_container_width=True):
+        st.session_state["sub2_search_q"] = "Interstellar (2014)"
+        quick_clicked_key = 157336
+
+    # Search box synced with quick buttons
+    search_q = st.text_input("Hoặc chọn phim bất kỳ để soi chiếu nhãn cảm xúc:", key="sub2_search_q")
+    if quick_clicked_key is not None:
+        selected_movie_key = quick_clicked_key
+    else:
+        resolved_key = gw.resolve_movie(search_q)
+        selected_movie_key = resolved_key if resolved_key is not None else 19995
 
     movie_meta = gw.movie_meta.get(selected_movie_key, {})
     profile = get_movie_aspect_sentiment_profile(gw, selected_movie_key)
@@ -358,7 +410,7 @@ def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str]
         meta_txt = f"{profile['metascore']:.0f} / 100" if profile.get("metascore_available", True) else "N/A"
         st.metric("Điểm Metascore", meta_txt, "Hàn lâm")
     with header_col4:
-        st.metric("Giải Oscar", f"{profile['oscar_wins']} giải", f"{profile.get('oscar_noms', 0)} đề cử")
+        st.metric("Giải Thưởng", f"{profile['oscar_wins']} giải", f"{profile.get('oscar_noms', 0)} đề cử")
 
     # Visualizations layout
     viz_col1, viz_col2 = st.columns([1, 1])
@@ -388,10 +440,25 @@ def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str]
     with tag_col1:
         st.markdown("#### Đám Mây Nhãn Ngữ Nghĩa Cộng Đồng (P05 MovieLens Tags)")
         if profile["top_tags"]:
-            tag_html = "<div style='line-height: 2.2;'>"
+            st.caption("Kích thước chữ tỉ lệ với mức độ phổ biến • Màu sắc: **Xanh ngọc** = Tích cực | **Đỏ** = Phê bình/Tiêu cực | **Xanh đậm** = Mô tả trung tính")
+            tag_html = (
+                "<div style='display:flex; flex-wrap:wrap; align-items:center; gap:10px; "
+                "background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:16px 18px;'>"
+            )
             for tag, sentiment, score in profile["top_tags"]:
-                color_class = "gold" if sentiment == "Positive" else ("ruby" if sentiment == "Negative" else "")
-                tag_html += f"<span class='metric-pill {color_class}' style='margin-bottom: 6px;'>{tag} ({score}%)</span> "
+                if sentiment == "Positive":
+                    bg, fg, border = "#ECFDF5", "#065F46", "#6EE7B7"
+                elif sentiment == "Negative":
+                    bg, fg, border = "#FEF2F2", "#991B1B", "#FCA5A5"
+                else:
+                    bg, fg, border = "#EFF6FF", COLOR_SOICT_NAVY, "#BFDBFE"
+                font_rem = round(0.82 + max(0.0, min(1.0, (score - 45.0) / 55.0)) * 0.42, 2)
+                tag_html += (
+                    f"<span style='display:inline-block; background:{bg}; color:{fg}; "
+                    f"border:1.2px solid {border}; border-radius:20px; padding:5px 13px; "
+                    f"font-size:{font_rem}rem; font-weight:600; line-height:1.2;'>"
+                    f"{tag} <span style='opacity:0.75; font-size:0.8em;'>({score}%)</span></span>"
+                )
             tag_html += "</div>"
             st.markdown(tag_html, unsafe_allow_html=True)
         else:

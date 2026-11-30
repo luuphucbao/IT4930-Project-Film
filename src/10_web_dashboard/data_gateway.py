@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import math
+import pickle
 import re
 import shutil
 import time
@@ -21,7 +22,6 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import duckdb
 import numpy as np
 import pandas as pd
-import shap
 
 # ---------------------------------------------------------------------------
 # Path Configuration
@@ -45,6 +45,8 @@ P08_OUTPUTS = PROJECT_ROOT / "src" / "08_association_franchise" / "outputs"
 P10_ARTIFACTS = P10_DIR / "artifacts"
 P02_CACHE_DIR = P10_ARTIFACTS / "p02_cache"
 P05_CACHE_DIR = P10_ARTIFACTS / "p05_cache"
+GATEWAY_CATALOG_CACHE = P10_ARTIFACTS / "gateway_catalog_cache.joblib"
+_GATEWAY_CACHE_SCHEMA_VERSION = 1
 
 
 def _to_optional_float(val: Any) -> Optional[float]:
@@ -142,9 +144,14 @@ class PlatformDataGateway:
         self.title_to_keys: Dict[str, List[int]] = {}
         self.movie_meta: Dict[int, Dict[str, Any]] = {}
 
-        # Engine models
-        self.box_office_model: Any = None
-        self.box_office_explainer: Optional[shap.TreeExplainer] = None
+        # Engine models (lazily initialized on first access to keep web startup fast)
+        self._box_office_initialized: bool = False
+        self._box_office_predictor: Any = None
+        self._box_office_error: Optional[str] = None
+        self._box_office_model: Any = None
+        self._box_office_explainer: Any = None
+        self._p04_profiles: Dict[str, Any] = {}
+        self._p04_explainers: Dict[str, Any] = {}
         self._p09_api: Any = None
         self._p09_api_initialized: bool = False
         self._cached_telemetry: Optional[Dict[str, Any]] = None
@@ -154,8 +161,52 @@ class PlatformDataGateway:
         self._load_p05_artifacts()
         self._load_p06_artifacts()
         self._load_p08_artifacts()
-        self._init_box_office_simulator()
         self.gateway_init_ms: float = (time.perf_counter() - t_init_start) * 1000.0
+
+    def _ensure_box_office_loaded(self) -> None:
+        """Lazily load P04 box office predictor and TreeSHAP explainer on first access."""
+        if not getattr(self, "_box_office_initialized", False):
+            self._init_box_office_simulator()
+
+    @property
+    def box_office_predictor(self) -> Any:
+        self._ensure_box_office_loaded()
+        return self._box_office_predictor
+
+    @box_office_predictor.setter
+    def box_office_predictor(self, value: Any) -> None:
+        self._box_office_predictor = value
+        self._box_office_initialized = True
+
+    @property
+    def box_office_error(self) -> Optional[str]:
+        self._ensure_box_office_loaded()
+        return self._box_office_error
+
+    @box_office_error.setter
+    def box_office_error(self, value: Optional[str]) -> None:
+        self._box_office_error = value
+        self._box_office_initialized = True
+
+    @property
+    def box_office_model(self) -> Any:
+        self._ensure_box_office_loaded()
+        return self._box_office_model
+
+    @box_office_model.setter
+    def box_office_model(self, value: Any) -> None:
+        self._box_office_model = value
+        self._box_office_initialized = True
+
+    @property
+    def box_office_explainer(self) -> Any:
+        self._ensure_box_office_loaded()
+        return self._box_office_explainer
+
+    @box_office_explainer.setter
+    def box_office_explainer(self, value: Any) -> None:
+        self._box_office_explainer = value
+        self._box_office_initialized = True
 
     @property
     def p09_api(self) -> Any:
@@ -252,11 +303,55 @@ class PlatformDataGateway:
             if p_path.exists():
                 self.con.execute(f"CREATE OR REPLACE VIEW {view_name} AS SELECT * FROM read_parquet('{p_path.as_posix()}')")
 
+    def _catalog_source_signature(self) -> Tuple[Any, ...]:
+        """Build a fast fingerprint of all Parquet sources feeding _load_core_catalogs."""
+        paths = [
+            GOLD_DIR / "dim_movie.parquet",
+            GOLD_DIR / "fact_box_office_financials.parquet",
+            GOLD_DIR / "dim_genre.parquet",
+            GOLD_DIR / "bridge_movie_genre.parquet",
+            GOLD_DIR / "dim_person.parquet",
+            GOLD_DIR / "bridge_movie_person.parquet",
+            SILVER_DIR / "silver_wikipedia_benchmarks.parquet",
+            SILVER_DIR / "silver_franchise_movie.parquet",
+            SILVER_DIR / "silver_imdb_title_basics.parquet",
+            SILVER_DIR / "silver_imdb_title_ratings.parquet",
+            SILVER_DIR / "silver_movie_enrichment.parquet",
+            SILVER_DIR / "silver_kaggle_movie.parquet",
+            P06_ARTIFACTS / "movie_corpus.parquet",
+        ]
+        if self.p02_run_dir is not None:
+            paths.append(self.p02_run_dir / "features" / "movie_features_snapshot.parquet")
+        sig = [(_GATEWAY_CACHE_SCHEMA_VERSION,)]
+        for p in paths:
+            if p.exists():
+                st = p.stat()
+                sig.append((p.name, st.st_size, st.st_mtime_ns))
+            else:
+                sig.append((p.name, None, None))
+        return tuple(sig)
+
     def _load_core_catalogs(self) -> None:
         """Load and index Gold, Silver, and P02 Feature Store tables in memory via DuckDB Arrow join."""
         movie_file = GOLD_DIR / "dim_movie.parquet"
         if not movie_file.exists():
             return
+
+        source_sig = self._catalog_source_signature()
+        if GATEWAY_CATALOG_CACHE.exists():
+            try:
+                with open(GATEWAY_CATALOG_CACHE, "rb") as f:
+                    cached = pickle.load(f)
+                if isinstance(cached, dict) and cached.get("signature") == source_sig:
+                    self.df_movies = cached["df_movies"]
+                    self.df_financials = cached["df_financials"]
+                    self.df_benchmarks = cached["df_benchmarks"]
+                    self.df_franchises = cached["df_franchises"]
+                    self.movie_meta = cached["movie_meta"]
+                    self.title_to_keys = cached["title_to_keys"]
+                    return
+            except Exception:
+                pass
 
         self.df_movies = pd.read_parquet(
             movie_file,
@@ -770,6 +865,28 @@ class PlatformDataGateway:
             if yr:
                 self.title_to_keys.setdefault(f"{clean_t} ({yr})", []).append(mk)
 
+        # Persist parsed catalog to disk cache atomically for fast subsequent server startups
+        try:
+            GATEWAY_CATALOG_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            tmp_cache = GATEWAY_CATALOG_CACHE.with_suffix(".tmp")
+            with open(tmp_cache, "wb") as f:
+                pickle.dump(
+                    {
+                        "signature": source_sig,
+                        "df_movies": self.df_movies,
+                        "df_financials": self.df_financials,
+                        "df_benchmarks": self.df_benchmarks,
+                        "df_franchises": self.df_franchises,
+                        "movie_meta": self.movie_meta,
+                        "title_to_keys": self.title_to_keys,
+                    },
+                    f,
+                    protocol=pickle.HIGHEST_PROTOCOL,
+                )
+            tmp_cache.replace(GATEWAY_CATALOG_CACHE)
+        except Exception:
+            pass
+
     @staticmethod
     def _verify_p02_zip_checksum(
         zip_path: Optional[Path] = None,
@@ -1121,7 +1238,7 @@ class PlatformDataGateway:
 
         if p06_corpus_f.exists() and p06_emb_f.exists():
             self.p06_corpus = pd.read_parquet(p06_corpus_f)
-            self.p06_embeddings = np.load(p06_emb_f, allow_pickle=False)
+            self.p06_embeddings = np.load(p06_emb_f, allow_pickle=False, mmap_mode="r")
             for idx, mk_val in enumerate(self.p06_corpus["movie_key"].tolist()):
                 mk = int(mk_val)
                 self.p06_key_to_row[mk] = idx
@@ -1147,23 +1264,26 @@ class PlatformDataGateway:
 
     def _init_box_office_simulator(self) -> None:
         """Load the published P04 model once; never train a substitute on web startup."""
-        self.box_office_predictor = None
-        self.box_office_error = None
-        self.box_office_model = None
-        self.box_office_explainer = None
+        self._box_office_initialized = True
+        self._box_office_predictor = None
+        self._box_office_error = None
+        self._box_office_model = None
+        self._box_office_explainer = None
         self._p04_profiles = {}
         self._p04_explainers = {}
         try:
+            import shap
+
             predictor = import_module("src.04_box_office_prediction.predictor").BoxOfficePredictor()
             tree, _, _ = predictor.get_tree_explainer_bundle(task="revenue")
-            self.box_office_explainer = shap.TreeExplainer(tree)
-            self.box_office_model = tree
-            self.box_office_predictor = predictor
+            self._box_office_explainer = shap.TreeExplainer(tree)
+            self._box_office_model = tree
+            self._box_office_predictor = predictor
             self._p04_profiles["complete"] = predictor
-            self._p04_explainers["complete"] = self.box_office_explainer
+            self._p04_explainers["complete"] = self._box_office_explainer
         except Exception as exc:
             # Other subsystems remain usable; simulator displays the actual load failure.
-            self.box_office_error = f"{type(exc).__name__}: {exc}"
+            self._box_office_error = f"{type(exc).__name__}: {exc}"
 
     def _init_recommender_bridge(self) -> None:
         """Connect to P09 API if available."""
@@ -1326,6 +1446,8 @@ class PlatformDataGateway:
         features = predictor.prepare_raw_features(movie)
         tree, matrix, names = predictor.get_tree_explainer_bundle(task="revenue", features=features)
         if input_profile not in self._p04_explainers:
+            import shap
+
             self._p04_explainers[input_profile] = shap.TreeExplainer(tree)
         explanation = self._p04_explainers[input_profile](matrix)
         values = np.asarray(explanation.values)[0]

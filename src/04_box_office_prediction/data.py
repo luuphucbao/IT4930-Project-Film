@@ -280,6 +280,72 @@ def apply_release_date_evidence(frame, movies, evidence_path):
     return result, audit
 
 
+_OMDB_MPAA_MAP = {
+    "G": "G",
+    "PG": "PG",
+    "M": "PG",
+    "M/PG": "PG",
+    "PG-13": "PG-13",
+    "R": "R",
+    "NC-17": "Other",
+    "APPROVED": "Other",
+    "PASSED": "Other",
+    "TV-MA": "Other",
+    "TV-PG": "Other",
+    "TV-14": "Other",
+    "TV-G": "Other",
+    "GP": "Other",
+    "X": "Other",
+}
+_OMDB_MPAA_MISSING = {"", "N/A", "NOT RATED", "UNRATED", "NONE", "NAN"}
+
+
+def normalize_omdb_mpaa(value):
+    """Chuẩn hóa nhãn Rated từ OMDb về 5 nhóm chuẩn P03/P04 (G, PG, PG-13, R, Other)."""
+    if value is None or pd.isna(value):
+        return None
+    token = str(value).strip().upper()
+    if token in _OMDB_MPAA_MISSING:
+        return None
+    return _OMDB_MPAA_MAP.get(token, "Other")
+
+
+def enrich_mpaa_from_omdb(frame, movies, enrichment_path):
+    """Bổ sung mpaa bị khuyết từ silver_movie_enrichment theo khớp chính xác imdb_id.
+
+    Chỉ đọc hai cột ``imdb_id`` và ``rated`` (không đọc điểm đánh giá hay doanh thu).
+    Không bao giờ ghi đè giá trị mpaa sẵn có trong bảng gốc.
+    """
+    from pathlib import Path
+
+    current = frame.get("mpaa", pd.Series(None, index=frame.index, dtype=object)).copy()
+    missing_mask = current.isna() | current.astype(str).str.strip().eq("")
+    path = Path(enrichment_path)
+    audit = {
+        "source": str(path.name),
+        "missing_before": int(missing_mask.sum()),
+        "filled_rows": 0,
+        "missing_after": int(missing_mask.sum()),
+    }
+    if not path.is_file() or not missing_mask.any() or "imdb_id" not in movies.columns:
+        return current, audit
+    enr = pd.read_parquet(path, columns=["imdb_id", "rated"])
+    enr["imdb_id"] = enr["imdb_id"].astype("string").str.strip()
+    enr["mpaa_norm"] = enr["rated"].map(normalize_omdb_mpaa)
+    valid = enr.loc[
+        enr["imdb_id"].str.fullmatch(r"tt[0-9]+", na=False) & enr["mpaa_norm"].notna(),
+        ["imdb_id", "mpaa_norm"],
+    ].drop_duplicates("imdb_id")
+    by_imdb = valid.set_index("imdb_id")["mpaa_norm"]
+    movie_imdb = movies.set_index("movie_key")["imdb_id"].astype("string").str.strip()
+    mapped = frame["movie_key"].map(movie_imdb).map(by_imdb)
+    filled = current.where(~missing_mask, mapped)
+    after_missing = filled.isna() | filled.astype(str).str.strip().eq("")
+    audit["filled_rows"] = int(missing_mask.sum() - after_missing.sum())
+    audit["missing_after"] = int(after_missing.sum())
+    return filled, audit
+
+
 def attach_source_metadata(frame, *, input_root, p02_run):
     """Ghép thuộc tính Gold/P03, không dùng tổng doanh thu franchise hay rating.
 
@@ -315,6 +381,9 @@ def attach_source_metadata(frame, *, input_root, p02_run):
     result["genres_gold"] = result.movie_key.map(genre_map)
     movie_map = movies.set_index("movie_key")
     result["original_language"] = result.movie_key.map(movie_map.original_language)
+    result["mpaa"], omdb_mpaa_audit = enrich_mpaa_from_omdb(
+        result, movies, root / "data/02_silver/silver_movie_enrichment.parquet"
+    )
     if "runtime_minutes" not in result:
         result["runtime_minutes"] = np.nan
     result["runtime_minutes"] = result.runtime_minutes.combine_first(result.get("runtime_min", pd.Series(np.nan, index=result.index))).combine_first(result.movie_key.map(movie_map.runtime).where(lambda s: s > 0))
@@ -401,7 +470,7 @@ def attach_source_metadata(frame, *, input_root, p02_run):
         raw["studio_context_entities"] = production.company.map(
             lambda keys: tuple("studioid:" + key for key in keys))
     parameters = {"annual_cpi": annual_cpi, "entity_aliases": aliases, "ambiguous_names": ambiguous, "release_calendar": calendar[["movie_key", "year", "release_month"]].to_dict("records")}
-    provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "unverified_franchise_keys_ignored": unverified_franchise_keys, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "franchise_sources": ["P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
+    provenance = {"p03_cpi_base_year": p03_base, "p04_cpi_base_year": 2024, "cpi_source": str(cpi_path.relative_to(root)), "ambiguous_person_names": len(ambiguous), "silver_franchise_rows_unmatched_or_ambiguous": rejected, "unverified_franchise_keys_ignored": unverified_franchise_keys, "competition_calendar_rows": len(calendar), "release_date_evidence": release_evidence, "omdb_mpaa_enrichment": omdb_mpaa_audit, "franchise_sources": ["P02.trusted_franchise_membership", "Silver exact title/year", "Gold.collection_id"], "availability": "retrospective_snapshot_unverified"}
     return raw, parameters, provenance
 
 

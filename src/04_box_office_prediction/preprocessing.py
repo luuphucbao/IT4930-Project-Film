@@ -112,8 +112,7 @@ def enrich_static_features(frame, *, annual_cpi=None, base_year=2024):
     result["mpaa_g_pg"] = mpaa.isin(["G", "PG"]).astype(float)
     result["mpaa_pg13"] = mpaa.eq("PG-13").astype(float)
     result["mpaa_r"] = mpaa.eq("R").astype(float)
-    result["mpaa_other"] = (~mpaa.isin(["G", "PG", "PG-13", "R"])).astype(float)
-    result["mpaa_missing"] = mpaa.eq("").astype(float)
+    result["mpaa_other"] = (mpaa.ne("") & ~mpaa.isin(["G", "PG", "PG-13", "R"])).astype(float)
     for column, values in (("country", {"united states", "united states of america", "usa", "us"}),
                            ("original_language", {"en", "english"})):
         series = frame.get(column, pd.Series(None, index=frame.index, dtype=object))
@@ -248,11 +247,11 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
         return self.feature_names_out_.copy()
 
 
-def create_imputer(*, keep_empty=False):
-    """Tạo bộ điền trung vị và đánh dấu các giá trị thiếu."""
+def create_imputer(*, keep_empty=False, add_indicator=False):
+    """Tạo bộ điền trung vị; mặc định tắt cờ missingindicator_* để tránh source-schema bias."""
     return SimpleImputer(
         strategy="median",
-        add_indicator=True,
+        add_indicator=add_indicator,
         keep_empty_features=keep_empty,
     )
 

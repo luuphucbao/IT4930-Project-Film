@@ -98,8 +98,9 @@ def build_pareto_lorenz_curve() -> go.Figure:
             x=[0, 100],
             y=[0, 100],
             mode="lines",
-            name="Đường bình quân lý thuyết (Y = X)",
-            line=dict(color=COLOR_SLATE, dash="dash", width=1.5),
+            name="Bình quân lý thuyết (Y = X)",
+            line=dict(color=COLOR_SLATE, dash="dash", width=1.8),
+            hovertemplate="Tích lũy phim: %{x:.0f}%<br>Doanh thu bình quân: %{y:.0f}%<extra></extra>",
         )
     )
 
@@ -109,37 +110,105 @@ def build_pareto_lorenz_curve() -> go.Figure:
             x=pop_pct,
             y=rev_pct,
             mode="lines",
-            name=f"Đường cong Lorenz thực tế ({data_source_note})",
-            line=dict(color=COLOR_RUBY_RED, width=3.5),
+            name="Đường cong Lorenz thực tế",
+            line=dict(color=COLOR_RUBY_RED, width=3.2),
             fill="tonexty",
-            fillcolor="rgba(180, 40, 40, 0.08)",
+            fillcolor="rgba(180, 40, 40, 0.10)",
+            hovertemplate="Bottom %{x:.1f}% phim<br>Chiếm %{y:.1f}% doanh thu<extra></extra>",
         )
     )
 
+    annotations: List[Dict[str, Any]] = []
     if len(vals) > 0:
+        y_top20 = 100.0 - top20_share
+        y_top10 = 100.0 - top10_share
         fig.add_trace(
             go.Scatter(
                 x=[80.0, 90.0],
-                y=[100.0 - top20_share, 100.0 - top10_share],
-                mode="markers+text",
-                name="Điểm mốc Pareto thực nghiệm",
-                marker=dict(color=COLOR_OSCAR_GOLD, size=11, symbol="diamond"),
-                text=[
-                    f"Top 20% chiếm {top20_share:.1f}%",
-                    f"Top 10% chiếm {top10_share:.1f}%",
+                y=[y_top20, y_top10],
+                mode="markers",
+                name="Mốc Pareto (Top 20% & Top 10%)",
+                marker=dict(
+                    color=COLOR_OSCAR_GOLD,
+                    size=12,
+                    symbol="diamond",
+                    line=dict(color=COLOR_SOICT_NAVY, width=1.5),
+                ),
+                hovertemplate=(
+                    "<b>%{customdata}</b><br>"
+                    "Bottom %{x:.0f}% phim chỉ chiếm %{y:.1f}% doanh thu<extra></extra>"
+                ),
+                customdata=[
+                    f"Top 20% chiếm {top20_share:.1f}% doanh thu",
+                    f"Top 10% chiếm {top10_share:.1f}% doanh thu",
                 ],
-                textposition="top left",
-                textfont=dict(color=COLOR_SOICT_NAVY, size=11, family="sans-serif"),
             )
         )
+        annotations = [
+            dict(
+                x=80.0,
+                y=y_top20,
+                text=f"<b>Top 20%</b> chiếm <b>{top20_share:.1f}%</b> doanh thu",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1,
+                arrowwidth=1.5,
+                arrowcolor=COLOR_SOICT_NAVY,
+                ax=-95,
+                ay=34,
+                bgcolor="rgba(255,255,255,0.95)",
+                bordercolor=COLOR_OSCAR_GOLD,
+                borderwidth=1.2,
+                borderpad=5,
+                font=dict(color=COLOR_SOICT_NAVY, size=11.5, family="sans-serif"),
+            ),
+            dict(
+                x=90.0,
+                y=y_top10,
+                text=f"<b>Top 10%</b> chiếm <b>{top10_share:.1f}%</b> doanh thu",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1,
+                arrowwidth=1.5,
+                arrowcolor=COLOR_RUBY_RED,
+                ax=-120,
+                ay=-22,
+                bgcolor="rgba(255,255,255,0.95)",
+                bordercolor=COLOR_RUBY_RED,
+                borderwidth=1.2,
+                borderpad=5,
+                font=dict(color=COLOR_RUBY_RED, size=11.5, family="sans-serif"),
+            ),
+        ]
 
+    title_html = (
+        "Quy Luật Lũy Thừa Pareto & Bất Đẳng Doanh Thu Phòng Vé"
+        f"<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>{data_source_note}</span>"
+    )
     layout = get_soict_plotly_layout(
-        title=f"Quy Luật Lũy Thừa Pareto & Bất Đẳng Doanh Thu Phòng Vé ({data_source_note})",
+        title=title_html,
         xaxis_title="Phần Trăm Số Lượng Phim Tích Lũy (%)",
         yaxis_title="Phần Trăm Doanh Thu Phòng Vé Tích Lũy (%)",
-        height=350,
+        height=470,
     )
     fig.update_layout(layout)
+    fig.update_layout(
+        margin=dict(l=65, r=30, t=82, b=55),
+        xaxis=dict(range=[0, 102], dtick=20, ticksuffix="%"),
+        yaxis=dict(range=[0, 105], dtick=20, ticksuffix="%"),
+        legend=dict(
+            orientation="v",
+            x=0.03,
+            y=0.96,
+            xanchor="left",
+            yanchor="top",
+            bgcolor="rgba(255,255,255,0.92)",
+            bordercolor="#E2E8F0",
+            borderwidth=1,
+            font=dict(size=11.5),
+        ),
+        annotations=annotations,
+    )
     return fig
 
 

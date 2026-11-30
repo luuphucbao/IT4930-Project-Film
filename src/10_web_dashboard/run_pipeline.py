@@ -99,6 +99,8 @@ def run_platform_audit() -> dict:
 
     # 4. Subsystem 3 Verification (Studio Simulator & Blockbuster Gauge)
     print("\n[Step 4/5] Kiểm định Phân Hệ 3 (Box Office Studio Simulator)...")
+    # Warm up lazy-loaded P04 predictor & shap before measuring warm query SLA
+    gateway.get_box_office_predictor("sparse")
     t0 = time.perf_counter()
     sim_res = gateway.simulate_box_office(
         budget_usd=150_000_000,

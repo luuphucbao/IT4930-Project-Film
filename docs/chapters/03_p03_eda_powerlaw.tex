@@ -1,0 +1,153 @@
+% ===========================================================================
+% CHUONG 4: CHI TIET CHUYEN MON PHAN 3 (P03)
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 3: KHÁM PHÁ DỮ LIỆU PHIM VÀ ĐỘNG HỌC LŨY THỪA PHÒNG VÉ (P03)}
+\label{chap:p03}
+
+Phân hệ tại \texttt{src/03\_\allowbreak eda\_\allowbreak analytics/} thực hiện kiểm định thống kê trên 4,208 phim có đầy đủ thông tin tài chính theo Khung Ba Cohort (quy đổi trượt giá CPI-U 1920--2026), kiểm chứng quy luật đuôi dày Clauset (2009), rút ra 4 kết quả phân tích chính, thiết lập đường cơ sở OLS tiền phát hành ($R^2_{\text{CV}}=0.343$) cho Phần 4 và cung cấp đường cong Lorenz Pareto cho Phân hệ 4 -- Tab 1 của Web Dashboard P10.
+
+% ---------------------------------------------------------------------------
+\section{Khung phân tích Ba Cohort, quy chuẩn dữ liệu và kiến trúc module}
+% ---------------------------------------------------------------------------
+
+\subsection{Cấu trúc mã nguồn module \texttt{src/03\_eda\_analytics/}}
+
+Toàn bộ phân hệ EDA gồm \textbf{31 tệp Python (4,035 dòng)} được tổ chức thành 4 lớp rõ ràng: hạ tầng nạp dữ liệu/thống kê, 15 kịch bản phân tích lõi, 10 kịch bản mở rộng trong \texttt{extra/} và trình điều phối tự động (Bảng~\ref{tab:p03_files}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục và vai trò các nhóm tệp mã nguồn trong module \texttt{src/03\_eda\_analytics/}}
+\label{tab:p03_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{4.5cm} r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Nhóm / Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\midrule
+\texttt{analyzer.py}, \texttt{stats\_utils.py} & 493 dòng (21.7 KB) & Lớp OOP \texttt{MovieEDAAnalyzer}, ma trận hiệp phương sai, sai số vững HC3, kiểm định Clauset và hiệu chỉnh BH-FDR. \\
+\texttt{data\_loader.py}, \texttt{config.py} & 259 dòng (11.6 KB) & Khung Ba Cohort, bảng trượt giá CPI-U (1920--2026) và khôi phục ngày công chiếu thực từ tầng Bronze (độ phủ 99.9\%). \\
+\texttt{01\_distribution.py} -- \texttt{08\_pareto\_\allowbreak summary.py} & 918 dòng (48.9 KB) & Phân phối doanh thu/ROI, xu thế thời gian, ANOVA/Kruskal--Wallis 8 thể loại, kiểm định giả thuyết và đường cong Lorenz. \\
+\texttt{09\_season\_\allowbreak analysis.py} -- \texttt{15\_franchise\_\allowbreak and\_critics.py} & 1,196 dòng (61.5 KB) & Mùa vụ chiếu rạp, Nghịch lý ngân sách, Power-Law Clauset, hồi quy OLS động lực doanh thu, đối chiếu đa nguồn và 3 biểu đồ Plotly. \\
+\texttt{extra/e1..e7} (10 tệp) & 1,114 dòng (62.3 KB) & Mô phỏng danh mục đầu tư, Star/Director Power, MovieLens long-tail, bất định dự báo, kiểm tra độ vững và data forensics. \\
+\texttt{run\_all.py} & 55 dòng (2.0 KB) & Chạy tuần tự toàn bộ pipeline và xuất \texttt{p03\_analysis\_table.parquet} cùng 32 hình 300 DPI. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Khung Ba Cohort và xử lý ba cạm bẫy phương pháp luận}
+
+Từ bảng \texttt{fact\_box\_office\_financials}, P03 lọc tập \textbf{4,208 phim} thỏa điều kiện $\text{budget} \ge \$100{,}000$ và $\text{revenue} > 0$, quy đổi toàn bộ giá trị về USD thực năm 2001 ($\text{USD}_{2001}$) bằng chuỗi CPI-U mở rộng 1920--2026 (0 NaN tài chính) và tách thành 3 cohort:
+\begin{itemize}
+    \item \textbf{\texttt{archive}} (2,588 phim, 1980--2001): Nguồn Kaggle chuẩn hóa, đủ 100\% thể loại/nhân sự và 99.9\% ngày công chiếu thực; đây là tập nền cho toàn bộ suy luận thống kê có kiểm soát.
+    \item \textbf{\texttt{tmdb\_historical}} (1,462 phim, 1925--2025): Phim lịch sử TMDB ngoài Kaggle, làm giàu thể loại chính qua \texttt{bridge\_movie\_genre}.
+    \item \textbf{\texttt{recent\_2026}} (158 phim, 2026): Phục vụ kiểm định cắt cụt phải (\textit{right-censoring}) và đối sánh chéo TMDB vs. OMDb.
+\end{itemize}
+
+\begin{tcolorbox}[colback=orange!5!white, colframe=orange!70!black, boxrule=0.7pt, arc=2pt, left=8pt, right=8pt, top=5pt, bottom=5pt]
+\textbf{Xử lý ba vấn đề phương pháp luận:}
+(1) \textit{Định nghĩa vòng tròn của \texttt{is\_blockbuster}} ($\text{ROI} \ge 2.5$): Thay vì so sánh doanh thu ngược lại với nhãn tự định nghĩa, P03 kiểm định trực tiếp biến đầu vào kinh phí và thấy phim đạt ngưỡng blockbuster có kinh phí trung vị thấp hơn (\$13.2M vs. \$17.0M, $p = 1.89 \times 10^{-9}$).
+(2) \textit{Sai lệch hồi quy tuyến tính log-log}: Thay bằng quy trình MLE + Kolmogorov--Smirnov + Bootstrap ($B=1{,}000$) + Vuong LR chuẩn Clauset (2009).
+(3) \textit{Trộn lẫn nguồn đo}: Tách riêng suy luận kiểm soát trên \texttt{archive} với phân tích mở rộng đa nguồn và cảnh báo 6 phim có doanh thu nội địa OMDb lớn hơn doanh thu toàn cầu TMDB (cùng độ lệch Bland--Altman $+0.70$ điểm giữa TMDB và IMDb).
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Phân phối tài chính đuôi dày và Kiểm định Clauset (2009)}
+% ---------------------------------------------------------------------------
+
+Phân phối doanh thu phòng vé lệch phải cực đoan với hệ số bất bình đẳng \textbf{Gini $= 0.670$} (cao hơn nhiều so với Gini kinh phí $= 0.450$). Cụ thể, \textbf{39.7\%} phim thua lỗ trên giấy ($\text{ROI} < 0$) và \textbf{66.6\%} chưa đạt ngưỡng hòa vốn thực tế ($\text{Revenue} < 2.5 \times \text{Budget}$); trong khi Top 20\% phim dẫn đầu thu về \textbf{70.5\%} tổng doanh thu và Top 10\% chiếm tới \textbf{72.6\%} lợi nhuận ròng toàn ngành (Hình~\ref{fig:p03_profit_lorenz}).
+
+Để kiểm định đuôi lũy thừa $p(x) \propto x^{-\alpha}$, P03 tối ưu $x_{\min}$ qua khoảng cách KS, ước lượng hợp lý cực đại:
+\begin{equation}
+\hat{\alpha} = 1 + n_{\text{tail}} \left[ \sum_{i=1}^{n_{\text{tail}}} \ln \frac{x_i}{x_{\min}} \right]^{-1}, \qquad
+\sigma_{\hat{\alpha}} = \frac{\hat{\alpha} - 1}{\sqrt{n_{\text{tail}}}},
+\end{equation}
+và thực hiện semi-parametric bootstrap ($B=1{,}000$) kèm kiểm định Vuong LR (Bảng~\ref{tab:p03_powerlaw_results}, Hình~\ref{fig:p03_powerlaw_ccdf}). Số mũ hệ số thu hồi vốn $\hat{\alpha} = 2.79 < 3$ hàm ý \textbf{phương sai lý thuyết vô hạn}, là bằng chứng toán học bắt buộc P04 phải huấn luyện trên thang logarit kết hợp hàm mất mát vững (Huber) và hồi quy phân vị.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả kiểm định phân phối lũy thừa theo phương pháp Clauset (2009)}
+\label{tab:p03_powerlaw_results}
+\footnotesize
+\begin{tabularx}{\textwidth}{L{2.5cm} C{1.6cm} C{1.5cm} C{1.1cm} C{1.1cm} C{1.7cm} X}
+\toprule
+\textbf{Biến phân tích} & $\bm{\hat{\alpha}}$ & $\bm{x_{\min}}$ & $\bm{n_{\text{tail}}}$ & \textbf{GoF} $\bm{p}$ & \textbf{Vuong LR} & \textbf{Kết luận} \\
+\midrule
+\textbf{Doanh thu thực} & $3.60 \pm 0.23$ & \$305.4M & 133 & 0.237 & $R = -0.82$ & Chấp nhận Power-law; tương đương Lognormal. \\
+\textbf{Hệ số thu hồi ($\times$)} & $2.79 \pm 0.12$ & 7.71$\times$ & 222 & 0.459 & $R = -1.19$ & Chấp nhận Power-law; vượt Exponential ($p=0.026$). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/08_profit_concentration.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/11_powerlaw_ccdf.png}
+\caption{Đường cong Lorenz tập trung lợi nhuận (trái) và CCDF log-log kiểm định Clauset (phải).}
+\label{fig:p03_profit_lorenz}
+\label{fig:p03_powerlaw_ccdf}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Bốn kết quả phân tích chính và Baseline OLS tiền phát hành}
+% ---------------------------------------------------------------------------
+
+\begin{enumerate}
+    \item \textbf{Nghịch lý Kinh phí--ROI và ``Vùng chết tầm trung'':} Tương quan Spearman giữa kinh phí và ROI chỉ đạt $\rho = -0.038$ ($p=0.06$). Theo 10 thập phân vị ngân sách (Hình~\ref{fig:p03_budget_deciles}), phim kinh phí thấp ($<\$4.9\text{M}$) đạt ROI trung vị cao nhất ($1.38\times$, tỷ lệ lỗ 30.9\%); phim bom tấn ($>\$63.9\text{M}$) có tỷ lệ lỗ thấp nhất (29.8\%); trong khi nhóm tầm trung (\$22M--\$33M, Deciles 5--7) có tỷ lệ thua lỗ tăng lên \textbf{46\%--47\%} và ROI trung vị giảm xuống $0.11\times\text{--}0.20\times$ (Fisher exact $p = 4.3 \times 10^{-9}$).
+
+    \item \textbf{Lợi thế Vũ trụ Điện ảnh và hiện tượng giảm suất sinh lời theo phần:} Phim thuộc 20 franchise đạt doanh thu thực trung vị \textbf{\$536.3M} (gấp hơn 12 lần phim độc lập \$43.8M, Mann--Whitney $p = 3.62 \times 10^{-35}$, tỷ lệ lỗ 0.0\% vs. 29.2\% trong mẫu đối chứng; Top 50 hoạt hình đạt trung vị \$613.6M). Tuy nhiên theo thứ tự phần phát hành (Hình~\ref{fig:p03_franchise_dynamics}), ROI trung vị giảm từ đỉnh $4.59\times$ ở Phần 1 xuống $3.17\times$ ở Phần 2 và phân hóa mạnh từ Phần 3--4 trở đi khi chi phí tăng cao.
+
+    \item \textbf{Nghịch lý Phê bình (Metascore vs. IMDb Votes vs. Oscar):} Điểm hàn lâm Metascore gần như không tương quan với doanh thu ($\rho = +0.050, p = 0.624$), trong khi lượt bình chọn đại chúng \texttt{imdb\_votes} tương quan mạnh ($\rho = +0.590, p < 10^{-200}$; log-log $r = 0.589$). Phim đoạt giải Oscar đạt IMDb trung vị 7.7 (so với 6.9 ở phim thường) và doanh thu trung vị \$155.0M (gấp 4.2 lần phim thường), nhưng vẫn thấp hơn nhiều so với nhóm Top doanh thu kỷ lục (\$924.1M, IMDb 7.5) (Hình~\ref{fig:p03_critic_paradox}).
+
+    \item \textbf{Động học Mùa vụ Chiếu rạp (ANOVA $F=17.11, p=3.09\times 10^{-29}$):} Kiểm soát đồng thời kinh phí và trượt giá trong OLS cho thấy phim chiếu \textbf{Mùa Hè (Tháng 5--7)} đạt doanh thu thực gấp \textbf{1.66$\times$} ($\text{CI}_{95\%}: [1.44; 1.91]$) và \textbf{Mùa Lễ (Tháng 11--12)} gấp \textbf{1.30$\times$}, trong khi Tháng 1 và Tháng 9 là hai tháng trũng có tỷ lệ lỗ $>48\%$ (Hình~\ref{fig:p03_season_profile}).
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/10_budget_deciles.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/15_franchise_dynamics.png}
+\caption{Nghịch lý kinh phí -- Vùng chết tầm trung (trái) và Động học Franchise Fatigue (phải).}
+\label{fig:p03_budget_deciles}
+\label{fig:p03_franchise_dynamics}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/15_critic_vs_audience_paradox.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{src/03_eda_analytics/outputs/figures/09_month_profile.png}
+\caption{Nghịch lý phê bình Metascore vs. IMDb (trái) và Hồ sơ mùa vụ 12 tháng phát hành (phải).}
+\label{fig:p03_critic_paradox}
+\label{fig:p03_season_profile}
+\end{figure}
+
+\textbf{Baseline OLS tiền phát hành và cảnh báo rò rỉ cho P04:} Hồi quy OLS đa biến (sai số chuẩn vững HC3) chỉ dùng biến tiền phát hành giải thích được \textbf{35.4\%} biến thiên $\log(\text{revenue})$ ($R^2_{\text{CV}} = 0.343$, kinh phí chiếm phương sai riêng phần 14.3\% với độ co giãn $\beta_{\text{budget}} = 0.800 \pm 0.033$, Hình~\ref{fig:p03_driver_importance}). Khi đưa thêm biến hậu phát hành (IMDb votes/rating, Oscar), $R^2$ tăng vọt lên 61.6\%, cho thấy nguy cơ rò rỉ dữ liệu nếu P04 vô tình sử dụng các biến này. P03 đồng thời xuất 3 biểu đồ tương tác Plotly HTML (\texttt{14\_plotly\_*.html}), \texttt{p03\_analysis\_table.parquet} cho P04 và \texttt{p03\_key\_findings.json} cho Web P10.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{src/03_eda_analytics/outputs/figures/12_driver_importance.png}
+\caption{Độ quan trọng và phương sai giải thích riêng phần ($R^2$ độc lập) của các biến tiền phát hành.}
+\label{fig:p03_driver_importance}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động bộ module Phần 3}
+% ---------------------------------------------------------------------------
+
+Bộ kiểm thử tại \texttt{tests/test\_03\_eda/} gồm \textbf{2 tệp với 16 ca kiểm thử tự động}, đạt \textbf{16/16 PASSED} (Bảng~\ref{tab:p03_pytest}).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 3 (\texttt{tests/test\_03\_eda/})}
+\label{tab:p03_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp kiểm thử (16 ca, 100\% PASSED)} & \textbf{Phạm vi kiểm chứng} \\
+\midrule
+\texttt{test\_stats\_utils.py} & Tính đúng đắn ước lượng MLE Clauset, kiểm định bootstrap GoF, hiệu chỉnh BH-FDR và sai số vững HC3. \\
+\texttt{test\_pipeline\_and\_handoff.py} & Toàn vẹn bảng \texttt{p03\_analysis\_table.parquet} (4,208 phim, 0 NaN CPI-U) và cấu trúc khóa JSON bàn giao P04/P10. \\
+\bottomrule
+\end{tabularx}
+\end{table}

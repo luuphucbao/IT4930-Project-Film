@@ -6,6 +6,7 @@ from __future__ import annotations
 import difflib
 import io
 import os
+import pickle
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -33,6 +34,9 @@ from .config import (
     PROJECT_ROOT,
     SILVER_DIR,
 )
+
+UNIFIED_CATALOG_CACHE = P09_ARTIFACTS_DIR / "unified_catalog_cache.joblib"
+_CATALOG_CACHE_SCHEMA_VERSION = 1
 
 
 # ---------------------------------------------------------------------------
@@ -368,167 +372,232 @@ class UnifiedMovieCatalog:
         cls._instance = catalog
         return catalog
 
+    @staticmethod
+    def _catalog_source_signature(p05_dir: Path) -> Tuple[Any, ...]:
+        """Build a fast fingerprint of all Parquet sources feeding UnifiedMovieCatalog."""
+        paths = [
+            GOLD_DIR / "dim_movie.parquet",
+            GOLD_DIR / "bridge_movie_genre.parquet",
+            GOLD_DIR / "dim_genre.parquet",
+            GOLD_DIR / "fact_movie_ratings.parquet",
+            P06_ARTIFACTS_DIR / "movie_corpus.parquet",
+            p05_dir / "semantic" / "embedding_order.parquet",
+            p05_dir / "semantic" / "bertopic_assignments.parquet",
+            p05_dir / "prestige" / "movie_prestige.parquet",
+        ]
+        sig = [(_CATALOG_CACHE_SCHEMA_VERSION,)]
+        for p in paths:
+            if p.exists():
+                st = p.stat()
+                sig.append((p.name, st.st_size, st.st_mtime_ns))
+            else:
+                sig.append((p.name, None, None))
+        return tuple(sig)
+
     def _initialize(self) -> None:
         dim_movie_file = GOLD_DIR / "dim_movie.parquet"
         if not dim_movie_file.exists():
             raise FileNotFoundError(f"Missing core catalog at: {dim_movie_file}")
 
-        # 1. Load dim_movie
-        df_movie = pd.read_parquet(
-            dim_movie_file,
-            columns=[
-                "movie_key", "title", "release_year", "collection_name",
-                "movielens_movie_id", "catalog_source"
-            ]
-        )
-
-        ml_id_to_key: Dict[int, int] = {}
-        for _, row in df_movie.iterrows():
-            m_key = int(row["movie_key"])
-            title = str(row["title"] or "").strip()
-            year = int(row["release_year"]) if pd.notnull(row["release_year"]) else None
-            col_name = str(row["collection_name"] or "").strip()
-
-            meta = MovieMetadata(
-                movie_key=m_key,
-                title=title,
-                release_year=year,
-                collection_name=col_name,
-            )
-            self.movies[m_key] = meta
-            self.all_movie_keys.append(m_key)
-
-            clean_title = title.lower()
-            self.title_to_keys.setdefault(clean_title, []).append(m_key)
-            if year:
-                self.title_to_keys.setdefault(f"{clean_title} ({year})", []).append(m_key)
-
-            ml_id = row["movielens_movie_id"]
-            if pd.notnull(ml_id):
-                ml_id_to_key[int(ml_id)] = m_key
-
-        # 2. Load genres from bridge_movie_genre + dim_genre
-        bridge_genre_file = GOLD_DIR / "bridge_movie_genre.parquet"
-        dim_genre_file = GOLD_DIR / "dim_genre.parquet"
-        if bridge_genre_file.exists() and dim_genre_file.exists():
-            con = duckdb.connect()
-            genres_df = con.execute("""
-                SELECT b.movie_key, g.genre_name
-                FROM read_parquet(?) b
-                JOIN read_parquet(?) g ON b.genre_key = g.genre_key
-            """, [str(bridge_genre_file), str(dim_genre_file)]).df()
-            con.close()
-
-            for _, row in genres_df.iterrows():
-                mk = int(row["movie_key"])
-                if mk in self.movies:
-                    self.movies[mk].genres.add(str(row["genre_name"]).strip())
-
-        # 3. Load director & top cast from P06 movie_corpus (already extracted & high quality)
-        p06_corpus_file = P06_ARTIFACTS_DIR / "movie_corpus.parquet"
-        if p06_corpus_file.exists():
-            df_p06 = pd.read_parquet(
-                p06_corpus_file,
-                columns=["movie_key", "directors", "top_cast", "collection_name"]
-            )
-            for _, row in df_p06.iterrows():
-                mk = int(row["movie_key"])
-                if mk in self.movies:
-                    if row["directors"]:
-                        # Take first director
-                        dirs = [d.strip() for d in str(row["directors"]).split(",") if d.strip()]
-                        if dirs:
-                            self.movies[mk].director = dirs[0]
-                    if row["top_cast"]:
-                        casts = [c.strip() for c in str(row["top_cast"]).split(",") if c.strip()]
-                        self.movies[mk].top_cast = casts[:5]
-                    if row["collection_name"] and not self.movies[mk].collection_name:
-                        self.movies[mk].collection_name = str(row["collection_name"]).strip()
-
-        # 4. Load Bayesian rating from fact_movie_ratings
-        fact_ratings_file = GOLD_DIR / "fact_movie_ratings.parquet"
-        if fact_ratings_file.exists():
-            # Precompute or sample Bayesian stats
-            con = duckdb.connect()
-            stats_df = con.execute("""
-                SELECT movie_key,
-                       COUNT(*) AS rating_count,
-                       AVG(rating) AS rating_mean
-                FROM read_parquet(?)
-                WHERE movie_key IS NOT NULL AND rating IS NOT NULL
-                GROUP BY movie_key
-                HAVING COUNT(*) >= 5
-            """, [str(fact_ratings_file)]).df()
-            con.close()
-
-            # Global mean C = 3.53, smoothing m = 100
-            C = 3.53
-            m = 100.0
-            for _, row in stats_df.iterrows():
-                val = row["movie_key"]
-                if pd.notna(val):
-                    mk = int(val)
-                    if mk in self.movies:
-                        v = float(row["rating_count"])
-                        R = float(row["rating_mean"])
-                        wr = (v / (v + m)) * R + (m / (v + m)) * C
-                        self.movies[mk].rating_count = int(v)
-                        self.movies[mk].rating_mean = R
-                        self.movies[mk].bayesian_rating = float(wr)
-
-        # 5. Load P05: embeddings, bertopic assignments, prestige CPI
         p05_dir = ensure_p05_extracted()
-        p05_order_file = p05_dir / "semantic" / "embedding_order.parquet"
         p05_emb_file = p05_dir / "semantic" / "movie_embeddings.npy"
-        if p05_order_file.exists() and p05_emb_file.exists():
-            df_order = pd.read_parquet(p05_order_file)
-            self.p05_embeddings = np.load(p05_emb_file, allow_pickle=False)
-            for _, row in df_order.iterrows():
-                doc_id = int(row["document_id"])
-                e_row = int(row["embedding_row"])
-                # Map MovieLens ID to movie_key
-                m_key = ml_id_to_key.get(doc_id)
-                if m_key is not None and m_key in self.movies:
-                    self.movies[m_key].p05_row = e_row
-                    self.p05_key_to_row[m_key] = e_row
-                    self.p05_row_to_key[e_row] = m_key
-
-        p05_topic_file = p05_dir / "semantic" / "bertopic_assignments.parquet"
-        if p05_topic_file.exists():
-            df_topics = pd.read_parquet(p05_topic_file)
-            for _, row in df_topics.iterrows():
-                doc_id = int(row["document_id"])
-                t_id = int(row["topic_id"])
-                m_key = ml_id_to_key.get(doc_id)
-                if m_key is not None and m_key in self.movies:
-                    self.movies[m_key].p05_topic_id = t_id
-
-        p05_prestige_file = p05_dir / "prestige" / "movie_prestige.parquet"
-        if p05_prestige_file.exists():
-            df_cpi = pd.read_parquet(p05_prestige_file)
-            for _, row in df_cpi.iterrows():
-                mk_val = row["movie_key"]
-                mk = int(mk_val) if pd.notna(mk_val) else None
-                if mk is not None and mk in self.movies:
-                    has_ev = bool(row.get("has_award_evidence", False))
-                    p_idx = float(row["prestige_index"]) if pd.notnull(row.get("prestige_index")) else None
-                    o_wins = int(row["oscar_wins_used"]) if pd.notnull(row.get("oscar_wins_used")) else 0
-
-                    self.movies[mk].has_cpi_evidence = has_ev
-                    self.movies[mk].p05_cpi = p_idx
-                    self.movies[mk].oscar_wins = o_wins
-
-        # 6. Load P06: SBERT embeddings & mapping
+        p06_corpus_file = P06_ARTIFACTS_DIR / "movie_corpus.parquet"
         p06_emb_file = P06_ARTIFACTS_DIR / "movie_embeddings.npy"
-        if p06_corpus_file.exists() and p06_emb_file.exists():
-            df_p06 = pd.read_parquet(p06_corpus_file, columns=["movie_key"])
-            self.p06_embeddings = np.load(p06_emb_file, allow_pickle=False)
-            for idx, row in df_p06.iterrows():
-                mk = int(row["movie_key"])
-                if mk in self.movies:
-                    self.movies[mk].p06_row = idx
-                    self.p06_key_to_row[mk] = idx
-                    self.p06_row_to_key[idx] = mk
+
+        source_sig = self._catalog_source_signature(p05_dir)
+        loaded_from_cache = False
+        if UNIFIED_CATALOG_CACHE.exists():
+            try:
+                with open(UNIFIED_CATALOG_CACHE, "rb") as f:
+                    cached = pickle.load(f)
+                if isinstance(cached, dict) and cached.get("signature") == source_sig:
+                    self.movies = cached["movies"]
+                    self.all_movie_keys = cached["all_movie_keys"]
+                    self.title_to_keys = cached["title_to_keys"]
+                    self.p05_key_to_row = cached["p05_key_to_row"]
+                    self.p05_row_to_key = cached["p05_row_to_key"]
+                    self.p06_key_to_row = cached["p06_key_to_row"]
+                    self.p06_row_to_key = cached["p06_row_to_key"]
+                    if p05_emb_file.exists():
+                        self.p05_embeddings = np.load(p05_emb_file, allow_pickle=False, mmap_mode="r")
+                    if p06_emb_file.exists():
+                        self.p06_embeddings = np.load(p06_emb_file, allow_pickle=False, mmap_mode="r")
+                    loaded_from_cache = True
+            except Exception:
+                loaded_from_cache = False
+
+        if not loaded_from_cache:
+            # 1. Load dim_movie
+            df_movie = pd.read_parquet(
+                dim_movie_file,
+                columns=[
+                    "movie_key", "title", "release_year", "collection_name",
+                    "movielens_movie_id", "catalog_source"
+                ]
+            )
+
+            ml_id_to_key: Dict[int, int] = {}
+            for row in df_movie.itertuples(index=False):
+                m_key = int(row.movie_key)
+                title = str(row.title or "").strip()
+                year = int(row.release_year) if pd.notnull(row.release_year) else None
+                col_name = str(row.collection_name or "").strip()
+
+                meta = MovieMetadata(
+                    movie_key=m_key,
+                    title=title,
+                    release_year=year,
+                    collection_name=col_name,
+                )
+                self.movies[m_key] = meta
+                self.all_movie_keys.append(m_key)
+
+                clean_title = title.lower()
+                self.title_to_keys.setdefault(clean_title, []).append(m_key)
+                if year:
+                    self.title_to_keys.setdefault(f"{clean_title} ({year})", []).append(m_key)
+
+                if pd.notnull(row.movielens_movie_id):
+                    ml_id_to_key[int(row.movielens_movie_id)] = m_key
+
+            # 2. Load genres from bridge_movie_genre + dim_genre
+            bridge_genre_file = GOLD_DIR / "bridge_movie_genre.parquet"
+            dim_genre_file = GOLD_DIR / "dim_genre.parquet"
+            if bridge_genre_file.exists() and dim_genre_file.exists():
+                con = duckdb.connect()
+                genres_df = con.execute("""
+                    SELECT b.movie_key, g.genre_name
+                    FROM read_parquet(?) b
+                    JOIN read_parquet(?) g ON b.genre_key = g.genre_key
+                """, [str(bridge_genre_file), str(dim_genre_file)]).df()
+                con.close()
+
+                for row in genres_df.itertuples(index=False):
+                    mk = int(row.movie_key)
+                    if mk in self.movies:
+                        self.movies[mk].genres.add(str(row.genre_name).strip())
+
+            # 3. Load director & top cast from P06 movie_corpus (already extracted & high quality)
+            if p06_corpus_file.exists():
+                df_p06 = pd.read_parquet(
+                    p06_corpus_file,
+                    columns=["movie_key", "directors", "top_cast", "collection_name"]
+                )
+                for row in df_p06.itertuples(index=False):
+                    mk = int(row.movie_key)
+                    if mk in self.movies:
+                        if row.directors and pd.notnull(row.directors):
+                            dirs = [d.strip() for d in str(row.directors).split(",") if d.strip()]
+                            if dirs:
+                                self.movies[mk].director = dirs[0]
+                        if row.top_cast and pd.notnull(row.top_cast):
+                            casts = [c.strip() for c in str(row.top_cast).split(",") if c.strip()]
+                            self.movies[mk].top_cast = casts[:5]
+                        if row.collection_name and pd.notnull(row.collection_name) and not self.movies[mk].collection_name:
+                            self.movies[mk].collection_name = str(row.collection_name).strip()
+
+            # 4. Load Bayesian rating from fact_movie_ratings
+            fact_ratings_file = GOLD_DIR / "fact_movie_ratings.parquet"
+            if fact_ratings_file.exists():
+                con = duckdb.connect()
+                stats_df = con.execute("""
+                    SELECT movie_key,
+                           COUNT(*) AS rating_count,
+                           AVG(rating) AS rating_mean
+                    FROM read_parquet(?)
+                    WHERE movie_key IS NOT NULL AND rating IS NOT NULL
+                    GROUP BY movie_key
+                    HAVING COUNT(*) >= 5
+                """, [str(fact_ratings_file)]).df()
+                con.close()
+
+                # Global mean C = 3.53, smoothing m = 100
+                C = 3.53
+                m = 100.0
+                for row in stats_df.itertuples(index=False):
+                    val = row.movie_key
+                    if pd.notna(val):
+                        mk = int(val)
+                        if mk in self.movies:
+                            v = float(row.rating_count)
+                            R = float(row.rating_mean)
+                            wr = (v / (v + m)) * R + (m / (v + m)) * C
+                            self.movies[mk].rating_count = int(v)
+                            self.movies[mk].rating_mean = R
+                            self.movies[mk].bayesian_rating = float(wr)
+
+            # 5. Load P05: embeddings, bertopic assignments, prestige CPI
+            p05_order_file = p05_dir / "semantic" / "embedding_order.parquet"
+            if p05_order_file.exists() and p05_emb_file.exists():
+                df_order = pd.read_parquet(p05_order_file)
+                self.p05_embeddings = np.load(p05_emb_file, allow_pickle=False, mmap_mode="r")
+                for row in df_order.itertuples(index=False):
+                    doc_id = int(row.document_id)
+                    e_row = int(row.embedding_row)
+                    m_key = ml_id_to_key.get(doc_id)
+                    if m_key is not None and m_key in self.movies:
+                        self.movies[m_key].p05_row = e_row
+                        self.p05_key_to_row[m_key] = e_row
+                        self.p05_row_to_key[e_row] = m_key
+
+            p05_topic_file = p05_dir / "semantic" / "bertopic_assignments.parquet"
+            if p05_topic_file.exists():
+                df_topics = pd.read_parquet(p05_topic_file)
+                for row in df_topics.itertuples(index=False):
+                    doc_id = int(row.document_id)
+                    t_id = int(row.topic_id)
+                    m_key = ml_id_to_key.get(doc_id)
+                    if m_key is not None and m_key in self.movies:
+                        self.movies[m_key].p05_topic_id = t_id
+
+            p05_prestige_file = p05_dir / "prestige" / "movie_prestige.parquet"
+            if p05_prestige_file.exists():
+                df_cpi = pd.read_parquet(p05_prestige_file)
+                for rec in df_cpi.to_dict(orient="records"):
+                    mk_val = rec.get("movie_key")
+                    mk = int(mk_val) if pd.notna(mk_val) else None
+                    if mk is not None and mk in self.movies:
+                        has_ev = bool(rec.get("has_award_evidence", False))
+                        p_idx = float(rec["prestige_index"]) if pd.notnull(rec.get("prestige_index")) else None
+                        o_wins = int(rec["oscar_wins_used"]) if pd.notnull(rec.get("oscar_wins_used")) else 0
+
+                        self.movies[mk].has_cpi_evidence = has_ev
+                        self.movies[mk].p05_cpi = p_idx
+                        self.movies[mk].oscar_wins = o_wins
+
+            # 6. Load P06: SBERT embeddings & mapping
+            if p06_corpus_file.exists() and p06_emb_file.exists():
+                df_p06 = pd.read_parquet(p06_corpus_file, columns=["movie_key"])
+                self.p06_embeddings = np.load(p06_emb_file, allow_pickle=False, mmap_mode="r")
+                for idx, mk_val in enumerate(df_p06["movie_key"].tolist()):
+                    mk = int(mk_val)
+                    if mk in self.movies:
+                        self.movies[mk].p06_row = idx
+                        self.p06_key_to_row[mk] = idx
+                        self.p06_row_to_key[idx] = mk
+
+            # Persist parsed metadata to disk cache atomically
+            try:
+                UNIFIED_CATALOG_CACHE.parent.mkdir(parents=True, exist_ok=True)
+                tmp_cache = UNIFIED_CATALOG_CACHE.with_suffix(".tmp")
+                with open(tmp_cache, "wb") as f:
+                    pickle.dump(
+                        {
+                            "signature": source_sig,
+                            "movies": self.movies,
+                            "all_movie_keys": self.all_movie_keys,
+                            "title_to_keys": self.title_to_keys,
+                            "p05_key_to_row": self.p05_key_to_row,
+                            "p05_row_to_key": self.p05_row_to_key,
+                            "p06_key_to_row": self.p06_key_to_row,
+                            "p06_row_to_key": self.p06_row_to_key,
+                        },
+                        f,
+                        protocol=pickle.HIGHEST_PROTOCOL,
+                    )
+                tmp_cache.replace(UNIFIED_CATALOG_CACHE)
+            except Exception:
+                pass
 
         # Try loading P06 SemanticMovieRetriever
         try:

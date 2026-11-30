@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -84,7 +85,10 @@ def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.F
     return fig
 
 
-def build_franchise_bubbles_figure(df_franchises: pd.DataFrame) -> go.Figure:
+def build_franchise_bubbles_figure(
+    df_franchises: pd.DataFrame,
+    show_all_labels: bool = False,
+) -> go.Figure:
     """Bubble chart of major movie franchises sized by real box office gross from P08 outputs."""
     if not df_franchises.empty and "total_real_gross_usd" in df_franchises.columns:
         summary = df_franchises.rename(
@@ -109,7 +113,7 @@ def build_franchise_bubbles_figure(df_franchises: pd.DataFrame) -> go.Figure:
             text="Thiếu dữ liệu p08_franchise_metrics.parquet",
             xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
         )
-        fig.update_layout(get_soict_plotly_layout(title="Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất", height=420))
+        fig.update_layout(get_soict_plotly_layout(title="Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất", height=440))
         return fig
 
     summary_plot = summary.copy()
@@ -120,29 +124,131 @@ def build_franchise_bubbles_figure(df_franchises: pd.DataFrame) -> go.Figure:
         summary_plot["avg_gross_m"] = summary_plot["avg_gross"]
         summary_plot["total_gross_b"] = summary_plot["total_gross"]
 
-    color_col = "dynamics_regime" if "dynamics_regime" in summary_plot.columns else "franchise_name"
+    has_regime = "dynamics_regime" in summary_plot.columns
+    color_col = "dynamics_regime" if has_regime else "franchise_name"
+
+    regime_palette = {
+        "Post-Peak Sequel Decay": COLOR_RUBY_RED,
+        "Cyclic Reboot Resilience": COLOR_SOICT_NAVY,
+        "Compact Trilogy / Quadrilogy": COLOR_OSCAR_GOLD,
+        "Compounding / Event Universe": COLOR_EMERALD,
+    }
+    regime_labels = {
+        "Post-Peak Sequel Decay": "Suy giảm sau đỉnh (11)",
+        "Cyclic Reboot Resilience": "Tái khởi động bền bỉ (4)",
+        "Compact Trilogy / Quadrilogy": "Tinh gọn hiệu suất đỉnh (2)",
+        "Compounding / Event Universe": "Tăng trưởng theo chuỗi (3)",
+    }
+
+    if has_regime:
+        summary_plot["regime_display"] = summary_plot["dynamics_regime"].map(
+            lambda r: regime_labels.get(str(r), str(r))
+        )
+        color_map = {
+            regime_labels.get(k, k): v for k, v in regime_palette.items()
+        }
+        color_col = "regime_display"
+    else:
+        color_map = None
+
     fig = px.scatter(
         summary_plot,
         x="film_count",
         y="avg_gross_m",
         size="total_gross_b",
         color=color_col,
+        color_discrete_map=color_map,
         hover_name="franchise_name",
-        text="franchise_name",
-        size_max=45,
+        text="franchise_name" if show_all_labels else None,
+        size_max=48,
+        custom_data=["total_gross_b", "film_count", "avg_gross_m"],
     )
 
-    fig.update_traces(textposition="top center", textfont=dict(size=9))
+    fig.update_traces(
+        marker=dict(opacity=0.84, line=dict(color="#FFFFFF", width=1.4)),
+        hovertemplate=(
+            "<b>%{hovertext}</b><br>"
+            "Số phim: <b>%{customdata[1]:.0f}</b><br>"
+            "Doanh thu TB/phim: <b>$%{customdata[2]:,.0f}M</b><br>"
+            "Tổng doanh thu thực: <b>$%{customdata[0]:.2f}B</b><extra></extra>"
+        ),
+    )
+    if show_all_labels:
+        fig.update_traces(textposition="top center", textfont=dict(size=9.5, color="#1A202C"))
 
+    # Median reference lines to separate high-efficiency compact vs long-running franchises
+    med_x = float(summary_plot["film_count"].median())
+    med_y = float(summary_plot["avg_gross_m"].median())
+    fig.add_vline(x=med_x, line_dash="dot", line_color="#CBD5E0", line_width=1.2)
+    fig.add_hline(y=med_y, line_dash="dot", line_color="#CBD5E0", line_width=1.2)
+
+    annotations: List[Dict[str, Any]] = []
+    if not show_all_labels:
+        # Selective callouts for the 7 key narrative anchors (zero overlap)
+        callout_specs = {
+            "Avatar": ("Avatar ($2.87B/phim)", 64, -8, COLOR_SOICT_NAVY),
+            "Avengers": ("Avengers ($2.59B/phim)", 68, 16, COLOR_SOICT_NAVY),
+            "Star Wars": ("Star Wars ($20.7B)", 68, -24, COLOR_RUBY_RED),
+            "Spider-Man": ("Spider-Man ($17.6B)", 62, -26, COLOR_RUBY_RED),
+            "DC Extended Universe": ("DC Extended Universe", 70, 28, COLOR_RUBY_RED),
+            "James Bond": ("James Bond (25 phim)", 0, -44, COLOR_SOICT_NAVY),
+            "Marvel Cinematic Universe": ("MCU (38 phim • $44.2B)", -62, -46, COLOR_SOICT_NAVY),
+        }
+        by_name = summary_plot.set_index("franchise_name")
+        for fname, (label, ax, ay, txt_color) in callout_specs.items():
+            if fname in by_name.index:
+                row = by_name.loc[fname]
+                if isinstance(row, pd.DataFrame):
+                    row = row.iloc[0]
+                annotations.append(
+                    dict(
+                        x=float(row["film_count"]),
+                        y=float(row["avg_gross_m"]),
+                        text=f"<b>{label}</b>",
+                        showarrow=True,
+                        arrowhead=2,
+                        arrowsize=0.9,
+                        arrowwidth=1.2,
+                        arrowcolor="#718096",
+                        ax=ax,
+                        ay=ay,
+                        bgcolor="rgba(255,255,255,0.92)",
+                        bordercolor="#E2E8F0",
+                        borderwidth=1,
+                        borderpad=3,
+                        font=dict(size=10.5, color=txt_color, family="sans-serif"),
+                    )
+                )
+
+    title_html = (
+        "Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất"
+        "<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
+        "Kích thước bóng = Tổng doanh thu thực • Rê chuột lên từng bóng để xem đủ 20 thương hiệu"
+        "</span>"
+    )
     layout = get_soict_plotly_layout(
-        title="Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất (Kích thước bóng = Tổng doanh thu quy đổi thực)",
-        height=440,
+        title=title_html,
+        height=510,
     )
     fig.update_layout(layout)
     fig.update_layout(
-        showlegend="dynamics_regime" in summary_plot.columns,
-        xaxis=dict(title="Số lượng phim đã phát hành"),
-        yaxis=dict(title="Doanh thu thực trung bình mỗi phim (Triệu USD)"),
+        showlegend=has_regime,
+        legend_title_text="",
+        margin=dict(l=65, r=30, t=105, b=55),
+        legend=dict(
+            orientation="h",
+            x=0.0,
+            y=1.03,
+            xanchor="left",
+            yanchor="bottom",
+            bgcolor="rgba(255,255,255,0.92)",
+            bordercolor="#E2E8F0",
+            borderwidth=1,
+            font=dict(size=11),
+        ),
+        xaxis=dict(title="Số lượng phim đã phát hành", range=[0, max(float(summary_plot["film_count"].max()) + 4, 42)]),
+        yaxis=dict(title="Doanh thu thực trung bình mỗi phim (Triệu USD)", range=[250, max(float(summary_plot["avg_gross_m"].max()) + 350, 3200)]),
+        annotations=annotations,
     )
     return fig
 
@@ -153,73 +259,147 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
         p08_seq_path = Path(_proj_root) / "src" / "08_association_franchise" / "outputs" / "p08_sequel_trajectories.parquet"
         df_sequels = pd.read_parquet(p08_seq_path) if p08_seq_path.exists() else pd.DataFrame()
 
-    if not df_sequels.empty and {"installment_number", "baseline_retention_ratio"}.issubset(df_sequels.columns):
-        seq = df_sequels.dropna(subset=["installment_number", "baseline_retention_ratio"]).copy()
+    if not df_sequels.empty and {"installment_number", "worldwide_gross_real_usd"}.issubset(df_sequels.columns):
+        seq = df_sequels.dropna(subset=["installment_number", "worldwide_gross_real_usd"]).copy()
         seq["part_bucket"] = seq["installment_number"].apply(lambda k: int(k) if int(k) <= 4 else 5)
         agg = (
             seq.groupby("part_bucket")
             .agg(
-                retention_pct=("baseline_retention_ratio", lambda s: float(s.mean()) * 100.0),
                 mean_gross_m=("worldwide_gross_real_usd", lambda s: float(s.mean()) / 1e6),
+                median_gross_m=("worldwide_gross_real_usd", lambda s: float(s.median()) / 1e6),
                 n_films=("installment_number", "count"),
             )
             .reindex([1, 2, 3, 4, 5])
             .dropna()
         )
         label_map = {1: "Phần 1", 2: "Phần 2", 3: "Phần 3", 4: "Phần 4", 5: "Phần 5+"}
-        parts = [label_map[int(i)] for i in agg.index]
-        decay_pct = agg["retention_pct"].tolist()
+        parts = [f"{label_map[int(i)]}<br>(n={int(agg.loc[i, 'n_films'])})" for i in agg.index]
         mean_gross_m = agg["mean_gross_m"].tolist()
+        median_gross_m = agg["median_gross_m"].tolist()
+        n_total = int(agg["n_films"].sum())
     else:
         parts = []
-        decay_pct = []
         mean_gross_m = []
+        median_gross_m = []
+        n_total = 0
 
     fig = go.Figure()
+    annotations: List[Dict[str, Any]] = []
     if parts:
-        fig.add_trace(
-            go.Bar(
-                x=parts,
-                y=decay_pct,
-                name="Tỷ lệ giữ chân doanh thu trung bình (% so với Phần 1)",
-                marker=dict(color=COLOR_SOICT_NAVY),
-                text=[f"{v:.1f}%" for v in decay_pct],
-                textposition="outside",
-            )
-        )
+        fmt_mean = [f"${v/1000:.2f}B" if v >= 1000 else f"${v:.1f}M" for v in mean_gross_m]
+        # Place Part 5+ label below marker so top space is 100% free for the drop callout
+        text_positions = ["top center", "top center", "bottom center", "top center", "bottom center"][:len(parts)]
+
+        # Trace 0: Mean real gross (primary Ruby Red line)
         fig.add_trace(
             go.Scatter(
                 x=parts,
                 y=mean_gross_m,
-                name="Doanh thu thực trung bình (Triệu USD)",
+                name="Doanh thu thực trung bình (Mean)",
                 mode="lines+markers+text",
-                line=dict(color=COLOR_RUBY_RED, width=3),
-                marker=dict(size=8, color=COLOR_RUBY_RED),
-                text=[f"${v:.0f}M" for v in mean_gross_m],
-                textposition="top center",
-                yaxis="y2",
+                line=dict(color=COLOR_RUBY_RED, width=3.5),
+                marker=dict(
+                    size=11,
+                    color=COLOR_RUBY_RED,
+                    line=dict(color="#FFFFFF", width=2),
+                ),
+                text=[f"<b>{lbl}</b>" for lbl in fmt_mean],
+                textposition=text_positions,
+                textfont=dict(size=12, color=COLOR_RUBY_RED, family="sans-serif"),
+                hovertemplate="<b>%{x}</b><br>Trung bình (Mean): <b>$%{y:,.1f}M</b><extra></extra>",
             )
         )
+
+        # Trace 1: Median real gross (secondary Navy dashed line — removes outlier skew)
+        fig.add_trace(
+            go.Scatter(
+                x=parts,
+                y=median_gross_m,
+                name="Doanh thu thực trung vị (Median)",
+                mode="lines+markers",
+                line=dict(color=COLOR_SOICT_NAVY, width=2.2, dash="dash"),
+                marker=dict(
+                    size=8,
+                    color=COLOR_SOICT_NAVY,
+                    symbol="square",
+                    line=dict(color="#FFFFFF", width=1.5),
+                ),
+                hovertemplate="<b>%{x}</b><br>Trung vị (Median): <b>$%{y:,.1f}M</b><extra></extra>",
+            )
+        )
+
+        # Baseline reference at Part 1 Mean and unobstructed drop callout directly above Part 5+
+        p1_val = mean_gross_m[0]
+        fig.add_hline(
+            y=p1_val,
+            line_dash="dot",
+            line_color="#94A3B8",
+            line_width=1.3,
+            annotation_text=f"Mốc Mean Phần 1: ${p1_val/1000:.2f}B",
+            annotation_position="top right",
+            annotation_font=dict(size=10.5, color=COLOR_SLATE),
+        )
+        if len(mean_gross_m) >= 5 and p1_val > 0:
+            p5_val = mean_gross_m[-1]
+            drop_pct = (p5_val - p1_val) / p1_val * 100.0
+            annotations.append(
+                dict(
+                    x=parts[-1],
+                    y=p5_val,
+                    text=f"<b>Tụt {drop_pct:.1f}% so với Phần 1</b>",
+                    showarrow=True,
+                    arrowhead=2,
+                    arrowsize=1,
+                    arrowwidth=1.6,
+                    arrowcolor=COLOR_RUBY_RED,
+                    ax=0,
+                    ay=-56,
+                    bgcolor="rgba(255,255,255,0.96)",
+                    bordercolor=COLOR_RUBY_RED,
+                    borderwidth=1.4,
+                    borderpad=6,
+                    font=dict(size=11.5, color=COLOR_RUBY_RED, family="sans-serif"),
+                )
+            )
     else:
         fig.add_annotation(
             text="Thiếu dữ liệu p08_sequel_trajectories.parquet",
             xref="paper", yref="paper", x=0.5, y=0.5, showarrow=False,
         )
 
+    title_html = (
+        "Động Học Mệt Mỏi Thương Hiệu Theo Số Phần Phim (P08)"
+        f"<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
+        f"So sánh Doanh thu thực Trung bình (Mean) & Trung vị (Median) trên n = {n_total} phim thuộc 20 vũ trụ"
+        "</span>"
+    )
     layout = get_soict_plotly_layout(
-        title="Động Học Mệt Mỏi Thương Hiệu (P08: Franchise Fatigue & Sequel Retention)",
-        height=360,
+        title=title_html,
+        height=450,
     )
     fig.update_layout(layout)
+    y_max = max(max(mean_gross_m, default=1500), max(median_gross_m, default=1500)) * 1.25
     fig.update_layout(
-        yaxis=dict(title="Tỷ lệ giữ chân so với Phần 1 (%)", range=[0, max(decay_pct, default=100) * 1.25]),
-        yaxis2=dict(
-            title="Doanh thu thực trung bình (Triệu USD)",
-            overlaying="y",
-            side="right",
-            showgrid=False,
+        margin=dict(l=65, r=30, t=105, b=60),
+        yaxis=dict(
+            title="Doanh thu thực mỗi phim (Triệu USD)",
+            range=[500, y_max],
+            tickprefix="$",
+            ticksuffix="M",
         ),
-        legend=dict(x=0.5, y=1.15, orientation="h", xanchor="center"),
+        xaxis=dict(title="Thứ tự phần phim trong Vũ trụ"),
+        legend=dict(
+            orientation="h",
+            x=0.0,
+            y=1.03,
+            xanchor="left",
+            yanchor="bottom",
+            bgcolor="rgba(255,255,255,0.92)",
+            bordercolor="#E2E8F0",
+            borderwidth=1,
+            font=dict(size=11),
+        ),
+        annotations=annotations,
     )
     return fig
 
@@ -256,7 +436,49 @@ def render_subsystem4_view(gw: PlatformDataGateway) -> None:
                 st.dataframe(sub_df.head(25), use_container_width=True)
 
         st.markdown("---")
-        st.markdown("#### Quy Luật Lũy Thừa Pareto & Bất Đẳng Doanh Thu Phòng Vé (P03 EDA)")
+        st.markdown("#### Quy Luật Lũy Thừa Pareto & Thực Trạng Lời–Lỗ Phòng Vé (P03 EDA)")
+        p03_findings_path = Path(_proj_root) / "src" / "03_eda_analytics" / "outputs" / "p03_key_findings.json"
+        if p03_findings_path.exists():
+            try:
+                p03_findings = json.loads(p03_findings_path.read_text(encoding="utf-8"))
+                roi_info = p03_findings.get("02_roi", {})
+                pareto_info = p03_findings.get("08_pareto", {})
+                trend_info = p03_findings.get("03_time_trend", {})
+                n_fin = int(roi_info.get("n", 0))
+                loss_pct = float(roi_info.get("share_loss", 0.0)) * 100.0
+                below_be_pct = float(roi_info.get("share_below_real_breakeven", 0.0)) * 100.0
+                top10_rev_pct = float(pareto_info.get("top10_revenue_share", 0.0)) * 100.0
+                top10_prof_pct = float(pareto_info.get("top10_profit_share", 0.0)) * 100.0
+                gini_rev = float(pareto_info.get("gini_revenue_real", 0.0))
+                bud_growth = float(trend_info.get("budget_real_growth", {}).get("pct_per_year", 0.0))
+                rev_growth = float(trend_info.get("revenue_real_growth", {}).get("pct_per_year", 0.0))
+
+                k1, k2, k3, k4 = st.columns(4)
+                k1.metric(
+                    label="Lỗ ngay trên giấy (Thu < Vốn SX)",
+                    value=f"{loss_pct:.1f}%",
+                    help=f"Tính trên n = {n_fin:,} phim có đủ dữ liệu tài chính quy đổi lạm phát (P03).",
+                )
+                k2.metric(
+                    label="Dưới hòa vốn thực (sau rạp & P&A)",
+                    value=f"{below_be_pct:.1f}%",
+                    help="Ngưỡng hòa vốn thực tế ngành điện ảnh (doanh thu >= 2.5x ngân sách sản xuất).",
+                )
+                k3.metric(
+                    label="Top 10% phim dẫn đầu",
+                    value=f"{top10_rev_pct:.1f}% thu",
+                    delta=f"{top10_prof_pct:.1f}% lãi • Gini {gini_rev:.3f}",
+                    delta_color="off",
+                )
+                k4.metric(
+                    label="Tăng trưởng thực/năm (P03)",
+                    value=f"Vốn +{bud_growth:.2f}%",
+                    delta=f"Thu chỉ +{rev_growth:.2f}%/năm",
+                    delta_color="off",
+                    help="Tốc độ tăng thực bình quân mỗi năm sau điều chỉnh CPI (tập chuẩn archive 1980–2001).",
+                )
+            except Exception:
+                pass
         st.plotly_chart(build_pareto_lorenz_curve(), use_container_width=True)
 
     # Tab 2: AFI 100 & Oscars
@@ -286,8 +508,9 @@ def render_subsystem4_view(gw: PlatformDataGateway) -> None:
     # Tab 3: Franchises & Sequel Decay
     with tab3:
         st.markdown("#### Mạng Lưới 20 Vũ Trụ Điện Ảnh Lớn Nhất (P08 Real Gross & Regime)")
+        show_all_fran_labels = st.checkbox("Hiển thị tên toàn bộ 20 vũ trụ trên biểu đồ", value=False)
         fran_source = gw.df_p08_franchises if not gw.df_p08_franchises.empty else gw.df_franchises
-        fig_bubbles = build_franchise_bubbles_figure(fran_source)
+        fig_bubbles = build_franchise_bubbles_figure(fran_source, show_all_labels=show_all_fran_labels)
         st.plotly_chart(fig_bubbles, use_container_width=True)
 
         st.markdown("---")
