@@ -1,0 +1,1201 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "browser-check",
+  "evidenceKind": "automated-browser",
+  "status": "pass",
+  "visualReview": "not-requested",
+  "provenance": "current",
+  "deliveryReceiptId": "87d3d50b-b57d-4ba2-aa32-c7b85ab4ab05",
+  "artifact": {
+    "path": "D:\\Hust\\Junior_year\\First_semester\\IT5425\\IT5425-Project-TimeSeries\\.archify\\workflow-it5425-project-flow-20261202-090600\\it5425-lambda-live.html",
+    "sha256": "9cf2d216bbe9d0675f032a1de864a48b36719cac9ec0054ec774c781cb3338e4",
+    "bytes": 968993
+  },
+  "state": {
+    "detail": "read",
+    "motion": "still"
+  },
+  "chrome": {
+    "status": "available",
+    "executable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
+  },
+  "diagnostics": [],
+  "containment": {
+    "status": "pass",
+    "policy": "fit-or-reader-declared-readable-vertical-scroll",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 103,
+          "diagramChromePx": 78,
+          "svgPx": 666,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 138,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 138,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 128,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 41,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1000,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1504,
+        "diagramWidth": 1474,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 729,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 151,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 151,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 141,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 45,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1080,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1665,
+        "diagramWidth": 1635,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 809,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 168,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 168,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 156,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1920,
+        "diagramWidth": 1870,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 119,
+          "diagramChromePx": 94,
+          "svgPx": 925,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 192,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 192,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 178,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 57,
+            "spaceBelowNodesPx": 7
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      }
+    ]
+  },
+  "themeStates": {
+    "status": "pass",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "requestedTheme": "light",
+        "resolvedTheme": "light",
+        "ok": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "requestedTheme": "dark",
+        "resolvedTheme": "dark",
+        "ok": true
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "requestedTheme": "dark",
+        "resolvedTheme": "dark",
+        "ok": true
+      }
+    ]
+  },
+  "readability": {
+    "status": "pass",
+    "minimumProjectedNodeTextPx": 6,
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 103,
+          "diagramChromePx": 78,
+          "svgPx": 666,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 138,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 138,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 128,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 41,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1000,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1504,
+        "diagramWidth": 1474,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 729,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 151,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 151,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 141,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 45,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1080,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1665,
+        "diagramWidth": 1635,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 809,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 168,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 168,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 156,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1920,
+        "diagramWidth": 1870,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 119,
+          "diagramChromePx": 94,
+          "svgPx": 925,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 192,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 192,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 178,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 57,
+            "spaceBelowNodesPx": 7
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      }
+    ]
+  },
+  "viewerChrome": {
+    "status": "pass",
+    "viewports": [
+      {
+        "width": 1440,
+        "height": 900,
+        "theme": "light",
+        "innerWidth": 1440,
+        "innerHeight": 900,
+        "scrollWidth": 1440,
+        "scrollHeight": 900,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1376,
+        "diagramWidth": 1346,
+        "pageComposition": {
+          "bodyPaddingPx": 12,
+          "headerPx": 103,
+          "diagramChromePx": 78,
+          "svgPx": 666,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 138,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 138,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 128,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 82,
+            "spaceAboveNodesPx": 41,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1600,
+        "height": 1000,
+        "theme": "light",
+        "innerWidth": 1600,
+        "innerHeight": 1000,
+        "scrollWidth": 1600,
+        "scrollHeight": 1000,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1504,
+        "diagramWidth": 1474,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 729,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 151,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 151,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 54,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 141,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 90,
+            "spaceAboveNodesPx": 45,
+            "spaceBelowNodesPx": 5
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "theme": "light",
+        "innerWidth": 1920,
+        "innerHeight": 1080,
+        "scrollWidth": 1920,
+        "scrollHeight": 1080,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1665,
+        "diagramWidth": 1635,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 111,
+          "diagramChromePx": 84,
+          "svgPx": 809,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 168,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 168,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 60,
+            "spaceBelowNodesPx": 7
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 156,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 100,
+            "spaceAboveNodesPx": 50,
+            "spaceBelowNodesPx": 6
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 54,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      },
+      {
+        "width": 2048,
+        "height": 1320,
+        "theme": "light",
+        "innerWidth": 2048,
+        "innerHeight": 1320,
+        "scrollWidth": 2048,
+        "scrollHeight": 1320,
+        "overflowX": false,
+        "overflowY": false,
+        "verticalScrollAccepted": false,
+        "overflowDisposition": "contained",
+        "readerLayout": "adaptive",
+        "readerOverflow": null,
+        "readerFit": null,
+        "ok": true,
+        "readerWidth": 1920,
+        "diagramWidth": 1870,
+        "pageComposition": {
+          "bodyPaddingPx": 64,
+          "headerPx": 119,
+          "diagramChromePx": 94,
+          "svgPx": 925,
+          "cardsPx": 0,
+          "viewBoxHeight": 550
+        },
+        "viewBoxWidth": 1112,
+        "workflowLanes": [
+          {
+            "frameId": "lane-0",
+            "heightPx": 192,
+            "nodeCount": 5,
+            "nodeIds": [
+              "api_replay",
+              "gold_clone",
+              "live_db",
+              "p3_stationarity",
+              "p8_governance"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-1",
+            "heightPx": 192,
+            "nodeCount": 2,
+            "nodeIds": [
+              "p4_decomp",
+              "p5_var"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 69,
+            "spaceBelowNodesPx": 8
+          },
+          {
+            "frameId": "lane-2",
+            "heightPx": 178,
+            "nodeCount": 3,
+            "nodeIds": [
+              "p6_market_viz",
+              "p7_scenario",
+              "p8_business"
+            ],
+            "nodeSpanPx": 114,
+            "spaceAboveNodesPx": 57,
+            "spaceBelowNodesPx": 7
+          }
+        ],
+        "minimumProjectedNodeTextPx": 7.2,
+        "minimumProjectedNonEdgeTextPx": 7.2,
+        "minimumProjectedEdgeTextPx": 8,
+        "minimumProjectedNodeText": "Shock Engine (<35ms Live)",
+        "minimumProjectedNodeTextDetail": "context",
+        "minimumProjectedNodeTextOwner": {
+          "kind": "node",
+          "id": "p7_scenario"
+        },
+        "minimumRequiredNodeTextPx": 6,
+        "readabilityOk": true,
+        "hasLegend": true,
+        "hasNavigationDock": true,
+        "legendDockIntersectionArea": 0,
+        "dockStageIntersectionArea": 0,
+        "dockStageGap": 10,
+        "requiredDockStageGap": 10,
+        "viewerChromeStageOk": true,
+        "viewerChromeReserve": 44,
+        "viewerChromeActive": true,
+        "viewerChromeOk": true,
+        "resolvedTheme": "light"
+      }
+    ]
+  },
+  "captures": {
+    "status": "not-requested",
+    "screenshots": [],
+    "contactSheet": null
+  },
+  "sidecars": {
+    "receipt": "it5425-lambda-live.browser-check.json",
+    "files": []
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Chế Độ 2: Luồng Lambda Live (2025–2026) — Live Sandbox & Retrain IT5425",
+    "locale": "vi",
+    "quality_profile": "showcase",
+    "parentHref": "it5425-project-flow.html",
+    "output": "IT5425-Project-TimeSeries/.archify/workflow-it5425-project-flow-20261202-090600/it5425-lambda-live.html",
+    "repository": {
+      "url": "https://github.com/luuphucbao/IT5425-Project-TimeSeries",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "38f1941be176dba80c71831a475555f07103d241"
+    },
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "external": { "label": "API & Replay Buffer" },
+        "backend": { "label": "Kinh tế lượng (Bản Live)" },
+        "database": { "label": "Kho Batch / Live Sandbox" },
+        "security": { "label": "Giám sát Drift & Tính Dừng" },
+        "cloud": { "label": "Live Sandbox Trung Tâm" },
+        "frontend": { "label": "Web Dashboard (Live 2026)" }
+      }
+    }
+  },
+  "lanes": [
+    { "id": "speed_ingest", "label": "P1 · Lambda Speed Layer (2025–2026)" },
+    { "id": "pillar2_econ", "label": "Trụ Cột II · Kinh Tế Lượng (Bản Live)" },
+    { "id": "pillar3_viz", "label": "Trụ Cột III · Web (Live)" }
+  ],
+  "phases": [
+    { "id": "phase_speed", "label": "1. Clone & Nạp Vi Sai (P1)", "fromCol": 0, "toCol": 2 },
+    { "id": "phase_retrain", "label": "2. Auto-Refresh & Retrain (P3–P7)", "fromCol": 3, "toCol": 4, "variant": "emphasis" },
+    { "id": "phase_live_web", "label": "3. Serving Live (P8)", "fromCol": 5, "toCol": 5, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "grp_speed_hub", "label": "Cô lập Live Sandbox (Không đè kho gốc)", "lane": "speed_ingest", "fromCol": 0, "toCol": 2, "variant": "dashed" },
+    { "id": "grp_live_econ", "label": "Đọc & Ghi trực tiếp trên Live DuckDB", "lane": "pillar2_econ", "fromCol": 1, "toCol": 4, "variant": "emphasis" }
+  ],
+  "mainPath": [
+    "api_replay",
+    "live_db",
+    "p3_stationarity",
+    "p5_var",
+    "p7_scenario",
+    "p8_business"
+  ],
+  "nodes": [
+    {
+      "id": "api_replay",
+      "lane": "speed_ingest",
+      "col": 0,
+      "type": "external",
+      "label": "API & Replay Buffer",
+      "sublabel": "vnstock · yfinance · Parquet",
+      "tag": "stream_replay_buffer",
+      "explanation": "• Kéo vi sai 2025–2026: Lấy các phiên mới nhất từ API vnstock và yfinance theo múi giờ sàn VN/Mỹ.\n• Bộ đệm phát lại: Lưu vào stream_replay_buffer.parquet để tua tiến/lùi theo ngày giờ và dự phòng mất mạng.\n• High-Water Mark: Chỉ lấy phần mới hơn mốc chốt cuối, tránh trùng lặp dữ liệu.",
+      "sources": [
+        { "path": "src/01_data_engineering/ingest_incremental.py", "line": 46, "end_line": 78, "label": "1. Múi giờ sàn VN/Mỹ & Replay Buffer" },
+        { "path": "src/01_data_engineering/ingest_incremental.py", "line": 412, "end_line": 465, "label": "2. Kéo delta API & fallback offline" },
+        { "path": "src/01_data_engineering/ingest_incremental.py", "line": 363, "end_line": 390, "label": "3. Kiểm tra mốc High-Water Mark" }
+      ]
+    },
+    {
+      "id": "gold_clone",
+      "lane": "speed_ingest",
+      "col": 1,
+      "type": "database",
+      "label": "P1 · Gold Batch",
+      "sublabel": "← Quay lại Batch 2024",
+      "tag": "financial_macro.duckdb",
+      "href": "it5425-project-flow.html",
+      "explanation": "• Kho gốc bất biến (2015–2024): Đóng vai trò bản gốc sạch để nhân bản sang Live Sandbox.\n• Khôi phục tức thì: Bất kỳ lúc nào bấm Reset Sandbox về 2024 sẽ copy lại nguyên trạng từ tệp này.\n• Nhấn vào nút này để quay lại sơ đồ Chế độ 1: Batch Baseline (2015–2024).",
+      "sources": [
+        { "path": "src/08_web_dashboard/data_backend.py", "line": 50, "end_line": 65, "label": "1. ensure_live_db_clone & reset_live_db" },
+        { "path": "src/01_data_engineering/build_lakehouse.py", "line": 33, "end_line": 65, "label": "2. Star Schema gốc 2015–2024" }
+      ]
+    },
+    {
+      "id": "live_db",
+      "lane": "speed_ingest",
+      "col": 2,
+      "type": "cloud",
+      "label": "P1 · Live Sandbox",
+      "sublabel": "Live DuckDB · 2015–2026",
+      "tag": "Làm sạch VCB · Live DB",
+      "explanation": "• Kho trung tâm chế độ Live: Bản sao cùng Star Schema của Gold Batch nhưng mở rộng dữ liệu tới 2025–2026.\n• Làm sạch đường nhanh: Tự xử lý chia tách cổ phiếu (như VCB 03/03/2025) và tính lợi suất ngay khi upsert.\n• Phục vụ toàn hệ thống: Cả P3, P4, P5, P6, P7 và P8 đều chuyển backend.db_path sang đọc/ghi trực tiếp trên tệp này.",
+      "sources": [
+        { "path": "src/08_web_dashboard/data_backend.py", "line": 66, "end_line": 79, "label": "1. Trỏ backend.db_path sang Live DB" },
+        { "path": "src/01_data_engineering/ingest_incremental.py", "line": 186, "end_line": 205, "label": "2. Xử lý chia tách cổ phiếu (VCB)" },
+        { "path": "src/08_web_dashboard/live_stream_engine.py", "line": 150, "end_line": 165, "label": "3. Upsert phiên mới vào Live Sandbox" }
+      ]
+    },
+    {
+      "id": "p8_governance",
+      "lane": "speed_ingest",
+      "col": 4,
+      "type": "security",
+      "label": "P8 · Quản Trị",
+      "sublabel": "Tab 5–6 · Drift >2.5σ",
+      "tag": "Retrain VAR · Reset 2024",
+      "explanation": "• Giám sát vòng đời Lambda: Theo dõi Batch/Speed Watermark và cảnh báo Drift (>2.5σ như FPT, VCB).\n• Điều khiển nạp luồng: Tua nạp theo ngày giờ VN hoặc kéo phiên mới nhất trực tiếp từ Tab 5.\n• Tái huấn luyện & Khôi phục: Nút bấm Retrain VAR (chỉ ghi vào Live DB) hoặc Reset Sandbox về 2024.",
+      "sources": [
+        { "path": "src/08_web_dashboard/tabs_governance.py", "line": 141, "end_line": 155, "label": "1. Giám sát Watermark & Drift (>2.5σ)" },
+        { "path": "src/08_web_dashboard/live_stream_engine.py", "line": 54, "end_line": 120, "label": "2. Điều khiển Speed Layer & tua ngày" },
+        { "path": "src/08_web_dashboard/tabs_governance.py", "line": 176, "end_line": 198, "label": "3. Nút Retrain VAR trên Live Sandbox" }
+      ]
+    },
+    {
+      "id": "p4_decomp",
+      "lane": "pillar2_econ",
+      "col": 1,
+      "type": "backend",
+      "label": "P4 · STL & Chow",
+      "sublabel": "Robust STL · 33 Chow test",
+      "tag": "Đọc từ Live DB",
+      "explanation": "• Đọc dữ liệu mở rộng từ Live Sandbox: Phục vụ hiển thị Robust STL và bảng 33 kiểm định Chow trên Tab 2.\n• Giữ ổn định cấu trúc: Đối chiếu xu thế, mùa vụ và điểm gãy cấu trúc trên chuỗi thời gian thực.\n• Không làm bẩn kho Batch: Mọi truy vấn chạy qua kết nối read_only trên financial_macro_live.duckdb.",
+      "sources": [
+        { "path": "src/04_decomposition/decomposition.py", "line": 6, "end_line": 60, "label": "1. Phân rã Robust STL" },
+        { "path": "src/04_decomposition/chow_test.py", "line": 24, "end_line": 75, "label": "2. 33 kiểm định Chow Test" },
+        { "path": "src/04_decomposition/main.py", "line": 112, "end_line": 153, "label": "3. Bảng fact_decomposition & Chow" }
+      ]
+    },
+    {
+      "id": "p3_stationarity",
+      "lane": "speed_ingest",
+      "col": 3,
+      "type": "security",
+      "label": "P3 · Tính Dừng",
+      "sublabel": "Auto-refresh ADF/KPSS",
+      "tag": "Cập nhật p3_* (Live)",
+      "explanation": "• Tự động làm mới khi kéo phiên mới: Hàm _refresh_part3_stationarity chạy ngay trên Live DB để đồng bộ nobs ở Tab 6.\n• Kiểm định chéo ADF & KPSS: Xác nhận toàn bộ 11 chuỗi trên bản Live 2026 đạt chuẩn dừng I(0).\n• Cấp đầu vào sạch cho Retrain VAR: Đảm bảo mô hình tái huấn luyện không bị hồi quy giả mạo.",
+      "sources": [
+        { "path": "src/08_web_dashboard/live_stream_engine.py", "line": 42, "end_line": 51, "label": "1. Auto-refresh P3 khi nạp delta" },
+        { "path": "src/03_stationarity/data_transformation.py", "line": 129, "end_line": 225, "label": "2. Kiểm định chéo ADF/KPSS & Bartlett" },
+        { "path": "src/03_stationarity/data_transformation.py", "line": 419, "end_line": 454, "label": "3. Ghi bảng p3_* vào Live DuckDB" }
+      ]
+    },
+    {
+      "id": "p5_var",
+      "lane": "pillar2_econ",
+      "col": 4,
+      "type": "backend",
+      "label": "P5 · VAR / VARX",
+      "sublabel": "Retrain 2015–2026",
+      "tag": "Ghi fact_var_* (Live)",
+      "explanation": "• Tái huấn luyện có kiểm soát: Khi bấm Retrain VAR ở Tab 5, ước lượng lại cả daily_market, monthly_macro và monthly_varx.\n• Cập nhật toàn bộ kết quả: Sinh mới Fan Chart 12 phiên, ma trận Granger (16 cạnh), IRF và FEVD (~41.8% vĩ mô).\n• Ghi ngược vào Live DB: Chỉ cập nhật bảng fact_var_* trên financial_macro_live.duckdb.",
+      "sources": [
+        { "path": "src/08_web_dashboard/tabs_governance.py", "line": 188, "end_line": 195, "label": "1. Kích hoạt run_model trên Live DB" },
+        { "path": "src/05_multidim_var/analytics.py", "line": 113, "end_line": 220, "label": "2. Tính lại Granger, IRF, FEVD, Fan" },
+        { "path": "src/05_multidim_var/gold_writer.py", "line": 109, "end_line": 125, "label": "3. Ghi fact_var_* vào Live DuckDB" }
+      ]
+    },
+    {
+      "id": "p6_market_viz",
+      "lane": "pillar3_viz",
+      "col": 3,
+      "type": "frontend",
+      "label": "P6 · Market EDA",
+      "sublabel": "Nến & 5 Ngành (2015–2026)",
+      "tag": "Tab 1 · Live 24/11/2026",
+      "explanation": "• Giám sát thị trường Live: Đọc thẳng chuỗi 2015–2026 từ Live Sandbox để vẽ nến tuần FPT, VIC và VN-Index.\n• Phân hóa 5 ngành thực tế: Tính Base-100/Excess Return, Market/FX Beta cập nhật tới phiên chốt gần nhất.\n• Tương quan lăn & Violin: Phản ánh đúng cú sốc 2025–2026 (thuế quan, FTSE nâng hạng, đuôi béo Kurtosis 7.87).",
+      "sources": [
+        { "path": "src/06_market_viz/candlestick.py", "line": 320, "end_line": 370, "label": "1. Nến OHLCV 2015–2026 (FPT, VIC)" },
+        { "path": "src/06_market_viz/sector_performance.py", "line": 184, "end_line": 360, "label": "2. Excess Return & Market/FX Beta" },
+        { "path": "src/06_market_viz/correlation.py", "line": 156, "end_line": 200, "label": "3. Tương quan lăn 60p & Violin Live" }
+      ]
+    },
+    {
+      "id": "p7_scenario",
+      "lane": "pillar3_viz",
+      "col": 4,
+      "type": "frontend",
+      "label": "P7 · What-if Sim",
+      "sublabel": "Shock Engine (<35ms Live)",
+      "tag": "Tab 4 · IRF sau Retrain",
+      "explanation": "• Mô phỏng trên ma trận Live mới nhất: Đọc trực tiếp fact_irf, fact_fevd, fact_granger sau khi Retrain VAR.\n• Phản hồi <35ms trong RAM: Kéo thanh trượt kịch bản Fed + DXY + USD/VND tính ngay tác động -7.36%.\n• Nạp cú sốc thực tế: Hỗ trợ nạp trực tiếp biến động 30 phiên gần nhất để stress-test danh mục.",
+      "sources": [
+        { "path": "src/07_scenario_sim_viz/whatif_engine.py", "line": 136, "end_line": 195, "label": "1. Động cơ What-if (<35ms trên RAM)" },
+        { "path": "src/07_scenario_sim_viz/network_graph.py", "line": 181, "end_line": 235, "label": "2. Mạng lưới PyVis (16 cạnh Live)" },
+        { "path": "src/07_scenario_sim_viz/sankey_diagram.py", "line": 146, "end_line": 195, "label": "3. Dòng phương sai Sankey FEVD" }
+      ]
+    },
+    {
+      "id": "p8_business",
+      "lane": "pillar3_viz",
+      "col": 5,
+      "type": "frontend",
+      "label": "P8 · Nghiệp Vụ",
+      "sublabel": "Anh Minh · Sáng 24/11/2026",
+      "tag": "KPI Live & Tab 1–4",
+      "explanation": "• Màn hình demo sáng 24/11/2026: Đọc hợp nhất từ Live Sandbox qua DashboardBackend (làm mới cache theo db_mtime).\n• Dải 4 thẻ Executive KPI Live: Hiển thị VN-Index 1,697.14, S&P 500 +4.73%, cảnh báo FPT -16.79%, USD/VND 25,705đ.\n• Tách biệt Dual-Mode: Ẩn toàn bộ nút Speed Layer/Retrain để anh Minh chỉ tập trung ra quyết định.",
+      "sources": [
+        { "path": "src/08_web_dashboard/app.py", "line": 74, "end_line": 128, "label": "1. Khởi chạy mặc định Lambda Live" },
+        { "path": "src/08_web_dashboard/data_backend.py", "line": 38, "end_line": 89, "label": "2. DashboardBackend & cache db_mtime" },
+        { "path": "src/08_web_dashboard/tabs_business.py", "line": 65, "end_line": 86, "label": "3. 4 Tab Nghiệp vụ Storytelling" }
+      ]
+    }
+  ],
+  "edges": [
+    { "id": "e-api-live", "from": "api_replay", "to": "live_db", "label": "delta 2025–2026", "variant": "dashed", "role": "async" },
+    { "id": "e-clone-live", "from": "gold_clone", "to": "live_db", "label": "clone 2015–2024", "variant": "dashed", "role": "async" },
+    { "id": "e-live-gov", "from": "live_db", "to": "p8_governance", "label": "Watermark & Drift", "variant": "dashed", "role": "branch" },
+    { "id": "e-live-p3", "from": "live_db", "to": "p3_stationarity", "label": "auto-refresh P3", "variant": "default" },
+    { "id": "e-live-p4", "from": "live_db", "to": "p4_decomp", "label": "chuỗi & sự kiện", "variant": "default" },
+    { "id": "e-live-p6", "from": "live_db", "to": "p6_market_viz", "label": "OHLCV & sự kiện", "variant": "default" },
+    { "id": "e-gov-var", "from": "p8_governance", "to": "p5_var", "label": "Retrain VAR", "variant": "dashed", "role": "return" },
+    { "id": "e-p3-var", "from": "p3_stationarity", "to": "p5_var", "label": "chuỗi dừng I(0)", "variant": "emphasis" },
+    { "id": "e-p4-biz", "from": "p4_decomp", "to": "p8_business", "label": "Tab 2: STL & Chow", "variant": "default", "fromSide": "bottom", "toSide": "bottom", "route": "bottom-channel", "labelSegment": 0 },
+    { "id": "e-p5-p7", "from": "p5_var", "to": "p7_scenario", "label": "IRF · FEVD · Granger", "variant": "emphasis" },
+    { "id": "e-p5-biz", "from": "p5_var", "to": "p8_business", "label": "Tab 3: VAR & Fan", "variant": "default" },
+    { "id": "e-p6-biz", "from": "p6_market_viz", "to": "p8_business", "label": "Tab 1: EDA Live", "variant": "default" },
+    { "id": "e-p7-biz", "from": "p7_scenario", "to": "p8_business", "label": "Tab 4: What-if", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Chế Độ 2 — Lambda Live (2025–2026)",
+      "items": [
+        "financial_macro_live.duckdb đóng vai trò kho trung tâm: nhận clone 2015–2024 + delta 2025–2026 qua stream_replay_buffer.parquet",
+        "Toàn bộ P3 (auto-refresh), P4, P5 (Retrain VAR), P6 (Market EDA Live), P7 và P8 Nghiệp vụ đều chạy trực tiếp trên bản Live"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Bảo Toàn Kho Gốc & Quay Lại Chế Độ 1",
+      "items": [
+        "Mọi thao tác nạp phiên mới và Retrain VAR hoàn toàn cô lập khỏi financial_macro.duckdb; bấm Reset Sandbox để khôi phục 2024",
+        "Nhấn nút Back ở thanh tiêu đề hoặc nút \"P1 · Gold Batch\" để quay lại sơ đồ Chế độ 1: Batch Baseline (2015–2024)"
+      ]
+    }
+  ]
+}

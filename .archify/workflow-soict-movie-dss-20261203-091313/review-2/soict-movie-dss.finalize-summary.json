@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\candidate.json",
+    "sha256": "69eacdb17d8bc724dded305fc5f44b7c8397e67c99a28bf5ee3ac6ce006b419f",
+    "bytes": 18142
+  },
+  "artifact": {
+    "path": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\soict-movie-dss.html",
+    "sha256": "2c23b1e64c7607221b9eff039b31fc4f71082f4e017405e6327857a9e9136a0c",
+    "bytes": 979970
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "workflow",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar",
+          "ru"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru."
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-2\\soict-movie-dss.finalize.json",
+    "summaryReceipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-2\\soict-movie-dss.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-2\\soict-movie-dss.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "1323fa1bb9b8978e8f33646a5e184a6f3041d7cc",
+    "count": 30
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.4",
+    "availableVersion": "3.3.4",
+    "releaseNotes": null,
+    "checkedAt": "2026-12-02T02:07:58.625Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 4183,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

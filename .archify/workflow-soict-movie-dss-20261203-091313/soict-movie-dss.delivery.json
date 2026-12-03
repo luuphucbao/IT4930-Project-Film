@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7af47ed0-cd12-4ea5-b14e-bdf58e5f0f4f",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\candidate.json",
+  "output": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\soict-movie-dss.html",
+  "specification": {
+    "sha256": "ef619d0c6b15b85049a8465e10977fa76e4b72b3270e8fc1a0f782902bbc13cb",
+    "bytes": 17307
+  },
+  "artifact": {
+    "sha256": "ec7aa36431f757692fd77cb1b7338f116de40428ff1cf66d2159d4922b33f409",
+    "bytes": 976388
+  }
+}
