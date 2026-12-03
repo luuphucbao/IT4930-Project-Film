@@ -16,7 +16,7 @@
 \toprule
 \multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP CHUYÊN ĐỀ P09}} \\
 \midrule
-\textbf{Sinh viên thực hiện} & \textbf{Lê Quang Phúc} --- MSSV: \textbf{202416316} (phối hợp nhóm tích hợp). \\
+\textbf{Sinh viên thực hiện} & \textbf{Nguyễn Quang Huy} --- MSSV: \textbf{20230039} (phối hợp nhóm tích hợp). \\
 \textbf{Nhiệm vụ chính} & Tích hợp đa nguồn tín hiệu từ P05 (BERTopic, CPI), P06 (Sentence-BERT 384-d), P07 (Funk-SVD) và P08 (luật kết hợp FP-Growth, franchise) thành kiến trúc gợi ý lai ghép hai tầng (\emph{Two-Stage Hybrid Recommender}); thiết kế bộ định tuyến Cold-Start; xây dựng mô-đun giải thích nhân quả cục bộ \texttt{DualTreeSHAPExplainer} gom theo 6 nhóm lý do và dịch sang ngôn ngữ tự nhiên tiếng Việt; đóng gói dịch vụ \texttt{HybridMovieRecommenderAPI} cho Web P10. \\
 \textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} Artifacts từ P01/P02/P05/P06/P07/P08. \newline \textbf{Bàn giao:} Mã nguồn \path{src/09_hybrid_recommender/} (\texttt{api.py}, \texttt{corpus\_bridge.py}, \texttt{candidate\_retrieval.py}, \texttt{cold\_start.py}, \texttt{hybrid\_ranker.py}, \texttt{shap\_explainer.py}); mô hình \path{gbdt_meta_ranker.joblib}; tệp đánh giá \path{p09_evaluation_metrics.json}; 5 biểu đồ 300 DPI tại \path{docs/09_p09/figures/}. \\
 \textbf{Giải pháp kỹ thuật} & Tầng 1 thu hồi đa kênh (\texttt{Stage1CandidateRetriever}: P06 + P05 + P08 + Metadata) xuống tập ứng viên tinh gọn; Tầng 2 xếp hạng bằng \texttt{Stage2GBDTRanker} kết hợp tái xếp hạng đa dạng MMR (\emph{Maximal Marginal Relevance}); TreeSHAP chính xác có kiểm định sai số cộng tính cục bộ và cơ chế tự phục hồi \texttt{SVDFallbackRecommender}. \\
