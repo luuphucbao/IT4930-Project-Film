@@ -156,6 +156,94 @@ def apply_soict_cinema_theme() -> str:
         font-weight: 800 !important;
         color: {COLOR_SOICT_NAVY} !important;
     }}
+
+    /* ---- Recommendation gallery: equal-height cards ----------------------
+       Titles wrap to one, two or three lines, so without a fixed height for the
+       title and meta blocks every card below the poster starts at a different
+       y and the score pills and buttons stagger across the row. */
+    .rec-card-body {{
+        display: flex;
+        flex-direction: column;
+        margin-top: 6px;
+    }}
+    .rec-card-title {{
+        font-weight: 700;
+        font-size: 0.95rem;
+        line-height: 1.25rem;
+        height: 3.75rem;            /* exactly three lines */
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        color: #1A1A1A;
+    }}
+    .rec-card-meta {{
+        font-size: 0.8rem;
+        line-height: 1.1rem;
+        height: 2.2rem;             /* exactly two lines */
+        overflow: hidden;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        color: {COLOR_SLATE};
+        margin-bottom: 8px;
+    }}
+    .rec-card-body .metric-pill {{
+        margin-bottom: 10px;
+    }}
+
+    /* ---- Contrast guards -------------------------------------------------
+       .streamlit/config.toml pins base = "light", but a viewer whose browser
+       forces dark mode (or a run that ignores that config) would otherwise get
+       Streamlit's dark widgets under this light-canvas CSS: dark navy text on a
+       dark background.  These rules state both sides of every pair explicitly. */
+    section[data-testid="stSidebar"] {{
+        background-color: #FFFFFF !important;
+        border-right: 1px solid #E2E8F0;
+    }}
+    section[data-testid="stSidebar"] * {{
+        color: {COLOR_SOICT_NAVY};
+    }}
+    section[data-testid="stSidebar"] .stRadio label,
+    section[data-testid="stSidebar"] .stSelectbox label,
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span {{
+        color: #1A1A1A;
+    }}
+
+    /* Buttons: dark text was being drawn on Streamlit's dark button surface */
+    .stButton > button {{
+        background-color: #FFFFFF !important;
+        color: {COLOR_SOICT_NAVY} !important;
+        border: 1px solid {COLOR_SOICT_NAVY} !important;
+        font-weight: 600;
+    }}
+    .stButton > button:hover {{
+        background-color: {COLOR_SOICT_NAVY} !important;
+        color: #FFFFFF !important;
+        border-color: {COLOR_SOICT_NAVY} !important;
+    }}
+
+    /* Inputs, selects and expanders */
+    .stTextInput input, .stNumberInput input, .stTextArea textarea {{
+        background-color: #FFFFFF !important;
+        color: #1A1A1A !important;
+    }}
+    [data-baseweb="select"] > div {{
+        background-color: #FFFFFF !important;
+        color: #1A1A1A !important;
+    }}
+    .streamlit-expanderHeader, [data-testid="stExpander"] summary {{
+        color: {COLOR_SOICT_NAVY} !important;
+    }}
+
+    /* Top toolbar (the "Deploy" strip) */
+    header[data-testid="stHeader"] {{
+        background-color: #FAFAFA !important;
+    }}
+    header[data-testid="stHeader"] * {{
+        color: {COLOR_SLATE} !important;
+    }}
     </style>
     """
 

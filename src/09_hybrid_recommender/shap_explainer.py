@@ -174,15 +174,31 @@ class DualTreeSHAPExplainer:
 
         # 3. Natural Language Explanation (Vietnamese)
         sorted_groups = sorted(group_percentages.items(), key=lambda t: t[1], reverse=True)
-        top_reasons = [g for g, pct in sorted_groups if pct >= 12.0]
+        # Khi mot nhom ap dao (vi du plot_semantics 88.5%), cac nhom con lai deu
+        # duoi 12% va loi giai thich chi con dung mot y.  Giu nguong 12% lam muc
+        # "dang ke", nhung luon bao dam toi thieu MIN_BULLETS y neu co du nhom
+        # dong gop duong.
+        MIN_PCT, MIN_BULLETS = 12.0, 3
+        top_reasons = [g for g, pct in sorted_groups if pct >= MIN_PCT]
+        if len(top_reasons) < MIN_BULLETS:
+            extra = [g for g, pct in sorted_groups if pct > 0.5 and g not in top_reasons]
+            top_reasons = (top_reasons + extra)[:MIN_BULLETS]
 
         nl_bullet_points: List[str] = []
         for g_id in top_reasons[:4]:
             pct = group_percentages[g_id]
             g_label = GROUP_LABELS_VI.get(g_id, g_id)
 
-            if g_id == "plot_semantics" and df_feat.iloc[0]["p06_semantic_cosine"] > 0.35:
-                nl_bullet_points.append(f"• **{pct:.1f}% Tương đồng cốt truyện & phong cách:** Cốt truyện và văn phong chia sẻ nhiều môtíp viễn tưởng/tâm lý đặc trưng.")
+            if g_id == "plot_semantics":
+                # Truoc day dieu kien cosine nam ngay trong "if g_id == ...": khi
+                # cosine <= 0.35 thi moi elif ben duoi deu sai, nen nhom nay bi bo
+                # qua im lang du da dat nguong -> mat han mot y giai thich.
+                if df_feat.iloc[0]["p06_semantic_cosine"] > 0.35:
+                    nl_bullet_points.append(f"• **{pct:.1f}% Tương đồng cốt truyện & phong cách:** Cốt truyện và văn phong chia sẻ nhiều môtíp viễn tưởng/tâm lý đặc trưng.")
+                else:
+                    nl_bullet_points.append(
+                        f"\u2022 **{pct:.1f}% G\u1ea7n g\u0169i n\u1ed9i dung:** N\u1ed9i dung v\u00e0 ch\u1ee7 \u0111\u1ec1 c\u00f3 \u0111i\u1ec3m t\u01b0\u01a1ng \u0111\u1ed3ng \u1edf m\u1ee9c v\u1eeba ph\u1ea3i."
+                    )
             elif g_id == "cowatch_franchise":
                 lift = df_feat.iloc[0]["p08_cowatch_lift"]
                 if df_feat.iloc[0]["p08_same_franchise"] > 0.5:

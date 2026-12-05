@@ -357,6 +357,40 @@ def get_movie_aspect_sentiment_profile(gw: PlatformDataGateway, movie_key: int) 
 # ---------------------------------------------------------------------------
 # Streamlit View Renderer
 # ---------------------------------------------------------------------------
+_TAG_STYLES = {
+    # sentiment -> (nen, chu, vien, nhan chu thich)
+    "Positive": ("#ECFDF5", "#065F46", "#6EE7B7", "T\u00edch c\u1ef1c"),
+    "Negative": ("#FEF2F2", "#991B1B", "#FCA5A5", "Ph\u00ea b\u00ecnh / Ti\u00eau c\u1ef1c"),
+    "Neutral": ("#EFF6FF", COLOR_SOICT_NAVY, "#BFDBFE", "M\u00f4 t\u1ea3 trung t\u00ednh"),
+}
+
+
+def _tag_legend_html() -> str:
+    """Chu thich dung chinh mau cua the, nen khong bao gio lech voi the that."""
+    items = ""
+    for key in ("Positive", "Negative", "Neutral"):
+        bg, fg, border, label = _TAG_STYLES[key]
+        items += (
+            f"<span style='display:inline-flex; align-items:center; gap:6px;'>"
+            f"<span style='width:13px; height:13px; border-radius:50%; background:{bg}; "
+            f"border:1.5px solid {border}; display:inline-block;'></span>"
+            f"<span style='color:{fg}; font-weight:600;'>{label}</span></span>"
+        )
+    return (
+        "<div style='margin:2px 0 10px 0; font-size:0.84rem; color:#5D6D7E;'>"
+        # dong 1: y nghia co chu
+        "<div style='display:flex; align-items:center; gap:6px; margin-bottom:6px;'>"
+        "<span style='font-size:0.72rem; font-weight:700;'>A</span>"
+        "<span style='font-size:1.05rem; font-weight:700;'>A</span>"
+        "<span>c\u1ee1 ch\u1eef = m\u1ee9c \u0111\u1ed9 ph\u1ed5 bi\u1ebfn</span>"
+        "</div>"
+        # dong 2: bang mau
+        "<div style='display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px;'>"
+        + items
+        + "</div></div>"
+    )
+
+
 def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str] = None) -> None:
     """Render Subsystem 2: Tag Semantics & Cinematic Prestige Radar."""
     st.markdown("""
@@ -440,18 +474,15 @@ def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str]
     with tag_col1:
         st.markdown("#### Đám Mây Nhãn Ngữ Nghĩa Cộng Đồng (P05 MovieLens Tags)")
         if profile["top_tags"]:
-            st.caption("Kích thước chữ tỉ lệ với mức độ phổ biến • Màu sắc: **Xanh ngọc** = Tích cực | **Đỏ** = Phê bình/Tiêu cực | **Xanh đậm** = Mô tả trung tính")
+            st.markdown(_tag_legend_html(), unsafe_allow_html=True)
             tag_html = (
                 "<div style='display:flex; flex-wrap:wrap; align-items:center; gap:10px; "
                 "background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:16px 18px;'>"
             )
             for tag, sentiment, score in profile["top_tags"]:
-                if sentiment == "Positive":
-                    bg, fg, border = "#ECFDF5", "#065F46", "#6EE7B7"
-                elif sentiment == "Negative":
-                    bg, fg, border = "#FEF2F2", "#991B1B", "#FCA5A5"
-                else:
-                    bg, fg, border = "#EFF6FF", COLOR_SOICT_NAVY, "#BFDBFE"
+                bg, fg, border, _ = _TAG_STYLES.get(
+                    sentiment, _TAG_STYLES["Neutral"]
+                )
                 font_rem = round(0.82 + max(0.0, min(1.0, (score - 45.0) / 55.0)) * 0.42, 2)
                 tag_html += (
                     f"<span style='display:inline-block; background:{bg}; color:{fg}; "

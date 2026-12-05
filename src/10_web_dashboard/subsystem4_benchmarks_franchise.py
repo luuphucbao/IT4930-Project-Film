@@ -233,7 +233,7 @@ def build_franchise_bubbles_figure(
 
     title_html = (
         "Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất"
-        "<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
+        "<br><span style='font-size:11.5px;color:#718096;font-weight:normal;'>"
         "Kích thước bóng = Tổng doanh thu thực • Rê chuột lên từng bóng để xem đủ 20 thương hiệu"
         "</span>"
     )
@@ -242,14 +242,16 @@ def build_franchise_bubbles_figure(
         height=510,
     )
     fig.update_layout(layout)
+    # Ghim tieu de len dinh khung hinh, nho do chu giai ben duoi khong bi de len.
+    fig.update_layout(title=dict(y=0.975, yanchor="top"))
     fig.update_layout(
         showlegend=has_regime,
         legend_title_text="",
-        margin=dict(l=65, r=30, t=105, b=55),
+        margin=dict(l=65, r=30, t=132, b=55),   # cho tieu de 2 dong + chu giai
         legend=dict(
             orientation="h",
             x=0.0,
-            y=1.03,
+            y=1.015,
             xanchor="left",
             yanchor="bottom",
             bgcolor="rgba(255,255,255,0.92)",
@@ -380,7 +382,7 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
 
     title_html = (
         "Động Học Mệt Mỏi Thương Hiệu Theo Số Phần Phim (P08)"
-        f"<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
+        f"<br><span style='font-size:11.5px;color:#718096;font-weight:normal;'>"
         f"So sánh Doanh thu thực Trung bình (Mean) & Trung vị (Median) trên n = {n_total} phim thuộc 20 vũ trụ"
         "</span>"
     )
@@ -389,9 +391,10 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
         height=450,
     )
     fig.update_layout(layout)
+    fig.update_layout(title=dict(y=0.975, yanchor="top"))
     y_max = max(max(mean_gross_m, default=1500), max(median_gross_m, default=1500)) * 1.25
     fig.update_layout(
-        margin=dict(l=65, r=30, t=105, b=60),
+        margin=dict(l=65, r=30, t=132, b=60),   # cho tieu de 2 dong + chu giai
         yaxis=dict(
             title="Doanh thu thực mỗi phim (Triệu USD)",
             range=[500, y_max],
@@ -402,7 +405,7 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
         legend=dict(
             orientation="h",
             x=0.0,
-            y=1.03,
+            y=1.015,
             xanchor="left",
             yanchor="bottom",
             bgcolor="rgba(255,255,255,0.92)",
