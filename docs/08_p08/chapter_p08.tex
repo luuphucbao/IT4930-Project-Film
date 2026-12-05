@@ -23,7 +23,7 @@
 \textbf{Đầu vào \& Bàn giao} & \textbf{Đầu vào:} ratings, danh mục phim và các bảng Silver về franchise, phim hoạt hình (P01); danh sách ghép tin cậy phim--franchise (P02, 126 cặp); \path{er_suspects.csv} (P03); mô hình SVD (P07, chỉ dùng để đánh giá). \textbf{Bàn giao:} \path{rules_for_recsys} cho P09; các bảng luật, \path{franchise_metrics}, \path{animated_trends}, đồ thị mạng HTML và kho DuckDB cho P10; \path{manifest.json} có SHA-256 từng tệp; gói \path{deliveries/p08/}. \\
 \textbf{Giải pháp kỹ thuật} & Ma trận thưa SciPy cho 198.357 giao dịch $\times$ 2.485 phim; nối franchise theo cả khóa và năm phát hành; quy đổi doanh thu về USD thực bằng CPI-U; khoảng tin cậy bootstrap; khi đánh giá gợi ý, luật chỉ được khai phá trên dữ liệu train. \\
 \textbf{Khó khăn \& Cách xử lý} & (i) \texttt{tmdb\_id} của bảng franchise bị gán trùng do khóa ghép theo thứ hạng: P08 phát hiện, P01 sửa, danh sách ghép tăng từ 74 lên 126 cặp; (ii) lạm phát che mức suy giảm doanh thu: quy đổi CPI-U; (iii) giao thức đánh giá của P07 không xác định ở 5 người dùng: cố định cách chọn phim liên quan. \\
-\textbf{Kết quả đạt được} & 22.215 luật (lift $>1{,}5$); trên giao thức của P07, luật thuần đạt Hit Rate@10 = 0,177 (SVD: 0,685; Popularity: 0,823; định nghĩa ở mục 8.2) và không thêm thông tin so với độ phổ biến; trên ma trận thưa Apriori nhanh hơn FP-Growth 15--21 lần; doanh thu thực của franchise lớn giảm khoảng 5--8\% mỗi phần, không phải $-18{,}4\%$ như kế hoạch; 81 bài kiểm thử đạt; chạy lại cho SHA-256 giống hệt. \\
+\textbf{Kết quả đạt được} & 22.215 luật (lift $>1{,}5$); trên giao thức của P07, luật thuần đạt Hit Rate@10 = 0,177 (SVD: 0,685; Popularity: 0,823; định nghĩa ở mục~\ref{sec:p08-theory}) và không thêm thông tin so với độ phổ biến; trên ma trận thưa Apriori nhanh hơn FP-Growth 15--21 lần; doanh thu thực của franchise lớn giảm khoảng 5--8\% mỗi phần, không phải $-18{,}4\%$ như kế hoạch; 82 bài kiểm thử đạt; chạy lại cho SHA-256 giống hệt. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -35,6 +35,7 @@ Người xem thường thích những nhóm phim đi cùng nhau, nhất là các
 P08 đọc dữ liệu của P01, danh sách ghép phim--franchise của P02 và danh sách phim nghi ghép nhầm của P03 (Bảng~\ref{tab:p08-profile}). Bảng \texttt{rules\_for\_recsys} là tín hiệu xem cùng cho hệ gợi ý lai ghép của P09; các bảng còn lại phục vụ trực quan hóa ở P10.
 
 \section{Cơ sở lý thuyết}
+\label{sec:p08-theory}
 
 \paragraph{Luật kết hợp.} Mỗi người dùng là một giao dịch gồm các phim người đó chấm từ 4,0 trở lên. Với hai tập phim rời nhau $X$ và $Y$, support của luật là $\operatorname{supp}(X\Rightarrow Y) = P(X\cup Y)$, còn
 \begin{equation}
@@ -74,7 +75,7 @@ Danh sách ghép tin cậy có 126 cặp phim--franchise (125 phim, vì \textit{
 
 \textbf{Dữ liệu thử nghiệm (không thuộc bảng bàn giao).} Để trả lời câu (iv) và xét phim hoạt hình trên cả thị trường, P08 lấy từ TMDB API (ngày 15/11/2026) một mẫu cùng tiêu chí cho hai nhóm: phim ra mắt 1995--2025 có chiếu rạp và doanh thu từ 1 triệu USD; lấy hết phim hoạt hình và chọn ngẫu nhiên 80 phim người đóng mỗi năm (không tính phim tài liệu). Mẫu có 3.435 phim, trong đó 529 phim hoạt hình và 1.740 phim người đóng có đủ kinh phí và doanh thu. Mỗi phim kèm collection, chứng nhận độ tuổi của Mỹ và số nước có ngày chiếu rạp; điểm IMDb lấy từ bản dump 10/2026 qua \texttt{imdb\_id}, chỉ dùng phim có ít nhất 1.000 vote. Tiền được quy về USD năm 2024 như ở trên. Các bảng bàn giao cho P09 và P10 vẫn dùng điểm MovieLens.
 
-Độ đúng được kiểm tra ba cách: năm luật ngẫu nhiên được tính lại support, confidence và lift bằng truy vấn SQL độc lập với \texttt{mlxtend} và khớp với sai số không quá $10^{-9}$; 81 bài kiểm thử tự động (FP-Tree trên ví dụ tính tay, dữ liệu giả có tương quan đã biết, phép nối không nhân dòng, metric xếp hạng tính tay, các tệp bàn giao cho P09 và P10, các hàm của phần thử nghiệm); chạy lại pipeline hai lần cho SHA-256 giống hệt nhau ở mọi tệp Parquet.
+Độ đúng được kiểm tra ba cách: năm luật ngẫu nhiên được tính lại support, confidence và lift bằng truy vấn SQL độc lập với \texttt{mlxtend} và khớp với sai số không quá $10^{-9}$; 82 bài kiểm thử tự động (FP-Tree trên ví dụ tính tay, dữ liệu giả có tương quan đã biết, phép nối không nhân dòng, metric xếp hạng tính tay, các tệp bàn giao cho P09 và P10, các hàm của phần thử nghiệm); chạy lại pipeline hai lần cho SHA-256 giống hệt nhau ở mọi tệp Parquet.
 
 \section{Kết quả thực nghiệm và phân tích}
 

@@ -90,6 +90,19 @@ def test_movie_franchise_lookup():
     assert engine.get_movie_franchise(10) is None
 
 
+def test_legacy_attributes_read_by_p09_bridge():
+    """P09 (corpus_bridge.build_cowatch_bridge) đọc _antecedent_index và movie_metadata của engine cũ."""
+    engine = toy_engine()
+    index = engine._antecedent_index
+    assert sorted(index) == [1, 2, 10]                                  # mọi luật, kể cả vế phải 2 phim
+    assert [r["consequent_keys"] for r in index[1]] == [[2], [10], [3], [3, 10]]
+    assert index[2][0]["lift"] == 4.0 and index[2][0]["antecedent_keys"] == [1, 2]
+    assert {"confidence", "lift", "zhang_metric"} <= set(index[10][0])
+    assert engine.movie_metadata == {1: {"title": None, "franchise_name": "F"},
+                                     2: {"title": None, "franchise_name": "F"},
+                                     3: {"title": None, "franchise_name": "F"}}
+
+
 # ---------------------------------------------------------------------------
 # Các tệp đã công bố trong src/08_association_franchise/outputs/
 # ---------------------------------------------------------------------------

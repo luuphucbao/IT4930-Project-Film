@@ -30,7 +30,7 @@ Mỗi lần chạy `run_all` còn tạo một thư mục `src/08_association_fra
 | Đánh giá gợi ý | mục `recsys_evaluation` của `p08_key_findings.json` | `artifacts/recsys_eval/recsys_eval.json` | 7 phương pháp trên giao thức của P07, 390 user | **P09**, báo cáo |
 | Thử nghiệm TMDB + IMDb (không bàn giao) | không công bố | `artifacts/tmdb_market/`, `artifacts/animation_market/` (`animation_market.json`, `films.parquet`, 2 hình `exp_*.png`) | 2.480 phim TMDB 1995–2025 (mẫu theo vote) và 3.435 phim (mẫu chiếu rạp, `artifacts/tmdb_market_theatrical/`, `artifacts/animation_market_theatrical/`) | Chỉ báo cáo (mục 9.4.5), xem mục 3.3 |
 | Mã nguồn | | `src/08_association_franchise/*.py` | | |
-| Kiểm thử | | `tests/test_08_association_franchise/` | 81 test (16 cho phần thử nghiệm) | |
+| Kiểm thử | | `tests/test_08_association_franchise/` | 82 test (16 cho phần thử nghiệm) | |
 
 Sáu hình theo cấu trúc chung: `01_fpgrowth_vs_apriori_benchmark`, `02_association_rules_support_conf_lift`, `03_franchise_cowatch_network`, `04_franchise_sequel_decay_trajectories`, `05_top20_franchises_efficiency_matrix`, `06_animated_box_office_dynamics`. Hình bổ sung: `07_top_rules_by_lift`, `08_animated_sequels` và `09_franchise_trajectories` (hình 09 dùng trong chương, có ở `docs/08_p08/figures/`; lần `publish_outputs` tới sẽ chép vào `outputs/figures/`). Hình thử nghiệm `exp_h1_animation_advantage.png` và `exp_yearly_profit_animation_vs_live_action.png` do `animation_market` vẽ.
 

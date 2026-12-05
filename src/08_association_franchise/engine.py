@@ -11,6 +11,7 @@ Mọi khóa phim là movie_key. Một luật X => Y "áp dụng được" cho m�
 trong các phim người đó đã thích; chỉ dùng luật có vế phải đúng 1 phim (giống evaluate_recsys.py).
 """
 from collections import defaultdict
+from functools import cached_property
 
 import pandas as pd
 
@@ -128,3 +129,29 @@ class CowatchFranchiseEngine:
     def get_franchise_summary_for_p10(self):
         """Bảng 20 franchise (p08_franchise_metrics): doanh thu, Sequel Decay, điểm MovieLens, luật nội bộ."""
         return self.franchise_metrics_df
+
+    # --- tương thích với engine cũ -----------------------------------------
+    # P09 trên main (corpus_bridge.build_cowatch_bridge) đọc thẳng hai thuộc tính này của engine cũ.
+    # Chỉ dựng khi được đọc lần đầu.
+
+    @cached_property
+    def _antecedent_index(self):
+        """movie_key -> các luật có phim đó ở vế trái, mỗi luật là một dict như engine cũ."""
+        index = defaultdict(list)
+        for row in self.rules_df.itertuples(index=False):
+            entry = {
+                "antecedent_keys": [int(k) for k in row.antecedent_keys],
+                "consequent_keys": [int(k) for k in row.consequent_keys],
+                "support": float(row.support), "confidence": float(row.confidence),
+                "lift": float(row.lift), "zhang_metric": float(row.zhang_metric),
+                "is_same_franchise": bool(getattr(row, "same_franchise", False)),
+            }
+            for k in entry["antecedent_keys"]:
+                index[k].append(entry)
+        return dict(index)
+
+    @cached_property
+    def movie_metadata(self):
+        """movie_key -> {"title", "franchise_name"} cho các phim đã ghép được franchise."""
+        return {int(mk): {"title": self._titles.get(int(mk)), "franchise_name": self.get_movie_franchise(mk)}
+                for mk in self._franchises_of}
