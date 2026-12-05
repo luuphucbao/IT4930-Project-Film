@@ -161,16 +161,26 @@ def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: f
         totals=dict(marker=dict(color=COLOR_SOICT_NAVY, line=dict(color="#0F172A", width=0.8))),
         hovertemplate="<b>%{y}</b><br>Biến gốc: <code>%{customdata}</code><br>Đóng góp TreeSHAP: <b>%{x:+.4f}</b> (log)<extra></extra>",
     ))
+    # Chu thich dung dung mau cua cot (emerald / ruby / navy) thay vi goi ten
+    # mau bang chu, va tach lam hai dong: hang mau rieng, don vi rieng.
+    gap = "&nbsp;&nbsp;&nbsp;&nbsp;"
     title_html = (
-        "Giải Thích TreeSHAP: Yếu Tố Nào Kéo Doanh Thu Lên / Xuống?"
-        "<br><span style='font-size:12px;color:#4A5568;font-weight:normal;'>"
-        "Xanh lá (+) = Tăng dự báo • Đỏ (−) = Giảm dự báo • Đơn vị: phần dư ln(1 + doanh thu)"
-        "</span>"
+        "Gi\u1ea3i Th\u00edch TreeSHAP: Y\u1ebfu T\u1ed1 N\u00e0o K\u00e9o Doanh Thu L\u00ean / Xu\u1ed1ng?"
+        "<br>"
+        f"<span style='font-size:12.5px;font-weight:600;color:{COLOR_EMERALD};'>"
+        "\u25a0 T\u0103ng d\u1ef1 b\u00e1o (+)</span>" + gap +
+        f"<span style='font-size:12.5px;font-weight:600;color:{COLOR_RUBY_RED};'>"
+        "\u25a0 Gi\u1ea3m d\u1ef1 b\u00e1o (\u2212)</span>" + gap +
+        f"<span style='font-size:12.5px;font-weight:600;color:{COLOR_SOICT_NAVY};'>"
+        "\u25a0 D\u1ef1 b\u00e1o cu\u1ed1i</span>"
+        "<br>"
+        "<span style='font-size:11.5px;color:#718096;font-weight:normal;'>"
+        "\u0110\u01a1n v\u1ecb: ph\u1ea7n d\u01b0 ln(1 + doanh thu)</span>"
     )
     fig.update_layout(get_soict_plotly_layout(title=title_html, height=430))
     fig.update_layout(
         showlegend=False,
-        margin=dict(l=215, r=65, t=82, b=52),
+        margin=dict(l=215, r=65, t=104, b=52),   # cao hon cho 2 dong chu thich
         yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(size=11.5, color=COLOR_SOICT_NAVY)),
         xaxis=dict(
             title="Đóng góp trên phần dư ln(1 + doanh thu)",

@@ -337,6 +337,28 @@ def compute_fallback_recommendations(
 # ---------------------------------------------------------------------------
 # Streamlit View Renderer
 # ---------------------------------------------------------------------------
+def _format_nl_summary(summary: str) -> str:
+    """Tach cac y bullet thanh danh sach Markdown that.
+
+    Chuoi giai thich duoc noi bang '\\n' don, ma trong Markdown mot dau xuong
+    dong don chi la ngat mem, nen toan bo phan giai thich bi don thanh mot doan
+    van dai rat kho doc.  Ham nay chuan hoa lai, bat ke chuoi den tu engine P09
+    that hay tu nhanh du phong.
+    """
+    text = (summary or "").replace("\r", "")
+    parts = [x.strip() for x in text.split("\u2022")]
+    if len(parts) < 2:
+        return text
+    lead = " ".join(parts[0].split()).rstrip(":")
+    bullets = [" ".join(x.split()) for x in parts[1:] if x.strip()]
+    out = []
+    if lead:
+        out.append(lead + ":")
+        out.append("")
+    out.extend("- " + b for b in bullets)
+    return "\n".join(out)
+
+
 def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str] = None) -> None:
     """Render Subsystem 1: Smart Movie Discovery & TreeSHAP Recommender."""
     st.markdown("""
@@ -475,10 +497,22 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
                 force_offline=offline_mode,
             )
             st.image(rec_poster, use_container_width=True)
-            st.markdown(f"**#{rec['rank']} {rec['title']}**")
-            st.caption(f"{rec.get('release_year', '')} • {rec.get('director', '')[:16]}")
-            st.markdown(f"<span class='metric-pill gold'>Score: {rec['predicted_score']:.3f}</span>", unsafe_allow_html=True)
-            if st.button(f"Xem XAI #{rec['rank']}", key=f"btn_xai_{rec['movie_key']}"):
+            # Tiêu đề và dòng mô tả có số dòng cố định, nếu không mỗi thẻ sẽ cao
+            # khác nhau và viên điểm số / nút bấm bị lệch hàng.
+            director = (rec.get("director") or "")[:16]
+            st.markdown(
+                f"""<div class="rec-card-body">
+                    <div class="rec-card-title">#{rec['rank']} {rec['title']}</div>
+                    <div class="rec-card-meta">{rec.get('release_year', '')} • {director}</div>
+                    <div><span class="metric-pill gold">Score: {rec['predicted_score']:.3f}</span></div>
+                </div>""",
+                unsafe_allow_html=True,
+            )
+            if st.button(
+                f"XAI #{rec['rank']}",
+                key=f"btn_xai_{rec['movie_key']}",
+                use_container_width=True,
+            ):
                 st.session_state["p10_selected_rec_idx"] = idx
 
     current_idx = st.session_state.get("p10_selected_rec_idx", 0)
@@ -504,7 +538,10 @@ def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str]
 
     # Natural Language Summary Card
     if "shap_explanation" in target_rec:
-        st.success(f"**Lời Giải Thích Ngôn Ngữ Tự Nhiên (Định Lượng):**\n\n{target_rec['shap_explanation']}")
+        st.success(
+            "**Lời Giải Thích Ngôn Ngữ Tự Nhiên (Định Lượng):**\n\n"
+            + _format_nl_summary(target_rec["shap_explanation"])
+        )
 
 
 # Backward compatibility aliases
