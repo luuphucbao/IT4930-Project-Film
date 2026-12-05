@@ -92,9 +92,9 @@ Pipeline tìm được 10.445 tập phổ biến và 22.215 luật, trong đó 1
 
 \subsection{Đánh giá luật như một bộ gợi ý}
 
-Để so sánh được với P07, luật được đánh giá trên \textbf{đúng giao thức và đúng tập ứng viên} của P07 (Bảng~\ref{tab:p07-ranking}): chia theo thời gian tại mốc của mô hình SVD, mỗi người dùng một phim liên quan và 100 phim âm lấy ngẫu nhiên, đo HR@10 và NDCG@10. Luật được khai phá lại chỉ trên phần train (20.398 luật). Điểm của một phim ứng viên là lift lớn nhất trong các luật $X \Rightarrow \{\text{phim}\}$ có $X$ nằm trong các phim người dùng đã thích ở train; các phương pháp gộp dùng reciprocal rank fusion (RRF).
+Để so sánh được với P07, luật được đánh giá trên \textbf{đúng giao thức và đúng tập ứng viên} của P07 (Bảng~\ref{tab:p07-metrics}): chia theo thời gian tại mốc của mô hình SVD, mỗi người dùng một phim liên quan và 100 phim âm lấy ngẫu nhiên, đo HR@10 và NDCG@10. Luật được khai phá lại chỉ trên phần train (20.398 luật). Điểm của một phim ứng viên là lift lớn nhất trong các luật $X \Rightarrow \{\text{phim}\}$ có $X$ nằm trong các phim người dùng đã thích ở train; các phương pháp gộp dùng reciprocal rank fusion (RRF).
 
-Khi dựng lại tập ứng viên, P08 phát hiện có một điểm không xác định: 5 trong 390 người dùng có hai phim liên quan trở lên cùng thời điểm mới nhất. P08 cố định lựa chọn (phim có mã nhỏ nhất) để mọi lần chạy cho cùng kết quả và chấm mọi phương pháp trên cùng một tập ứng viên; khi đó SVD đạt 0,685, khớp số P07 công bố.
+Khi dựng lại tập ứng viên, P08 phát hiện có một điểm không xác định: 5 trong 390 người dùng có hai phim liên quan trở lên cùng thời điểm mới nhất. P08 cố định lựa chọn (phim có mã nhỏ nhất) để mọi lần chạy cho cùng kết quả và chấm mọi phương pháp trên cùng một tập ứng viên; khi đó SVD đạt 0,685. Số P07 công bố (0,677) nằm trong khoảng 0,672--0,685 mà mã của P07 cho ra tùy cách chọn phim ở 5 người dùng này.
 
 \begin{table}[H]
     \centering
