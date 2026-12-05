@@ -294,14 +294,15 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
 
 \subsection{Nguyễn Đức Nguyên --- 202416305: Phần 4 (Dự báo Doanh thu, Phân loại ROI \& CQR/SHAP)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Xây dựng mô hình dự báo doanh thu phòng vé, khoảng bất định P10--P90 và phân loại 3 mức ROI ($\ge 0,\; \ge 1,\; \ge 2.5$) kèm giải thích TreeSHAP cho Phân hệ 3 Web Dashboard.
+    \item \textbf{Nhiệm vụ:} Xây dựng mô hình hồi cứu dự báo doanh thu phòng vé, khoảng P10--P90 và phân loại ba mức ROI ($\ge 0$, $\ge 1$, $\ge 2.5$), bàn giao cho Phân hệ 3 và giải thích bằng TreeSHAP.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Rò rỉ lịch sử ở đặc trưng nghệ sĩ, hãng và thương hiệu:} Viết \texttt{history\_audit.py} để tính chỉ số Star Power, đạo diễn, hãng và vũ trụ chỉ từ các phim có năm phát hành trước đó kèm shrinkage Bayesian, chia tập theo thời gian.
-        \item \textit{Nhập thiếu metadata và thiên lệch dữ liệu thiếu (\textit{Missingness Bias}):} Tách hai profile \texttt{complete} và \texttt{sparse}; bổ sung \texttt{enrich\_mpaa\_from\_omdb} nâng độ phủ MPAA từ 61.3\% lên 98.2\% (+1,551 phim), bỏ cờ \texttt{mpaa\_missing}/\texttt{missingindicator\_*} giúp hạ MdAPE tình huống thiếu trường từ 79.28\% xuống 48.15\% (RMSE log 0.9510) và thu hẹp độ lệch nhạy cảm PG-13 từ $-64.3\%$ xuống $-8.9\%$.
-        \item \textit{Đuôi dày doanh thu làm lệch mất mát bình phương:} Dùng LightGBM Huber học phần dư ngân sách, kết hợp CQR cho P10--P90 và hiệu chuẩn Platt trên ngưỡng OOF.
+        \item \textit{Kết nối dữ liệu và chống rò rỉ:} Tiêu thụ metadata Gold P01, 11 đặc trưng ứng viên P02 và bảng tài chính P03; kiểm tra định danh, chia theo năm và xây dựng \texttt{history\_audit.py} tính lịch sử nghệ sĩ, hãng, franchise từ phim năm trước với shrinkage. Dữ liệu P02 chưa được chứng nhận sẵn có tại ngày dự báo; kết quả là hồi cứu.
+        \item \textit{Đặc trưng và mô hình:} Bổ sung mùa phát hành, thể loại, ngân sách quy đổi CPI và lịch sử; huấn luyện, so sánh GBDT với baseline qua các fold thời gian. LightGBM Huber dự báo phần dư log doanh thu; ba bộ phân loại ROI được hiệu chỉnh xác suất, khoảng P10--P90 dùng quantile/CQR.
+        \item \textit{Phim mới thiếu thông tin:} Xây dựng hai profile \texttt{complete}/\texttt{sparse}. Phối hợp bổ sung MPAA từ OMDb và xử lý thiên lệch dữ liệu thiếu; trên kịch bản Sci-Fi 150 triệu USD, mức thay đổi dự báo khi chọn PG-13 giảm từ $-64.3\%$ xuống $-8.9\%$. Trên validation basic, sparse mới đạt RMSE log $0.9510$, MdAPE $48.15\%$; so với sparse cũ, một số chỉ số giảm.
+        \item \textit{Bàn giao và tích hợp:} Đóng gói \texttt{BoxOfficePredictor} và ZIP kèm SHA-256; API dự đoán hàng loạt, phim mới và cây cho P09. P10 Gateway nạp bundle để Phân hệ 3 hiển thị doanh thu, ba xác suất ROI, khoảng dự báo, TreeSHAP và mô phỏng thay ngân sách. What-if mô tả phản ứng mô hình, không khẳng định nhân quả.
     \end{itemize}
-    \item \textbf{Bàn giao:} 18 tệp \texttt{src/04\_\allowbreak box\_\allowbreak office\_\allowbreak prediction/} (11,547 dòng); gói \texttt{p04-\allowbreak release-\allowbreak 01} kèm checksum SHA-256; trên 646 phim validation đạt RMSE log $=0.7875$, $R^2_{\log}=0.5982$, MAE $=\$83.43\text{M}$, F1 bom tấn $=0.6577$ (20/21 phép so sánh); 150 hàm kiểm thử trên 11 tệp \texttt{test\_04\_*} (Chương~\ref{chap:p04}).
+    \item \textbf{Kết quả và giới hạn:} Trên 646 phim validation, kết quả complete đã báo cáo trước cập nhật sparse gồm RMSE log $0.7875$, MdAPE $45.21\%$, F1 bom tấn $0.6577$; đạt 20/21 phép so sánh hiệu năng, riêng F1 hòa vốn bằng baseline luôn dương. Không suy rộng các chỉ số này sang sparse mới. Validation đã được xem nhiều lần, chưa có đánh giá độc lập mới (Chương~\ref{chap:p04}).
 \end{itemize}
 
 \subsection{Hồ Đoàn Bảo Châu --- 202400032: Phần 5 (Ngữ nghĩa Nhãn phim, Cảm xúc \& Chỉ số Uy tín CPI)}
