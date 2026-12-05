@@ -297,10 +297,10 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
     \item \textbf{Nhiệm vụ:} Xây dựng mô hình hồi cứu dự báo doanh thu phòng vé, khoảng P10--P90 và phân loại ba mức ROI ($\ge 0$, $\ge 1$, $\ge 2.5$), bàn giao cho Phân hệ 3 và giải thích bằng TreeSHAP.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Kết nối dữ liệu và chống rò rỉ:} Tiêu thụ metadata Gold P01, 11 đặc trưng ứng viên P02 và bảng tài chính P03; kiểm tra định danh, chia theo năm và xây dựng \texttt{history\_audit.py} tính lịch sử nghệ sĩ, hãng, franchise từ phim năm trước với shrinkage. Dữ liệu P02 chưa được chứng nhận sẵn có tại ngày dự báo; kết quả là hồi cứu.
-        \item \textit{Đặc trưng và mô hình:} Bổ sung mùa phát hành, thể loại, ngân sách quy đổi CPI và lịch sử; huấn luyện, so sánh GBDT với baseline qua các fold thời gian. LightGBM Huber dự báo phần dư log doanh thu; ba bộ phân loại ROI được hiệu chỉnh xác suất, khoảng P10--P90 dùng quantile/CQR.
-        \item \textit{Phim mới thiếu thông tin:} Xây dựng hai profile \texttt{complete}/\texttt{sparse}. Phối hợp bổ sung MPAA từ OMDb và xử lý thiên lệch dữ liệu thiếu; trên kịch bản Sci-Fi 150 triệu USD, mức thay đổi dự báo khi chọn PG-13 giảm từ $-64.3\%$ xuống $-8.9\%$. Trên validation basic, sparse mới đạt RMSE log $0.9510$, MdAPE $48.15\%$; so với sparse cũ, một số chỉ số giảm.
-        \item \textit{Bàn giao và tích hợp:} Đóng gói \texttt{BoxOfficePredictor} và ZIP kèm SHA-256; API dự đoán hàng loạt, phim mới và cây cho P09. P10 Gateway nạp bundle để Phân hệ 3 hiển thị doanh thu, ba xác suất ROI, khoảng dự báo, TreeSHAP và mô phỏng thay ngân sách. What-if mô tả phản ứng mô hình, không khẳng định nhân quả.
+        \item \textit{Dữ liệu và chống rò rỉ:} Kết nối P01--P03, kiểm tra định danh, chia theo thời gian và tính lịch sử nghệ sĩ, hãng, franchise từ phim năm trước; dữ liệu chưa chứng nhận tại ngày dự báo (chi tiết mục~\ref{sec:p04-split}, Chương~\ref{chap:p04}).
+        \item \textit{Đặc trưng và mô hình:} Xây dựng đặc trưng CPI, mùa vụ và lịch sử; so sánh GBDT với baseline, dự báo doanh thu bằng LightGBM Huber và ba mức ROI, kèm khoảng P10--P90 (chi tiết mục~\ref{sec:p04-features}, Chương~\ref{chap:p04}).
+        \item \textit{Phim mới thiếu thông tin:} Xây dựng profile \texttt{complete}/\texttt{sparse}; phối hợp bổ sung MPAA và xử lý thiên lệch thiếu. Sparse basic đạt MdAPE $48.15\%$; một số chỉ số giảm so với sparse cũ (chi tiết mục~\ref{sec:p04-results}, Chương~\ref{chap:p04}).
+        \item \textit{Bàn giao và tích hợp:} Đóng gói \texttt{BoxOfficePredictor} cho P09/P10; dashboard hiển thị dự báo, ROI, TreeSHAP và What-if, không suy diễn nhân quả (chi tiết mục~\ref{sec:p04-explain}, Chương~\ref{chap:p04}).
     \end{itemize}
     \item \textbf{Kết quả và giới hạn:} Trên 646 phim validation, kết quả complete đã báo cáo trước cập nhật sparse gồm RMSE log $0.7875$, MdAPE $45.21\%$, F1 bom tấn $0.6577$; đạt 20/21 phép so sánh hiệu năng, riêng F1 hòa vốn bằng baseline luôn dương. Không suy rộng các chỉ số này sang sparse mới. Validation đã được xem nhiều lần, chưa có đánh giá độc lập mới (Chương~\ref{chap:p04}).
 \end{itemize}
@@ -980,6 +980,7 @@ Phân hệ P04 là module học máy lớn nhất dự án với \textbf{18 tệ
 \end{table}
 
 \subsection{Phát biểu mục tiêu, chia tập thời gian và ranh giới hồi cứu}
+\label{sec:p04-split}
 
 Với doanh thu danh nghĩa $R > 0$ và ngân sách sản xuất $B > 0$, P04 định nghĩa tỷ suất sinh lời và 3 nhãn nhị phân:
 \begin{equation}
@@ -998,6 +999,7 @@ Toàn bộ encoder lịch sử nghệ sĩ, hãng sản xuất và franchise ch�
 % ---------------------------------------------------------------------------
 
 \subsection{Kỹ thuật đặc trưng và thiết kế mô hình}
+\label{sec:p04-features}
 
 P04 xây dựng \textbf{85 cột đầu vào} (74 cột nền + 11 thống kê hiệu quả hãng, mở rộng thành 95 cột sau imputer/prior cho cây nền và 117 cột cho cây bom tấn): backfill mùa vụ ($\sin/\cos$, mùa Hè, mùa Lễ, giảm tỷ lệ khuyết mùa vụ train từ 43.58\% xuống 0.07\%), 19 thể loại TMDB (0\% khuyết), MPAA, quy đổi ngân sách thực theo CPI, và lịch sử Star Power / Studio / Franchise có shrinkage (đồng thời chặn khóa franchise sai như lỗi \textit{The Dark Knight} trỏ nhầm Star Wars ở bảng fact, đối soát chuẩn về Batman theo P02/Silver).
 
@@ -1012,6 +1014,7 @@ P04 xây dựng \textbf{85 cột đầu vào} (74 cột nền + 11 thống kê h
 % ---------------------------------------------------------------------------
 
 \subsection{Hiệu năng hồi quy, phân loại 3 mức ROI và đối sánh 8 họ mô hình}
+\label{sec:p04-results}
 
 Trên 646 phim validation (2002--2009), mô hình chốt \textbf{Selected GBDT} đạt kết quả tốt hơn các đường cơ sở tuyến tính và cây cổ điển (Bảng~\ref{tab:p04-benchmark}, Bảng~\ref{tab:p04-roi}, Hình~\ref{fig:p04-revenue}--\ref{fig:p04-benchmark}): \textbf{RMSE log $= 0.7875$}, \textbf{$R^2$ log $= 0.5982$}, \textbf{MAE $= \$83.43\text{M}$}, sai số tuyệt đối trung vị $\$41.18\text{M}$, \textbf{MdAPE $= 45.21\%$}, và độ bao phủ thực nghiệm khoảng P10--P90 đạt \textbf{86.38\%} (độ rộng trung bình $\$284.56\text{M}$). Kiểm định $t$ ghép cặp trên 1,604 phim train OOF xác nhận sai số log thấp hơn Ridge ($t = -2.0837, p = 0.0373$).
 
@@ -1099,6 +1102,7 @@ F1 bom tấn & 0.0929 & \textbf{0.5586} \\
 \end{figure}
 
 \subsection{Giải thích động lực doanh thu, chẩn đoán phần dư và kịch bản What-if}
+\label{sec:p04-explain}
 
 Phép hoán vị nhóm (20 lượt) chỉ ra \textbf{Budget} tăng RMSE log mạnh nhất ($+0.5555 \pm 0.0227$), kế đến là \textbf{Franchise} ($+0.0919 \pm 0.0110$), \textbf{Genre} ($+0.0315$) và \textbf{Runtime} ($+0.0127$), trong khi Star Power ($+0.0010 \pm 0.0032$) nhỏ so với độ dao động. Chẩn đoán phần dư theo thập kỷ/thể loại và mô phỏng đường cong ngân sách (Hình~\ref{fig:p04-residual}--\ref{fig:p04-budget}) cũng cho thấy mô hình đánh giá thấp nhóm siêu bom tấn (ví dụ \textit{Avatar} thực tế \$2,923.7M được dự báo \$751.9M ở catalog và \$510.5M ở sparse). Vì vậy, Phân hệ 3 trên Web Dashboard luôn hiển thị kèm khoảng P10--P90 và ghi chú giới hạn dự báo.
 
