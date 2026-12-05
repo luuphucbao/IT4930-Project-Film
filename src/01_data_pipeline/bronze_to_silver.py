@@ -4,10 +4,10 @@ He thong Ho Du lieu Dien anh (Movie Intelligence Medallion Lakehouse)
 Phu trach boi Module Leader P01 - IT4930
 
 Chuc nang chinh:
-1. Kiem tra tinh day du cua 18 tep Parquet nguon tang Bronze.
+1. Kiem tra tinh day du cua 20 tep Parquet nguon tang Bronze (tu 6 nguon du lieu).
 2. Thuc hien Entity Resolution 2 lop (Exact Matching + Fuzzy Matching Jaro-Winkler).
-3. Xay dung 18 bang Silver chuan hoa (Cleaned & Conformed Relational Layer).
-4. Dang ky toan bo 18 bang Silver vao CSDL DuckDB (data/movie_lakehouse.duckdb).
+3. Xay dung 20 bang Silver chuan hoa (Cleaned & Conformed Relational Layer).
+4. Dang ky toan bo 20 bang Silver vao CSDL DuckDB (data/movie_lakehouse.duckdb).
 5. Xuat bao cao thong ke truoc/sau bien doi (Data Transformation & Quality Audit).
 
 Tuan thu nghiem ngat:
@@ -147,7 +147,7 @@ class BronzeToSilverPipeline:
         print(f"[OK] Entity Resolution hoan tat trong {elapsed:.2f} giay.")
 
     def run_silver_builder(self):
-        """Thuc thi buoc 3: Xay dung 18 bang Parquet tang Silver."""
+        """Thuc thi buoc 3: Xay dung 20 bang Parquet tang Silver."""
         print("\n" + "=" * 70)
         print(" [3/5] SILVER BUILDER: XAY DUNG CAC BANG RELATION TANG SILVER")
         print("=" * 70)
@@ -161,7 +161,7 @@ class BronzeToSilverPipeline:
 
     def register_duckdb_views(self):
         """
-        Thuc thi buoc 4: Dang ky toan bo 18 bang Silver vao file DuckDB.
+        Thuc thi buoc 4: Dang ky toan bo 20 bang Silver vao file DuckDB.
         Tao View hoac Table tro truc tiep vao Parquet, giup cac module sau (P02 - P10)
         co the truy van SQL voi hieu nang cuc cao ma khong can copy du lieu.
         """
