@@ -30,9 +30,9 @@ Mỗi lần chạy `run_all` còn tạo một thư mục `src/08_association_fra
 | Đánh giá gợi ý | mục `recsys_evaluation` của `p08_key_findings.json` | `artifacts/recsys_eval/recsys_eval.json` | 7 phương pháp trên giao thức của P07, 390 user | **P09**, báo cáo |
 | Thử nghiệm TMDB + IMDb (không bàn giao) | không công bố | `artifacts/tmdb_market/`, `artifacts/animation_market/` (`animation_market.json`, `films.parquet`, 2 hình `exp_*.png`) | 2.480 phim TMDB 1995–2025 (mẫu theo vote) và 3.435 phim (mẫu chiếu rạp, `artifacts/tmdb_market_theatrical/`, `artifacts/animation_market_theatrical/`) | Chỉ báo cáo (mục 9.4.5), xem mục 3.3 |
 | Mã nguồn | | `src/08_association_franchise/*.py` | | |
-| Kiểm thử | | `tests/test_08_association_franchise/` | 77 test (16 cho phần thử nghiệm) | |
+| Kiểm thử | | `tests/test_08_association_franchise/` | 81 test (16 cho phần thử nghiệm) | |
 
-Sáu hình theo cấu trúc chung: `01_fpgrowth_vs_apriori_benchmark`, `02_association_rules_support_conf_lift`, `03_franchise_cowatch_network`, `04_franchise_sequel_decay_trajectories`, `05_top20_franchises_efficiency_matrix`, `06_animated_box_office_dynamics`. Hai hình bổ sung: `07_top_rules_by_lift`, `08_animated_sequels`.
+Sáu hình theo cấu trúc chung: `01_fpgrowth_vs_apriori_benchmark`, `02_association_rules_support_conf_lift`, `03_franchise_cowatch_network`, `04_franchise_sequel_decay_trajectories`, `05_top20_franchises_efficiency_matrix`, `06_animated_box_office_dynamics`. Hình bổ sung: `07_top_rules_by_lift`, `08_animated_sequels` và `09_franchise_trajectories` (hình 09 dùng trong chương, có ở `docs/08_p08/figures/`; lần `publish_outputs` tới sẽ chép vào `outputs/figures/`). Hình thử nghiệm `exp_h1_animation_advantage.png` và `exp_yearly_profit_animation_vs_live_action.png` do `animation_market` vẽ.
 
 ### Từ điển cột chính
 
@@ -78,12 +78,18 @@ python -m src.08_association_franchise.miner --benchmark-grid
 # Cần src/07_collaborative_svd/artifacts/svd_model.npz (tải theo docs/07_p07/README.md).
 python -m src.08_association_franchise.evaluate_recsys
 
+# Phân loại các cặp phim trong luật 1 => 1: cùng loạt (collection TMDB), cùng đạo diễn, hay cặp "ẩn" (vài giây)
+python -m src.08_association_franchise.pair_relations
+
+# Kiểm tra phụ của Sequel Decay (vài giây): kết quả khi không tính ba phim Batman chiếu giới hạn
+python -m src.08_association_franchise.decay_sensitivity
+
 # THỬ NGHIỆM (không thuộc bàn giao): mẫu chiếu rạp 1995-2025 từ TMDB, dùng trong chương (mục 9.4.5).
 # Cần tệp .env ở gốc repo có TMDB_API_TOKEN=<API Read Access Token v4>. Có checkpoint, chạy lại được.
 # Nếu lỗi "connection refused": DNS của mạng có thể trả api.themoviedb.org về 127.0.0.1; đổi DNS hoặc bật VPN.
 python -m src.08_association_franchise.fetch_tmdb --theatrical        # phim chiếu rạp, doanh thu >= 1 triệu USD (~25 phút)
 python -m src.08_association_franchise.fetch_tmdb --release-info      # chứng nhận độ tuổi + số nước chiếu rạp (~13 phút)
-python -m src.08_association_franchise.animation_market               # phân tích + hình 9.4 (chép sang docs/08_p08/figures/)
+python -m src.08_association_franchise.animation_market               # phân tích + 2 hình exp_* dùng trong chương
 
 # Mẫu thăm dò cũ (40 phim nhiều vote nhất mỗi năm), không dùng trong chương:
 python -m src.08_association_franchise.fetch_tmdb
@@ -166,23 +172,24 @@ Nguồn: `manifest.json` của lần chạy `p08-20261114T144948Z` (support 0.05
 | Luật như bộ gợi ý, HR@10 trên giao thức P07 (390 user) | | Luật thuần 0,177; Random 0,105; SVD của P07 0,685; Popularity 0,823; SVD + Popularity (RRF) 0,767 |
 | Đóng góp riêng của luật so với Popularity | | 0: thêm luật không đổi kết quả của user nào (đứng riêng hay gộp với SVD) |
 | Độ phủ của luật khi gợi ý | | 109 phim có luật ở vế phải (danh mục 65.566 phim); 49/39.390 ứng viên có luật áp dụng được, 30 trong số đó (61%) là đúng phim liên quan |
-| Sequel Decay (`slope_log_real`, doanh thu thực USD 2024, trung bình 15 franchise) | −18,4% | **−0,082** (≈ −7,9%/phần), khoảng tin cậy bootstrap 95% [−0,141; −0,026] không chứa 0; 11/15 franchise âm. Nhạy với ngưỡng: từ 4 phim trở lên (19 franchise) là −0,040 [−0,101; 0,022] |
+| Sequel Decay (`slope_log_real`, doanh thu thực USD 2024, trung bình 15 franchise) | −18,4% | **−0,082** (≈ −7,9%/phần), khoảng tin cậy bootstrap 95% [−0,141; −0,026]; 11/15 franchise âm. Không tính ba phim hoạt hình Batman 2016–2017 chỉ chiếu giới hạn: −0,051 (≈ −5,0%/phần) [−0,105; 0,002], vừa chứa 0 (`decay_sensitivity`). Nhạy với ngưỡng: từ 4 phim trở lên (19 franchise) là −0,040 [−0,101; 0,022] |
 | Sequel Decay (`slope_log`, danh nghĩa, để đối chiếu) | | −0,008, khoảng tin cậy [−0,065; 0,048] cắt 0; 7/15 franchise âm |
-| Sequel Decay (`pct`, trung bình 15 franchise) | −18,4% | không dùng được: Batman = 2.305 (ngoại lai) kéo trung bình lên 153,9 |
+| Sequel Decay (`pct`, trung bình 15 franchise) | −18,4% | không dùng được: Batman = 2.305 kéo trung bình lên 153,9 (riêng bước *Batman and Harley Quinn* → *Joker* đóng góp 2.290) |
 | Tỉ lệ phim hoạt hình ra mắt vào mùa cao điểm | 58,3% | 77,5% (n = 35) |
 | Điểm trung bình phim hoạt hình | 3,54 | 3,51 (40 phim có rating; toàn MovieLens 3,54) |
 | Tương quan log doanh thu – điểm (phim hoạt hình) | | r = −0,30 (p = 0,06), chưa có ý nghĩa ở mức 5% |
 | Phần muộn hơn so với phần sớm hơn (8 collection hoạt hình) | | điểm thấp hơn ở 8/8; doanh thu tăng ở 6, ngang ở 1, giảm ở 1 |
-| Luật cùng franchise | | 13 trên 22.215 luật (Batman 10, MCU 2, Toy Story 1) |
+| Luật cùng franchise | | 13 trên 22.215 luật (Batman 10, MCU 2, Toy Story 1); thấp vì danh sách ghép của P02 không ghép được phim Harry Potter nào |
+| Quan hệ của 2.097 cặp phim trong luật 1 ⇒ 1 (`pair_relations`) | | 27 cùng loạt (collection TMDB), 74 cùng đạo diễn, 1.996 cặp "ẩn" (95%); lift trung vị 3,77 / 2,76 / 1,98. Top 12 cặp lift cao nhất: 9 cùng loạt, 2 cùng đạo diễn, 1 cùng vũ trụ Marvel |
 | Đồ thị mạng (Lift > 2.0) | | 131 phim, 300 cạnh, 5 cạnh cùng franchise |
 
 Giới hạn cần nêu trong báo cáo:
-- Sequel Decay: trên doanh thu thực, franchise lớn giảm trung bình ~7,9%/phần; mức −18,4% của kế hoạch **không được ủng hộ** (nằm ngoài khoảng tin cậy). Kết luận **phụ thuộc vào điều chỉnh lạm phát**: trên doanh thu danh nghĩa không thấy suy giảm. CPI-U của Mỹ chỉ là xấp xỉ cho doanh thu toàn cầu. `pct` không dùng được (Batman = 2.305 kéo trung bình lên 153,9).
+- Sequel Decay: trên doanh thu thực, franchise lớn giảm khoảng 5–8%/phần; mức −18,4% của kế hoạch **không được ủng hộ** (nằm ngoài mọi khoảng tin cậy). Kết quả chính (−0,082) giữ đủ mọi phim để không chọn phim theo doanh thu, nhưng bị ba phim hoạt hình Batman 2016–2017 kéo xuống: không tính chúng, hệ số của Batman đổi từ −0,313 thành +0,146 và khoảng tin cậy của trung bình vừa chứa 0. Kết luận **phụ thuộc vào điều chỉnh lạm phát**: trên doanh thu danh nghĩa không thấy suy giảm. CPI-U của Mỹ chỉ là xấp xỉ cho doanh thu toàn cầu. `pct` không dùng được (Batman = 2.305 kéo trung bình lên 153,9).
 - Chỉ 15 franchise và có **thiên lệch sống sót**: danh sách Wikipedia xếp theo tổng doanh thu nên chỉ gồm loạt đã thành công qua nhiều phần. Kết luận mô tả cách franchise lớn suy giảm, không khái quát cho mọi phim tiếp nối.
 - Luật cùng franchise rất hiếm (13/22.215) vì chỉ 126/217 dòng phim franchise có `movie_key`; Middle-earth và Pirates không có phim nào khớp, Star Wars chỉ có 1 phim (10 lượt chấm) nên số liệu ML của chúng không đáng tin. Vì vậy `intra_rules_count` và `intra_max_lift` chỉ có giá trị khác 0 với Batman (10 luật), Marvel Cinematic Universe (2 luật) và Toy Story (1 luật).
 - Độ phủ 126/217 là do P02 chỉ nhận cặp có tên chuẩn hóa và năm khớp đúng, không ghép mờ (xem hợp đồng P02, mục 3). Một số phim thật bị loại vì lệch năm hoặc khác tên (ví dụ *The Lost World* 1997/1998, *Mission: Impossible 2* / *II*).
 - **Dành cho P09:** ở support 5%, `rules_for_recsys` chỉ phủ các phim phổ biến nhất nên không làm tăng HR@10 so với xếp theo độ phổ biến; nó hợp để giải thích gợi ý ("vì bạn thích X") hơn là để tăng độ chính xác. Trên giao thức mẫu âm của P07, Popularity cao hơn SVD (0,823 so với 0,685) vì 100 phim âm lấy đều từ danh mục phần lớn là phim rất ít người xem; nên có Popularity làm mốc so sánh khi đánh giá P09.
-- **Giao thức P07 không hoàn toàn xác định:** 5/390 user có hai phim liên quan cùng timestamp mới nhất, phim được chọn tùy thứ tự DuckDB trả về, nên HR@10 của SVD nằm trong khoảng 0,672–0,685 tùy lần chạy (P07 công bố 0,685). `evaluate_recsys.py` cố định phim có `movie_id` nhỏ nhất và ghi khoảng này vào mục `gate` của JSON.
+- **Giao thức P07 không hoàn toàn xác định:** 5/390 user có hai phim liên quan trở lên cùng timestamp mới nhất (2 đến 26 phim), phim được chọn tùy thứ tự DuckDB trả về, nên HR@10 của SVD nằm trong khoảng 0,672–0,685 tùy lần chạy (P07 công bố 0,685). `evaluate_recsys.py` cố định phim có `movie_id` nhỏ nhất và ghi khoảng này vào mục `gate` của JSON.
 - FP-Tree ở support 0.05 có độ sâu 312 và 5,6 triệu node; bảng xuất ra chỉ giữ độ sâu ≤ 4.
 - Mùa cao điểm tính trên 35 phim có tháng hợp lệ, mẫu nhỏ.
 - Nhận xét phim hoạt hình chỉ mang tính mô tả: danh sách chọn theo doanh thu nên mọi phim đều có doanh thu cao theo cách chọn mẫu; doanh thu là danh nghĩa; phần sau có ít lượt chấm hơn nhiều.
@@ -201,7 +208,7 @@ Cấu trúc thư mục, tên tệp đầu ra, tên 6 hình và lớp `CowatchFra
 
 ### 3.3. Thử nghiệm: thị trường phim hoạt hình 1995–2025 (TMDB + IMDb)
 
-**Không thuộc hợp đồng bàn giao.** `p08_animated_benchmarks`, `p08_franchise_metrics` và `p08_key_findings.json` vẫn dùng điểm MovieLens, không có cột IMDb; P09/P10 không phải đổi gì. Kết quả thử nghiệm chỉ dùng trong chương báo cáo (mục 9.4.5: câu hỏi iv, COVID, phần tiếp theo, ROI–điểm, kiểm định H1; Hình 9.4 `exp_yearly_profit_animation_vs_live_action.png`).
+**Không thuộc hợp đồng bàn giao.** `p08_animated_benchmarks`, `p08_franchise_metrics` và `p08_key_findings.json` vẫn dùng điểm MovieLens, không có cột IMDb; P09/P10 không phải đổi gì. Kết quả thử nghiệm chỉ dùng trong chương báo cáo (mục 9.4.5: câu hỏi iv, COVID, phần tiếp theo, ROI–điểm, kiểm định H1; hai hình `exp_yearly_profit_animation_vs_live_action.png` và `exp_h1_animation_advantage.png`).
 
 **Chương chỉ dùng mẫu chiếu rạp** (mục "Mẫu chiếu rạp" và "Kiểm định H1" bên dưới). Mẫu theo số vote là bản thăm dò đầu tiên, giữ lại để đối chiếu: kết luận "hoạt hình sinh lời kém hơn" của mẫu đó không vững vì 40 phim người đóng nhiều vote nhất mỗi năm toàn là phim ăn khách.
 
@@ -240,7 +247,9 @@ Mẫu thăm dò (theo số vote):
 - `src/08_association_franchise/fptree.py`: FP-Tree tự cài (header table, bảng node, tỉ lệ nén).
 - `src/08_association_franchise/verify_rules.py`: đối chiếu 5 luật ngẫu nhiên bằng SQL trên DuckDB.
 - `src/08_association_franchise/franchise_dynamics.py`, `animated_trends.py`: phân tích franchise và phim hoạt hình.
-- `src/08_association_franchise/fetch_tmdb.py`, `animation_market.py`: phần thử nghiệm TMDB + IMDb (mục 3.3); hình `exp_*.png` do `animation_market.py` tự vẽ vào `artifacts/<mẫu>/figures/`, riêng hình 9.4 của mẫu chiếu rạp được chép sang `docs/08_p08/figures/`.
+- `src/08_association_franchise/pair_relations.py`: phân loại cặp phim của luật 1 ⇒ 1, ghi `artifacts/pair_relations/pair_relations.json` (số dùng ở mục 9.4.1 của chương). Hình 07 tô màu theo collection TMDB, không theo danh sách ghép của P02.
+- `src/08_association_franchise/decay_sensitivity.py`: kiểm tra phụ của Sequel Decay, ghi `artifacts/decay_sensitivity/decay_sensitivity.json`.
+- `src/08_association_franchise/fetch_tmdb.py`, `animation_market.py`: phần thử nghiệm TMDB + IMDb (mục 3.3); hình `exp_*.png` do `animation_market.py` tự vẽ vào `artifacts/<mẫu>/figures/`, riêng hình lợi nhuận theo năm và hình H1 của mẫu chiếu rạp được chép sang `docs/08_p08/figures/`.
 - `src/08_association_franchise/visualizations.py`: đồ thị mạng pyvis và 8 biểu đồ PNG (matplotlib); hàm vẽ benchmark một mức vẫn còn, gọi riêng khi cần.
 - `src/08_association_franchise/export.py`: ghi thư mục run, manifest; chép bản công bố sang `outputs/`.
 - `src/08_association_franchise/run_all.py`: điều phối toàn bộ.

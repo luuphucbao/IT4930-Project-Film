@@ -38,6 +38,7 @@ FIG_FRANCHISE_MATRIX = "05_top20_franchises_efficiency_matrix.png"
 FIG_ANIMATED = "06_animated_box_office_dynamics.png"
 FIG_TOP_RULES = "07_top_rules_by_lift.png"
 FIG_ANIMATED_SEQUELS = "08_animated_sequels.png"
+FIG_TRAJECTORIES = "09_franchise_trajectories.png"
 
 DOCS_FIG_DIR = DOCS_FIGURES_DIR
 MIN_FILMS = 5          # cùng ngưỡng với franchise.decay_insight (franchise có hơn 5 phim)
@@ -189,19 +190,41 @@ def write_network_html(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
 # Luật kết hợp, benchmark, đồ thị mạng
 # ---------------------------------------------------------------------------
 
+def tmdb_collections(movie_keys):
+    """collection_id của TMDB (trong dim_movie) cho từng movie_key; NaN nếu phim không thuộc collection nào."""
+    dim = pd.read_parquet(DIM_MOVIE_PATH, columns=["movie_key", "collection_id"]).set_index("movie_key")
+    return dim["collection_id"].reindex(list(movie_keys))
+
+
+def same_collection(a_keys, b_keys):
+    """True khi hai phim cùng một collection của TMDB (cùng loạt phim); phim không có collection -> False."""
+    a = tmdb_collections(a_keys).to_numpy()
+    b = tmdb_collections(b_keys).to_numpy()
+    return np.array([pd.notna(x) and pd.notna(y) and x == y for x, y in zip(a, b)], dtype=bool)
+
+
+def short_title(title, n=40):
+    """Rút gọn tên phim cho nhãn: 'Harry Potter and the X (năm)' -> 'Harry Potter: X (năm)'."""
+    title = title.replace("Harry Potter and the ", "Harry Potter: ")
+    return short(title, n)
+
+
 def plot_top_rules(run_dir, top=12):
-    """Các cặp phim có Lift cao nhất (mỗi cặp một thanh, giữ chiều có Confidence cao hơn)."""
+    """Các cặp phim có Lift cao nhất (mỗi cặp một thanh, giữ chiều có Confidence cao hơn).
+
+    Màu theo collection của TMDB (cùng loạt phim hay không), không theo danh sách ghép của P02: danh sách ghép
+    bỏ sót nhiều phim (ví dụ không ghép được phim Harry Potter nào) nên tô theo nó sẽ báo thiếu."""
     rules = pd.read_parquet(run_dir / "rules_for_recsys.parquet")
     rules["pair"] = rules.apply(lambda r: tuple(sorted((r["antecedent_key"], r["consequent_key"]))), axis=1)
     rules = (rules.sort_values("confidence", ascending=False).drop_duplicates("pair")
                   .sort_values("lift", ascending=False).head(top).iloc[::-1])
     name = movie_titles(list(rules["antecedent_key"]) + list(rules["consequent_key"]))
-    labels = [f"{short(name[a], 36)}  →  {short(name[b], 36)}" for a, b in zip(rules["antecedent_key"],
-                                                                               rules["consequent_key"])]
-    same = rules["same_franchise"].fillna(False).astype(bool).to_numpy()
+    labels = [f"{short_title(name[a])}  →  {short_title(name[b])}" for a, b in zip(rules["antecedent_key"],
+                                                                                   rules["consequent_key"])]
+    same = same_collection(rules["antecedent_key"], rules["consequent_key"])
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.8))
-    ax.barh(labels, rules["lift"], color=np.where(same, ORANGE, BLUE), height=0.62)
+    fig, ax = plt.subplots(figsize=(7.6, 4.8))
+    ax.barh(labels, rules["lift"], color=np.where(same, BLUE, MUTED), height=0.62)
     for y, v in enumerate(rules["lift"]):
         ax.text(v + 0.08, y, vn(v), va="center", fontsize=8, color=INK2)
     ax.set_xlabel("Lift")
@@ -210,8 +233,8 @@ def plot_top_rules(run_dir, top=12):
     ax.set_axisbelow(True)
     ax.tick_params(axis="y", length=0)
     ax.set_title(f"{top} cặp phim có Lift cao nhất (luật 1 phim → 1 phim)")
-    handles = [plt.Rectangle((0, 0), 1, 1, color=ORANGE), plt.Rectangle((0, 0), 1, 1, color=BLUE)]
-    ax.legend(handles, ["Cùng franchise theo mapping P02", "Không, hoặc phim chưa có trong mapping"],
+    handles = [plt.Rectangle((0, 0), 1, 1, color=BLUE), plt.Rectangle((0, 0), 1, 1, color=MUTED)]
+    ax.legend(handles, [f"Cùng loạt phim ({int(same.sum())} cặp)", f"Khác loạt phim ({int((~same).sum())} cặp)"],
               loc="upper center", bbox_to_anchor=(0.3, -0.1), ncol=2)
     return save(fig, run_dir, FIG_TOP_RULES)
 
@@ -358,6 +381,55 @@ def plot_sequel_decay(run_dir):
     ax.set_title("Sequel Decay theo franchise (hệ số góc log doanh thu thực)")
     ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.12), ncol=2)
     return save(fig, run_dir, FIG_SEQUEL_DECAY)
+
+
+def trajectory_panels(movies, metrics, min_films=MIN_FILMS):
+    """Doanh thu thực từng phần, tính theo % so với phần cao nhất, của các franchise có hơn `min_films` phim.
+
+    Chỉ dùng phim đã chiếu xong và có doanh thu, đúng các phim dùng để tính Sequel Decay.
+    Trả về list (tên, mảng %, thay đổi % mỗi phần), xếp từ tăng nhiều nhất đến giảm nhiều nhất.
+    """
+    usable = movies[movies["is_final"] & movies["worldwide_gross_usd"].notna()
+                    & movies["worldwide_gross_real_usd"].notna()]
+    chosen = metrics[metrics["n_films_used"] > min_films].sort_values("sequel_decay_slope_log_real", ascending=False)
+    panels = []
+    for _, r in chosen.iterrows():
+        g = usable[usable["franchise_name"] == r["franchise_name"]].sort_values("installment_order")
+        real = g["worldwide_gross_real_usd"].to_numpy(float)
+        if len(real) != r["n_films_used"]:
+            raise ValueError(f"{r['franchise_name']}: {len(real)} phim, franchise_metrics ghi {r['n_films_used']}")
+        panels.append((r["franchise_name"], 100 * real / real.max(),
+                       100 * (np.exp(r["sequel_decay_slope_log_real"]) - 1)))
+    return panels
+
+
+def plot_trajectories(run_dir):
+    """Mỗi franchise một ô nhỏ: quỹ đạo doanh thu thực qua các phần, chấm cam là phần cao nhất."""
+    panels = trajectory_panels(pd.read_parquet(run_dir / "franchise_movie_metrics.parquet"),
+                               pd.read_parquet(run_dir / "franchise_metrics.parquet"))
+    short_names = {"Marvel Cinematic Universe": "Marvel (MCU)", "DC Extended Universe": "DC (DCEU)"}
+    n_cols = 5
+    n_rows = -(-len(panels) // n_cols)
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(9.2, 1.62 * n_rows), sharey=True, squeeze=False)
+    for ax, (name, pct, change) in zip(axes.flat, panels):
+        parts = np.arange(1, len(pct) + 1)
+        ax.plot(parts, pct, color=BLUE, lw=1.6, zorder=2)
+        ax.plot(parts[pct.argmax()], 100, "o", ms=6, color=ORANGE, mec=SURFACE, mew=1, zorder=3)
+        label = "0" if round(change) == 0 else f"{change:+.0f}".replace("-", "−")
+        ax.set_title(short_names.get(name, name), fontsize=8.5, pad=12)
+        ax.text(0.5, 1.02, f"{label}%/phần", transform=ax.transAxes, ha="center", va="bottom", fontsize=7.5,
+                color=INK2)
+        ax.set_ylim(0, 112)
+        ax.set_yticks([0, 50, 100])
+        ax.set_xticks([1, len(pct)] if len(pct) < 12 else [1, len(pct) // 2, len(pct)])
+        ax.tick_params(labelsize=7.5)
+        ax.grid(True, axis="y")
+    for ax in axes.flat[len(panels):]:
+        ax.set_visible(False)
+    fig.supxlabel("Phần phim (theo thứ tự ra mắt)", fontsize=9)
+    fig.supylabel("Doanh thu thực (% so với phần cao nhất)", fontsize=9)
+    fig.tight_layout(h_pad=0.8, w_pad=0.6)
+    return save(fig, run_dir, FIG_TRAJECTORIES)
 
 
 # ---------------------------------------------------------------------------
@@ -536,7 +608,7 @@ def plot_franchise_matrix(run_dir):
 
 # 6 hình theo cấu trúc chung của nhóm (01-06), rồi 2 hình bổ sung của chương báo cáo (07-08)
 PLOTS = (plot_benchmark_grid, plot_rules_scatter, plot_network, plot_sequel_decay, plot_franchise_matrix,
-         plot_animated_scatter, plot_top_rules, plot_animated_sequels)
+         plot_animated_scatter, plot_top_rules, plot_animated_sequels, plot_trajectories)
 
 
 def render_all(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):

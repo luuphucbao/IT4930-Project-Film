@@ -120,3 +120,56 @@ def test_create_run_dir_refuses_to_overwrite(tmp_path, monkeypatch):
     export.create_run_dir("p08-test")
     with pytest.raises(FileExistsError):
         export.create_run_dir("p08-test")
+
+
+def test_trajectory_panels_scale_to_peak_and_follow_slope_order():
+    viz = importlib.import_module("src.08_association_franchise.visualizations")
+    rows = []
+    for name, gross in (("Giam", [100, 80, 60, 40, 20, 10]), ("Tang", [10, 20, 30, 40, 50, 60]), ("It phim", [5, 4])):
+        for k, g in enumerate(gross, start=1):
+            rows.append({"franchise_name": name, "installment_order": k, "is_final": True,
+                         "worldwide_gross_usd": float(g), "worldwide_gross_real_usd": float(g)})
+    movies = pd.DataFrame(rows)
+    movies.loc[len(movies)] = ["Giam", 7, False, 999.0, 999.0]           # phim chưa chiếu xong phải bị bỏ
+    metrics = pd.DataFrame({"franchise_name": ["Giam", "Tang", "It phim"], "n_films_used": [6, 6, 2],
+                            "sequel_decay_slope_log_real": [-0.4, 0.3, -0.2]})
+    panels = viz.trajectory_panels(movies, metrics)
+    assert [p[0] for p in panels] == ["Tang", "Giam"]                    # bỏ franchise ít phim, tăng xếp trước
+    assert panels[1][1].tolist() == [100, 80, 60, 40, 20, 10]
+    assert panels[1][2] == pytest.approx(100 * (np.exp(-0.4) - 1))
+    with pytest.raises(ValueError):
+        viz.trajectory_panels(movies, metrics.assign(n_films_used=[7, 6, 2]))
+
+
+def test_decay_sensitivity_drop_films_is_strict_and_largest_step():
+    sens = importlib.import_module("src.08_association_franchise.decay_sensitivity")
+    movies = pd.DataFrame({"franchise_name": ["A"] * 4 + ["B"], "title_source": ["a1", "a2", "a3", "a4", "a2"],
+                           "installment_order": [1, 2, 3, 4, 1], "is_final": True,
+                           "worldwide_gross_usd": [10.0, 20.0, 1.0, 101.0, 5.0]})
+    left = sens.drop_films(movies, "A", ["a2"])
+    assert left["title_source"].tolist() == ["a1", "a3", "a4", "a2"]          # phim trùng tên của B được giữ
+    with pytest.raises(ValueError):
+        sens.drop_films(movies, "A", ["không có"])
+    step = sens.largest_step(movies, "A")
+    assert (step["from"], step["to"]) == ("a3", "a4")
+    assert step["change_ratio"] == pytest.approx(100)
+    assert step["contribution_to_mean"] == pytest.approx(100 / 3)
+
+
+def test_short_title_shortens_harry_potter_prefix():
+    viz = importlib.import_module("src.08_association_franchise.visualizations")
+    assert viz.short_title("Harry Potter and the Chamber of Secrets (2002)") == "Harry Potter: Chamber of Secrets (2002)"
+    assert viz.short_title("Kill Bill: Vol. 1 (2003)") == "Kill Bill: Vol. 1 (2003)"
+
+
+def test_pair_relations_priority_and_unique_pairs():
+    rel = importlib.import_module("src.08_association_franchise.pair_relations")
+    rules = pd.DataFrame({"antecedent_key": [1, 2, 3, 5, 7], "consequent_key": [2, 1, 4, 6, 8],
+                          "confidence": [0.7, 0.6, 0.5, 0.5, 0.5], "lift": [8.0, 8.0, 6.0, 5.0, 4.0]})
+    pairs = rel.unique_pairs(rules)
+    assert len(pairs) == 4 and pairs.loc[0, "antecedent_key"] == 1          # giữ chiều confidence cao hơn
+    out = rel.classify_pairs(pairs, collection_of={1: 10, 2: 10, 3: 20, 4: 21},
+                             directors_of={3: {100}, 4: {100}, 5: {200}, 6: {201}})
+    assert out["relation"].tolist() == ["same_series", "same_director", "hidden", "hidden"]
+    both = rel.classify_pairs(pairs.head(1), collection_of={1: 10, 2: 10}, directors_of={1: {9}, 2: {9}})
+    assert both["relation"].tolist() == ["same_series"]                     # cùng loạt được xét trước

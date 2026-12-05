@@ -514,6 +514,7 @@ def analysis_robustness(films):
 FIG_STUDIO = "exp_studio_revenue_rating.png"
 FIG_PERIOD = "exp_animation_vs_live_action_by_period.png"
 FIG_YEARLY = "exp_yearly_ratio_revenue.png"
+FIG_H1 = "exp_h1_animation_advantage.png"                  # hình dùng trong chương (kiểm định H1)
 FIG_YEARLY_PROFIT = "exp_yearly_profit_animation_vs_live_action.png"     # hình dùng trong chương (mẫu chiếu rạp)
 
 
@@ -616,6 +617,35 @@ def plot_yearly(films, out_dir, docs=False):
     return save_figure(fig, out_dir, FIG_YEARLY, docs)
 
 
+def plot_h1(h1, out_dir, docs=True):
+    """Doanh thu của phim hoạt hình so với phim người đóng (%) khi thêm dần biến vào hồi quy (M0-M3), kèm khoảng
+    tin cậy 95%; xám là khoảng tin cậy chứa 0."""
+    import matplotlib.pyplot as plt
+    from .visualizations import AXIS, BLUE, INK, NEUTRAL, setup_style
+    setup_style()
+    labels = {"M0": "Cùng kinh phí, giai đoạn", "M1": "+ nhãn độ tuổi", "M2": "+ số nước chiếu rạp",
+              "M3": "+ cả hai"}
+    fig, ax = plt.subplots(figsize=(6.6, 2.4))
+    ax.axvline(0, color=AXIS, lw=1)
+    for y, model in enumerate(labels):
+        effect = h1["models"][model]["animation_revenue_pct"]
+        low, high = effect["ci95"]
+        color = BLUE if low > 0 or high < 0 else NEUTRAL
+        ax.plot([low, high], [y, y], color=color, lw=2.2, solid_capstyle="round", zorder=2)
+        ax.plot(effect["coef"], y, "o", ms=8, color=color, mec="white", mew=1.5, zorder=3)
+        ax.annotate(f"{effect['coef']:+.0f}%".replace("-", "−"), (effect["coef"], y), xytext=(0, 8),
+                    textcoords="offset points", ha="center", fontsize=9, color=INK)
+    ax.set_yticks(range(len(labels)), list(labels.values()))
+    ax.set_ylim(len(labels) - 0.5, -0.7)
+    ax.set_xlabel("Doanh thu phim hoạt hình so với phim người đóng (%)")
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(
+        lambda v, _: "0" if round(v) == 0 else f"{v:+.0f}".replace("-", "−")))
+    ax.grid(True, axis="x")
+    ax.tick_params(axis="y", length=0)
+    ax.spines["left"].set_visible(False)
+    return save_figure(fig, out_dir, FIG_H1, docs)
+
+
 def plot_yearly_profit(films, out_dir, docs=True, y_max=6.0):
     """Tỉ số doanh thu/kinh phí trung vị theo từng năm của hai nhóm; dải màu là khoảng tin cậy 95% bootstrap
     của trung vị (cắt ở y_max để các năm ít phim không lấn cả hình); vùng xám là 2020-2021."""
@@ -696,11 +726,13 @@ def run(sample="votes", figures=True):
         json.dumps(to_jsonable(result), ensure_ascii=False, indent=2), encoding="utf-8")
     films.to_parquet(out_dir / "films.parquet", index=False)
     if figures:
-        # chỉ hình lợi nhuận theo năm của mẫu chiếu rạp được chép sang docs/ (dùng trong chương)
+        # chỉ hình lợi nhuận theo năm và hình H1 của mẫu chiếu rạp được chép sang docs/ (dùng trong chương)
         plot_studios(pd.DataFrame(studios["per_studio"]), out_dir, docs=False)
         plot_periods(pd.DataFrame(periods["summary"]), out_dir, docs=False)
         plot_yearly(films, out_dir, docs=False)
         plot_yearly_profit(films, out_dir, docs=cfg["docs_figures"])
+        if result["h1"]:
+            plot_h1(result["h1"], out_dir, docs=cfg["docs_figures"])
     return result
 
 
