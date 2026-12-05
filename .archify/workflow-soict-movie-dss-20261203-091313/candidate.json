@@ -152,9 +152,9 @@
       "col": 2,
       "type": "backend",
       "label": "P06–P08 · 3 Tín Hiệu",
-      "sublabel": "SBERT 384d · SVD · 2.5k FP",
+      "sublabel": "SBERT 384d · SVD · 22.2k FP",
       "tag": "32M ratings · 20 Vũ trụ",
-      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384d trên 10.795 phim (9.33ms); cấp ứng viên cho P09 và corpus cho P10.\n• P07 Funk-SVD (64 factors, Numba): Huấn luyện trên 32M ratings từ Gold (RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 2.500 luật xem kèm (Lift ≥ 2.0) và 20 vũ trụ (11/20 suy giảm), cấp cho cả P09 và P10 Gateway (Phân hệ 4).",
+      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384d trên 10.795 phim (9.33ms); cấp ứng viên cho P09 và corpus cho P10.\n• P07 Funk-SVD (64 factors, Numba): Huấn luyện trên 32M ratings từ Gold (RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 22.215 luật xem kèm (Lift > 1.5, 198.357 giỏ) và 20 vũ trụ (11/15 >5 phần giảm 5–8%/phần), cấp cho cả P09 và P10 Gateway (Phân hệ 4).",
       "sources": [
         { "path": "src/06_semantic_search/search.py", "line": 19, "end_line": 60, "label": "1. P06 SemanticSearchEngine (SBERT)" },
         { "path": "src/07_collaborative_svd/model.py", "line": 36, "end_line": 60, "label": "2. P07 Funk-SVD SGD (Numba 32M)" },

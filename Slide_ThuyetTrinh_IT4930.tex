@@ -136,7 +136,7 @@
         \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & 11\% \\
         \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,795 phim) & 9\% \\
         \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & 11\% \\
-        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (2,500 luật) \& 20 Franchise & 9\% \\
+        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (22,215 luật) \& 20 Franchise & 9\% \\
         \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & 9\% \\
         \textbf{P10} & Lê Quang Phúc & Web Streamlit 4 phân hệ Offline & 9\% \\
         \bottomrule
@@ -176,29 +176,29 @@
 % ==============================================================================
 % SLIDE 3: HỒI 1.2 — TRẢ LỜI CEO: 20 VŨ TRỤ & CÁI BẪY PHẦN 5+
 % ==============================================================================
-\begin{frame}{Franchise Gấp 12$\times$ Phim Độc Lập: 11/20 Vũ Trụ Mệt Mỏi \& Phần 5+ Tụt 30\%}
+\begin{frame}{Franchise Gấp 12$\times$ Phim Độc Lập: 11/15 Vũ Trụ (>5 Phần) Giảm 5--8\%/Phần}
   \label{slide:franchise}
-  \vspace{-4pt}
+  \vspace{-6pt}
   \begin{center}
-    {\setlength{\fboxsep}{2.5pt}\fcolorbox{borderGray}{white}{%
-      \includegraphics[width=0.84\textwidth,height=3.65cm,keepaspectratio]{slides_figures/s3_franchise_bubbles.png}%
+    {\setlength{\fboxsep}{2pt}\fcolorbox{borderGray}{white}{%
+      \includegraphics[width=0.84\textwidth,height=3.30cm,keepaspectratio]{slides_figures/s3_franchise_bubbles.png}%
     }}
   \end{center}
-  \vspace{2pt}
+  \vspace{1pt}
   \begin{columns}[c,totalwidth=\textwidth]
     \column{0.44\textwidth}
     \centering
-    {\setlength{\fboxsep}{2.5pt}\fcolorbox{borderGray}{white}{%
-      \includegraphics[width=0.96\linewidth,height=3.20cm,keepaspectratio]{slides_figures/s3_sequel_decay.png}%
+    {\setlength{\fboxsep}{2pt}\fcolorbox{borderGray}{white}{%
+      \includegraphics[width=0.96\linewidth,height=2.90cm,keepaspectratio]{slides_figures/s3_sequel_decay.png}%
     }}
 
     \column{0.54\textwidth}
-    \begin{block}{\scriptsize Tổng Kết Cho CEO (20 Vũ Trụ $\cdot$ 217 Phim $\cdot$ \$241.5B Thực)}
+    \begin{block}{\scriptsize Tổng Kết Cho CEO (20 Vũ Trụ $\cdot$ 217 Phim $\cdot$ 22,215 Luật P08)}
       \scriptsize
-      \begin{itemize}\setlength{\itemsep}{2pt}
-        \item \textbf{Mệt mỏi thương hiệu:} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}, nhưng \alertt{11/20 vũ trụ suy giảm} (DC: \emph{The Flash} \$200M$\to$\$271M; Star Wars tụt về 38\% đỉnh).
-        \item \textbf{Cú rơi Phần 5+:} Doanh thu TB tụt từ \pos{\$1.41B} về \alertt{\$981.6M} (-30\%). Fan gốc vẫn dính (FP-Growth \emph{Harry Potter}: Conf \pos{91.8\%}, Lift \pos{15.93}).
-        \item \textbf{Cách trụ vững \& Bước ngoặt:} MCU (38 phim, \$44.2B) \& 007 (25 phim) \emph{thay máu có lộ trình}. Nổi bật: \HL{Avatar} (3 phim, \pos{\$2.87B/phim}) $\to$ \textit{Đội sáng tạo hỏi: Kỹ xảo hay Kịch bản?}
+      \begin{itemize}\setlength{\itemsep}{1.5pt}
+        \item \textbf{Mệt mỏi:} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}, nhưng \alertt{11/15 vũ trụ (>5 phần) giảm 5--8\%/phần} (14/15 tụt về trung vị 34\% đỉnh).
+        \item \textbf{Cú rơi Phần 5+:} TB tụt \pos{\$1.35B} $\to$ \alertt{\$919.1M} (-31.9\%); FP-Growth \pos{22,215} luật ($\text{Lift}_{\max}=\pos{8.01}$).
+        \item \textbf{Trụ vững \& Bước ngoặt:} MCU (38 phim, \$35B) \& 007 \emph{thay máu có lộ trình}. Nổi bật: \HL{Avatar} (3 phim, \pos{\$2.25B/phim}) $\to$ \textit{Kỹ xảo hay Kịch bản?}
       \end{itemize}
     \end{block}
   \end{columns}
@@ -337,7 +337,7 @@
       }%
     }}\\[4pt]
     \parbox{0.98\linewidth}{\raggedright\scriptsize
-      \textbf{\#1 The Dark Knight:} \pos{30.5\%} Nolan/Thể loại, \HL{26.3\%} Cốt truyện (SBERT), \con{25.7\%} Xem kèm (P08), \pos{14.0\%} Funk-SVD (P07).
+      \textbf{\#1 The Dark Knight:} \pos{31.0\%} Nolan/Thể loại, \HL{26.2\%} Cốt truyện (SBERT), \con{25.0\%} Xem kèm (P08), \pos{14.2\%} Funk-SVD (P07).
     }
 
     \column{0.485\textwidth}
@@ -383,7 +383,7 @@
       \centering\HL{Cứu \$73.3M kỳ vọng}\\[4pt]
       \raggedright
       \begin{itemize}\setlength{\itemsep}{2pt}
-        \item \textbf{Khóa cứng Tháng 7}, không dời Tháng 9; tránh Phần 5+ mệt mỏi (11/20 vũ trụ).
+        \item \textbf{Khóa cứng Tháng 7}, không dời Tháng 9; tránh Phần 5+ mệt mỏi (11/15 vũ trụ giảm 5--8\%/phần).
         \item Pha chất \textbf{Hành động -- Phiêu lưu} chuẩn \textbf{The Matrix}: kỹ xảo đỉnh + kịch bản chắc.
       \end{itemize}
     \end{exampleblock}
@@ -563,7 +563,7 @@
       \node[tier, right=0.38cm of c1, draw=hustRed, fill=hustRed!6] (c2) {
         \textbf{\textcolor{hustNavy}{Tầng Động 2: Gợi ý (P06--P09)}}\\[2pt]
         $\bullet$ SBERT 384-d + Funk-SVD 32M\\
-        $\bullet$ 2,500 luật FP-Growth + LightGBM\\
+        $\bullet$ 22,215 luật FP-Growth + LightGBM\\
         $\bullet$ HR@10 \pos{87.5\%} $\cdot$ Phản hồi \HL{\~{}50 ms}
       };
       \node[tier, right=0.38cm of c2, draw=negative, fill=negative!8] (c3) {

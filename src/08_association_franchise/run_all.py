@@ -1,181 +1,146 @@
+"""Chạy toàn bộ P08: khai phá, franchise, phim hoạt hình, hình vẽ, rồi xuất bản công bố.
+
+Chạy từ thư mục gốc repo:
+    python -m src.08_association_franchise.run_all            # support 0.05, mất khoảng 6-7 phút
+    python -m src.08_association_franchise.run_all --quick    # support 0.10, kiểm tra nhanh (khoảng 2 phút)
+
+Mỗi lần chạy ghi một thư mục mới src/08_association_franchise/artifacts/<run_id>/ (không commit).
+Bản chính thức (không --quick) còn được chép sang src/08_association_franchise/outputs/ theo tên tệp chung
+của nhóm. Bản --quick không ghi đè outputs/, trừ khi thêm --publish.
 """
-Master Pipeline Runner for Module 08: Co-Watching Mining, Animated Trends & Franchise Dynamics
-Executes complete data extraction, FP-Growth pattern mining, sequel decay modeling,
-and generates all 300 DPI figures and handoff artifacts in a single idempotent run.
-"""
-import json
+import argparse
 import time
-from pathlib import Path
-import duckdb
-import pandas as pd
 
-from .animated_trends import analyze_animated_trends
-from .config import (
-    FIGURES_DIR,
-    OUTPUT_ANIMATED_BENCHMARKS,
-    OUTPUT_FIGURES_DIR,
-    OUTPUT_FRANCHISE_METRICS,
-    OUTPUT_ITEMSETS_PARQUET,
-    OUTPUT_KEY_FINDINGS_JSON,
-    OUTPUT_NETWORK_HTML,
-    OUTPUT_RULES_CSV,
-    OUTPUT_RULES_PARQUET,
-    OUTPUT_SEQUEL_TRAJECTORIES,
-)
-from .data_loader import extract_user_liked_baskets, load_movie_metadata
-from .franchise_dynamics import compute_sequel_decay_trajectories, save_franchise_dynamics
-from .franchise_resolver import resolve_animated_benchmarks, resolve_franchise_movies
-from .miner import MovieFranchiseMiner
-from .visualizations import (
-    plot_animated_box_office_dynamics,
-    plot_association_rules_scatter,
-    plot_fpgrowth_benchmark,
-    plot_franchise_efficiency_matrix,
-    plot_franchise_network,
-    plot_sequel_decay_trajectories,
-)
+import numpy as np
+
+from . import animated_trends as animated
+from . import franchise_dynamics as franchise
+from . import miner as mining
+from .config import (CPI_BASE_YEAR, FACT_MOVIE_RATINGS_PATH, MAX_LEN, MAX_RELEASE_YEAR, MIN_CONFIDENCE, MIN_LIFT, MIN_SUPPORT,
+                    QUICK_MIN_SUPPORT, SEED)
+from .export import create_run_dir, make_run_id, publish_outputs, write_duckdb, write_manifest, write_tables
+from .fptree import FPTree
+from .data_loader import basket_to_transactions, build_basket
+from .visualizations import render_all
+
+TREE_EXPORT_DEPTH = 4    # P10 chỉ vẽ 3-4 tầng đầu, nên không ghi hàng triệu node của cả cây
+
+RULE_COLUMNS = ["rule_id", "antecedent_keys", "consequent_keys", "antecedent_support", "consequent_support",
+                "support", "confidence", "lift", "leverage", "conviction", "rule_len", "same_franchise"]
+
+RECSYS_COLUMNS = ["rule_id", "antecedent_key", "consequent_key", "rank_within_x", "support", "confidence",
+                  "lift", "leverage", "conviction", "same_franchise"]
 
 
-def run_full_pipeline(
-    user_limit: int = 10000,
-    min_item_frequency: int = 60,
-    min_support: float = 0.03,
-    min_confidence: float = 0.30,
-    min_lift: float = 2.0,
-) -> dict:
-    """
-    Execute entire P08 pipeline from data extraction to figures generation.
-    """
-    t_start = time.time()
-    print("=" * 80)
-    print("🎬 STARTING MODULE 08 PIPELINE: CO-WATCHING MINING & FRANCHISE DYNAMICS")
-    print("=" * 80)
+def tidy_rules(rules, columns=RULE_COLUMNS):
+    """Bỏ cột frozenset (Parquet không lưu được), đổi tên cột có dấu cách, giữ các cột cần dùng."""
+    out = rules.rename(columns={"antecedent support": "antecedent_support",
+                                "consequent support": "consequent_support"})
+    return out[[c for c in columns if c in out.columns]]
 
-    con = duckdb.connect()
 
-    # Step 1: Entity Resolution for Franchises and Animated Benchmarks
-    print("\n[Step 1/6] Resolving franchise and animated benchmark movies...")
-    df_franchise_movies = resolve_franchise_movies(con)
-    n_fran_matched = df_franchise_movies["movie_key"].notna().sum()
-    print(f"   -> Matched {n_fran_matched}/{len(df_franchise_movies)} Wikipedia franchise films to Gold movie_key.")
+def basket_stats(basket):
+    """Số liệu về tập giao dịch (đi thẳng vào manifest)."""
+    csr = basket.sparse.to_coo().tocsr()
+    lengths = np.diff(csr.indptr)
+    return {"n_transactions": int(basket.shape[0]), "n_items": int(basket.shape[1]),
+            "n_user_item_pairs": int(csr.nnz), "mean_transaction_length": round(float(lengths.mean()), 2),
+            "median_transaction_length": float(np.median(lengths))}
 
-    df_anim_benchmarks = resolve_animated_benchmarks(con)
-    n_anim_matched = df_anim_benchmarks["movie_key"].notna().sum()
-    print(f"   -> Matched {n_anim_matched}/{len(df_anim_benchmarks)} animated benchmark films to Gold movie_key.")
 
-    # Step 2: Extract Baskets from MovieLens Ratings (rating >= 4.0)
-    print("\n[Step 2/6] Extracting user co-watching baskets from 32M ratings...")
-    t0 = time.time()
-    baskets, movie_meta = extract_user_liked_baskets(
-        con=con,
-        min_rating=4.0,
-        min_basket_size=5,
-        max_basket_size=300,
-        user_limit=user_limit,
-        min_item_frequency=min_item_frequency,
-    )
-    print(f"   -> Extracted {len(baskets)} valid user baskets in {time.time() - t0:.2f}s.")
+def main():
+    parser = argparse.ArgumentParser(description="Chạy toàn bộ P08")
+    parser.add_argument("--quick", action="store_true", help=f"dùng min_support={QUICK_MIN_SUPPORT}")
+    parser.add_argument("--publish", action="store_true", help="chép kết quả sang outputs/ cả khi chạy --quick")
+    parser.add_argument("--no-figures", action="store_true", help="bỏ qua bước vẽ hình")
+    args = parser.parse_args()
+    min_support = QUICK_MIN_SUPPORT if args.quick else MIN_SUPPORT
 
-    # Step 3: Mine Association Rules with FP-Growth & Benchmark vs Apriori
-    print("\n[Step 3/6] Mining association rules via FP-Growth...")
-    miner = MovieFranchiseMiner(
-        min_support=min_support,
-        min_confidence=min_confidence,
-        min_lift=min_lift,
-        max_len=3,
-    )
-    rules_df = miner.fit_fpgrowth(baskets, movie_meta)
-    print(f"   -> Discovered {len(rules_df)} association rules with Lift >= {min_lift}.")
+    run_id = make_run_id()
+    print(f"Run: {run_id}  (min_support={min_support})", flush=True)
 
-    # Benchmark vs Apriori on sample
-    print("   -> Running empirical benchmark: FP-Growth vs Apriori...")
-    bench_baskets = baskets[:2000] if len(baskets) > 2000 else baskets
-    benchmark_df = miner.benchmark_vs_apriori(bench_baskets, support_grid=[0.08, 0.06, 0.04])
-    speedup_mean = float(benchmark_df["speedup_ratio"].mean())
-    print(f"   -> FP-Growth achieved average {speedup_mean:.1f}x speedup over Apriori.")
+    timings = {}
 
-    # Save rule deliverables
-    miner.save_deliverables()
-    print("   -> Saved p08_association_rules.parquet and p08_frequent_itemsets.parquet.")
+    def step(name, func, *args, **kwargs):
+        t0 = time.perf_counter()
+        result = func(*args, **kwargs)
+        timings[name] = time.perf_counter() - t0
+        print(f"  [{timings[name]:7.1f}s] {name}", flush=True)
+        return result
 
-    # Step 4: Franchise Dynamics & Sequel Decay Trajectories
-    print("\n[Step 4/6] Computing sequel decay trajectories and franchise fatigue...")
-    df_traj, df_franchise_metrics = compute_sequel_decay_trajectories(con)
-    save_franchise_dynamics(df_traj, df_franchise_metrics)
-    print(f"   -> Computed trajectories for {len(df_traj)} movies across {len(df_franchise_metrics)} franchises.")
-    print("   -> Saved p08_sequel_trajectories.parquet and p08_franchise_metrics.parquet.")
+    # --- Bước 1: giao dịch ---
+    basket, _ = step("1. dựng basket", build_basket, FACT_MOVIE_RATINGS_PATH)
+    summary = {"basket": basket_stats(basket)}
 
-    # Step 5: Animated Box Office Trends & Dual-Peak Seasonality
-    print("\n[Step 5/6] Analyzing animated family box office dynamics...")
-    df_anim, anim_findings = analyze_animated_trends(con)
-    print(f"   -> Analyzed Top 50 Animated Films (Franchise share: {anim_findings['top50_franchise_share_pct']}%).")
-    print(f"   -> Animation median ROI: {anim_findings['animation_median_roi']} vs Live-Action: {anim_findings['live_action_median_roi']}.")
-    print("   -> Saved p08_animated_benchmarks.parquet.")
+    # --- Bước 2: FP-Growth, luật, FP-Tree ---
+    itemsets, _ = step("2. FP-Growth", mining.mine_itemsets, basket, min_support)
+    rules = step("2. sinh luật", mining.build_rules, basket, itemsets)
+    rules = mining.add_same_franchise(rules)
+    mining.check_rules(rules)
+    recsys = step("2. rules_for_recsys", mining.rules_for_recsys, rules)
 
-    # Step 6: Generate Publication-Quality Visualizations (300 DPI)
-    print("\n[Step 6/6] Rendering 6 academic figures (300 DPI) & interactive network...")
-    fig1 = plot_fpgrowth_benchmark(benchmark_df)
-    print(f"   -> Generated Figure 1: {fig1.name}")
+    itemsets["itemset_keys"] = itemsets["itemsets"].apply(lambda s: mining.to_movie_keys(basket, s))
+    itemsets_out = itemsets[["itemset_keys", "length", "support"]]
 
-    fig2 = plot_association_rules_scatter(rules_df)
-    print(f"   -> Generated Figure 2: {fig2.name}")
+    transactions = step("2. chuyển basket -> giao dịch", basket_to_transactions, basket)
+    tree = step("2. dựng FP-Tree", FPTree, transactions, min_support)
+    summary["fp_tree"] = tree.stats()
+    summary["rules"] = {"n_rules": len(rules), "n_rules_lift_gt_2": int((rules["lift"] > 2.0).sum()),
+                        "n_rules_for_recsys": len(recsys), "n_frequent_itemsets": len(itemsets)}
 
-    fig3_png, fig3_html = plot_franchise_network(rules_df)
-    print(f"   -> Generated Figure 3 (Static): {fig3_png.name} & (Interactive HTML): {fig3_html.name}")
-
-    fig4 = plot_sequel_decay_trajectories(df_traj)
-    print(f"   -> Generated Figure 4: {fig4.name}")
-
-    fig5 = plot_franchise_efficiency_matrix(df_franchise_metrics)
-    print(f"   -> Generated Figure 5: {fig5.name}")
-
-    fig6 = plot_animated_box_office_dynamics(df_anim, anim_findings)
-    print(f"   -> Generated Figure 6: {fig6.name}")
-
-    # Build master key findings JSON
-    key_findings = {
-        "metadata": {
-            "module": "P08 - Co-Watching Mining, Animated Trends & Franchise Dynamics",
-            "execution_timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
-            "elapsed_seconds": round(time.time() - t_start, 2),
-        },
-        "association_mining": {
-            "num_user_baskets": len(baskets),
-            "num_association_rules": len(rules_df),
-            "min_lift_threshold": min_lift,
-            "max_lift_discovered": float(rules_df["lift"].max()) if not rules_df.empty else 0.0,
-            "mean_lift": round(float(rules_df["lift"].mean()), 4) if not rules_df.empty else 0.0,
-            "mean_zhang_metric": round(float(rules_df["zhang_metric"].mean()), 4) if not rules_df.empty else 0.0,
-            "intra_franchise_rules_count": int((rules_df["rule_category"] == "intra_franchise").sum()) if not rules_df.empty else 0,
-            "cross_franchise_rules_count": int((rules_df["rule_category"] != "intra_franchise").sum()) if not rules_df.empty else 0,
-        },
-        "algorithm_benchmark": {
-            "fpgrowth_speedup_mean": round(speedup_mean, 2),
-            "itemsets_equivalence_verified": bool(benchmark_df["equivalent"].all()),
-            "benchmark_records": benchmark_df.to_dict(orient="records"),
-        },
-        "franchise_dynamics": {
-            "num_cinematic_universes": len(df_franchise_metrics),
-            "num_franchise_movies": len(df_traj),
-            "total_real_gross_usd": float(df_franchise_metrics["total_real_gross_usd"].sum()),
-            "regimes_distribution": df_franchise_metrics["dynamics_regime"].value_counts().to_dict(),
-            "highest_grossing_franchise": df_franchise_metrics.iloc[0]["franchise_name"],
-            "most_fatigued_franchise": df_franchise_metrics[df_franchise_metrics["num_films"] >= 5].sort_values(by="fatigue_slope_beta").iloc[0]["franchise_name"],
-        },
-        "animated_trends": anim_findings,
+    # --- Bước 3: franchise ---
+    trusted, n_excluded = franchise.load_trusted()
+    movies = step("3. bảng phim franchise", franchise.build_movie_table, trusted)
+    franchise_metrics = step("3. franchise_metrics", franchise.build_franchise_metrics, movies, trusted, rules)
+    decay = franchise.movie_decay_table(movies)
+    summary["franchise"] = {
+        "n_trusted_movies": len(trusted), "n_er_suspects_excluded": n_excluded,
+        "cpi_base_year": CPI_BASE_YEAR,
+        "insight_2_slope_log_real": franchise.decay_insight(decay, "sequel_decay_slope_log_real"),
+        "insight_2_slope_log": franchise.decay_insight(decay, "sequel_decay_slope_log"),
+        "insight_2_pct": franchise.decay_insight(decay, "sequel_decay_pct"),
     }
 
-    with open(OUTPUT_KEY_FINDINGS_JSON, "w", encoding="utf-8") as f:
-        json.dump(key_findings, f, indent=2, ensure_ascii=False)
-    print(f"\n   -> Saved master findings to {OUTPUT_KEY_FINDINGS_JSON.name}")
+    # --- Bước 4: phim hoạt hình ---
+    trends = step("4. animated_trends", animated.load_animated)
+    trends = animated.add_decade(trends)
+    summary["animated"] = {"n_films": len(trends), "n_with_month": int(trends["release_month"].notna().sum()),
+                           "season_share": animated.season_share(trends)}
 
-    con.close()
-    elapsed = time.time() - t_start
-    print("=" * 80)
-    print(f"✅ MODULE 08 PIPELINE COMPLETED SUCCESSFULLY IN {elapsed:.2f} SECONDS")
-    print("=" * 80)
-    return key_findings
+    # --- Bước 5: ghi kết quả ---
+    tables = {
+        "frequent_itemsets": itemsets_out,
+        "association_rules": tidy_rules(rules),
+        "rules_for_recsys": tidy_rules(recsys, RECSYS_COLUMNS),
+        "franchise_metrics": franchise_metrics,
+        "franchise_movie_metrics": movies,
+        "animated_trends": trends,
+        "fp_tree/header_table": tree.header,
+        "fp_tree/fp_tree_nodes": tree.nodes_table(max_depth=TREE_EXPORT_DEPTH),
+    }
+    params = {"min_support": min_support, "max_len": MAX_LEN, "min_confidence": MIN_CONFIDENCE,
+              "min_lift": MIN_LIFT, "seed": SEED, "max_release_year": MAX_RELEASE_YEAR,
+              "fp_tree_export_depth": TREE_EXPORT_DEPTH}
+
+    run_dir = create_run_dir(run_id)
+    paths = step("5. ghi Parquet", write_tables, run_dir, tables)
+    db_path = step("5. ghi DuckDB", write_duckdb, run_dir, paths)
+    manifest = step("5. ghi manifest", write_manifest, run_dir, run_id, params, summary, timings, paths, db_path)
+
+    # --- Bước 6: hình vẽ và bản công bố ---
+    if not args.no_figures:
+        step("6. đồ thị mạng và biểu đồ", render_all, run_dir)
+    if args.publish or not args.quick:
+        step("6. xuất outputs/", publish_outputs, run_dir)
+    else:
+        print("  (bản --quick: không ghi đè outputs/)")
+
+    print(f"\nXong. Kết quả: {run_dir}")
+    print(f"  {len(rules):,} luật (Lift > {MIN_LIFT}), {summary['rules']['n_rules_lift_gt_2']:,} luật Lift > 2.0, "
+          f"{summary['fp_tree']['n_nodes']:,} node FP-Tree")
+    print(f"  Manifest: {manifest}")
+    return run_id
 
 
 if __name__ == "__main__":
-    run_full_pipeline()
+    main()

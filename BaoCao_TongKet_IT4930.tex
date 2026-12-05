@@ -175,7 +175,7 @@ Từ 4 vấn đề trên, nhóm xây dựng 4 bài toán định lượng tươn
     \item \textbf{Dự báo doanh thu và phân loại 3 mức ROI (P03--P04):} Kiểm định quy luật đuôi dày Clauset, sau đó huấn luyện LightGBM Huber dự báo phần dư $\ln(1+\text{Revenue}) - 0.75\ln(1+\text{Budget})$ kèm khoảng CQR P10--P90 và bộ phân loại LightGBM/CatBoost hiệu chuẩn Platt cho 3 ngưỡng $\text{ROI} \ge \{0,\; 1,\; 2.5\}$.
     \item \textbf{Khai phá nhãn cộng đồng, cảm xúc và chỉ số uy tín CPI (P05):} Thử nghiệm BERTopic, LDA và NMF trên 2,000,072 nhãn MovieLens, phân loại sắc thái cảm xúc bằng MiniLM + Logistic Regression và tính chỉ số uy tín CPI theo nguyên tắc \texttt{unknown\_awards\_are\_zero=false}.
     \item \textbf{Hệ gợi ý lai hai tầng có giải thích XAI (P06--P07--P09):} Kết hợp tìm kiếm ngữ nghĩa Sentence-BERT 384 chiều (P06), lọc cộng tác Funk-SVD trên 32 triệu lượt đánh giá (P07), luật xem kèm (P08) và chủ đề nhãn (P05) qua tầng xếp hạng GBDT + MMR + TreeSHAP 6 nhóm lý do (P09).
-    \item \textbf{Luật xem kèm và động học 20 vũ trụ điện ảnh (P08):} Dùng FP-Growth tìm luật kết hợp ($\text{Lift} \ge 2.0$, chỉ số Zhang), phân loại 4 chế độ động học trên 20 thương hiệu lớn nhất (217 phim) và phân tích Top 50 phim hoạt hình.
+    \item \textbf{Luật xem kèm, Sequel Decay và phim hoạt hình (P08):} Dùng FP-Growth tìm luật kết hợp (Lift, Confidence, chỉ số Zhang) và đánh giá luật như bộ gợi ý trên giao thức của P07, đo mức suy giảm doanh thu thực qua các phần của 20 franchise và phân tích mức sinh lời của phim hoạt hình.
 \end{enumerate}
 
 \begin{table}[H]
@@ -193,7 +193,7 @@ Từ 4 vấn đề trên, nhóm xây dựng 4 bài toán định lượng tươn
 \midrule
 \textbf{Cảm xúc Khán giả \& Danh tiếng} & Điểm trung bình che giấu lý do khen/chê; nhầm lẫn giữa thiếu dữ liệu giải thưởng và chất lượng kém. & BERTopic/LDA/NMF trên 2M tags, MiniLM+LR Sentiment và Chỉ số Uy tín CPI nullable (P05). & MiniLM+LR đạt Macro-F1 $=0.917$ (480 nhãn cân bằng); 444/2,594 phim có bằng chứng giải thưởng xác thực. \\
 \midrule
-\textbf{Chiến lược Vũ trụ Điện ảnh} & Cạn kiệt sức hút phần tiếp theo (\textit{Sequel Decay}), mất dấu hành vi xem chéo thương hiệu. & FP-Growth (2,500 luật) + phân loại 4 chế độ động học 20 vũ trụ (217 phim, \$241.47 tỷ thực) (P08). & $\text{Lift}_{\max}=15.93$, $\overline{\text{Zhang}}=0.8743$; phát hiện 11/20 vũ trụ rơi vào \textit{Post-Peak Sequel Decay}. \\
+\textbf{Chiến lược Vũ trụ Điện ảnh} & Cạn kiệt sức hút phần tiếp theo (\textit{Sequel Decay}), mất dấu hành vi xem chéo thương hiệu. & FP-Growth (22,215 luật) + Sequel Decay trên doanh thu thực (CPI-U) của 20 franchise (P08). & $\text{Lift}_{\max}=8.01$; doanh thu thực giảm khoảng 5--8\% mỗi phần (15 franchise có hơn 5 phim). \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -245,7 +245,7 @@ P04 & II & Nguyễn Đức Nguyên & 202416305 & \texttt{04\_box\_office\_\allow
 P05 & II & Hồ Đoàn Bảo Châu & 202400032 & \texttt{05\_nlp\_movie\_absa/} & 2M Tags BERTopic/LDA/NMF, Sentiment, CPI (71 tests). \\
 P06 & II & Phạm Đức Mạnh & 20235155 & \texttt{06\_semantic\_search/} & Truy xuất ngữ nghĩa Sentence-BERT 384-d (36 tests). \\
 P07 & II & Nguyễn Hoàng Anh & 202416121 & \texttt{07\_collaborative\_svd/} & Bias-Aware Funk-SVD 32M ratings, Numba COO (7 tests). \\
-P08 & II & Hoàng Ngọc Nam & 20235172 & \texttt{08\_association\_\allowbreak franchise/} & FP-Growth 2,500 luật, 20 Vũ trụ \& Hoạt hình (25 tests). \\
+P08 & II & Hoàng Ngọc Nam & 20235172 & \texttt{08\_association\_\allowbreak franchise/} & FP-Growth 22,215 luật, Sequel Decay \& Hoạt hình (82 tests). \\
 P09 & II & Nguyễn Quang Huy & 20230039 & \texttt{09\_hybrid\_\allowbreak recommender/} & Gợi ý lai ghép 2 tầng, GBDT+MMR, TreeSHAP (26 tests). \\
 P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS Streamlit 4 phân hệ Offline-First (54 hàm / 56 ca). \\
 \bottomrule
@@ -340,13 +340,15 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
 
 \subsection{Hoàng Ngọc Nam --- 20235172: Phần 8 (Luật Kết hợp FP-Growth, 20 Vũ trụ Điện ảnh \& Phim Hoạt hình)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Khai phá luật xem kèm từ MovieLens 32M, đo lường suy giảm phần tiếp theo trên 20 vũ trụ điện ảnh lớn nhất (217 phim) và phân tích Top 50 phim hoạt hình.
+    \item \textbf{Nhiệm vụ:} Khai phá luật ``xem cùng'' trên MovieLens 32M bằng FP-Growth (tự cài đặt FP-Tree, so sánh với Apriori), đánh giá luật như một bộ gợi ý trên đúng giao thức của P07, đo Sequel Decay của 20 franchise trên doanh thu thực và phân tích phim hoạt hình.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Lift dễ bị lệch do phim quá phổ biến và trùng định danh thương hiệu:} Bổ sung thước đo bất đối xứng Zhang's Metric $\in [-1, 1]$ bên cạnh Lift ($\ge 2.0$), và viết \texttt{franchise\_resolver.py} đối soát 217 phim thành viên với bảng tin cậy của P02.
-        \item \textit{So sánh doanh thu qua nhiều thập kỷ:} Quy đổi toàn bộ về USD thực bằng CPI-U để phân loại 20 thương hiệu vào 4 chế độ động học (\textit{Post-Peak Sequel Decay}, \textit{Cyclic Reboot Resilience}, \textit{Compounding/Event Universe}, \textit{Compact Trilogy}) và kiểm tra tương đương 100\% tập phổ biến giữa FP-Growth với Apriori.
+        \item \textit{FP-Growth chưa tạo đột phá về tốc độ so với Apriori:} Tự cài đặt FP-Tree và đo trên 198,357 giao dịch ở 4 mức support (hai thuật toán cho cùng số tập phổ biến): trên ma trận thưa, Apriori của \texttt{mlxtend} nhanh hơn FP-Growth 15--21 lần; trên ma trận đặc, FP-Growth chỉ nhanh hơn 1.2--1.5 lần, do FP-Tree gần như không nén được dữ liệu (tỉ lệ nén 0.811) và được dựng bằng vòng lặp Python. Đề xuất: khi kho dữ liệu lớn hơn, dùng Apriori trên ma trận thưa kèm giới hạn độ dài tập, vì khoảng cách 15--21 lần giữ nguyên khi số tập phổ biến tăng từ 43 lên 2,104; chỉ chọn FP-Growth khi dữ liệu buộc phải lưu dạng ma trận đặc.
+        \item \textit{Luật có giúp gợi ý không:} Khai phá lại luật chỉ trên dữ liệu train và so với Popularity, SVD và gộp RRF trên giao thức của P07: luật thuần đạt HR@10 $=0.177$ và không thêm thông tin so với độ phổ biến ở support 5\%, nên P09 dùng luật để giải thích gợi ý; giữ tương thích engine để \texttt{corpus\_bridge.py} của P09 đọc luật thật.
+        \item \textit{Sequel Decay trên doanh thu thực:} Quy đổi doanh thu về USD thực bằng CPI-U và ước lượng độ dốc kèm khoảng tin cậy bootstrap: doanh thu thực của 15 franchise có hơn 5 phim giảm khoảng 5--8\% mỗi phần, không ủng hộ mức $-18.4\%$ của kế hoạch.
+        \item \textit{Phim hoạt hình có sinh lời hơn phim người đóng không:} Trên mẫu chiếu rạp 1995--2025 (TMDB, IMDb), tỉ số doanh thu/kinh phí trung vị của phim hoạt hình cao hơn (2.73 so với 1.94 giai đoạn 2015--2019); lợi thế này không còn khi tính thêm nhãn độ tuổi và số nước chiếu rạp, tức đến từ việc tránh nhãn R và được phát hành rộng hơn.
     \end{itemize}
-    \item \textbf{Bàn giao:} 11 tệp \texttt{src/08\_association\_franchise/} (2,255 dòng); 2,500 luật trên 9,996 giỏ ($\text{Lift}_{\max}=15.93$, $\overline{\text{Lift}}=5.64$, $\overline{\text{Zhang}}=0.8743$); phân tích 20 vũ trụ (\$241.47 tỷ thực, 11/20 suy giảm hậu đỉnh) và Top 50 hoạt hình (\$63.12 tỷ thực); đồ thị \texttt{franchise\_cowatch\_network.html} nối vào P09 và Phân hệ 4 Web; 25/25 ca \texttt{pytest} đạt (Chương~\ref{chap:p08}).
+    \item \textbf{Bàn giao:} 19 tệp \texttt{src/08\_\allowbreak association\_\allowbreak franchise/} (4,367 dòng); 22,215 luật (Lift $>1.5$) từ 198,357 giỏ $\times$ 2,485 phim ($\text{Lift}_{\max}=8.01$, $\overline{\text{Lift}}=2.39$, $\overline{\text{Zhang}}=0.625$); các bảng bàn giao cho P09/P10 kèm \texttt{manifest.json} SHA-256; 82/82 ca \texttt{pytest} đạt (Chương~\ref{chap:p08}).
 \end{itemize}
 
 \subsection{Nguyễn Quang Huy --- 20230039: Phần 9 (Hệ Gợi ý Lai ghép Hai tầng \& Giải thích TreeSHAP)}
@@ -395,7 +397,7 @@ Hình~\ref{fig:system_architecture_3pillars} khái quát hóa dòng chảy dữ 
 \begin{itemize}
     \setlength{\itemsep}{1pt}
     \item \textbf{Nhánh Kinh tế Phòng vé:} \textbf{P03} EDA \& Clauset Power-Law (4,208 phim, $\alpha=3.60$, Gini $=0.670$, 4 Insights) $\longrightarrow$ \textbf{P04} LightGBM Huber Doanh thu + CQR P10--P90 + LightGBM/CatBoost 3 mức ROI Platt + TreeSHAP (\texttt{p04-release-01}).
-    \item \textbf{Nhánh Ngữ nghĩa, Cộng tác \& Luật kết hợp:} \textbf{P05} 2M Tags BERTopic/Sentiment/CPI (\texttt{p05-release-01}) $+$ \textbf{P06} Sentence-BERT 384-d (10,795 phim, 9.33 ms) $+$ \textbf{P07} Funk-SVD 32M ratings (\texttt{svd\_model.npz}, RMSE 0.9579) $+$ \textbf{P08} FP-Growth (2,500 luật) \& 20 Vũ trụ $\longrightarrow$ \textbf{P09} Two-Stage Hybrid + GBDT/MMR + Dual TreeSHAP 6 nhóm lý do.
+    \item \textbf{Nhánh Ngữ nghĩa, Cộng tác \& Luật kết hợp:} \textbf{P05} 2M Tags BERTopic/Sentiment/CPI (\texttt{p05-release-01}) $+$ \textbf{P06} Sentence-BERT 384-d (10,795 phim, 9.33 ms) $+$ \textbf{P07} Funk-SVD 32M ratings (\texttt{svd\_model.npz}, RMSE 0.9579) $+$ \textbf{P08} FP-Growth (22,215 luật) \& 20 franchise $\longrightarrow$ \textbf{P09} Two-Stage Hybrid + GBDT/MMR + Dual TreeSHAP 6 nhóm lý do.
 \end{itemize}
 \hrule\vspace{4pt}
 \textbf{TRỤ CỘT III --- NỀN TẢNG WEB DSS STREAMLIT OFFLINE-FIRST (P10):}\\
@@ -1493,6 +1495,7 @@ Khác với P06 khai thác nội dung văn bản, P07 học hành vi sở thích
 
 Chỉ tối ưu trên tập quan sát $\Omega$ (tuyệt đối không điền 0 cho ô chưa đánh giá), mô hình Bias-Aware Funk-SVD (Koren et al., 2009) tách độ lệch người dùng $b_u$, độ lệch phim $b_i$ khỏi tích vô hướng nhân tố ẩn $\mathbf{p}_u, \mathbf{q}_i \in \mathbb{R}^{64}$:
 \begin{equation}
+\label{eq:p07-prediction}
 \hat{r}_{ui} = \mu + b_u + b_i + \mathbf{p}_u^{\mathsf T}\mathbf{q}_i, \qquad e_{ui} = r_{ui} - \hat{r}_{ui}.
 \end{equation}
 Hàm mất mát tổng sai số bình phương có điều chuẩn $L_2$ và quy tắc cập nhật SGD cho từng quan sát $(u,i) \in \Omega$:
@@ -1579,155 +1582,7 @@ Bộ kiểm thử tại \texttt{tests/test\_07\_collaborative\_svd/} gồm \text
 % CHUONG 9: CHI TIET CHUYEN MON PHAN 8 (P08)
 % ===========================================================================
 
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 8: KHAI PHÁ LUẬT KẾT HỢP FP-GROWTH, ĐỘNG HỌC 20 VŨ TRỤ ĐIỆN ẢNH VÀ PHIM HOẠT HÌNH (P08)}
-\label{chap:p08}
-
-Phân hệ tại \texttt{src/08\_\allowbreak association\_\allowbreak franchise/} khai phá hành vi xem phim đồng thời bằng thuật toán FP-Growth trên MovieLens 32M (2,500 luật kết hợp từ 9,996 giỏ người dùng, $\text{Lift}_{\max}=15.93$, $\overline{\text{Zhang}}=0.8743$), đồng thời phân tích động học phòng vé và hiện tượng suy giảm phần tiếp theo (\textit{Sequel Decay}) của 20 vũ trụ điện ảnh lớn nhất (217 phim, \$241.47 tỷ USD thực) cùng Top 50 phim hoạt hình kỷ lục (\$63.12 tỷ USD thực). Đầu ra được đưa vào P09 làm tín hiệu \texttt{cowatch\_franchise} và hiển thị trên Phân hệ 4 của Web Dashboard P10.
-
-% ---------------------------------------------------------------------------
-\section{Bài toán nghiệp vụ, phạm vi dữ liệu và kiến trúc module}
-% ---------------------------------------------------------------------------
-
-Trong thực tế vận hành nền tảng streaming và lập kế hoạch phát hành rạp, hai câu hỏi chiến lược cần câu trả lời định lượng là: (i) \textit{Những cặp hoặc cụm tác phẩm nào thường xuyên được cùng một nhóm khán giả yêu thích đồng thời, vượt xa xác suất trùng hợp ngẫu nhiên?} và (ii) \textit{Chuỗi phim thương hiệu (Franchise) duy trì sức hút đến phần thứ mấy trước khi rơi vào suy thoái (\textit{Sequel Decay}), và đâu là cấu trúc sinh lời của dòng phim hoạt hình?}
-
-Phân hệ P08 kết nối trực tiếp vào tầng Gold/Silver của P01 (\texttt{fact\_movie\_ratings}, \texttt{dim\_movie}, \texttt{silver\_franchise}, \texttt{silver\_franchise\_\allowbreak movie}, \texttt{silver\_wikipedia\_\allowbreak benchmarks}) cùng bảng ánh xạ tin cậy \texttt{trusted\_\allowbreak franchise\_\allowbreak membership.parquet} của P02. Toàn bộ mã nguồn \texttt{src/08\_\allowbreak association\_\allowbreak franchise/} gồm \textbf{11 tệp Python (2,255 dòng)} phân tách rạch ròi giữa phân giải thực thể thương hiệu, động cơ khai phá luật, phân tích quỹ đạo và trực quan hóa (Bảng~\ref{tab:p08_files}).
-
-\begin{table}[H]
-\centering
-\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/08\_association\_franchise/}}
-\label{tab:p08_files}
-\footnotesize
-\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
-\midrule
-\texttt{visualizations.py} & 439 dòng (17.0 KB) & Sinh bộ 6 đồ thị 300 DPI và đồ thị mạng lưới xem kèm tương tác \texttt{franchise\_cowatch\_network.html}. \\
-\texttt{franchise\_resolver.py} & 327 dòng (13.9 KB) & Hợp nhất và chuẩn hóa định danh 217 phim thuộc 20 vũ trụ điện ảnh với danh mục Gold và bảng P02. \\
-\texttt{engine.py}, \texttt{miner.py} & 451 dòng (17.9 KB) & Xây dựng giỏ giao dịch ($\ge 4.0$ sao), chạy cây tiền tố nén FP-Growth và đối chứng tương đương với Apriori. \\
-\texttt{data\_loader.py}, \texttt{config.py} & 384 dòng (14.4 KB) & Nạp dữ liệu DuckDB read-only, tham số ngưỡng lọc ($\text{Lift}\ge 2.0$) và hệ số trượt giá CPI-U. \\
-\texttt{franchise\_dynamics.py} & 172 dòng (7.3 KB) & Tính tỷ lệ giữ chân phần gốc (\texttt{baseline\_retention\_ratio}) và phân loại 4 chế độ động học thương hiệu. \\
-\texttt{animated\_trends.py} & 157 dòng (6.7 KB) & Phân tích Top 50 phim hoạt hình kỷ lục (tỷ trọng franchise vs. nguyên bản và đối sánh doanh thu thực). \\
-\texttt{association\_metrics.py} & 138 dòng (5.0 KB) & Cài đặt đa thước đo Support, Confidence, Lift và thước đo bất đối xứng Zhang's Metric. \\
-\texttt{run\_all.py}, \texttt{\_\_init\_\_.py} & 187 dòng (8.4 KB) & Điều phối pipeline trọn gói xuất 4 tệp Parquet, \texttt{p08\_key\_findings.json} và public API. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-% ---------------------------------------------------------------------------
-\section{Cơ sở toán học FP-Growth, Zhang's Metric và Động học Thương hiệu}
-% ---------------------------------------------------------------------------
-
-\subsection{Khai phá luật kết hợp xem kèm với đa thước đo lọc nhiễu}
-
-Mỗi người dùng tích cực trong MovieLens được biểu diễn thành một giỏ giao dịch $T_u$ gồm tập các bộ phim được chấm điểm $\ge 4.0$ sao. Với hai tập phim rời nhau $X, Y$ ($X \cap Y = \varnothing$), các độ đo nền tảng gồm Support, Confidence và Lift:
-\begin{equation}
-\operatorname{supp}(X \Rightarrow Y) = P(X \cup Y), \quad
-\operatorname{conf}(X \Rightarrow Y) = \frac{P(X \cup Y)}{P(X)}, \quad
-\operatorname{lift}(X \Rightarrow Y) = \frac{P(X \cup Y)}{P(X)P(Y)}.
-\end{equation}
-Tuy nhiên, $\operatorname{lift}$ có tính đối xứng và dễ bị thổi phồng hoặc nhiễu khi một trong hai phim quá phổ biến. Do đó, P08 bổ sung \textbf{Zhang's Metric} $\in [-1, +1]$ để phân tách liên kết thực sự khỏi hiệu ứng độ phổ biến:
-{\small
-\begin{equation}
-\operatorname{Zhang}(X \Rightarrow Y) = \frac{P(X \cup Y) - P(X)P(Y)}{\max\big(P(X \cup Y)(1 - P(X)),\; P(X)(P(Y) - P(X \cup Y))\big)}.
-\end{equation}
-}
-Thay vì sinh ứng viên theo từng bậc như Apriori (đòi hỏi quét cơ sở dữ liệu lặp lại nhiều lần), thuật toán \textbf{FP-Growth} (Han et al., 2000) nén toàn bộ giỏ giao dịch vào cấu trúc cây tiền tố \textbf{FP-Tree} chỉ với \textbf{2 lượt quét CSDL} (lượt 1 đếm tần suất và sắp xếp giảm dần; lượt 2 dựng cây tiền tố), sau đó khai phá đệ quy trên các cây điều kiện (\textit{Conditional FP-Trees}).
-
-\subsection{Quy đổi trượt giá và phân loại 4 chế độ động học Vũ trụ Điện ảnh}
-
-Để so sánh công bằng giữa các thương hiệu kéo dài nhiều thập kỷ (như \textit{James Bond} từ 1962 so với \textit{Marvel Cinematic Universe} từ 2008), \texttt{franchise\_dynamics.py} quy đổi toàn bộ doanh thu phòng vé toàn cầu về giá trị USD thực qua chỉ số CPI-U, sau đó tính quỹ đạo doanh thu theo số thứ tự phần $k = 1, 2, \dots, n$ và tỷ lệ giữ chân so với phần gốc (\texttt{baseline\_retention\_ratio}) để phân nhóm 20 vũ trụ vào 4 chế độ động học:
-\begin{enumerate}
-    \item \textbf{Post-Peak Sequel Decay:} Bùng nổ sớm hoặc đạt đỉnh ở giai đoạn đầu rồi suy giảm rõ rệt ở các phần kế tiếp.
-    \item \textbf{Cyclic Reboot Resilience:} Duy trì sức sống thương hiệu dài hạn qua các chu kỳ tái khởi động (thay diễn viên, đổi hướng sáng tạo).
-    \item \textbf{Compounding / Event Universe:} Hiệu ứng tích lũy sự kiện khiến các phần sau tăng trưởng cộng hưởng vượt phần mở đầu.
-    \item \textbf{Compact Trilogy / Quadrilogy:} Cấu trúc ngắn gọn 3--4 phần có độ ổn định doanh thu cao.
-\end{enumerate}
-
-% ---------------------------------------------------------------------------
-\section{Kết quả thực nghiệm định lượng, Trực quan hóa và Kiểm toán giới hạn}
-% ---------------------------------------------------------------------------
-
-\subsection{2,500 luật kết hợp xem kèm và kiểm định tương đương FP-Growth vs. Apriori}
-
-Trên tập \textbf{9,996 giỏ giao dịch}, hệ thống trích xuất được \textbf{2,500 luật kết hợp} vượt ngưỡng $\text{Lift} \ge 2.0$ (gồm \textbf{938 luật nội bộ franchise} và \textbf{1,562 luật liên thương hiệu}), đạt $\overline{\text{Lift}} = \mathbf{5.64}$, $\text{Lift}_{\max} = \mathbf{15.93}$ (cụm \textit{Harry Potter}) và chỉ số Zhang trung bình $\overline{\text{Zhang}} = \mathbf{0.8743}$, cho thấy mức độ liên kết hành vi xem phim rất chặt (Hình~\ref{fig:p08-rules-network}).
-
-Kiểm định tương đương giữa FP-Growth và Apriori tại ba mức \texttt{min\_support} $\in \{0.08,\; 0.06,\; 0.04\}$ xác nhận \textbf{trùng khớp 100\% tập phổ biến} lần lượt là \textbf{839}, \textbf{2,310} và \textbf{9,499 tập phổ biến}, đồng thời giảm số lượt quét cơ sở dữ liệu từ \textbf{3 lượt xuống 2 lượt}.
-
-\begin{tcolorbox}[colback=orange!5!white, colframe=orange!70!black, boxrule=0.7pt, arc=2pt, left=8pt, right=8pt, top=5pt, bottom=5pt]
-\textbf{Kiểm toán trung thực về thời gian chạy benchmark và cỡ mẫu hoạt hình:}
-(1) Ở quy mô mẫu thử 9,996 giỏ với mật độ cao, thời gian thực thi đo bằng wall-clock của hàm cài đặt FP-Growth cao hơn Apriori tại các ngưỡng hỗ trợ lớn (ví dụ 265.4 ms vs. 89.5 ms ở \texttt{min\_support=0.08} do chi phí dựng cấu trúc cây trong Python); vì vậy báo cáo này \textit{không sử dụng} con số speedup ước lượng lý thuyết trong tệp JSON cũ mà chỉ khẳng định tính tương đương 100\% tập phổ biến và lợi thế giảm số lượt quét CSDL (3 $\to$ 2) của FP-Tree khi mở rộng sang dữ liệu lớn ngoài bộ nhớ.
-(2) Trong phần đối sánh ROI giữa phim hoạt hình và phim người đóng, chỉ có \textbf{$n = 5$ phim hoạt hình} khớp đầy đủ tài chính tầng Gold (\texttt{animation\_gold\_count = 5}), do đó các chỉ số ROI trung vị trên nhóm nhỏ này chỉ mang ý nghĩa quan sát mô tả và không suy rộng thành kết luận thống kê cho toàn ngành hoạt hình.
-\end{tcolorbox}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.49\textwidth]{docs/08_p08/figures/02_association_rules_support_conf_lift.png}
-\hfill
-\includegraphics[width=0.49\textwidth]{docs/08_p08/figures/03_franchise_cowatch_network.png}
-\caption{Không gian Support--Confidence--Lift của 2,500 luật kết hợp (trái) và Mạng lưới xem kèm các vũ trụ điện ảnh (phải).}
-\label{fig:p08-rules-network}
-\end{figure}
-
-\subsection{Động học 20 Vũ trụ Điện ảnh và Top 50 Phim Hoạt hình Kỷ lục}
-
-Tổng hợp 20 vũ trụ điện ảnh lớn nhất toàn cầu (\textbf{217 phim}, tổng doanh thu thực \textbf{\$241.47 tỷ USD}, dẫn đầu là \textit{Marvel Cinematic Universe} và suy giảm mạnh nhất là \textit{Batman}) được phân bổ rõ ràng theo 4 chế độ động học như Bảng~\ref{tab:p08-regimes} và Hình~\ref{fig:p08-franchise-charts}. Đặc biệt, \textbf{11/20 vũ trụ (55\%)} rơi vào chế độ \textit{Post-Peak Sequel Decay}, minh chứng rõ hiện tượng mệt mỏi thương hiệu khi kéo dài quá nhiều phần (từ Part 5 trở đi doanh thu trung bình giảm mạnh về vùng \$981.6M và phân hóa cực sâu).
-
-\begin{table}[H]
-\centering
-\footnotesize
-\caption{Phân bố 4 chế độ động học trên 20 vũ trụ điện ảnh lớn nhất (217 phim, \$241.47 tỷ USD thực)}
-\label{tab:p08-regimes}
-\begin{tabularx}{\textwidth}{L{4.8cm} c c >{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Chế độ động học (Dynamics Regime)} & \textbf{Số vũ trụ} & \textbf{Tỷ trọng} & \textbf{Đặc điểm quỹ đạo \& Ví dụ tiêu biểu} \\
-\midrule
-\textbf{Post-Peak Sequel Decay} & 11 & 55.0\% & Đạt đỉnh sớm rồi suy giảm ở các phần sau (\textit{Batman}, \textit{Star Wars}). \\
-\textbf{Cyclic Reboot Resilience} & 4 & 20.0\% & Phục hồi lặp lại theo chu kỳ tái khởi động (\textit{Marvel Cinematic Universe}, \textit{James Bond}). \\
-\textbf{Compounding / Event Universe} & 3 & 15.0\% & Cộng hưởng quy mô khán giả qua các phần giao thoa sự kiện. \\
-\textbf{Compact Trilogy / Quadrilogy} & 2 & 10.0\% & Cấu trúc 3--4 phần gọn gàng, giữ vững độ đồng đều doanh thu. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-Đối với \textbf{Top 50 phim hoạt hình doanh thu cao nhất mọi thời đại} (tổng doanh thu thực \textbf{\$63.12 tỷ USD}, trung bình \textbf{\$1.26 tỷ USD/phim}, Hình~\ref{fig:p08-animated}), \textbf{60.0\%} thuộc các chuỗi thương hiệu (\textit{Frozen}, \textit{Toy Story}, \textit{Despicable Me}) và \textbf{40.0\%} là tác phẩm nguyên bản (\textit{Original IP}), cho thấy hoạt hình là phân khúc hiếm hoi mà kịch bản gốc vẫn đạt được mức doanh thu tỷ USD. Toàn bộ 4 bảng Parquet đầu ra (\texttt{p08\_association\_rules}, \texttt{p08\_franchise\_metrics}, \texttt{p08\_sequel\_trajectories}, \texttt{p08\_animated\_benchmarks}) và mạng lưới \texttt{franchise\_cowatch\_network.html} được nạp trực tiếp vào \textbf{P09} và \textbf{Phân hệ 4} Web Dashboard P10.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.49\textwidth]{docs/08_p08/figures/04_franchise_sequel_decay_trajectories.png}
-\hfill
-\includegraphics[width=0.49\textwidth]{docs/08_p08/figures/05_top20_franchises_efficiency_matrix.png}
-\caption{Quỹ đạo suy giảm doanh thu Sequel Decay (trái) và Ma trận hiệu suất quy mô 20 vũ trụ điện ảnh (phải).}
-\label{fig:p08-franchise-charts}
-\end{figure}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.84\textwidth]{docs/08_p08/figures/06_animated_box_office_dynamics.png}
-\caption{Động học phòng vé và cơ cấu Franchise vs. Original IP trong Top 50 phim hoạt hình kỷ lục.}
-\label{fig:p08-animated}
-\end{figure}
-
-% ---------------------------------------------------------------------------
-\section{Kiểm thử tự động bộ module Phần 8}
-% ---------------------------------------------------------------------------
-
-Phân hệ P08 được kiểm định bởi \textbf{3 tệp với 25 ca kiểm thử tự động} tại \texttt{tests/test\_08\_\allowbreak association\_\allowbreak franchise/}, đạt \textbf{25/25 PASSED} (Bảng~\ref{tab:p08_pytest}).
-
-\begin{table}[H]
-\centering
-\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 8 (\texttt{tests/test\_08\_association\_franchise/})}
-\label{tab:p08_pytest}
-\footnotesize
-\begin{tabularx}{\textwidth}{L{4.8cm} >{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Tệp kiểm thử (25 ca, PASSED)} & \textbf{Phạm vi kiểm chứng} \\
-\midrule
-\texttt{test\_metrics\_and\_\allowbreak fpgrowth.py} & Độ chính xác Support/Confidence/Lift/Zhang's Metric và tương đương 100\% tập phổ biến FP-Growth vs. Apriori. \\
-\texttt{test\_franchise\_and\_\allowbreak animated.py} & Giải quyết định danh 217 phim thương hiệu, quy đổi CPI-U, phân loại 4 chế độ động học và Top 50 hoạt hình. \\
-\texttt{test\_handoff\_p09\_p10.py} & Hợp đồng schema 4 bảng Parquet đầu ra, JSON kết quả và tính hợp lệ của đồ thị mạng lưới cho P09/P10. \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\input{docs/08_p08/chapter_p08.tex}
 
 % ===========================================================================
 % CHUONG 10: CHI TIET CHUYEN MON PHAN 9 (P09)
@@ -1982,7 +1837,7 @@ Phân hệ tại \texttt{src/10\_\allowbreak web\_\allowbreak dashboard/} tích 
 \begin{itemize}
     \item \textbf{Tab 1 (Top Doanh Thu, Hoạt Hình \& Đường cong Lorenz Pareto, P01 + P03):} Hiển thị bảng xếp hạng kỷ lục doanh thu (đã sửa lỗi \textit{The Fate of the Furious} về đúng \$1,238,764,765, hạng 31), Top 50 phim hoạt hình, \textbf{4 thẻ KPI động từ P03} và \textbf{biểu đồ đường cong Lorenz Pareto} (Gini $=0.670$, Top 10\% chiếm 50.7\%, Top 20\% chiếm 70.5\% doanh thu) ở nửa dưới màn hình.
     \item \textbf{Tab 2 (AFI 100 \& Giải thưởng Oscar, P01 + P05):} Tra cứu danh sách AFI 100 và đối soát 1,408 phim có dữ liệu giải thưởng Oscar theo thời kỳ.
-    \item \textbf{Tab 3 (20 Vũ Trụ Điện Ảnh, Sequel Decay \& Luật FP-Growth, P08):} So sánh quy mô, doanh thu thực (\$241.47 tỷ USD) và quỹ đạo suy giảm hậu đỉnh (11/20 vũ trụ suy giảm sau đỉnh, doanh thu Phần 5+ giảm về \$981.6M), đồng thời lọc động 2,500 luật kết hợp theo Lift/Zhang và nhúng đồ thị mạng lưới tương tác \texttt{franchise\_cowatch\_network.html} (độ trễ toàn phân hệ \textbf{235.81 ms}).
+    \item \textbf{Tab 3 (20 Vũ Trụ Điện Ảnh, Sequel Decay \& Luật FP-Growth, P08):} So sánh quy mô, doanh thu và quỹ đạo suy giảm thực CPI-U (11/15 vũ trụ $>5$ phần có độ dốc âm, giảm 5--8\%/phần; doanh thu thực Phần 5+ giảm về \$919.1M), đồng thời lọc động 22,215 luật kết hợp theo Lift/Zhang và nhúng đồ thị mạng lưới tương tác \texttt{franchise\_cowatch\_network.html} (độ trễ toàn phân hệ \textbf{235.81 ms}).
 \end{itemize}
 
 \begin{figure}[H]

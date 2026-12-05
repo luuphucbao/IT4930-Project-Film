@@ -48,7 +48,7 @@ flowchart LR
 
   subgraph L2["Trụ Cột II · Phân Tích & Học Máy (P03–P08)"]
     p05_nlp["P05 · ABSA & CPI<br/>(2M thẻ · 34 chủ đề · CPI Uy tín)"]
-    p06_p08_signals["P06–P08 · 3 Tín Hiệu<br/>(SBERT 384d · SVD · 2.5k FP · 20 Vũ trụ)"]
+    p06_p08_signals["P06–P08 · 3 Tín Hiệu<br/>(SBERT 384d · SVD · 22.2k FP · 20 Vũ trụ)"]
     p03_eda["P03 · EDA & Pareto<br/>(2.588 phim · Gini 0.670 · CPI-U)"]
     p04_boxoffice["P04 · GBDT Phòng Vé<br/>(Complete/Sparse · CPI-U · P10–P90)"]
   end
@@ -131,7 +131,7 @@ flowchart LR
 #### 7. `p06_p08_signals` — **P06–P08 · 3 Tín Hiệu** *(Type: `backend` · Col 2)*
 - **P06 (Semantic Search — Sentence-BERT):** Mô hình `all-MiniLM-L6-v2` nhúng 384 chiều trên `10.795` phim có mô tả đầy đủ; độ trễ truy vấn Cosine TB `9.33 ms` (`p95 = 11.43 ms`, `107.2 QPS`). Cấp ứng viên ngữ nghĩa cho **P09** và `movie_corpus.parquet` / `movie_embeddings.npy` cho **P10 Gateway**.
 - **P07 (Collaborative Filtering — Funk-SVD):** `64` latent factors, `scipy.sparse.coo_matrix` theo batch `250k` + Numba trên `31.995.478` đánh giá (`186.655` users, `65.531` movies), chia theo thời gian 90/10 (`RMSE = 0.958`, `MAE = 0.721`, tốt hơn baseline `8.72%`; sampled-negative `HR@10 = 67.7%`). Cấp `svd_model.npz` (`p07_full`) cho **P09**.
-- **P08 (FP-Growth & Franchise Dynamics):** `2.500` luật kết hợp xem kèm trên `9.996` giỏ người dùng (`Lift ≥ 2.0`, TB `5.64`, max `15.93`, `Zhang = 0.874`; `938` nội bộ + `1.562` liên franchise) và động học **20 vũ trụ điện ảnh** (`217` phim, `$241.5B` thực, `11/20` *Post-Peak Sequel Decay*, Phần 5+ tụt `-30%` xuống `$981.6M`). Cấp cho cả **P09** (`CowatchFranchiseEngine`) và **P10 Gateway** (Phân hệ 4).
+- **P08 (FP-Growth & Franchise Dynamics):** `22.215` luật kết hợp xem kèm (`Lift > 1.5`, `15.128` luật `Lift > 2.0`) trên `198.357` giỏ × `2.485` phim (`Lift_max = 8.01`, TB `2.39`, `Zhang = 0.625`, tự cài FP-Tree & kiểm định P07) và động học **20 vũ trụ điện ảnh** (`11/15` franchise `>5` phim có độ dốc doanh thu thực CPI-U âm, giảm `5–8%/phần`; `14/15` thấp hơn đỉnh, trung vị `34%` đỉnh; `82/82` pytest). Cấp cho cả **P09** (`CowatchFranchiseEngine`) và **P10 Gateway** (Phân hệ 4).
 - **Mã nguồn:** `src/06_semantic_search/search.py`; `src/07_collaborative_svd/model.py`; `src/08_association_franchise/engine.py`.
 
 #### 8. `p03_eda` — **P03 · EDA & Pareto** *(Type: `backend` · Col 3)*

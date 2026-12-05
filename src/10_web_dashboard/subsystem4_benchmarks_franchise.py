@@ -99,7 +99,7 @@ def build_franchise_bubbles_figure(
     df_franchises: pd.DataFrame,
     show_all_labels: bool = False,
 ) -> go.Figure:
-    """Bubble chart of major movie franchises sized by real box office gross from P08 outputs."""
+    """Bubble chart of major movie franchises sized by box office gross from P08 outputs."""
     if not df_franchises.empty and "total_real_gross_usd" in df_franchises.columns:
         summary = df_franchises.rename(
             columns={
@@ -108,14 +108,26 @@ def build_franchise_bubbles_figure(
                 "mean_real_gross_per_film": "avg_gross",
             }
         ).copy()
+        gross_label = "Doanh thu thực"
+    elif not df_franchises.empty and "total_worldwide_gross_usd" in df_franchises.columns:
+        summary = df_franchises.rename(
+            columns={
+                "num_films": "film_count",
+                "total_worldwide_gross_usd": "total_gross",
+                "avg_film_gross_usd": "avg_gross",
+            }
+        ).copy()
+        gross_label = "Doanh thu toàn cầu"
     elif not df_franchises.empty and "franchise_name" in df_franchises.columns and "worldwide_gross_usd" in df_franchises.columns:
         summary = df_franchises.groupby("franchise_name").agg(
             total_gross=("worldwide_gross_usd", "sum"),
             film_count=("worldwide_gross_usd", "count"),
             avg_gross=("worldwide_gross_usd", "mean"),
         ).reset_index()
+        gross_label = "Doanh thu toàn cầu"
     else:
         summary = pd.DataFrame(columns=["franchise_name", "total_gross", "film_count", "avg_gross"])
+        gross_label = "Doanh thu"
 
     if summary.empty:
         fig = go.Figure()
@@ -135,29 +147,52 @@ def build_franchise_bubbles_figure(
         summary_plot["total_gross_b"] = summary_plot["total_gross"]
 
     has_regime = "dynamics_regime" in summary_plot.columns
-    color_col = "dynamics_regime" if has_regime else "franchise_name"
-
-    regime_palette = {
-        "Post-Peak Sequel Decay": COLOR_RUBY_RED,
-        "Cyclic Reboot Resilience": COLOR_SOICT_NAVY,
-        "Compact Trilogy / Quadrilogy": COLOR_OSCAR_GOLD,
-        "Compounding / Event Universe": COLOR_EMERALD,
-    }
-    regime_labels = {
-        "Post-Peak Sequel Decay": "Suy giảm sau đỉnh (11)",
-        "Cyclic Reboot Resilience": "Tái khởi động bền bỉ (4)",
-        "Compact Trilogy / Quadrilogy": "Tinh gọn hiệu suất đỉnh (2)",
-        "Compounding / Event Universe": "Tăng trưởng theo chuỗi (3)",
-    }
+    has_slope = "sequel_decay_slope_log_real" in summary_plot.columns
+    color_col = "franchise_name"
+    show_legend = False
 
     if has_regime:
+        regime_palette = {
+            "Post-Peak Sequel Decay": COLOR_RUBY_RED,
+            "Cyclic Reboot Resilience": COLOR_SOICT_NAVY,
+            "Compact Trilogy / Quadrilogy": COLOR_OSCAR_GOLD,
+            "Compounding / Event Universe": COLOR_EMERALD,
+        }
+        regime_labels = {
+            "Post-Peak Sequel Decay": "Suy giảm sau đỉnh (11)",
+            "Cyclic Reboot Resilience": "Tái khởi động bền bỉ (4)",
+            "Compact Trilogy / Quadrilogy": "Tinh gọn hiệu suất đỉnh (2)",
+            "Compounding / Event Universe": "Tăng trưởng theo chuỗi (3)",
+        }
         summary_plot["regime_display"] = summary_plot["dynamics_regime"].map(
             lambda r: regime_labels.get(str(r), str(r))
         )
+        color_map = {regime_labels.get(k, k): v for k, v in regime_palette.items()}
+        color_col = "regime_display"
+        show_legend = True
+    elif has_slope:
+        n_used_col = "n_films_used" if "n_films_used" in summary_plot.columns else "film_count"
+        def _classify_decay(row: pd.Series) -> str:
+            n_u = row.get(n_used_col, 0)
+            slope = row.get("sequel_decay_slope_log_real")
+            if pd.isna(n_u) or int(n_u) <= 5 or pd.isna(slope):
+                return "short"
+            return "decay" if float(slope) < 0 else "stable"
+
+        summary_plot["_decay_cat"] = summary_plot.apply(_classify_decay, axis=1)
+        counts = summary_plot["_decay_cat"].value_counts().to_dict()
+        lbl_decay = f"Suy giảm thực theo phần ({counts.get('decay', 0)}/15 >5 phim)"
+        lbl_stable = f"Ổn định / Tăng trưởng thực ({counts.get('stable', 0)}/15 >5 phim)"
+        lbl_short = f"Chuỗi ngắn (≤5 phim dùng đo) ({counts.get('short', 0)})"
+        cat_to_label = {"decay": lbl_decay, "stable": lbl_stable, "short": lbl_short}
+        summary_plot["regime_display"] = summary_plot["_decay_cat"].map(cat_to_label)
         color_map = {
-            regime_labels.get(k, k): v for k, v in regime_palette.items()
+            lbl_decay: COLOR_RUBY_RED,
+            lbl_stable: COLOR_SOICT_NAVY,
+            lbl_short: COLOR_OSCAR_GOLD,
         }
         color_col = "regime_display"
+        show_legend = True
     else:
         color_map = None
 
@@ -194,23 +229,36 @@ def build_franchise_bubbles_figure(
 
     annotations: List[Dict[str, Any]] = []
     if not show_all_labels:
-        # Selective callouts for the 8 key narrative anchors (zero overlap)
+        # Selective callouts for the 8 key narrative anchors (dynamic values, zero overlap)
         callout_specs = {
-            "Avatar": ("Avatar ($2.87B/phim)", 64, -8, COLOR_SOICT_NAVY),
-            "Avengers": ("Avengers ($2.59B/phim)", 68, 16, COLOR_SOICT_NAVY),
-            "Star Wars": ("Star Wars ($20.7B)", 68, -24, COLOR_RUBY_RED),
-            "Wizarding World": ("Wizarding World ($15.1B)", 86, -12, COLOR_RUBY_RED),
-            "Spider-Man": ("Spider-Man ($17.6B)", 62, -26, COLOR_RUBY_RED),
-            "DC Extended Universe": ("DC Extended Universe", 70, 28, COLOR_RUBY_RED),
-            "James Bond": ("James Bond (25 phim)", 0, -44, COLOR_SOICT_NAVY),
-            "Marvel Cinematic Universe": ("MCU (38 phim • $44.2B)", -62, -46, COLOR_SOICT_NAVY),
+            "Avatar": ("avg", 64, -8, COLOR_OSCAR_GOLD),
+            "Avengers": ("avg", 68, 16, COLOR_OSCAR_GOLD),
+            "Star Wars": ("total", 68, -24, COLOR_RUBY_RED),
+            "Wizarding World": ("total", 86, -12, COLOR_RUBY_RED),
+            "Spider-Man": ("total", 62, -26, COLOR_RUBY_RED),
+            "DC Extended Universe": ("name", 70, 28, COLOR_RUBY_RED),
+            "James Bond": ("count", 0, -44, COLOR_SOICT_NAVY),
+            "Marvel Cinematic Universe": ("mcu", -62, -46, COLOR_RUBY_RED),
         }
         by_name = summary_plot.set_index("franchise_name")
-        for fname, (label, ax, ay, txt_color) in callout_specs.items():
+        for fname, (mode, ax, ay, txt_color) in callout_specs.items():
             if fname in by_name.index:
                 row = by_name.loc[fname]
                 if isinstance(row, pd.DataFrame):
                     row = row.iloc[0]
+                fc = int(row["film_count"])
+                avg_b = float(row["avg_gross_m"]) / 1000.0
+                tot_b = float(row["total_gross_b"])
+                if mode == "avg":
+                    label = f"{fname} (${avg_b:.2f}B/phim)"
+                elif mode == "total":
+                    label = f"{fname} (${tot_b:.1f}B)"
+                elif mode == "count":
+                    label = f"{fname} ({fc} phim)"
+                elif mode == "mcu":
+                    label = f"MCU ({fc} phim • ${tot_b:.1f}B)"
+                else:
+                    label = fname
                 annotations.append(
                     dict(
                         x=float(row["film_count"]),
@@ -234,7 +282,7 @@ def build_franchise_bubbles_figure(
     title_html = (
         "Bản Đồ 20 Vũ Trụ Điện Ảnh Lớn Nhất"
         "<br><span style='font-size:11.5px;color:#718096;font-weight:normal;'>"
-        "Kích thước bóng = Tổng doanh thu thực • Rê chuột lên từng bóng để xem đủ 20 thương hiệu"
+        f"Kích thước bóng = Tổng {gross_label.lower()} • Rê chuột lên từng bóng để xem đủ 20 thương hiệu"
         "</span>"
     )
     layout = get_soict_plotly_layout(
@@ -245,7 +293,7 @@ def build_franchise_bubbles_figure(
     # Ghim tieu de len dinh khung hinh, nho do chu giai ben duoi khong bi de len.
     fig.update_layout(title=dict(y=0.975, yanchor="top"))
     fig.update_layout(
-        showlegend=has_regime,
+        showlegend=show_legend,
         legend_title_text="",
         margin=dict(l=65, r=30, t=132, b=55),   # cho tieu de 2 dong + chu giai
         legend=dict(
@@ -260,7 +308,7 @@ def build_franchise_bubbles_figure(
             font=dict(size=11),
         ),
         xaxis=dict(title="Số lượng phim đã phát hành", range=[0, max(float(summary_plot["film_count"].max()) + 4, 42)]),
-        yaxis=dict(title="Doanh thu thực trung bình mỗi phim (Triệu USD)", range=[250, max(float(summary_plot["avg_gross_m"].max()) + 350, 3200)]),
+        yaxis=dict(title=f"{gross_label} trung bình mỗi phim (Triệu USD)", range=[150, max(float(summary_plot["avg_gross_m"].max()) + 350, 2600)]),
         annotations=annotations,
     )
     return fig
@@ -272,15 +320,20 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
         p08_seq_path = Path(_proj_root) / "src" / "08_association_franchise" / "outputs" / "p08_sequel_trajectories.parquet"
         df_sequels = pd.read_parquet(p08_seq_path) if p08_seq_path.exists() else pd.DataFrame()
 
-    if not df_sequels.empty and {"installment_number", "worldwide_gross_real_usd"}.issubset(df_sequels.columns):
-        seq = df_sequels.dropna(subset=["installment_number", "worldwide_gross_real_usd"]).copy()
-        seq["part_bucket"] = seq["installment_number"].apply(lambda k: int(k) if int(k) <= 4 else 5)
+    order_col = (
+        "installment_order"
+        if not df_sequels.empty and "installment_order" in df_sequels.columns
+        else "installment_number"
+    )
+    if not df_sequels.empty and {order_col, "worldwide_gross_real_usd"}.issubset(df_sequels.columns):
+        seq = df_sequels.dropna(subset=[order_col, "worldwide_gross_real_usd"]).copy()
+        seq["part_bucket"] = seq[order_col].apply(lambda k: int(k) if int(k) <= 4 else 5)
         agg = (
             seq.groupby("part_bucket")
             .agg(
                 mean_gross_m=("worldwide_gross_real_usd", lambda s: float(s.mean()) / 1e6),
                 median_gross_m=("worldwide_gross_real_usd", lambda s: float(s.median()) / 1e6),
-                n_films=("installment_number", "count"),
+                n_films=(order_col, "count"),
             )
             .reindex([1, 2, 3, 4, 5])
             .dropna()
@@ -536,7 +589,20 @@ def render_subsystem4_view(gw: PlatformDataGateway) -> None:
             st.markdown("---")
             st.markdown("#### Top Luật Kết Hợp Xem Kèm Phim (FP-Growth P08)")
             top_rules = gw.df_p08_rules.sort_values(by="lift", ascending=False).head(15)
-            rule_cols = [c for c in ["antecedent_title", "consequent_title", "support", "confidence", "lift", "is_same_franchise"] if c in top_rules.columns]
+            candidate_cols = [
+                "antecedent_titles",
+                "antecedent_title",
+                "consequent_titles",
+                "consequent_title",
+                "support",
+                "confidence",
+                "lift",
+                "zhang_metric",
+                "zhangs_metric",
+                "same_franchise",
+                "is_same_franchise",
+            ]
+            rule_cols = [c for c in candidate_cols if c in top_rules.columns]
             st.dataframe(top_rules[rule_cols], use_container_width=True)
 
         if gw.p08_network_html_path is not None and gw.p08_network_html_path.exists():

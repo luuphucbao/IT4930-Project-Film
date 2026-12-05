@@ -13,6 +13,7 @@ matplotlib>=3.8
 numba>=0.59.1,<0.69
 mlxtend>=0.23.0
 networkx>=3.2.1
+pyvis>=0.3.2
 plotly>=5.18.0
 
 # P04 (box office prediction)

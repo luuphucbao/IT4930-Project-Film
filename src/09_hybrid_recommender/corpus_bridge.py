@@ -276,7 +276,7 @@ class CoWatchFranchiseBridge:
 
 def build_cowatch_bridge(gold_dir: Path, silver_dir: Path) -> CoWatchFranchiseBridge:
     """Build or load co-watching and franchise relationships."""
-    # 1. Load live P08 CowatchFranchiseEngine (2,500 FP-Growth rules + 20 franchises)
+    # 1. Load live P08 CowatchFranchiseEngine (22,215 FP-Growth rules + 20 franchises)
     try:
         p08_mod = import_module("src.08_association_franchise.engine")
         engine = p08_mod.CowatchFranchiseEngine.load()
