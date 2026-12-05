@@ -3,7 +3,8 @@
 > **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT Embeddings & Cosine Search)  
 > **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155 — Thành viên 6)  
 > **Trạng thái:** ✅ Sẵn sàng bàn giao cho P09 (Two-Stage Hybrid RecSys) & P10 (Streamlit Web Platform).  
-> **Bộ kiểm thử tự động:** 36/36 tests PASSED (`pytest tests/test_06_semantic_search`).
+> **Bộ kiểm thử tự động:** 36/36 tests PASSED (`pytest tests/test_06_semantic_search`).  
+> **Mốc số liệu:** đo ngày 05/12/2026 trên bản Lakehouse 29/11/2026. Corpus tăng dần khi dữ liệu OMDb được nạp thêm; chạy lại `run --rebuild` để cập nhật.
 
 ---
 
@@ -11,7 +12,7 @@
 
 | Sản phẩm | Đường dẫn | Quy mô & Ghi chú |
 |---|---|---|
-| **Corpus Builder** | `src/06_semantic_search/corpus.py` | Lọc và ghép văn bản làm giàu đa nguồn (**10.795 phim**, 1920–2026) |
+| **Corpus Builder** | `src/06_semantic_search/corpus.py` | Lọc và ghép văn bản làm giàu đa nguồn (**10.885 phim**, 1920–2026) |
 | **Sentence-BERT Encoder** | `src/06_semantic_search/embedder.py` | Bọc mô hình `all-MiniLM-L6-v2`, chuẩn hóa L2, vector 384 chiều |
 | **Chỉ mục Tương đồng Cosine** | `src/06_semantic_search/index.py` | Tích ma trận $E\hat{\mathbf{q}}$, Top-$K$ chọn lọc, lọc thể loại & năm |
 | **API Truy hồi Phim** | `src/06_semantic_search/search.py` | Lớp `SemanticMovieRetriever` (alias `SemanticSearchEngine`) cho P09/P10 |
@@ -27,8 +28,8 @@
 
 | Tệp artifact | Quy mô bản ghi | Dung lượng | Nội dung |
 |---|---|---|---|
-| `movie_corpus.parquet` | 10.795 dòng × 17 cột | ~4.8 MB | Siêu dữ liệu phim + cột `text` đã ghép làm giàu đa nguồn |
-| `movie_embeddings.npy` | 10.795 × 384 (`float32`) | ~16.5 MB | Ma trận vector nhúng đã chuẩn hóa chuẩn L2 |
+| `movie_corpus.parquet` | 10.885 dòng × 18 cột | ~8.2 MB | Siêu dữ liệu phim + cột `text` đã ghép làm giàu đa nguồn |
+| `movie_embeddings.npy` | 10.885 × 384 (`float32`) | ~16.7 MB | Ma trận vector nhúng đã chuẩn hóa chuẩn L2 |
 | `index_meta.json` | JSON format | ~0.6 KB | Tên mô hình, số chiều, tổng số phim, thống kê phân phối |
 
 ---
@@ -48,7 +49,7 @@ py -3.12 -m pip install -r requirements.txt
 py -3.12 -m src.06_semantic_search.run --rebuild
 ```
 Lệnh này tự động:
-1. Đọc Lakehouse Gold & Silver, trích xuất 10.795 phim và mã hóa bằng Sentence-BERT.
+1. Đọc Lakehouse Gold & Silver, trích xuất 10.885 phim và mã hóa bằng Sentence-BERT.
 2. Lưu 3 tệp artifact vào `src/06_semantic_search/artifacts/`.
 3. Chạy thực nghiệm đối sánh với TF-IDF baseline và ghi `evaluation_metrics.json`.
 4. Xuất 3 bộ biểu đồ PNG 300 DPI và vector PDF vào `docs/06_p06/figures/`.
@@ -58,7 +59,7 @@ Lệnh này tự động:
 ```powershell
 py -3.12 -m pytest tests/test_06_semantic_search -v
 ```
-Kỳ vọng: **36 passed** trong ~7 giây.
+Kỳ vọng: **36 passed** trong khoảng 10–20 giây.
 
 ### 2.4. Tìm phim theo mô tả ngôn ngữ tự do (Dành cho P10 Streamlit)
 ```python
@@ -102,12 +103,12 @@ print(scores_df) # Trả về DataFrame gồm [movie_key, score] sắp xếp gi�
 
 ## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Data Contract & Notes)
 
-- **Quy mô danh mục:** **10.795 tác phẩm (1920–2026)**. Đọc trực tiếp từ `data/03_gold/` và `data/02_silver/` thông qua `read_parquet(...)` hoặc kết nối CSDL `movie_lakehouse.duckdb` chế độ `read_only=True`.
-- **Định danh chính:** Luôn sử dụng `movie_key` (`BIGINT`) làm khóa chính kết nối với các mảng khác. Có 283 tựa phim trùng tên trong lịch sử điện ảnh; khi gọi theo `title`, nên kết hợp `release_year`.
+- **Quy mô danh mục:** **10.885 tác phẩm (1920–2026)**. Đọc trực tiếp từ `data/03_gold/` và `data/02_silver/` thông qua `read_parquet(...)` hoặc kết nối CSDL `movie_lakehouse.duckdb` chế độ `read_only=True`.
+- **Định danh chính:** Luôn sử dụng `movie_key` (`BIGINT`) làm khóa chính kết nối với các mảng khác. Có 284 tựa phim trùng tên trong lịch sử điện ảnh; khi gọi theo `title`, nên kết hợp `release_year`.
 - **Cấu trúc trường kết quả:** Kết quả trả về luôn đảm bảo đủ 7 cột chuẩn: `rank, movie_key, title, release_year, genres, score, overview`. Cột `overview` được cắt ngắn tối đa 160 ký tự cho nhẹ payload hiển thị giao diện Web.
 - **Ý nghĩa chỉ số `score`:** Là độ tương đồng Cosine Similarity trong đoạn $[-1.0, 1.0]$. Do đặc thù vector văn bản dày, điểm số giữa 2 phim ngẫu nhiên dao động trung bình $\approx 0,24$; điểm các ứng viên tương đồng thực thụ thường $\ge 0,45$. Không coi đây là xác suất.
 - **Tính chuẩn hóa L2:** Vector trong `movie_embeddings.npy` đã được chuẩn hóa $\|v\|_2 = 1.0$. Phép tính tương đồng quy về tích vô hướng $E \hat{\mathbf{q}}$. Khi thay đổi mô hình mã hóa, bắt buộc phải duy trì tham số `normalize_embeddings=True`.
-- **Độc lập bộ nhớ:** Kích thước ma trận nhúng chỉ $\approx 16.5$ MB RAM, cho phép thực thi phép nhân ma trận toàn phần chỉ trong dưới 0,5 ms trên CPU thông thường mà không cần thư viện tìm kiếm lân cận xấp xỉ cồng kềnh (FAISS/ANN).
+- **Độc lập bộ nhớ:** Kích thước ma trận nhúng chỉ $\approx 16.7$ MB RAM, cho phép thực thi phép nhân ma trận toàn phần chỉ trong khoảng 1 ms trên CPU thông thường mà không cần thư viện tìm kiếm lân cận xấp xỉ cồng kềnh (FAISS/ANN).
 
 ---
 
