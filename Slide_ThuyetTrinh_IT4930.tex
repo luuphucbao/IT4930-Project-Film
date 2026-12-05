@@ -103,7 +103,7 @@
 % ==============================================================================
 % SLIDE 1: TỔNG QUAN 3 TRỤ CỘT & PHÂN CÔNG NHÓM
 % ==============================================================================
-\begin{frame}{Tổng Quan Hệ Thống 3 Trụ Cột \& Phân Công 10 Phân Hệ (P01--P10)}
+\begin{frame}{Tổng Quan Hệ Thống \& Phân Công Công Việc}
   \begin{columns}[T]
     \column{0.42\textwidth}
     \begin{block}{3 Trụ Cột Kiến Trúc Khép Kín}
@@ -129,16 +129,16 @@
         \toprule
         \textbf{Mảng} & \textbf{Thành viên} & \textbf{Phạm vi chuyên môn} & \textbf{Đóng góp} \\
         \midrule
-        \textbf{P01} & Lưu Phúc Bảo & Lakehouse 6 nguồn \& Star Schema & ? \\
-        \textbf{P02} & Nguyễn Tất Lê Huy & Pandera (239 checks) \& Feature Store & ? \\
-        \textbf{P03} & Nguyễn Văn Phú Thái & EDA, Power-Law Pareto \& Mùa vụ & ? \\
-        \textbf{P04} & Nguyễn Đức Nguyên & Dự báo phòng vé GBDT \& P10--P90 & ? \\
-        \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & ? \\
-        \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,795 phim) & ? \\
-        \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & ? \\
-        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (2,500 luật) \& 20 Franchise & ? \\
-        \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & ? \\
-        \textbf{P10} & Lê Quang Phúc & Web Streamlit 4 phân hệ Offline & ? \\
+        \textbf{P01} & Lưu Phúc Bảo & Lakehouse 6 nguồn \& Star Schema & 15\% \\
+        \textbf{P02} & Nguyễn Tất Lê Huy & Pandera (239 checks) \& Feature Store & 9\% \\
+        \textbf{P03} & Nguyễn Văn Phú Thái & EDA, Power-Law Pareto \& Mùa vụ & 9\% \\
+        \textbf{P04} & Nguyễn Đức Nguyên & Dự báo phòng vé GBDT \& P10--P90 & 9\% \\
+        \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & 11\% \\
+        \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,795 phim) & 9\% \\
+        \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & 11\% \\
+        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (2,500 luật) \& 20 Franchise & 9\% \\
+        \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & 9\% \\
+        \textbf{P10} & Lê Quang Phúc & Web Streamlit 4 phân hệ Offline & 9\% \\
         \bottomrule
       \end{tabular}%
       }
@@ -176,27 +176,32 @@
 % ==============================================================================
 % SLIDE 3: HỒI 1.2 — TRẢ LỜI CEO: 20 VŨ TRỤ & CÁI BẪY PHẦN 5+
 % ==============================================================================
-\begin{frame}{Franchise Gấp 12 Lần Phim Độc Lập, Nhưng 11/20 Vũ Trụ Mệt Mỏi \& Phần 5+ Tụt 30\%}
+\begin{frame}{Franchise Gấp 12$\times$ Phim Độc Lập: 11/20 Vũ Trụ Mệt Mỏi \& Phần 5+ Tụt 30\%}
   \label{slide:franchise}
-  \begin{columns}[T]
-    \column{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth,height=4.65cm,keepaspectratio]{slides_figures/s3_franchise_bubbles.png}
-    \vspace{2pt}
-    {\scriptsize\textbf{20 vũ trụ (217 phim, \$241.5B thực):} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}; \alertt{11/20 mệt mỏi} (DC: \emph{The Flash} \$200M$\to$\$271M; Star Wars tụt về 38\%).}
-
-    \column{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth,height=4.65cm,keepaspectratio]{slides_figures/s3_sequel_decay.png}
-    \vspace{2pt}
-    {\scriptsize\textbf{Cú rơi Phần 5+:} Doanh thu TB tụt từ \pos{\$1.41B} (Phần 1) về \alertt{\$981.6M} (-30\%). Fan gốc vẫn dính (FP-Growth Harry Potter: Conf \pos{91.8\%}, Lift \pos{15.93}).}
-  \end{columns}
-  \vspace{4pt}
+  \vspace{-4pt}
   \begin{center}
-    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
-      \textbf{Chốt với CEO:} MCU (38 phim, \$44.2B) \& 007 (25 phim) trụ nhờ \emph{thay máu có lộ trình}. Nổi bật: \textbf{Avatar} (3 phim, \$8.6B = \pos{\$2.87B/phim}) $\to$ \textit{Đội sáng tạo hỏi: Kỹ xảo hay Kịch bản?}
+    {\setlength{\fboxsep}{2.5pt}\fcolorbox{borderGray}{white}{%
+      \includegraphics[width=0.84\textwidth,height=3.65cm,keepaspectratio]{slides_figures/s3_franchise_bubbles.png}%
     }}
   \end{center}
+  \vspace{2pt}
+  \begin{columns}[c,totalwidth=\textwidth]
+    \column{0.44\textwidth}
+    \centering
+    {\setlength{\fboxsep}{2.5pt}\fcolorbox{borderGray}{white}{%
+      \includegraphics[width=0.96\linewidth,height=3.20cm,keepaspectratio]{slides_figures/s3_sequel_decay.png}%
+    }}
+
+    \column{0.54\textwidth}
+    \begin{block}{\scriptsize Tổng Kết Cho CEO (20 Vũ Trụ $\cdot$ 217 Phim $\cdot$ \$241.5B Thực)}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \textbf{Mệt mỏi thương hiệu:} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}, nhưng \alertt{11/20 vũ trụ suy giảm} (DC: \emph{The Flash} \$200M$\to$\$271M; Star Wars tụt về 38\% đỉnh).
+        \item \textbf{Cú rơi Phần 5+:} Doanh thu TB tụt từ \pos{\$1.41B} về \alertt{\$981.6M} (-30\%). Fan gốc vẫn dính (FP-Growth \emph{Harry Potter}: Conf \pos{91.8\%}, Lift \pos{15.93}).
+        \item \textbf{Cách trụ vững \& Bước ngoặt:} MCU (38 phim, \$44.2B) \& 007 (25 phim) \emph{thay máu có lộ trình}. Nổi bật: \HL{Avatar} (3 phim, \pos{\$2.87B/phim}) $\to$ \textit{Đội sáng tạo hỏi: Kỹ xảo hay Kịch bản?}
+      \end{itemize}
+    \end{block}
+  \end{columns}
 \end{frame}
 
 % ==============================================================================
@@ -357,7 +362,7 @@
 % ==============================================================================
 % SLIDE 8: HỒI 3 (CHANGE) — 10:00 SÁNG: 3 QUYẾT ĐỊNH CHỐT PHÒNG HỌP
 % ==============================================================================
-\begin{frame}{10:00 Sáng: Ba Quyết Định Hành Động Chốt Trên Bàn Họp Greenlight (CHANGE)}
+\begin{frame}{10:00 Sáng: Ba Quyết Định Hành Động Chốt Trên Bàn Họp Greenlight}
   \label{slide:change}
   \vspace{2pt}
   \begin{columns}[T]
@@ -398,108 +403,10 @@
   \begin{center}
     \begin{tikzpicture}
       \node[fill=hustNavy, text=white, rounded corners=4pt, inner sep=8pt, text width=0.92\textwidth, align=center] {
-        \small Dữ liệu cho ta sự thật (\textbf{Explain}). Trực quan cho ta góc nhìn (\textbf{Enlighten}).\\
-        Câu chuyện kết nối cả hai để tạo ra \textbf{\textcolor{negative!50!yellow}{HÀNH ĐỘNG (CHANGE)}}.
+        \small Dữ liệu cho ta sự thật. Trực quan cho ta góc nhìn.\\
+        Câu chuyện kết nối cả hai để tạo ra \textbf{\textcolor{negative!50!yellow}{HÀNH ĐỘNG}}.
       };
     \end{tikzpicture}
-  \end{center}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 9: HẬU TRƯỜNG KỸ THUẬT 1 — VÌ SAO PERIODIC BATCH SNAPSHOT? (P01–P02)
-% ==============================================================================
-\begin{frame}{Hậu Trường Kỹ Thuật 1: Vì Sao Dùng Periodic Batch Snapshot Thay Vì Real-Time?}
-  \label{slide:tech1}
-  \begin{center}
-    \begin{tikzpicture}[
-      box/.style={draw=hustNavy, rounded corners=3pt, minimum width=2.55cm, minimum height=1.05cm,
-                  align=center, font=\scriptsize, fill=hustNavy!6, inner sep=3.5pt},
-      arr/.style={-{Stealth}, thick, color=hustNavy}
-    ]
-      \node[box] (src) {\textbf{6 Nguồn Thực Tế}\\TMDB, OMDb, ML-32M,\\IMDb, Wiki, Kaggle};
-      \node[box, right=0.55cm of src] (br) {\textbf{Bronze (P01)}\\20 tệp Parquet\\\alertt{49.54M} bản ghi};
-      \node[box, right=0.55cm of br] (sv) {\textbf{Silver (P01)}\\ER + 7,976 OMDb\\\pos{37.95M} bản ghi};
-      \node[box, right=0.55cm of sv, fill=emphasis!10, draw=emphasis] (gd) {\textbf{Gold + P02 Gate}\\10 bảng (\HL{96,187 phim})\\239 Pandera (\HL{0 FAIL})};
-      \draw[arr] (src) -- (br);
-      \draw[arr] (br) -- (sv);
-      \draw[arr] (sv) -- (gd);
-    \end{tikzpicture}
-  \end{center}
-  \vspace{2pt}
-  \begin{center}
-    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
-      \textbf{Tách 2 bài toán điện ảnh:} Theo dõi bán vé rạp (cần chạy theo giây) $\neq$ \textbf{Duyệt đầu tư trước khi quay (\emph{Pre-Release Greenlight DSS})} --- 3 bằng chứng nghiệp vụ:
-    }}
-  \end{center}
-  \vspace{3pt}
-  \begin{columns}[T]
-    \column{0.315\textwidth}
-    \begin{alertblock}{\scriptsize 1. Chống Right-Censoring}
-      \scriptsize
-      Bom tấn \$150M chiếu 1--2 tuần mới thu \alertt{30--40\%} vòng đời (quốc tế đối soát chậm; Oscar trao tháng 3 năm sau) $\to$ đổ real-time sẽ \textbf{dán nhãn nhầm bom tấn thành phim lỗ}.
-    \end{alertblock}
-
-    \column{0.315\textwidth}
-    \begin{block}{\scriptsize 2. Chu Kỳ Dài \& Dữ Liệu Thưa}
-      \scriptsize
-      Phim mất \textbf{1--3 năm} sản xuất. Thực đo TMDB 2026: \alertt{97.8\%} trong 8,764 bản ghi khuyết vốn/doanh thu (chỉ 195 đủ số). Rating Drift 2015--2023 $\approx 0$ (\pos{KS 0.009}, \pos{PSI 0.002}).
-    \end{block}
-
-    \column{0.315\textwidth}
-    \begin{exampleblock}{\scriptsize 3. Nhịp Họp \& Chuẩn Ngành}
-      \scriptsize
-      Hãng phim họp Greenlight theo \textbf{quý/mùa}. Chuẩn ngành (\emph{Comscore, Box Office Mojo}) chốt theo tuần; \emph{Cinelytic, Largo.ai} chạy \HL{batch định kỳ} + qua đủ 239 cổng kiểm định.
-    \end{exampleblock}
-  \end{columns}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 10: HẬU TRƯỜNG KỸ THUẬT 2 — TÁCH 2 TẦNG: SUY LUẬN ĐỘNG & TỰ NẠP SNAPSHOT
-% ==============================================================================
-\begin{frame}{Hậu Trường Kỹ Thuật 2: Suy Luận 100\% Động (\~{}50 ms) \& Tự Nạp Snapshot Mới}
-  \label{slide:tech2}
-  \begin{center}
-    \begin{tikzpicture}[
-      tier/.style={draw=positive, rounded corners=4pt, text width=3.90cm, minimum height=2.05cm,
-                   align=left, font=\scriptsize, fill=positive!6, inner sep=5pt},
-      web/.style={draw=hustNavy, rounded corners=4pt, text width=12.6cm, minimum height=1.25cm,
-                  align=center, font=\small, fill=hustNavy!10, inner sep=5pt},
-      batch/.style={draw=emphasis, rounded corners=4pt, text width=12.6cm, minimum height=1.05cm,
-                    align=center, font=\scriptsize, fill=emphasis!10, inner sep=5pt},
-      arr/.style={-{Stealth}, thick, color=hustNavy}
-    ]
-      \node[tier] (c1) {
-        \textbf{\textcolor{hustNavy}{Tầng Động 1: Dự báo (P04)}}\\[2pt]
-        $\bullet$ Đổi vốn, tháng, phối thể loại\\
-        $\bullet$ LightGBM CPI (\texttt{complete}/\texttt{sparse})\\
-        $\bullet$ Khoảng P10--P90 \& TreeSHAP tức thời
-      };
-      \node[tier, right=0.38cm of c1, draw=hustRed, fill=hustRed!6] (c2) {
-        \textbf{\textcolor{hustNavy}{Tầng Động 2: Gợi ý (P06--P09)}}\\[2pt]
-        $\bullet$ SBERT 384-d + Funk-SVD 32M\\
-        $\bullet$ 2,500 luật FP-Growth + LightGBM\\
-        $\bullet$ HR@10 \pos{87.5\%} $\cdot$ Phản hồi \HL{\~{}50 ms}
-      };
-      \node[tier, right=0.38cm of c2, draw=negative, fill=negative!8] (c3) {
-        \textbf{\textcolor{hustNavy}{Tầng Web Offline (P10)}}\\[2pt]
-        $\bullet$ DuckDB In-Memory (\textbf{17 views})\\
-        $\bullet$ Poster SVG tự sinh \HL{100\% Offline}\\
-        $\bullet$ \HL{\textbf{82/82 tests P09+P10 PASS}}
-      };
-      \node[batch, below=0.45cm of c2] (b1) {
-        \textbf{\textcolor{hustNavy}{Tầng Cập Nhật Theo Kỳ (Không Sửa 1 Dòng Code Web):}}\\[2pt]
-        Cuối quý/mùa phim chạy lại batch \texttt{P01 $\to$ P02} xuất Parquet mới $\to$ \textbf{Disk Cache kiểm tra chữ ký nguồn (\texttt{mtime} + size)} trong \texttt{data\_gateway.py} tự xả cache cũ \& nạp Snapshot mới (khởi động lạnh giảm \pos{3.3$\times$: 16.9s $\to$ 5.1s}).
-      };
-      \draw[arr] (b1.north -| c1.south) -- (c1.south);
-      \draw[arr] (b1.north) -- (c2.south);
-      \draw[arr] (b1.north -| c3.south) -- (c3.south);
-    \end{tikzpicture}
-  \end{center}
-  \vspace{3pt}
-  \begin{center}
-    \colorbox{hustNavy!8}{\parbox{0.92\textwidth}{\centering\small
-      \textbf{Sẵn sàng Live Demo \& Phản biện:} Web Dashboard đã mở sẵn 100\% Offline --- cảm ơn Thầy và các bạn đã lắng nghe!
-    }}
   \end{center}
 \end{frame}
 
@@ -510,7 +417,7 @@
   \begin{center}
     \vspace{1.0cm}
     {\Huge\textcolor{hustNavy}{\textbf{XIN TRÂN TRỌNG CẢM ƠN!}}}\\[10pt]
-    {\large\textcolor{neutral}{Kính mời Thầy và các bạn đặt câu hỏi phản biện}}\\[16pt]
+    {\large\textcolor{neutral}{Kính mời Thầy và các bạn nhận xét}}\\[16pt]
     \begin{tikzpicture}
       \node[draw=hustNavy!40, fill=cardBg, rounded corners=4pt, inner sep=10pt, text width=0.80\textwidth, align=center] {
         \small \textbf{SOICT Movie Intelligence \& Decision Platform (IT4930 --- Nhóm 4)}\\[4pt]
@@ -518,15 +425,15 @@
       };
     \end{tikzpicture}\\[14pt]
     {\scriptsize
-      \hyperlink{backup:p01p02}{\beamerbutton{Backup: P01--P02 Quality \& Drift}}\hspace{6pt}
-      \hyperlink{backup:p04}{\beamerbutton{Backup: P04 Complete vs Sparse}}\hspace{6pt}
-      \hyperlink{backup:p05p09}{\beamerbutton{Backup: P05--P09 Benchmarks}}
+      \hyperlink{slide:qa_arch}{\beamerbutton{Kiến Trúc Tương Tác (HTML)}}\hspace{6pt}
+      \hyperlink{slide:tech1}{\beamerbutton{Hậu Trường 1: Batch Snapshot}}\hspace{6pt}
+      \hyperlink{slide:tech2}{\beamerbutton{Hậu Trường 2: Suy Luận Động}}
     }
   \end{center}
 \end{frame}
 
 % ==============================================================================
-% SLIDE CUỐI: CHUYỂN SANG PHẢN BIỆN — LƯỚT NHANH KIẾN TRÚC HỆ THỐNG (HTML)
+% PHẦN PHẢN BIỆN: LƯỚT NHANH KIẾN TRÚC HỆ THỐNG (HTML)
 % ==============================================================================
 \begin{frame}{Phần Phản Biện: Lướt Nhanh Kiến Trúc Hệ Thống Tương Tác (P01--P10)}
   \label{slide:qa_arch}
@@ -581,6 +488,104 @@
         \textcolor{positive}{\underline{\texttt{.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html}}}%
       }%
     }
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% PHỤ LỤC CUỐI — HẬU TRƯỜNG KỸ THUẬT 1: VÌ SAO PERIODIC BATCH SNAPSHOT? (P01–P02)
+% ==============================================================================
+\begin{frame}{Hậu Trường Kỹ Thuật 1: Vì Sao Dùng Periodic Batch Snapshot Thay Vì Real-Time?}
+  \label{slide:tech1}
+  \begin{center}
+    \begin{tikzpicture}[
+      box/.style={draw=hustNavy, rounded corners=3pt, minimum width=2.55cm, minimum height=1.05cm,
+                  align=center, font=\scriptsize, fill=hustNavy!6, inner sep=3.5pt},
+      arr/.style={-{Stealth}, thick, color=hustNavy}
+    ]
+      \node[box] (src) {\textbf{6 Nguồn Thực Tế}\\TMDB, OMDb, ML-32M,\\IMDb, Wiki, Kaggle};
+      \node[box, right=0.55cm of src] (br) {\textbf{Bronze (P01)}\\20 tệp Parquet\\\alertt{49.54M} bản ghi};
+      \node[box, right=0.55cm of br] (sv) {\textbf{Silver (P01)}\\ER + 7,976 OMDb\\\pos{37.95M} bản ghi};
+      \node[box, right=0.55cm of sv, fill=emphasis!10, draw=emphasis] (gd) {\textbf{Gold + P02 Gate}\\10 bảng (\HL{96,187 phim})\\239 Pandera (\HL{0 FAIL})};
+      \draw[arr] (src) -- (br);
+      \draw[arr] (br) -- (sv);
+      \draw[arr] (sv) -- (gd);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{2pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
+      \textbf{Tách 2 bài toán điện ảnh:} Theo dõi bán vé rạp (cần chạy theo giây) $\neq$ \textbf{Duyệt đầu tư trước khi quay (\emph{Pre-Release Greenlight DSS})} --- 3 bằng chứng nghiệp vụ:
+    }}
+  \end{center}
+  \vspace{3pt}
+  \begin{columns}[T]
+    \column{0.315\textwidth}
+    \begin{alertblock}{\scriptsize 1. Chống Right-Censoring}
+      \scriptsize
+      Bom tấn \$150M chiếu 1--2 tuần mới thu \alertt{30--40\%} vòng đời (quốc tế đối soát chậm; Oscar trao tháng 3 năm sau) $\to$ đổ real-time sẽ \textbf{dán nhãn nhầm bom tấn thành phim lỗ}.
+    \end{alertblock}
+
+    \column{0.315\textwidth}
+    \begin{block}{\scriptsize 2. Chu Kỳ Dài \& Dữ Liệu Thưa}
+      \scriptsize
+      Phim mất \textbf{1--3 năm} sản xuất. Thực đo TMDB 2026: \alertt{97.8\%} trong 8,764 bản ghi khuyết vốn/doanh thu (chỉ 195 đủ số). Rating Drift 2015--2023 $\approx 0$ (\pos{KS 0.009}, \pos{PSI 0.002}).
+    \end{block}
+
+    \column{0.315\textwidth}
+    \begin{exampleblock}{\scriptsize 3. Nhịp Họp \& Chuẩn Ngành}
+      \scriptsize
+      Hãng phim họp Greenlight theo \textbf{quý/mùa}. Chuẩn ngành (\emph{Comscore, Box Office Mojo}) chốt theo tuần; \emph{Cinelytic, Largo.ai} chạy \HL{batch định kỳ} + qua đủ 239 cổng kiểm định.
+    \end{exampleblock}
+  \end{columns}
+\end{frame}
+
+% ==============================================================================
+% PHỤ LỤC CUỐI — HẬU TRƯỜNG KỸ THUẬT 2: TÁCH 2 TẦNG: SUY LUẬN ĐỘNG & TỰ NẠP SNAPSHOT
+% ==============================================================================
+\begin{frame}{Hậu Trường Kỹ Thuật 2: Suy Luận 100\% Động (\~{}50 ms) \& Tự Nạp Snapshot Mới}
+  \label{slide:tech2}
+  \begin{center}
+    \begin{tikzpicture}[
+      tier/.style={draw=positive, rounded corners=4pt, text width=3.90cm, minimum height=2.05cm,
+                   align=left, font=\scriptsize, fill=positive!6, inner sep=5pt},
+      web/.style={draw=hustNavy, rounded corners=4pt, text width=12.6cm, minimum height=1.25cm,
+                  align=center, font=\small, fill=hustNavy!10, inner sep=5pt},
+      batch/.style={draw=emphasis, rounded corners=4pt, text width=12.6cm, minimum height=1.05cm,
+                    align=center, font=\scriptsize, fill=emphasis!10, inner sep=5pt},
+      arr/.style={-{Stealth}, thick, color=hustNavy}
+    ]
+      \node[tier] (c1) {
+        \textbf{\textcolor{hustNavy}{Tầng Động 1: Dự báo (P04)}}\\[2pt]
+        $\bullet$ Đổi vốn, tháng, phối thể loại\\
+        $\bullet$ LightGBM CPI (\texttt{complete}/\texttt{sparse})\\
+        $\bullet$ Khoảng P10--P90 \& TreeSHAP tức thời
+      };
+      \node[tier, right=0.38cm of c1, draw=hustRed, fill=hustRed!6] (c2) {
+        \textbf{\textcolor{hustNavy}{Tầng Động 2: Gợi ý (P06--P09)}}\\[2pt]
+        $\bullet$ SBERT 384-d + Funk-SVD 32M\\
+        $\bullet$ 2,500 luật FP-Growth + LightGBM\\
+        $\bullet$ HR@10 \pos{87.5\%} $\cdot$ Phản hồi \HL{\~{}50 ms}
+      };
+      \node[tier, right=0.38cm of c2, draw=negative, fill=negative!8] (c3) {
+        \textbf{\textcolor{hustNavy}{Tầng Web Offline (P10)}}\\[2pt]
+        $\bullet$ DuckDB In-Memory (\textbf{17 views})\\
+        $\bullet$ Poster SVG tự sinh \HL{100\% Offline}\\
+        $\bullet$ \HL{\textbf{82/82 tests P09+P10 PASS}}
+      };
+      \node[batch, below=0.45cm of c2] (b1) {
+        \textbf{\textcolor{hustNavy}{Tầng Cập Nhật Theo Kỳ (Không Sửa 1 Dòng Code Web):}}\\[2pt]
+        Cuối quý/mùa phim chạy lại batch \texttt{P01 $\to$ P02} xuất Parquet mới $\to$ \textbf{Disk Cache kiểm tra chữ ký nguồn (\texttt{mtime} + size)} trong \texttt{data\_gateway.py} tự xả cache cũ \& nạp Snapshot mới (khởi động lạnh giảm \pos{3.3$\times$: 16.9s $\to$ 5.1s}).
+      };
+      \draw[arr] (b1.north -| c1.south) -- (c1.south);
+      \draw[arr] (b1.north) -- (c2.south);
+      \draw[arr] (b1.north -| c3.south) -- (c3.south);
+    \end{tikzpicture}
+  \end{center}
+  \vspace{3pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.92\textwidth}{\centering\small
+      \textbf{Tóm tắt Phản biện:} Dữ liệu nền chốt sạch theo kỳ (0 FAIL) --- Suy luận 100\% động trên Web Dashboard Offline!
+    }}
   \end{center}
 \end{frame}
 

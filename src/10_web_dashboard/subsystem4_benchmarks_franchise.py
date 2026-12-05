@@ -194,11 +194,12 @@ def build_franchise_bubbles_figure(
 
     annotations: List[Dict[str, Any]] = []
     if not show_all_labels:
-        # Selective callouts for the 7 key narrative anchors (zero overlap)
+        # Selective callouts for the 8 key narrative anchors (zero overlap)
         callout_specs = {
             "Avatar": ("Avatar ($2.87B/phim)", 64, -8, COLOR_SOICT_NAVY),
             "Avengers": ("Avengers ($2.59B/phim)", 68, 16, COLOR_SOICT_NAVY),
             "Star Wars": ("Star Wars ($20.7B)", 68, -24, COLOR_RUBY_RED),
+            "Wizarding World": ("Wizarding World ($15.1B)", 86, -12, COLOR_RUBY_RED),
             "Spider-Man": ("Spider-Man ($17.6B)", 62, -26, COLOR_RUBY_RED),
             "DC Extended Universe": ("DC Extended Universe", 70, 28, COLOR_RUBY_RED),
             "James Bond": ("James Bond (25 phim)", 0, -44, COLOR_SOICT_NAVY),
