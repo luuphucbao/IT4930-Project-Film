@@ -36,8 +36,7 @@
     { "id": "phase_serve", "label": "3. Web DSS & Chốt Greenlight", "fromCol": 5, "toCol": 5, "variant": "dashed" }
   ],
   "groups": [
-    { "id": "grp_medallion", "label": "Medallion 6 Nguồn (Chống Right-Censoring)", "lane": "pillar1_data", "fromCol": 0, "toCol": 2, "variant": "default" },
-    { "id": "grp_ml", "label": "Mô Hình ML (Parquet)", "lane": "pillar2_ml", "fromCol": 3, "toCol": 4, "variant": "emphasis" }
+    { "id": "grp_medallion", "label": "Medallion 6 Nguồn (Chống Right-Censoring)", "lane": "pillar1_data", "fromCol": 0, "toCol": 2, "variant": "default" }
   ],
   "mainPath": [
     "raw_sources",
@@ -56,11 +55,11 @@
       "col": 0,
       "type": "external",
       "label": "6 Nguồn Dữ Liệu",
-      "sublabel": "TMDB · OMDb · ML32M · Wiki",
+      "sublabel": "TMDB · OMDb · ML32M · IMDb",
       "tag": "49.54M bản ghi thô",
-      "explanation": "• Hợp nhất 6 nguồn thực tế: TMDB API, OMDb API, MovieLens 32M, IMDb, Wikipedia Curated và Kaggle.\n• Nạp theo kỳ (Periodic Batch Snapshot): Tránh lỗi cắt cụt phải (Right-Censoring) của phim mới ra rạp chưa chốt doanh thu vòng đời và giải Oscar.\n• Checkpointing an toàn: Lưu nguyên bản tầng Bronze để kiểm toán và tái lập mọi chỉ số.",
+      "explanation": "• Hợp nhất 6 nguồn thực tế: TMDB API, OMDb API, MovieLens 32M, IMDb, Wikipedia Curated và Kaggle (20 tệp Bronze).\n• Nạp theo kỳ (Periodic Batch Snapshot): Tránh lỗi cắt cụt phải (Right-Censoring) của phim mới ra rạp chưa chốt doanh thu vòng đời và giải Oscar.\n• Checkpointing an toàn: Lưu nguyên bản tầng Bronze để kiểm toán và tái lập mọi chỉ số.",
       "sources": [
-        { "path": "src/01_data_pipeline/ingestion.py", "line": 4, "end_line": 20, "label": "1. Danh mục 6 nguồn dữ liệu thô" },
+        { "path": "src/01_data_pipeline/ingestion.py", "line": 4, "end_line": 22, "label": "1. Danh mục 6 nguồn dữ liệu thô" },
         { "path": "src/01_data_pipeline/ingestion.py", "line": 93, "end_line": 120, "label": "2. MovieDataIngestionPipeline (Bronze)" }
       ]
     },
@@ -71,11 +70,11 @@
       "type": "backend",
       "label": "P01 · Bronze–Silver",
       "sublabel": "ER 2 lớp · Sửa parse F8$",
-      "tag": "37.95M Silver · 18 bảng",
-      "explanation": "• Entity Resolution 2 lớp: Khớp chính xác (Exact) kết hợp khớp mờ Jaro-Winkler để liên kết 6 nguồn.\n• Làm sạch lỗi thực tế: Vá triệt để lỗi parse tiền tệ Wikipedia (như F8$1,238,764,765 của The Fate of the Furious).\n• Chuẩn hóa 18 bảng Silver: Làm giàu offline cho 84.430 phim archive (độ phủ thể loại 98.2%, IMDb 88.8%).",
+      "tag": "37.95M Silver · 20 bảng",
+      "explanation": "• Entity Resolution 2 lớp: Khớp chính xác (Exact) kết hợp khớp mờ Jaro-Winkler để liên kết 6 nguồn.\n• Làm sạch lỗi thực tế: Vá triệt để lỗi parse tiền tệ Wikipedia (như F8$1,238,764,765 của The Fate of the Furious).\n• Chuẩn hóa 20 bảng Silver (gồm 2 bảng IMDb): Làm giàu offline cho 84.430 phim archive (độ phủ thể loại 98.2%, IMDb 88.8%).",
       "sources": [
-        { "path": "src/01_data_pipeline/bronze_to_silver.py", "line": 6, "end_line": 15, "label": "1. Quy trình Bronze → Silver ETL" },
-        { "path": "src/01_data_pipeline/bronze_to_silver.py", "line": 55, "end_line": 60, "label": "2. BronzeToSilverPipeline" }
+        { "path": "src/01_data_pipeline/bronze_to_silver.py", "line": 6, "end_line": 15, "label": "1. Quy trình Bronze → Silver ETL (20 bảng)" },
+        { "path": "src/01_data_pipeline/bronze_to_silver.py", "line": 81, "end_line": 102, "label": "2. Danh sách 20 bảng Silver" }
       ]
     },
     {
@@ -86,11 +85,10 @@
       "label": "P01 · Gold Star",
       "sublabel": "10 bảng · 96.187 phim",
       "tag": "movie_lakehouse.duckdb",
-      "explanation": "• Star Schema 10 bảng: Gồm 6 Dimension, 2 Fact (box_office_financials, movie_ratings) và 2 Bridge.\n• Kiểm tra toàn vẹn khóa ngoại: Đảm bảo pre-flight check đủ bảng Silver và đối soát referential integrity.\n• Đăng ký DuckDB OLAP: Lưu Parquet nén cột và đăng ký bảng chuẩn phục vụ toàn bộ nhánh hạ nguồn P02–P10.",
+      "explanation": "• Star Schema 10 bảng (từ 13/20 bảng Silver bắt buộc): Gồm 6 Dimension, 2 Fact (box_office_financials, movie_ratings) và 2 Bridge.\n• Kiểm tra toàn vẹn khóa ngoại: Đảm bảo pre-flight check và đối soát referential integrity.\n• Đăng ký DuckDB OLAP: Cấp Parquet nén cột cho P02–P09 và trực tiếp 15/17 views (8 Gold + 7 Silver) cho P10 Gateway.",
       "sources": [
         { "path": "src/01_data_pipeline/silver_to_gold.py", "line": 6, "end_line": 14, "label": "1. Kiến trúc 10 bảng Star Schema" },
-        { "path": "src/01_data_pipeline/silver_to_gold.py", "line": 52, "end_line": 82, "label": "2. SilverToGoldPipeline & bảng Gold" },
-        { "path": "src/01_data_pipeline/silver_to_gold.py", "line": 91, "end_line": 120, "label": "3. Pre-flight check & Gold builder" }
+        { "path": "src/01_data_pipeline/silver_to_gold.py", "line": 55, "end_line": 82, "label": "2. 13 bảng Silver bắt buộc & 10 bảng Gold" }
       ]
     },
     {
@@ -99,12 +97,12 @@
       "col": 3,
       "type": "security",
       "label": "P02 · Pandera",
-      "sublabel": "239 quy tắc · NULL ≠ 0",
+      "sublabel": "20S+7G · NULL ≠ 0",
       "tag": "202 PASS · 37 WARN · 0 FAIL",
-      "explanation": "• 239 cổng kiểm định Pandera + SQL: Chặn rác schema trước khi phát hành Feature Store (0 FAIL).\n• Cơ chế Quarantine minh bạch: Không xóa ngầm 84.430 phim archive thiếu trường để tránh selection bias.\n• Bảo toàn nghiêm ngặt NULL ≠ 0: Dùng nullable extension dtypes để không gán nhầm dữ liệu thiếu về 0.",
+      "explanation": "• 239 cổng kiểm định tại chỗ (read-only gate): 20 hợp đồng Pandera trên 20 bảng Silver + SQL Governance trên 20 Silver & 7 khóa Gold.\n• Mở khóa quy trình (0 FAIL): Không nhân bản dữ liệu P01; chỉ khi đạt 0 FAIL mới mở khóa bản Snapshot cho Feature Store, P03, P05 và P06–P08.\n• Bảo toàn nghiêm ngặt NULL ≠ 0 và giữ Quarantine minh bạch (không xóa ngầm 84.430 phim archive).",
       "sources": [
-        { "path": "src/02_data_quality/contracts.py", "line": 14, "end_line": 55, "label": "1. Hợp đồng Pandera (strict & nullable)" },
-        { "path": "src/02_data_quality/run.py", "line": 31, "end_line": 38, "label": "2. Cổng Quality Governance (chặn FAIL)" }
+        { "path": "src/02_data_quality/contracts.py", "line": 14, "end_line": 55, "label": "1. Hợp đồng Pandera (20 bảng Silver)" },
+        { "path": "src/02_data_quality/governance.py", "line": 20, "end_line": 100, "label": "2. SQL Governance (20 Silver + 7 Gold keys)" }
       ]
     },
     {
@@ -113,52 +111,50 @@
       "col": 4,
       "type": "database",
       "label": "P02 · Feature Store",
-      "sublabel": "29 đặc trưng · KS=0.009",
+      "sublabel": "29 feat · 11 P04 · KS 0.009",
       "tag": "v1.1.0 · Rating Drift",
-      "explanation": "• Feature Store 29 đặc trưng (v1.1.0): Đóng gói cấp độ phim kèm source_snapshot_id để tái lập và kiểm toán.\n• Giám sát Rating Drift trên 32M đánh giá: Kiểm định toàn quần thể đạt KS D=0.00897, PSI=0.00212 (<0.1).\n• Xuất gói tiêu thụ chuẩn: Xác minh lại byte nguồn trước khi phát hành Parquet cho P04 và P10.",
+      "explanation": "• Xuất 29 đặc trưng snapshot (v1.1.0, p04_approved=False) và gói riêng 11 đặc trưng ứng viên (p04_candidate_features.parquet) + trusted_franchise_membership cho P04 & P08.\n• Giám sát Rating Drift trên 32M đánh giá: KS D=0.00897, PSI=0.00212 (<0.1).\n• Cấp trực tiếp 2 DuckDB views (p02_movie_features, p02_trusted_franchise_membership) và 6 báo cáo kiểm định cho P10 Gateway.",
       "sources": [
-        { "path": "src/02_data_quality/features.py", "line": 25, "end_line": 55, "label": "1. Đặc tả 29 đặc trưng Feature Store" },
-        { "path": "src/02_data_quality/rating_drift.py", "line": 16, "end_line": 33, "label": "2. RatingEventDriftMonitor (KS & PSI)" },
-        { "path": "src/02_data_quality/run.py", "line": 38, "end_line": 54, "label": "3. Build, kiểm Drift & publish manifest" }
+        { "path": "src/02_data_quality/features.py", "line": 26, "end_line": 65, "label": "1. Feature Store & 11 đặc trưng P04" },
+        { "path": "src/02_data_quality/rating_drift.py", "line": 16, "end_line": 33, "label": "2. RatingEventDriftMonitor (KS & PSI)" }
       ]
     },
     {
       "id": "p03_eda",
       "lane": "pillar2_ml",
-      "col": 1,
+      "col": 3,
       "type": "backend",
       "label": "P03 · EDA & Pareto",
       "sublabel": "Gini 0.670 · Mùa Hè +54.8%",
-      "tag": "2.588 phim tài chính",
-      "explanation": "• Quy luật phòng vé (2.588 phim quy đổi lạm phát): 66.6% dưới hòa vốn thực 2.5×; Top 10% gom 50.7% doanh thu.\n• Kiểm định Pareto & mùa vụ: Gini=0.670, α=3.60; phim chiếu mùa Hè cao hơn +54.8% so với tháng thường.\n• Nghịch lý Danh giá: Điểm Metascore gần như không kéo doanh thu (ρ=0.05), cấp bảng chuẩn cho Phân hệ 4.",
+      "tag": "2.588 phim · Bảng CPI-U",
+      "explanation": "• Quy luật phòng vé (2.588 phim quy đổi lạm phát CPI-U): 66.6% dưới hòa vốn thực 2.5×; Top 10% gom 50.7% doanh thu; mùa Hè +54.8%; Metascore ρ=0.05.\n• Cấp p03_analysis_table.parquet, er_suspects.csv và bảng lạm phát CPI-U làm đầu vào lõi cho P04.\n• Xuất p03_key_findings.json được tầng Web UI (Phân hệ 4 & Storytelling) đọc trực tiếp.",
       "sources": [
-        { "path": "src/03_eda_analytics/run_all.py", "line": 17, "end_line": 22, "label": "1. 15 kịch bản phân tích P03 EDA" },
-        { "path": "src/03_eda_analytics/run_all.py", "line": 25, "end_line": 51, "label": "2. Điều phối MovieEDAAnalyzer" }
+        { "path": "src/03_eda_analytics/run_all.py", "line": 17, "end_line": 51, "label": "1. 15 kịch bản phân tích P03 EDA" },
+        { "path": "src/03_eda_analytics/data_loader.py", "line": 32, "end_line": 33, "label": "2. Nạp dữ liệu Gold/Silver cho P03" }
       ]
     },
     {
       "id": "p05_nlp",
       "lane": "pillar2_ml",
-      "col": 2,
+      "col": 1,
       "type": "backend",
       "label": "P05 · ABSA & CPI",
       "sublabel": "2M thẻ · 34 chủ đề · Oscar",
-      "tag": "CPI (444 phim · NULL ≠ 0)",
-      "explanation": "• Khai phá 2.000.072 nhãn MovieLens: Chuẩn hóa 129.041 canonical keys, BERTopic 34 chủ đề và cảm xúc 5 khía cạnh.\n• Chỉ số Uy tín Nghệ thuật CPI: Đối soát OMDb & Wikipedia Oscar (Oscar ×10, Cannes ×8, BAFTA ×7, Golden Globe ×6).\n• Chính sách trung thực: 2.150 phim thiếu bằng chứng giải thưởng giữ NULL (unknown_awards_are_zero = false).",
+      "tag": "CPI Uy tín · 444 phim",
+      "explanation": "• Khai phá 2.000.072 nhãn MovieLens: 129.041 canonical keys, BERTopic 34 chủ đề và cảm xúc 5 khía cạnh (ABSA).\n• Chỉ số Uy tín Nghệ thuật CPI (Cultural Prestige Index): Đối soát Oscar ×10, Cannes ×8, BAFTA ×7, Golden Globe ×6; giữ NULL cho 2.150 phim thiếu bằng chứng.\n• Đóng gói p05-release-01-team.zip cấp song song cho P09 và P10 Gateway (Phân hệ 2: Radar, Word Cloud & CPI).",
       "sources": [
-        { "path": "src/05_nlp_movie_absa/studies/prestige/pipeline.py", "line": 20, "end_line": 34, "label": "1. Đối soát Oscar & tính chỉ số CPI" },
-        { "path": "src/05_nlp_movie_absa/studies/prestige/pipeline.py", "line": 49, "end_line": 60, "label": "2. Công thức CPI & chính sách NULL" }
+        { "path": "src/05_nlp_movie_absa/studies/prestige/pipeline.py", "line": 20, "end_line": 60, "label": "1. Đối soát Oscar & tính chỉ số CPI Uy tín" }
       ]
     },
     {
       "id": "p06_p08_signals",
       "lane": "pillar2_ml",
-      "col": 3,
+      "col": 2,
       "type": "backend",
       "label": "P06–P08 · 3 Tín Hiệu",
       "sublabel": "SBERT 384d · SVD · 2.5k FP",
       "tag": "32M ratings · 20 Vũ trụ",
-      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384 chiều trên 10.795 phim, truy vấn Cosine trung bình 9.33ms.\n• P07 Funk-SVD (64 latent factors, Numba + sparse batch): Huấn luyện trên 32M đánh giá (RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 2.500 luật xem kèm (Lift ≥ 2.0, max 15.93) và động học 20 vũ trụ (11/20 suy giảm).",
+      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384d trên 10.795 phim (9.33ms); cấp ứng viên cho P09 và corpus cho P10.\n• P07 Funk-SVD (64 factors, Numba): Huấn luyện trên 32M ratings từ Gold (RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 2.500 luật xem kèm (Lift ≥ 2.0) và 20 vũ trụ (11/20 suy giảm), cấp cho cả P09 và P10 Gateway (Phân hệ 4).",
       "sources": [
         { "path": "src/06_semantic_search/search.py", "line": 19, "end_line": 60, "label": "1. P06 SemanticSearchEngine (SBERT)" },
         { "path": "src/07_collaborative_svd/model.py", "line": 36, "end_line": 60, "label": "2. P07 Funk-SVD SGD (Numba 32M)" },
@@ -171,25 +167,25 @@
       "col": 4,
       "type": "cloud",
       "label": "P04 · GBDT Phòng Vé",
-      "sublabel": "Complete & Sparse · CPI",
+      "sublabel": "Complete & Sparse · CPI-U",
       "tag": "Biên P10–P90 · TreeSHAP",
-      "explanation": "• Chống rò rỉ hậu phát hành: Loại hoàn toàn điểm IMDb/votes/awards sau chiếu; thống kê lịch sử chỉ fit year < t.\n• Hai profile Complete & Sparse: Vá missingness bias cho kịch bản mới thiếu credits (RMSE log 0.9510, MdAPE 48.15%).\n• Lượng hóa bất định: Xuất khoảng P10–P90, 3 xác suất hiệu chuẩn đơn điệu (F1 bom tấn 0.6577) & TreeSHAP.",
+      "explanation": "• Chống rò rỉ hậu phát hành: Dùng bảng tài chính & lạm phát CPI-U từ P03 + 11 đặc trưng ứng viên P02 (không dùng CPI uy tín P05); thống kê chỉ fit year < t.\n• Hai profile Complete & Sparse: Vá missingness bias cho kịch bản mới (RMSE log 0.9510, MdAPE 48.15%).\n• Lượng hóa bất định: Xuất khoảng P10–P90, 3 xác suất hiệu chuẩn đơn điệu (F1 bom tấn 0.6577) & TreeSHAP.",
       "sources": [
-        { "path": "src/04_box_office_prediction/predictor.py", "line": 22, "end_line": 61, "label": "1. BoxOfficePredictor & xác thực ZIP" },
-        { "path": "src/04_box_office_prediction/predictor.py", "line": 62, "end_line": 80, "label": "2. Kiểm tra bundle v2 & target log1p" }
+        { "path": "src/04_box_office_prediction/predictor.py", "line": 22, "end_line": 80, "label": "1. BoxOfficePredictor & bundle v2" },
+        { "path": "src/04_box_office_prediction/data.py", "line": 38, "end_line": 90, "label": "2. Nạp bảng P03, CPI-U & 11 đặc trưng P02" }
       ]
     },
     {
       "id": "p09_hybrid",
       "lane": "pillar3_serve",
-      "col": 3,
+      "col": 2,
       "type": "cloud",
       "label": "P09 · Hybrid Ranker",
       "sublabel": "Two-Stage LightGBM · XAI",
       "tag": "HR@10 87.5% · ~50ms",
-      "explanation": "• Kiến trúc Lai 2 Giai đoạn: Stage 1 gom ứng viên đa kênh (SBERT + Funk-SVD p07_full + FP-Growth + Metadata).\n• Stage 2 LightGBM Reranker: Đạt HR@10=87.5%, MRR@10=0.6845 (vượt đơn nhánh SBERT 50% và SVD 25%).\n• Dual TreeSHAP XAI (~10ms): Bóc tách minh bạch 6 nhóm lý do (tách rạch ròi Nội dung vs Ngôi sao/Đạo diễn).",
+      "explanation": "• Kiến trúc Lai 2 Giai đoạn: Stage 1 gom ứng viên đa kênh (SBERT + Funk-SVD p07_full + FP-Growth P08 thật + thẻ/CPI P05).\n• Stage 2 LightGBM Reranker: Đạt HR@10=87.5%, MRR@10=0.6845 (vượt đơn nhánh SBERT 50% và SVD 25%).\n• Dual TreeSHAP XAI (~10ms): Bóc tách minh bạch 6 nhóm lý do (tách rạch ròi Nội dung vs Ngôi sao/Đạo diễn).",
       "sources": [
-        { "path": "src/09_hybrid_recommender/candidate_retrieval.py", "line": 36, "end_line": 55, "label": "1. Stage 1 Candidate Retriever" },
+        { "path": "src/09_hybrid_recommender/corpus_bridge.py", "line": 277, "end_line": 310, "label": "1. Cầu nối P08 CowatchFranchiseEngine thật" },
         { "path": "src/09_hybrid_recommender/api.py", "line": 23, "end_line": 81, "label": "2. HybridMovieRecommenderAPI" },
         { "path": "src/09_hybrid_recommender/shap_explainer.py", "line": 14, "end_line": 55, "label": "3. DualTreeSHAPExplainer (6 nhóm)" }
       ]
@@ -202,10 +198,10 @@
       "label": "P10 · DuckDB Gateway",
       "sublabel": "17 views · Cache mtime",
       "tag": "Tự nạp Snapshot mới",
-      "explanation": "• Singleton PlatformDataGateway: Khởi tạo DuckDB In-Memory đăng ký 17 views từ Silver/Gold Parquet và deliveries.\n• Disk Cache kiểm tra chữ ký nguồn: Theo dõi mtime và kích thước file để tự xả cache cũ khi có Snapshot mới.\n• Bảo toàn NULL ≠ 0 & Lazy Load: Nạp chậm cầu nối P09 khi mở Phân hệ 1 giúp khởi động Web nhanh.",
+      "explanation": "• Singleton PlatformDataGateway: Khởi tạo DuckDB In-Memory đăng ký 17 views (8 Gold + 7 Silver từ P01 & 2 Feature Store từ P02).\n• Hội tụ trực tiếp gói P05 (ABSA/Word Cloud/CPI), P06/P08 (Corpus & 20 Vũ trụ) cùng lazy-load P04 & P09.\n• Disk Cache kiểm tra chữ ký nguồn (mtime + size): Tự xả cache cũ khi có Snapshot Parquet mới không cần sửa code Web.",
       "sources": [
-        { "path": "src/10_web_dashboard/data_gateway.py", "line": 98, "end_line": 120, "label": "1. PlatformDataGateway (DuckDB RAM)" },
-        { "path": "src/10_web_dashboard/data_gateway.py", "line": 306, "end_line": 346, "label": "2. Chữ ký nguồn (mtime + size)" }
+        { "path": "src/10_web_dashboard/data_gateway.py", "line": 284, "end_line": 346, "label": "1. 15 views Gold/Silver & Cache mtime" },
+        { "path": "src/10_web_dashboard/data_gateway.py", "line": 1132, "end_line": 1295, "label": "2. Tích hợp P05, P06/P08, P04 & P09" }
       ]
     },
     {
@@ -215,28 +211,29 @@
       "type": "frontend",
       "label": "P10 · Web DSS",
       "sublabel": "4 Phân hệ · Chốt Greenlight",
-      "tag": "100% Offline · 82/82 tests",
-      "explanation": "• Hành trình 4 Phân hệ (Robert · 60 phút): Phân hệ 4 (Pareto/20 Vũ trụ cho CEO) → Phân hệ 2 (Radar/CPI cho Sáng tạo) → Phân hệ 3 (What-if $150M→$120M cho CFO) → Phân hệ 1 (Gợi ý Cold-Start ~52ms cho Marketing).\n• 100% Offline Ready: Tự sinh Poster SVG tại máy, không phụ thuộc API ngoài lúc bảo vệ/vận hành.\n• Kiểm chứng toàn diện: Vượt qua 82/82 bài kiểm thử tích hợp P09 + P10.",
+      "tag": "100% Offline · 99/99 tests",
+      "explanation": "• Hành trình 4 Phân hệ (Robert · 60 phút): Phân hệ 4 (Pareto P03 + 20 Vũ trụ P08 cho CEO) → Phân hệ 2 (Radar/Word Cloud/CPI P05 cho Sáng tạo) → Phân hệ 3 (What-if $150M→$120M P04 cho CFO) → Phân hệ 1 (Gợi ý ~48ms P09 cho Marketing).\n• 100% Offline Ready: Tự sinh Poster SVG tại máy, không phụ thuộc API ngoài.\n• Kiểm chứng toàn diện: Vượt qua 99/99 bài kiểm thử tích hợp P09 + P10.",
       "sources": [
-        { "path": "src/10_web_dashboard/app.py", "line": 45, "end_line": 105, "label": "1. Giao diện Streamlit Offline-First" },
-        { "path": "src/10_web_dashboard/app.py", "line": 115, "end_line": 171, "label": "2. Điều hướng 4 Phân hệ & Telemetry" },
-        { "path": "src/10_web_dashboard/subsystem3_box_office_simulator.py", "line": 36, "end_line": 55, "label": "3. Studio Simulator & What-if CFO" }
+        { "path": "src/10_web_dashboard/app.py", "line": 45, "end_line": 171, "label": "1. Giao diện Streamlit 4 Phân hệ Offline" },
+        { "path": "src/10_web_dashboard/subsystem4_benchmarks_franchise.py", "line": 440, "end_line": 446, "label": "2. Đọc trực tiếp JSON Pareto P03" }
       ]
     }
   ],
   "edges": [
     { "id": "e-src-etl", "from": "raw_sources", "to": "p01_bronze_silver", "label": "6 nguồn thô", "variant": "default" },
-    { "id": "e-etl-gold", "from": "p01_bronze_silver", "to": "p01_gold", "label": "18 Silver", "variant": "default" },
-    { "id": "e-gold-p02", "from": "p01_gold", "to": "p02_pandera", "label": "kiểm định", "variant": "security" },
-    { "id": "e-gold-p03", "from": "p01_gold", "to": "p03_eda", "label": "tài chính thực", "variant": "default", "fromSide": "bottom", "toSide": "top" },
-    { "id": "e-gold-p05", "from": "p01_gold", "to": "p05_nlp", "label": "thẻ & Oscar", "variant": "default" },
+    { "id": "e-etl-gold", "from": "p01_bronze_silver", "to": "p01_gold", "label": "20 Silver", "variant": "default" },
+    { "id": "e-gold-p02", "from": "p01_gold", "to": "p02_pandera", "label": "20S+7G", "variant": "security" },
+    { "id": "e-p02-p03", "from": "p02_pandera", "to": "p03_eda", "label": "tài chính", "variant": "default" },
+    { "id": "e-p02-sig", "from": "p02_pandera", "to": "p06_p08_signals", "label": "đã duyệt", "variant": "default", "fromSide": "bottom", "toSide": "top" },
+    { "id": "e-p02-p05", "from": "p02_pandera", "to": "p05_nlp", "label": "thẻ/Oscar", "variant": "default" },
     { "id": "e-p02-fs", "from": "p02_pandera", "to": "p02_feature_store", "label": "0 FAIL", "variant": "emphasis" },
-    { "id": "e-fs-p04", "from": "p02_feature_store", "to": "p04_boxoffice", "label": "29 đặc trưng", "variant": "emphasis" },
-    { "id": "e-p02-sig", "from": "p02_pandera", "to": "p06_p08_signals", "label": "dữ liệu sạch", "variant": "default" },
-    { "id": "e-sig-p09", "from": "p06_p08_signals", "to": "p09_hybrid", "label": "3 kênh ứng viên", "variant": "emphasis" },
-    { "id": "e-p03-gw", "from": "p03_eda", "to": "p10_gateway", "label": "Pareto & EDA", "variant": "default", "fromSide": "bottom", "toSide": "bottom", "route": "bottom-channel", "labelSegment": 0 },
+    { "id": "e-fs-p04", "from": "p02_feature_store", "to": "p04_boxoffice", "label": "11 đặc trưng P04", "variant": "emphasis" },
+    { "id": "e-p03-p04", "from": "p03_eda", "to": "p04_boxoffice", "label": "P03 & CPI-U", "variant": "emphasis" },
     { "id": "e-p05-p09", "from": "p05_nlp", "to": "p09_hybrid", "label": "thẻ & CPI (P05)", "variant": "default" },
-    { "id": "e-p04-gw", "from": "p04_boxoffice", "to": "p10_gateway", "label": "bundle P04", "variant": "emphasis" },
+    { "id": "e-p05-gw", "from": "p05_nlp", "to": "p10_gateway", "label": "ABSA & Word Cloud", "variant": "emphasis", "fromSide": "bottom", "toSide": "bottom", "route": "bottom-channel", "labelSegment": 1 },
+    { "id": "e-sig-p09", "from": "p06_p08_signals", "to": "p09_hybrid", "label": "3 kênh ứng viên", "variant": "emphasis" },
+    { "id": "e-sig-gw", "from": "p06_p08_signals", "to": "p10_gateway", "label": "20 Vũ trụ & Corpus", "variant": "emphasis", "bias": 0.25 },
+    { "id": "e-p04-gw", "from": "p04_boxoffice", "to": "p10_gateway", "label": "bundle P04 + SHAP", "variant": "emphasis" },
     { "id": "e-p09-gw", "from": "p09_hybrid", "to": "p10_gateway", "label": "P09 + XAI", "variant": "emphasis" },
     { "id": "e-gw-web", "from": "p10_gateway", "to": "p10_web_dss", "label": "17 views", "variant": "emphasis" }
   ],
@@ -245,16 +242,16 @@
       "dot": "cyan",
       "title": "Dữ Liệu Batch Snapshot (P01–P02) & Tự Nạp Không Sửa Code",
       "items": [
-        "Cập nhật nền theo quý/mùa phim để chống lỗi cắt cụt phải (Right-Censoring) và đảm bảo qua trọn 239 cổng Pandera (0 FAIL)",
-        "Khi xuất Snapshot Parquet mới, Disk Cache trong DuckDB Gateway tự kiểm tra chữ ký nguồn (mtime + kích thước file) để xả cache cũ và nạp lại ngay"
+        "Cập nhật nền theo quý/mùa phim để chống Right-Censoring và qua trọn 239 cổng kiểm định (20 Silver + 7 Gold, 0 FAIL)",
+        "DuckDB Gateway nạp 17 views (8 Gold + 7 Silver từ P01, 2 Feature Store từ P02) kèm Disk Cache kiểm tra chữ ký mtime + size"
       ]
     },
     {
       "dot": "emerald",
       "title": "Suy Luận Động 100% Offline (P04, P09) & 4 Phân Hệ Web (P10)",
       "items": [
-        "Đổi ngân sách/mùa/thể loại (Phân hệ 3) hay chọn phim mồi (Phân hệ 1) đều chạy trực tiếp LightGBM + TreeSHAP tức thời (~50ms cho gợi ý)",
-        "Hành trình 60 phút của Robert đi qua Phân hệ 4 → 2 → 3 → 1 trả lời đủ CEO, Sáng tạo, CFO, Marketing để chốt phương án Greenlight"
+        "P04 dùng bảng P03 + lạm phát CPI-U + 11 đặc trưng P02 (không dùng CPI uy tín P05); P09 tích hợp thật P06 + P07 + P08 + P05 (~48ms)",
+        "Hành trình 60 phút của Robert đi qua Phân hệ 4 → 2 → 3 → 1 trả lời đủ CEO, Sáng tạo, CFO, Marketing (99/99 tests P09+P10 PASS)"
       ]
     }
   ]

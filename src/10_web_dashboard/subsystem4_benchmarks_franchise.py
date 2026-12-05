@@ -37,7 +37,10 @@ from .theme_config import (
 # Visualizers
 # ---------------------------------------------------------------------------
 def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.Figure:
-    """Build a horizontal bar chart of the highest-grossing films from silver_wikipedia_benchmarks."""
+    """Build a Cleveland dot plot (endpoint markers) of the highest-grossing films from silver_wikipedia_benchmarks."""
+    vals_b: List[float] = []
+    titles: List[Any] = []
+
     if not df_benchmarks.empty and "benchmark_type" in df_benchmarks.columns and "benchmark_metric_usd" in df_benchmarks.columns:
         top_df = df_benchmarks[df_benchmarks["benchmark_type"] == "highest_grossing"].dropna(
             subset=["benchmark_metric_usd"]
@@ -45,28 +48,31 @@ def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.F
         top_df = top_df.sort_values(by="benchmark_metric_usd", ascending=False).head(limit)
         top_df = top_df.sort_values(by="benchmark_metric_usd", ascending=True)
         title_col = "title_source" if "title_source" in top_df.columns else "title"
-
-        fig = go.Figure(
-            go.Bar(
-                x=top_df["benchmark_metric_usd"] / 1e9,
-                y=top_df[title_col] if title_col in top_df.columns else top_df.index,
-                orientation="h",
-                marker=dict(color=COLOR_OSCAR_GOLD, line=dict(color=COLOR_SOICT_NAVY, width=0.8)),
-                text=[f"${v/1e9:.2f}B" for v in top_df["benchmark_metric_usd"]],
-                textposition="inside",
-            )
-        )
+        vals_b = (top_df["benchmark_metric_usd"] / 1e9).tolist()
+        titles = (top_df[title_col] if title_col in top_df.columns else top_df.index).tolist()
     elif not df_benchmarks.empty and "worldwide_gross_usd" in df_benchmarks.columns:
         top_df = df_benchmarks.sort_values(by="worldwide_gross_usd", ascending=False).head(limit)
         top_df = top_df.sort_values(by="worldwide_gross_usd", ascending=True)
+        vals_b = (top_df["worldwide_gross_usd"] / 1e9).tolist()
+        titles = (top_df["title"] if "title" in top_df.columns else top_df.index).tolist()
+
+    if vals_b:
         fig = go.Figure(
-            go.Bar(
-                x=top_df["worldwide_gross_usd"] / 1e9,
-                y=top_df["title"] if "title" in top_df.columns else top_df.index,
-                orientation="h",
-                marker=dict(color=COLOR_OSCAR_GOLD, line=dict(color=COLOR_SOICT_NAVY, width=0.8)),
-                text=[f"${v/1e9:.2f}B" for v in top_df["worldwide_gross_usd"]],
-                textposition="inside",
+            go.Scatter(
+                x=vals_b,
+                y=titles,
+                mode="markers+text",
+                marker=dict(
+                    color=COLOR_OSCAR_GOLD,
+                    size=12,
+                    line=dict(color=COLOR_SOICT_NAVY, width=1.6),
+                ),
+                text=[f"  ${v:.2f}B" for v in vals_b],
+                textposition="middle right",
+                textfont=dict(size=11, color=COLOR_SOICT_NAVY),
+                hovertemplate="<b>%{y}</b><br>Doanh thu toàn cầu: <b>$%{x:.2f}B</b><extra></extra>",
+                cliponaxis=False,
+                showlegend=False,
             )
         )
     else:
@@ -81,7 +87,11 @@ def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.F
         height=360,
     )
     fig.update_layout(layout)
-    fig.update_layout(xaxis=dict(title="Doanh thu toàn cầu (Tỷ USD)"))
+    x_max = max(vals_b) * 1.16 if vals_b else 3.5
+    fig.update_layout(
+        xaxis=dict(title="Doanh thu toàn cầu (Tỷ USD)", range=[0, x_max]),
+        yaxis=dict(showgrid=True, gridcolor="rgba(148,163,184,0.25)", gridwidth=1),
+    )
     return fig
 
 

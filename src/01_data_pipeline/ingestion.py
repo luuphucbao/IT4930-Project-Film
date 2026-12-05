@@ -17,6 +17,8 @@ Nguon du lieu:
    - Highest-grossing films, Most expensive films, AFI 100, Franchises
 5. Kaggle Movies Dataset:
    - ashishkumarjayswal/movies-updated-data (tu dong tai CSV & chuyen Parquet)
+6. IMDb Non-Commercial Datasets:
+   - title.basics, title.ratings (bo sung metadata & diem IMDb cho kho archive)
 
 Lenh chay tieu bieu:
 - Test nhanh:

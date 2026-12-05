@@ -276,20 +276,37 @@ class CoWatchFranchiseBridge:
 
 def build_cowatch_bridge(gold_dir: Path, silver_dir: Path) -> CoWatchFranchiseBridge:
     """Build or load co-watching and franchise relationships."""
-    # 1. Check if P08 module is directly importable
+    # 1. Load live P08 CowatchFranchiseEngine (2,500 FP-Growth rules + 20 franchises)
     try:
-        p08_mod = import_module("src.08_association_franchise.recommender_bridge")
+        p08_mod = import_module("src.08_association_franchise.engine")
         engine = p08_mod.CowatchFranchiseEngine.load()
-        # Wrap engine
-        bridge = CoWatchFranchiseBridge(pd.DataFrame(), {})
-        bridge._engine = engine
-        bridge.get_franchise = lambda m: engine.get_movie_franchise(m) or ""
-        bridge.is_same_franchise = lambda s, i: bool(engine.get_movie_franchise(s) and engine.get_movie_franchise(s) == engine.get_movie_franchise(i))
-        bridge.get_cowatch_metrics = lambda s, i: (
-            float(engine.score_candidate_pairs_for_p09(s, [i]).iloc[0]["p08_cowatch_score"]) if not engine.score_candidate_pairs_for_p09(s, [i]).empty else 0.0,
-            float(engine.score_candidate_pairs_for_p09(s, [i]).iloc[0]["cowatch_lift_max"]) if not engine.score_candidate_pairs_for_p09(s, [i]).empty else 1.0,
-        )
-        return bridge
+
+        if not engine.rules_df.empty and engine._antecedent_index:
+            cowatch_pairs: Dict[Tuple[int, int], Tuple[float, float]] = {}
+            for ant_key, rules in engine._antecedent_index.items():
+                for r in rules:
+                    conf = float(r.get("confidence", 0.0))
+                    lift = float(r.get("lift", 1.0))
+                    zhang = float(r.get("zhang_metric", 0.0))
+                    raw_score = conf * float(np.log1p(max(0.0, lift))) * (1.0 + max(0.0, zhang))
+                    norm_score = float(min(1.0, raw_score / 3.0))
+                    for cons_key in r.get("consequent_keys", []):
+                        if cons_key == ant_key:
+                            continue
+                        pair = (int(ant_key), int(cons_key))
+                        prev = cowatch_pairs.get(pair)
+                        if prev is None or norm_score > prev[0]:
+                            cowatch_pairs[pair] = (round(norm_score, 4), round(lift, 4))
+
+            franchise_rows = [
+                {"movie_key": int(mk), "franchise_name": str(meta["franchise_name"])}
+                for mk, meta in engine.movie_metadata.items()
+                if meta.get("franchise_name")
+            ]
+            franchise_df = pd.DataFrame(franchise_rows)
+            bridge = CoWatchFranchiseBridge(franchise_df, cowatch_pairs)
+            bridge._engine = engine
+            return bridge
     except Exception:
         pass
 

@@ -207,23 +207,13 @@
   \begin{columns}[T]
     \column{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{slides_figures/s4_radar_avatar.png}
-    \vspace{1pt}
-    \begin{block}{\scriptsize Avatar (2009) --- IMDb 7.9 | Meta 83 | 3/96 giải | CPI 99}
-      \scriptsize
-      \pos{Kỹ xảo 84.0\%} áp đảo \alertt{Kịch bản 62.9\%} (lệch 21.1đ); thu \$2.92B (73.1\% quốc tế).\\
-      Tags: \HL{beautiful scenery 88\%}, \HL{visually stunning 86\%} vs \alertt{predictable 74\%}.
-    \end{block}
+    \includegraphics[width=\linewidth,height=3.85cm,keepaspectratio]{slides_figures/s4_radar_avatar.png}\\[4pt]
+    {\setlength{\fboxsep}{2pt}\fcolorbox{borderGray}{white}{\includegraphics[width=0.97\linewidth,height=2.20cm,keepaspectratio]{slides_figures/s4_wordcloud_avatar.png}}}
 
     \column{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth,height=3.75cm,keepaspectratio]{slides_figures/s4_radar_matrix.png}
-    \vspace{1pt}
-    \begin{exampleblock}{\scriptsize The Matrix (1999) --- IMDb 8.7 | Meta 73 | 4 Oscar / 46 giải | CPI 97.3}
-      \scriptsize
-      Cân bằng: \pos{Kỹ xảo 83.5\%} \& \HL{Kịch bản 77.3\%} (+14.4đ); vốn \$63M $\to$ \$464M (\pos{7.4$\times$}).\\
-      Tags: \pos{virtual reality 86\%}, \pos{thought-provoking 83\%}, \HL{philosophy 81\%}, \HL{AI 76\%}.
-    \end{exampleblock}
+    \includegraphics[width=\linewidth,height=3.85cm,keepaspectratio]{slides_figures/s4_radar_matrix.png}\\[4pt]
+    {\setlength{\fboxsep}{2pt}\fcolorbox{borderGray}{white}{\includegraphics[width=0.97\linewidth,height=2.20cm,keepaspectratio]{slides_figures/s4_wordcloud_matrix.png}}}
   \end{columns}
   \vspace{3pt}
   \begin{center}
@@ -319,8 +309,9 @@
 % ==============================================================================
 % SLIDE 7: HỒI 2.4 (CAO TRÀO 3) — TRẢ LỜI MARKETING: TREE-SHAP & P07 FULL
 % ==============================================================================
-\begin{frame}{Soi Tệp Khán Giả Từ Inception (\~{}52 ms) \& Giải Mã \#5 Catch Me If You Can}
+\begin{frame}{Soi Tệp Khán Giả Từ Inception (\~{}50 ms) \& Giải Mã \#5 Catch Me If You Can}
   \label{slide:recsys}
+  \vspace{-4pt}
   \begin{center}
     \colorbox{hustNavy!8}{\parbox{0.97\textwidth}{\centering\scriptsize
       \textbf{Comp title:} \textbf{Inception (2010)} (ACM Netflix: \pos{\~{}80\%} giờ xem, \pos{>\$1B/năm}) $\to$
@@ -331,22 +322,36 @@
       \alertt{\#5 Catch Me If You Can}
     }}
   \end{center}
-  \vspace{2pt}
-  \begin{columns}[T]
-    \column{0.51\textwidth}
+  \vspace{4pt}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \column{0.485\textwidth}
     \centering
-    \includegraphics[width=\linewidth,height=4.00cm,keepaspectratio]{slides_figures/s7_p09_waterfall_dk.png}
-    \vspace{1pt}
-    {\scriptsize\textbf{\#1 The Dark Knight:} \pos{30.9\%} Nolan/Thể loại, \HL{26.1\%} Cốt truyện (SBERT), \con{25.0\%} Xem kèm (P08), \pos{14.3\%} Funk-SVD (P07).}
+    {\setlength{\fboxsep}{3pt}\fcolorbox{borderGray}{white}{%
+      \parbox[c][2.75cm][c]{0.96\linewidth}{\centering
+        \includegraphics[width=\linewidth,height=2.65cm,keepaspectratio]{slides_figures/s7_p09_waterfall_dk.png}%
+      }%
+    }}\\[4pt]
+    \parbox{0.98\linewidth}{\raggedright\scriptsize
+      \textbf{\#1 The Dark Knight:} \pos{30.5\%} Nolan/Thể loại, \HL{26.3\%} Cốt truyện (SBERT), \con{25.7\%} Xem kèm (P08), \pos{14.0\%} Funk-SVD (P07).
+    }
 
-    \column{0.46\textwidth}
+    \column{0.485\textwidth}
     \centering
-    \includegraphics[width=\linewidth,height=4.00cm,keepaspectratio]{slides_figures/s7_p09_groups_cmiyc.png}
-    \vspace{1pt}
-    {\scriptsize\textbf{Bất ngờ \#5 Catch Me If You Can (\texttt{Đạo diễn/Thể loại = 0\%}):} \HL{75.8\% ngữ nghĩa cốt truyện SBERT} (mô-típ siêu lừa đảo) + \alertt{17.4\% Funk-SVD} (fan chung DiCaprio)!}
+    {\setlength{\fboxsep}{3pt}\fcolorbox{borderGray}{white}{%
+      \parbox[c][2.75cm][c]{0.96\linewidth}{\centering
+        \includegraphics[width=\linewidth,height=2.65cm,keepaspectratio]{slides_figures/s7_p09_groups_cmiyc.png}%
+      }%
+    }}\\[4pt]
+    \parbox{0.98\linewidth}{\raggedright\scriptsize
+      \textbf{Bất ngờ \#5 Catch Me If You Can} (\muted{Đạo diễn/Thể loại = 0\%}): \HL{75.8\% ngữ nghĩa cốt truyện SBERT} (mô-típ siêu lừa đảo) + \alertt{17.4\% Funk-SVD} (fan chung DiCaprio).
+    }
   \end{columns}
-  \vspace{3pt}
-  {\scriptsize\textbf{Giá trị TreeSHAP cho Marketing:} Tách rạch ròi lực kéo \HL{Nội dung} (64.5\% Interstellar, 75.8\% CMIYC) để nhắm fan thể loại khỏi \con{Hào quang đạo diễn/ngôi sao} (30.9\% Nolan, 17.4\% DiCaprio) để tư vấn khâu Casting.}
+  \vspace{6pt}
+  \begin{center}
+    \colorbox{cardBg}{\parbox{0.97\textwidth}{\centering\scriptsize
+      \textbf{Giá trị TreeSHAP cho Marketing:} Tách rạch ròi lực kéo \HL{Nội dung} (64.5\% Interstellar, 75.8\% CMIYC) để nhắm fan thể loại khỏi \con{Hào quang đạo diễn/ngôi sao} (30.5\% Nolan, 17.4\% DiCaprio) để tư vấn khâu Casting.
+    }}
+  \end{center}
 \end{frame}
 
 % ==============================================================================
@@ -516,6 +521,65 @@
       \hyperlink{backup:p01p02}{\beamerbutton{Backup: P01--P02 Quality \& Drift}}\hspace{6pt}
       \hyperlink{backup:p04}{\beamerbutton{Backup: P04 Complete vs Sparse}}\hspace{6pt}
       \hyperlink{backup:p05p09}{\beamerbutton{Backup: P05--P09 Benchmarks}}
+    }
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE CUỐI: CHUYỂN SANG PHẢN BIỆN — LƯỚT NHANH KIẾN TRÚC HỆ THỐNG (HTML)
+% ==============================================================================
+\begin{frame}{Phần Phản Biện: Lướt Nhanh Kiến Trúc Hệ Thống Tương Tác (P01--P10)}
+  \label{slide:qa_arch}
+  \vspace{-2pt}
+  \begin{center}
+    \colorbox{hustNavy!8}{\parbox{0.96\textwidth}{\centering\scriptsize
+      Trước khi bước vào hỏi--đáp chi tiết từng mảng chuyên môn, nhóm xin phép lướt nhanh \textbf{sơ đồ luồng kiến trúc tương tác (12 nút $\cdot$ 16 liên kết)} gắn trực tiếp bằng chứng mã nguồn \texttt{src/} để Thầy và các bạn dễ theo dõi.
+    }}
+  \end{center}
+  \vspace{6pt}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \column{0.315\textwidth}
+    \begin{block}{\scriptsize 1. Dữ Liệu \& Kiểm Định (P01--P02)}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item 6 nguồn thô (49.54M) $\to$ 20 bảng Silver $\to$ 10 bảng Gold.
+        \item Cổng \textbf{Pandera} (239 quy tắc, \HL{0 FAIL}) mở khóa Snapshot cho toàn bộ nhánh sau.
+      \end{itemize}
+    \end{block}
+
+    \column{0.315\textwidth}
+    \begin{exampleblock}{\scriptsize 2. Phân Tích \& Học Máy (P03--P08)}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item P03 Pareto \& \pos{CPI-U}; P05 ABSA \& \HL{CPI Uy tín}.
+        \item P06--P08 (3 tín hiệu + 20 Vũ trụ); P04 dự báo P10--P90.
+      \end{itemize}
+    \end{exampleblock}
+
+    \column{0.315\textwidth}
+    \begin{block}{\scriptsize 3. Gợi Ý XAI \& Web DSS (P09--P10)}
+      \scriptsize
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item P09 Hybrid Ranker (\pos{\~{}50 ms}) \& Dual TreeSHAP.
+        \item DuckDB Gateway (\textbf{17 views}, cache \texttt{mtime}) $\to$ Web 4 phân hệ (\HL{99/99 tests}).
+      \end{itemize}
+    \end{block}
+  \end{columns}
+  \vspace{12pt}
+  \begin{center}
+    \href{run:.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html}{%
+      \begin{tikzpicture}
+        \node[fill=hustNavy, draw=hustRed, line width=1.1pt, text=white, rounded corners=5pt,
+              inner xsep=18pt, inner ysep=8pt, align=center] {
+          \small\textbf{MỞ SƠ ĐỒ KIẾN TRÚC TƯƠNG TÁC (HTML OFFLINE)}\\[2pt]
+          {\scriptsize\textcolor{negative!45!yellow}{\texttt{soict-movie-dss.html} --- Bấm để xem chi tiết từng nút, liên kết \& dẫn chiếu \texttt{src/}}}
+        };
+      \end{tikzpicture}%
+    }\\[6pt]
+    {\scriptsize\muted{Đường dẫn trực tiếp: }%
+      \href{file:///D:/Hust/Junior_year/First_semester/IT4930/IT4930-Project-Film/.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html}{%
+        \textcolor{positive}{\underline{\texttt{.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html}}}%
+      }%
     }
   \end{center}
 \end{frame}
