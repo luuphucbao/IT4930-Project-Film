@@ -207,7 +207,7 @@
 ### Chỉ dẫn thiết kế Slide & Ảnh từ Web
 * **Good Title:** *"Không còn gợi ý 'hộp đen': Từ `Inception`, hệ thống tìm ra tệp khán giả giao thoa trong `~52ms` và bóc tách 6 nhóm lý do bằng TreeSHAP"*
 * **Ảnh giao diện Web cần chụp (hoặc dùng trực tiếp ảnh xuất sẵn trong `slides_figures/`):**
-  * *Thao tác trên Web:* Sidebar chọn **`Phân Hệ 1: Khám Phá & Gợi Ý Phim (TreeSHAP XAI)`** $\to$ bấm nút nhanh **`Inception (2010)`** *(xác nhận dòng caption ghi `P09 Two-Stage Hybrid GBDT + TreeSHAP (p07_full)` và Top-5 gồm `#1 The Dark Knight`, `#2 Total Recall`, `#3 Interstellar`, `#4 Déjà Vu`, `#5 Catch Me If You Can`)*.
+  * *Thao tác trên Web:* Sidebar chọn **`Phân Hệ 1: Khám Phá & Gợi Ý Phim (TreeSHAP XAI)`** $\to$ bấm nút nhanh **`Inception (2010)`** *(xác nhận dòng caption ghi `P09 Two-Stage Hybrid GBDT + TreeSHAP (p07_full)` và Top-5 gồm `#1 The Dark Knight`, `#2 Total Recall`, `#3 Déjà Vu`, `#4 Interstellar`, `#5 Catch Me If You Can`)*.
   1. **Hàng trên (Dải tóm tắt Top-5 trên Slide, hoặc chụp hàng 5 thẻ Poster SVG từ Web):** Liệt kê Top-5 phim gợi ý kèm điểm dự báo *(nêu gọn neo ACM Netflix: `~80%` giờ xem & `>$1B/năm`)*.
   2. **Ảnh 7A (dưới trái — `slides_figures/s7_p09_waterfall_dk.png`):** Giữ mặc định `#1 The Dark Knight` $\to$ chụp **Biểu đồ Thác nước TreeSHAP** *(bố cục full-width mới: `31.0%` Nolan/Thể loại, `26.2%` Cốt truyện, `25.0%` Xem kèm, `14.2%` SVD)* .
   3. **Ảnh 7B (dưới phải — `slides_figures/s7_p09_groups_cmiyc.png`):** Bấm nút **`Xem XAI #5`** dưới thẻ `Catch Me If You Can` $\to$ chụp **Biểu đồ 6 nhóm lý do** *(bố cục full-width mới: **`75.8%` Cốt truyện & Ngữ nghĩa SBERT** + **`17.4%` Khán giả Tương đồng Funk-SVD**, trong khi `Đạo diễn/Thể loại = 0%` — kèm hộp chốt: TreeSHAP tách rạch ròi lực kéo **Nội dung** khỏi **Hào quang Nolan/DiCaprio**)*.
@@ -215,7 +215,7 @@
 ### Lời thoại thuyết trình (Script)
 > "Bước sang **Phân hệ 1**, Robert giải bài toán cuối cùng cho đội Marketing. Trong kỷ nguyên streaming ngày nay, bài toán này sống còn không kém gì doanh thu rạp: theo công bố của chính Netflix trên tạp chí khoa học ACM, **khoảng `80%` giờ xem trên nền tảng đến từ hệ thống gợi ý** chứ không phải do người dùng tự gõ tìm kiếm, tạo ra giá trị giữ chân khách hàng ước tính **hơn `$1 tỷ USD` mỗi năm**. Nhưng vì bộ phim mới của Robert chưa có lịch sử đánh giá, Robert chọn một phim tham chiếu cùng phân khúc Sci-Fi hành động `$160M` chiếu tháng 7 là **`Inception (2010)`** làm phim mồi thả vào hệ thống.
 >
-> Chỉ trong khoảng **`52 mili-giây`**, hệ gợi ý lai hai giai đoạn trả về **Top 5 bộ phim có tệp khán giả giao thoa sát nhất**: `#1 The Dark Knight`, `#2 Total Recall`, `#3 Interstellar`, `#4 Déjà Vu` và `#5 Catch Me If You Can`.
+> Chỉ trong khoảng **`52 mili-giây`**, hệ gợi ý lai hai giai đoạn trả về **Top 5 bộ phim có tệp khán giả giao thoa sát nhất**: `#1 The Dark Knight`, `#2 Total Recall`, `#3 Déjà Vu`, `#4 Interstellar` và `#5 Catch Me If You Can`.
 >
 > Ở đây có một chi tiết cực kỳ thú vị: bốn phim đầu đều có màu sắc hành động hoặc khoa học viễn tưởng nên dễ hiểu. **Nhưng tại sao `#5 Catch Me If You Can` — một phim hình sự pha hài, không hề dính dáng gì tới Sci-Fi — lại lọt vào Top 5 của `Inception`?**
 >
