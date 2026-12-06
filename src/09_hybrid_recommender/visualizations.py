@@ -68,10 +68,17 @@ def plot_model_ablation_metrics(benchmark_data: Dict[str, Any]) -> None:
 
     colors = ["#95a5a6", "#3498db", "#9b59b6", "#e67e22", "#2ecc71"]
 
-    for i, (m_full, m_short) in enumerate(zip(models_dict.keys(), model_names_short)):
-        vals = [models_dict[m_full].get(m, 0.0) for m in metrics]
+    unavailable = []
+    for i, (scores, model_name) in enumerate(zip(models_dict.values(), model_names_short)):
+        if scores.get("status") == "unavailable":
+            unavailable.append(model_name)
+            continue
+        vals = [scores[name] for name in metrics]
+        label = model_name
+        if scores.get("status") == "partial":
+            label += f" ({scores['num_cases_scored']}/{benchmark_data['num_test_cases']} ca)"
         offset = (i - 2) * width
-        rects = ax.bar(x + offset, vals, width, label=m_short, color=colors[i], edgecolor="black", linewidth=0.7)
+        rects = ax.bar(x + offset, vals, width, label=label, color=colors[i], edgecolor="black", linewidth=0.7)
         # Add value label on bars
         for rect in rects:
             height = rect.get_height()
@@ -85,11 +92,15 @@ def plot_model_ablation_metrics(benchmark_data: Dict[str, Any]) -> None:
                 )
 
     ax.set_ylabel("Giá trị Thước đo (Score)")
-    ax.set_title("Đối sánh Hiệu năng Khuyến nghị: P09 Two-Stage Hybrid vs. Các Đơn phân hệ (Baselines)", pad=15)
+    title = "Đối sánh hiệu năng khuyến nghị P09"
+    if unavailable:
+        title += "\nThiếu dữ liệu cho " + ", ".join(unavailable)
+    ax.set_title(title, pad=15)
     ax.set_xticks(x)
     ax.set_xticklabels(metric_labels, fontweight="bold")
     ax.set_ylim(0, 1.15)
-    ax.legend(frameon=True, facecolor="white", edgecolor="#bdc3c7", loc="upper left")
+    if ax.containers:
+        ax.legend(frameon=True, facecolor="white", edgecolor="#bdc3c7", loc="upper left")
     ax.grid(axis="y", linestyle="--", alpha=0.7)
 
     export_figure(fig, "fig01_two_stage_ablation_metrics")

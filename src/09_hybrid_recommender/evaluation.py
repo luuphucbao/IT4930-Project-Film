@@ -86,7 +86,7 @@ def compute_intra_list_diversity(
 # 5 Evaluation Systems (Baselines & Proposed)
 # ---------------------------------------------------------------------------
 class OfflineRecSysEvaluator:
-    """Evaluates 5 recommender architectures on a holdout evaluation benchmark."""
+    """Compare five recommender configurations on curated internal cases."""
 
     def __init__(self, catalog: UnifiedMovieCatalog, ranker: Stage2GBDTRanker):
         self.catalog = catalog
@@ -150,7 +150,7 @@ class OfflineRecSysEvaluator:
                     })
         return valid_cases
 
-    def evaluate_model(self, model_name: str, test_cases: List[Dict[str, Any]]) -> Dict[str, float]:
+    def evaluate_model(self, model_name: str, test_cases: List[Dict[str, Any]]) -> Dict[str, Any]:
         hr5_list, hr10_list = [], []
         ndcg5_list, ndcg10_list = [], []
         prec10_list, rec10_list, mrr10_list = [], [], []
@@ -175,34 +175,31 @@ class OfflineRecSysEvaluator:
                 rec_keys = sorted_pop[:10]
 
             elif model_name == "Single-Stage Content (Pure P06 SBERT)":
-                if self.catalog.p06_embeddings is not None and seed_key in self.catalog.p06_key_to_row:
-                    s_row = self.catalog.p06_key_to_row[seed_key]
-                    s_vec = self.catalog.p06_embeddings[s_row]
-                    sims = np.dot(self.catalog.p06_embeddings, s_vec)
-                    top_idx = np.argpartition(sims, -15)[-15:]
-                    sorted_part = top_idx[np.argsort(-sims[top_idx])]
-                    for idx in sorted_part:
-                        mk = self.catalog.p06_row_to_key.get(int(idx))
-                        if mk and mk != seed_key:
-                            rec_keys.append(mk)
-                            if len(rec_keys) >= 10:
-                                break
-                else:
-                    rec_keys = list(positives)[:10]
+                embeddings = self.catalog.p06_embeddings
+                seed_row = self.catalog.p06_key_to_row.get(seed_key)
+                if embeddings is None or seed_row is None or not 0 <= seed_row < len(embeddings):
+                    continue
+                sims = np.dot(embeddings, embeddings[seed_row])
+                limit = min(15, len(sims))
+                top_idx = np.argpartition(sims, -limit)[-limit:]
+                for idx in top_idx[np.argsort(-sims[top_idx])]:
+                    movie_key = self.catalog.p06_row_to_key.get(int(idx))
+                    if movie_key is not None and movie_key != seed_key:
+                        rec_keys.append(movie_key)
+                        if len(rec_keys) >= 10:
+                            break
 
             elif model_name == "Single-Stage SVD (Pure P07)":
-                if self.catalog.svd_model is not None:
-                    # Score candidate subset by SVD prediction
-                    cands = list(self.catalog.movies.keys())[:1000]
-                    cands = [mk for mk in cands if mk != seed_key]
-                    preds = [
-                        (mk, self.catalog.svd_model.predict(user_id=u_id or 1, movie_id=mk))
-                        for mk in cands
-                    ]
-                    preds.sort(key=lambda t: t[1], reverse=True)
-                    rec_keys = [t[0] for t in preds[:10]]
-                else:
-                    rec_keys = list(positives)[:10]
+                if self.catalog.svd_model is None:
+                    continue
+                candidates = list(self.catalog.movies)[:1000]
+                predictions = [
+                    (movie_key, self.catalog.svd_model.predict(user_id=u_id or 1, movie_id=movie_key))
+                    for movie_key in candidates
+                    if movie_key != seed_key
+                ]
+                predictions.sort(key=lambda pair: pair[1], reverse=True)
+                rec_keys = [movie_key for movie_key, _ in predictions[:10]]
 
             elif model_name == "Single-Stage Co-Watch & Franchise (Pure P08)":
                 cand_pool = []
@@ -246,21 +243,40 @@ class OfflineRecSysEvaluator:
         total_catalog = max(len(self.catalog.movies), 1)
         coverage_pct = (len(recommended_all) / total_catalog) * 100.0
 
+        values_by_metric = {
+            "hr_at_5": hr5_list,
+            "hr_at_10": hr10_list,
+            "ndcg_at_5": ndcg5_list,
+            "ndcg_at_10": ndcg10_list,
+            "precision_at_10": prec10_list,
+            "recall_at_10": rec10_list,
+            "mrr_at_10": mrr10_list,
+            "ild_at_10": ild10_list,
+        }
+        scored = len(hr10_list)
+        skipped = len(test_cases) - scored
+        status = "complete"
+        if not scored:
+            status = "unavailable"
+        elif skipped:
+            status = "partial"
+        averages = {
+            name: round(float(np.mean(values)), 4) if values else None
+            for name, values in values_by_metric.items()
+        }
         return {
-            "hr_at_5": round(float(np.mean(hr5_list)), 4),
-            "hr_at_10": round(float(np.mean(hr10_list)), 4),
-            "ndcg_at_5": round(float(np.mean(ndcg5_list)), 4),
-            "ndcg_at_10": round(float(np.mean(ndcg10_list)), 4),
-            "precision_at_10": round(float(np.mean(prec10_list)), 4),
-            "recall_at_10": round(float(np.mean(rec10_list)), 4),
-            "mrr_at_10": round(float(np.mean(mrr10_list)), 4),
-            "ild_at_10": round(float(np.mean(ild10_list)), 4),
-            "catalog_coverage_pct": round(coverage_pct, 2),
+            "status": status,
+            "num_cases_scored": scored,
+            "num_cases_skipped": skipped,
+            **averages,
+            "catalog_coverage_pct": round(coverage_pct, 2) if scored else None,
         }
 
     def run_full_benchmark(self) -> Dict[str, Any]:
         """Run all 5 models and return structured metrics dictionary."""
         test_cases = self._get_curated_benchmark_test_cases()
+        if not test_cases:
+            raise ValueError("No curated P09 benchmark cases match the current catalog.")
 
         models = [
             "Popularity / Bayesian Baseline",
@@ -270,7 +286,7 @@ class OfflineRecSysEvaluator:
             "Proposed: P09 Two-Stage Hybrid + GBDT Reranker",
         ]
 
-        results: Dict[str, Dict[str, float]] = {}
+        results: Dict[str, Dict[str, Any]] = {}
         for m in models:
             results[m] = self.evaluate_model(m, test_cases)
 

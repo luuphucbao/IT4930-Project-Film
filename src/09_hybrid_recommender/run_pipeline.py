@@ -46,10 +46,15 @@ def run_full_p09_pipeline(force_retrain: bool = False) -> None:
     benchmark_report = evaluator.run_full_benchmark()
 
     print("\n" + "-" * 75)
-    print(f"{'Mô hình Recommender':<45} | {'HR@10':<7} | {'NDCG@10':<7} | {'ILD@10':<7}")
+    print(f"{'Mô hình Recommender':<45} | {'HR@10':<7} | {'NDCG@10':<7} | {'ILD@10':<7} | Ca chấm/tổng")
     print("-" * 75)
     for model_name, metrics in benchmark_report["models_comparison"].items():
-        print(f"{model_name:<45} | {metrics['hr_at_10']:<7.4f} | {metrics['ndcg_at_10']:<7.4f} | {metrics['ild_at_10']:<7.4f}")
+        values = [
+            f"{metrics[key]:.4f}" if metrics[key] is not None else "--"
+            for key in ("hr_at_10", "ndcg_at_10", "ild_at_10")
+        ]
+        counts = f"{metrics['num_cases_scored']}/{benchmark_report['num_test_cases']}"
+        print(f"{model_name:<45} | {values[0]:<7} | {values[1]:<7} | {values[2]:<7} | {counts}")
     print("-" * 75)
 
     # Step 5: Generate 300-DPI Publication Figures
