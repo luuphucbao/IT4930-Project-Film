@@ -16,7 +16,7 @@ Dự án xây dựng nền tảng **Pre-Release Greenlight Decision Support Syst
 
 1. **Trụ cột I · Dữ liệu & Quản trị (`P01`–`P02`):** Thu thập 6 nguồn thực tế (*TMDB, OMDb, MovieLens 32M, IMDb, Wikipedia, Kaggle*) vào **Medallion Lakehouse** (`20 Bronze → 20 Silver → 10 Gold Star Schema`, `96.187` phim), kiểm định tại chỗ bằng **20 hợp đồng Pandera + SQL Governance** (`239 checks · 0 FAIL`), giám sát Drift và đóng gói **Feature Store v1.1.0**.
 2. **Trụ cột II · Phân tích & Học máy (`P03`–`P08`):** Phân tích Pareto & quy đổi trượt giá `CPI-U` (`P03`), dự báo doanh thu tiền phát hành GBDT `P10–P90` kèm TreeSHAP (`P04`), khai phá 2M nhãn cộng đồng ABSA 5 khía cạnh + BERTopic + chỉ số uy tín `CPI` (`P05`), và 3 kênh tín hiệu gợi ý: **Sentence-BERT 384-d** (`P06`), **Bias-Aware Funk-SVD trên 32M ratings** (`P07`), **FP-Growth & động học 20 vũ trụ điện ảnh** (`P08`).
-3. **Trụ cột III · Gợi ý lai, XAI & Ứng dụng Web (`P09`–`P10`):** Xếp hạng lai 2 giai đoạn LightGBM + MMR + Dual TreeSHAP (`~48 ms`, `P09`), cổng **DuckDB In-Memory Gateway (`17 views`)** tự nhận snapshot mới theo chữ ký `mtime + size`, phục vụ đồng thời **2 giao diện Web**:
+3. **Trụ cột III · Gợi ý lai, XAI & Ứng dụng Web (`P09`–`P10`):** Xếp hạng lai 2 giai đoạn GBDT (`GradientBoostingRegressor`) + MMR + Dual TreeSHAP (`~50 ms` thực đo live, `P09`), cổng **DuckDB In-Memory Gateway (`17 views`)** tự nhận snapshot mới theo chữ ký `mtime + size`, phục vụ đồng thời **2 giao diện Web**:
    - **SOICT Movie DSS (Streamlit — `src/10_web_dashboard/`):** 4 phân hệ hỗ trợ ra quyết định đầu tư & khám phá phim chạy **100% Offline**.
    - **MyCine Full-Stack Web (`api/` + `frontend/`):** Dịch vụ **FastAPI REST Backend** nối thẳng vào Lakehouse + mô hình `P01–P09`, kết hợp giao diện xem phim & phân tích tương tác **Next.js 16 / React 19**.
 
@@ -37,7 +37,7 @@ flowchart LR
   end
 
   subgraph L3["Trụ Cột III · Hybrid XAI & Web (P09–P10)"]
-    p09["P09 · Hybrid Ranker<br/>(HR@10 87.5% · ~48ms · Dual TreeSHAP)"]
+    p09["P09 · Hybrid Ranker<br/>(HR@10 87.5% · GBDT+MMR · ~50ms)"]
     gw["P10 · DuckDB Gateway<br/>(17 In-Memory views · Cache mtime)"]
     st["P10a · Streamlit DSS<br/>(4 Phân hệ · 100% Offline)"]
     mycine["P10b · MyCine Web<br/>(FastAPI + Next.js 16)"]
@@ -74,10 +74,10 @@ flowchart LR
 | **P04** | Box Office Prediction & XAI | **Nguyễn Đức Nguyên** *(202416305)* | LightGBM Huber + CQR `P10–P90`, phân loại ROI và TreeSHAP. Kết quả complete đã lưu trước cập nhật sparse: `RMSE log = 0.7875`, `MdAPE = 45.21%`, phủ `86.38%`, F1 bom tấn `0.6577`. Sparse mới với đầu vào basic: `RMSE log = 0.9510`, `MdAPE = 48.15%`, phủ `72.8%`; với đầu vào complete, độ phủ là `76.8%`. Đánh giá hồi cứu, chưa có test độc lập mới. |
 | **P05** | NLP Tag Semantics, ABSA & CPI | **Hồ Đoàn Bảo Châu** *(202400032)* | Khai phá `2.000.072` nhãn MovieLens (`129.041` canonical keys), **BERTopic** (`34` chủ đề, diversity `0.962`), cảm xúc **ABSA 5 khía cạnh** & chỉ số uy tín nghệ thuật **CPI** (`444` phim có giải thưởng được chấm điểm, `2.150` phim giữ `NULL`). |
 | **P06** | Semantic Search | **Phạm Đức Mạnh** *(20235155)* | Sentence-BERT `all-MiniLM-L6-v2` (384 chiều) trên `10.885` phim có mô tả (overview TMDB hoặc plot OMDb); độ trễ truy vấn khoảng `17 ms` trên CPU (dao động 12–20 ms, riêng tìm kiếm ≈1.2 ms); 53 test. |
-| **P07** | Collaborative Filtering | **Nguyễn Hoàng Anh** *(202416121)* | Bias-Aware **Funk-SVD** (`64` latent factors, `scipy.sparse.coo_matrix` + Numba) trên `31.995.478` đánh giá (`186.655` users × `65.531` movies), chia thời gian 90/10: `RMSE = 0.958`, `MAE = 0.721` (vượt baseline `8.72%`, sampled `HR@10 = 67.7%`). |
+| **P07** | Collaborative Filtering | **Nguyễn Hoàng Anh** *(202416121)* | Bias-Aware **Funk-SVD** (`64` latent factors, `scipy.sparse.coo_matrix` + Numba) trên `31.995.478` đánh giá (`186.629` users × `65.531` movies), chia thời gian 90/10: `RMSE = 0.958`, `MAE = 0.721` (vượt baseline `8.72%`, sampled `HR@10 = 67.7%`). |
 | **P08** | Association Rules & Franchises | **Hoàng Ngọc Nam** *(20235172)* | Tự cài **FP-Growth** trên `198.357` giỏ × `2.485` phim: `22.215` luật `Lift > 1.5` (`15.128` luật `Lift > 2.0`, `Lift_max = 8.01`, `Zhang = 0.625`); động học **20 vũ trụ điện ảnh** (`11/15` franchise `>5` phim suy giảm doanh thu thực `5–8%/phần`; `82/82` tests PASS). |
-| **P09** | Hybrid Recommender & XAI | **Nguyễn Quang Huy** *(20230039)* | Kiến trúc lai 2 giai đoạn (P06 SBERT + P07 Funk-SVD + P08 FP-Growth + P05 Tags/CPI → LightGBM Reranker + MMR): `HR@10 = 87.5%`, `MRR@10 = 0.6845`, độ trễ thực đo `47.68 ms` kèm **Dual TreeSHAP** 6 nhóm. |
-| **P10** | Web DSS & MyCine Platform | **Lê Quang Phúc** *(202416316)* | **DuckDB In-Memory Gateway** (`17 views`, Disk Cache `mtime+size` khởi động lạnh `5.1s`), **Streamlit Web DSS** 4 phân hệ 100% Offline (`99/99` tests P09+P10 PASS), và tích hợp **MyCine Full-Stack** (`api/` FastAPI + `frontend/` Next.js 16). |
+| **P09** | Hybrid Recommender & XAI | **Nguyễn Quang Huy** *(20230039)* | Kiến trúc lai 2 giai đoạn (P06 SBERT + P07 Funk-SVD + P08 FP-Growth + P05 Tags/CPI → `GradientBoostingRegressor` + MMR): `HR@10 = 87.5%`, `NDCG@10 = 0.4414`, `MRR@10 = 0.6792` (05/12/2026), mục tiêu `<45 ms` (thực đo live `~50 ms`) kèm **Dual TreeSHAP** 6 nhóm. |
+| **P10** | Web DSS & MyCine Platform | **Lê Quang Phúc** *(202416316)* | **DuckDB In-Memory Gateway** (`17 views`, Disk Cache `mtime+size` khởi động lạnh `5.1s`), **Streamlit Web DSS** 4 phân hệ 100% Offline (`98/98` tests P09+P10 PASS), và tích hợp **MyCine Full-Stack** (`api/` FastAPI + `frontend/` Next.js 16). |
 
 ---
 

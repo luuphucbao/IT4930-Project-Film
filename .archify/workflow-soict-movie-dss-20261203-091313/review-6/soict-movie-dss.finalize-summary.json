@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\candidate.json",
+    "sha256": "c1a1b31464f1ded3597caa287ad2c9269fd9fb0806cc093dcfd7434c5c064af8",
+    "bytes": 17742
+  },
+  "artifact": {
+    "path": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\soict-movie-dss.html",
+    "sha256": "afe18c008af715d0c4a3c75e21f1939419d38ae8a83b6058ee31e889a7469050",
+    "bytes": 975351
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [
+    {
+      "code": "i18n/locale-fallback",
+      "severity": "warning",
+      "message": "meta.locale \"vi\" has no bundled catalog and no usable meta.translations; the Viewer chrome and <html lang> fall back to English.",
+      "subject": {
+        "diagramType": "workflow",
+        "path": "/meta/locale"
+      },
+      "evidence": {
+        "locale": "vi",
+        "bundledLocales": [
+          "en",
+          "zh-CN",
+          "zh-TW",
+          "es",
+          "ko",
+          "ar",
+          "ru"
+        ]
+      },
+      "supportedFixes": [
+        "Supply meta.translations for this locale.",
+        "Use a bundled locale: en, zh-CN, zh-TW, es, ko, ar, ru."
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 1,
+    "shown": 1,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-6\\soict-movie-dss.finalize.json",
+    "summaryReceipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-6\\soict-movie-dss.finalize-summary.json",
+    "browserCheckReceipt": "D:\\Hust\\Junior_year\\First_semester\\IT4930\\IT4930-Project-Film\\.archify\\workflow-soict-movie-dss-20261203-091313\\review-6\\soict-movie-dss.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "e8c601fb42312ebb788d063566185ee94094f8b6",
+    "count": 26
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.4",
+    "availableVersion": "3.3.5",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.5",
+    "severity": "normal",
+    "summary": "Fixes the macOS Chrome disk leak in visual-check, speeds up Architecture routing ~28%, adds Thai locale, and ships Light-DOM Explainer and layout updates.",
+    "checkedAt": "2026-12-06T18:05:40.918Z",
+    "source": "network",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.4 → 3.3.5. A newer release is available. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.5. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 3860,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

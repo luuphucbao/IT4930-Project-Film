@@ -129,16 +129,16 @@
         \toprule
         \textbf{Mảng} & \textbf{Thành viên} & \textbf{Phạm vi chuyên môn} & \textbf{Đóng góp} \\
         \midrule
-        \textbf{P01} & Lưu Phúc Bảo & Lakehouse 6 nguồn \& Star Schema & 15\% \\
-        \textbf{P02} & Nguyễn Tất Lê Huy & Pandera (239 checks) \& Feature Store & 9\% \\
-        \textbf{P03} & Nguyễn Văn Phú Thái & EDA, Power-Law Pareto \& Mùa vụ & 9\% \\
-        \textbf{P04} & Nguyễn Đức Nguyên & Dự báo phòng vé GBDT \& P10--P90 & 9\% \\
-        \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & 11\% \\
-        \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,795 phim) & 9\% \\
-        \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & 11\% \\
-        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (22,215 luật) \& 20 Franchise & 9\% \\
-        \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & 9\% \\
-        \textbf{P10} & Lê Quang Phúc & Web Streamlit 4 phân hệ Offline & 9\% \\
+        \textbf{P01} & Lưu Phúc Bảo & Lakehouse 6 nguồn \& Star Schema & 10\% \\
+        \textbf{P02} & Nguyễn Tất Lê Huy & Pandera (239 checks) \& Feature Store & 10\% \\
+        \textbf{P03} & Nguyễn Văn Phú Thái & EDA, Power-Law Pareto \& Mùa vụ & 10\% \\
+        \textbf{P04} & Nguyễn Đức Nguyên & Dự báo phòng vé GBDT \& P10--P90 & 10\% \\
+        \textbf{P05} & Hồ Đoàn Bảo Châu & NLP 2M nhãn, BERTopic \& CPI & 10\% \\
+        \textbf{P06} & Phạm Đức Mạnh & Sentence-BERT 384-d (10,885 phim) & 10\% \\
+        \textbf{P07} & Nguyễn Hoàng Anh & Funk-SVD 32M ratings (64 factors) & 10\% \\
+        \textbf{P08} & Hoàng Ngọc Nam & FP-Growth (22,215 luật) \& 20 Franchise & 10\% \\
+        \textbf{P09} & Nguyễn Quang Huy & Hybrid RecSys 2 tầng \& TreeSHAP & 10\% \\
+        \textbf{P10} & Lê Quang Phúc & Web Streamlit Offline \& MyCíne & 10\% \\
         \bottomrule
       \end{tabular}%
       }
@@ -198,7 +198,7 @@
       \begin{itemize}\setlength{\itemsep}{1.5pt}
         \item \textbf{Mệt mỏi:} Trung vị \pos{\$536M} vs độc lập \muted{\$44M}, nhưng \alertt{11/15 vũ trụ (>5 phần) giảm 5--8\%/phần} (14/15 tụt về trung vị 34\% đỉnh).
         \item \textbf{Cú rơi Phần 5+:} TB tụt \pos{\$1.35B} $\to$ \alertt{\$919.1M} (-31.9\%); FP-Growth \pos{22,215} luật ($\text{Lift}_{\max}=\pos{8.01}$).
-        \item \textbf{Trụ vững \& Bước ngoặt:} MCU (38 phim, \$35B) \& 007 \emph{thay máu có lộ trình}. Nổi bật: \HL{Avatar} (3 phim, \pos{\$2.25B/phim}) $\to$ \textit{Kỹ xảo hay Kịch bản?}
+        \item \textbf{Trụ vững \& Bước ngoặt:} MCU (38 phim, \$44.2B thực) \& 007 \emph{thay máu có lộ trình}. Nổi bật: \HL{Avatar} (3 phim, \pos{\$2.87B/phim thực}) $\to$ \textit{Kỹ xảo hay Kịch bản?}
       \end{itemize}
     \end{block}
   \end{columns}
@@ -246,7 +246,7 @@
     \includegraphics[width=\linewidth,height=3.45cm,keepaspectratio]{slides_figures/s5_p04_gauge.png}
     \vspace{2pt}
     {\scriptsize
-      \textbf{Cảnh báo cho CFO:} Xác suất bom tấn ($\text{ROI}\ge 2.5$) chỉ \alertt{13.6\%}. Ở mốc xấu \alertt{P10 = \$34.8M}, lỗ trắng \alertt{\$115.2M} vốn quay (\emph{Valerian, Jupiter Ascending, Tomorrowland}).
+      \textbf{Cảnh báo cho CFO:} Xác suất bom tấn ($\text{ROI}\ge 2.5$) chỉ \alertt{13.6\%}. Ở mốc xấu \alertt{P10 = \$34.8M}, chênh lệch \alertt{-\$115.2M} so với vốn quay (\emph{Valerian, Jupiter Ascending, Tomorrowland}).
     }
 
     \column{0.61\textwidth}
@@ -264,7 +264,7 @@
 % ==============================================================================
 % SLIDE 6: HỒI 2.3 (CAO TRÀO 2) — 3 PHÉP THỬ WHAT-IF: MÙA, VỐN & PHỐI THỂ LOẠI
 % ==============================================================================
-\begin{frame}{Dời Tháng 9 Mất \$73.3M; Hạ Về \$120M Cắt \$27.9M Lỗ P10; Phối Thể Loại Bật \$394.3M}
+\begin{frame}{What-if: Tháng 9 Thấp Hơn \$73.3M; Vốn \$120M Giảm \$27.9M Rủi Ro P10; Phối Thể Loại \$394.3M}
   \label{slide:whatif}
   \begin{columns}[T]
     \column{0.47\textwidth}
@@ -288,7 +288,7 @@
         \bottomrule
       \end{tabular}
     \end{center}
-    {\scriptsize Dời 2 tháng mất \alertt{\$73.3M} (khớp P03: mùa Hè cao hơn \pos{+54.8\%}; Back-to-School \& NFL).}
+    {\scriptsize Dự báo tháng 9 thấp hơn \alertt{\$73.3M} (khớp P03: mùa Hè cao hơn \pos{+54.8\%}; Back-to-School \& NFL).}
 
     \vspace{2pt}
     \textbf{\footnotesize 2. Hạ vốn, Danh mục Blumhouse \& Phối thể loại}
@@ -354,7 +354,7 @@
   \vspace{6pt}
   \begin{center}
     \colorbox{cardBg}{\parbox{0.97\textwidth}{\centering\scriptsize
-      \textbf{Giá trị TreeSHAP cho Marketing:} Tách rạch ròi lực kéo \HL{Nội dung} (64.5\% Interstellar, 75.8\% CMIYC) để nhắm fan thể loại khỏi \con{Hào quang đạo diễn/ngôi sao} (30.5\% Nolan, 17.4\% DiCaprio) để tư vấn khâu Casting.
+      \textbf{Giá trị TreeSHAP cho Marketing:} Tách rạch ròi lực kéo \HL{Nội dung} (69.4\% Interstellar, 75.8\% CMIYC) để nhắm fan thể loại khỏi \con{Hào quang đạo diễn/ngôi sao} (31.0\% Nolan, 17.4\% DiCaprio) để tư vấn khâu Casting.
     }}
   \end{center}
 \end{frame}
@@ -380,7 +380,7 @@
     \column{0.31\textwidth}
     \begin{exampleblock}{2. Chốt Lịch \& Nội Dung}
       \small
-      \centering\HL{Cứu \$73.3M kỳ vọng}\\[4pt]
+      \centering\HL{Tránh hụt \$73.3M dự báo}\\[4pt]
       \raggedright
       \begin{itemize}\setlength{\itemsep}{2pt}
         \item \textbf{Khóa cứng Tháng 7}, không dời Tháng 9; tránh Phần 5+ mệt mỏi (11/15 vũ trụ giảm 5--8\%/phần).
@@ -421,7 +421,7 @@
     \begin{tikzpicture}
       \node[draw=hustNavy!40, fill=cardBg, rounded corners=4pt, inner sep=10pt, text width=0.80\textwidth, align=center] {
         \small \textbf{SOICT Movie Intelligence \& Decision Platform (IT4930 --- Nhóm 4)}\\[4pt]
-        {\scriptsize 100\% Offline Web DSS $\cdot$ 96,187 Phim $\cdot$ 49.54M Bản ghi Lakehouse $\cdot$ 82/82 Kiểm thử P09--P10 PASS}
+        {\scriptsize 100\% Offline Web DSS $\cdot$ 96,187 Phim $\cdot$ 49.54M Bản ghi Lakehouse $\cdot$ 98/98 Kiểm thử P09--P10 PASS}
       };
     \end{tikzpicture}\\[14pt]
     {\scriptsize
@@ -468,7 +468,7 @@
       \scriptsize
       \begin{itemize}\setlength{\itemsep}{2pt}
         \item P09 Hybrid Ranker (\pos{\~{}50 ms}) \& Dual TreeSHAP.
-        \item DuckDB Gateway (\textbf{17 views}, cache \texttt{mtime}) $\to$ Web 4 phân hệ (\HL{99/99 tests}).
+        \item DuckDB Gateway (\textbf{17 views}, cache \texttt{mtime}) $\to$ Web 4 phân hệ (\HL{98/98 tests}).
       \end{itemize}
     \end{block}
   \end{columns}
@@ -563,14 +563,14 @@
       \node[tier, right=0.38cm of c1, draw=hustRed, fill=hustRed!6] (c2) {
         \textbf{\textcolor{hustNavy}{Tầng Động 2: Gợi ý (P06--P09)}}\\[2pt]
         $\bullet$ SBERT 384-d + Funk-SVD 32M\\
-        $\bullet$ 22,215 luật FP-Growth + LightGBM\\
+        $\bullet$ 22,215 luật FP-Growth + GBDT\\
         $\bullet$ HR@10 \pos{87.5\%} $\cdot$ Phản hồi \HL{\~{}50 ms}
       };
       \node[tier, right=0.38cm of c2, draw=negative, fill=negative!8] (c3) {
         \textbf{\textcolor{hustNavy}{Tầng Web Offline (P10)}}\\[2pt]
         $\bullet$ DuckDB In-Memory (\textbf{17 views})\\
         $\bullet$ Poster SVG tự sinh \HL{100\% Offline}\\
-        $\bullet$ \HL{\textbf{82/82 tests P09+P10 PASS}}
+        $\bullet$ \HL{\textbf{98/98 tests P09+P10 PASS}}
       };
       \node[batch, below=0.45cm of c2] (b1) {
         \textbf{\textcolor{hustNavy}{Tầng Cập Nhật Theo Kỳ (Không Sửa 1 Dòng Code Web):}}\\[2pt]

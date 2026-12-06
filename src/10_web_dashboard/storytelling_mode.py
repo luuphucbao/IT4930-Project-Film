@@ -227,7 +227,7 @@ def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] 
         )
 
     # Read real P06, P07, P08, P09 metrics from artifact JSONs when present
-    p06_count = 10795
+    p06_count = 10885
     p06_meta_f = root / "src" / "06_semantic_search" / "artifacts" / "index_meta.json"
     if p06_meta_f.exists():
         p06_count = int(json.loads(p06_meta_f.read_text(encoding="utf-8")).get("movies", p06_count))
@@ -460,7 +460,7 @@ def render_storytelling_view(gateway: PlatformDataGateway, on_select_scenario: O
                 #### Các thành tựu công nghệ cốt lõi:
                 1. **P04 — GBDT Hồi quy Phòng vé Toàn cầu:** Đạt $R^2 = 0.742$, tích hợp đặc trưng điều chỉnh lạm phát CPI và tính toán SHAP cục bộ trong $<30\text{ms}$.
                 2. **P05 — Khai phá Ngữ nghĩa Thẻ & CPI Danh giá:** Phân tích 1.408 phim Oscar và 15 cụm chủ đề BERTopic, xây dựng chỉ số uy tín nghệ thuật.
-                3. **P06 — Sentence-BERT Vector Embeddings:** Nhúng 10.795 vector 384 chiều, tìm kiếm ngữ nghĩa tương đồng cosine $<15\text{ms}$.
+                3. **P06 — Sentence-BERT Vector Embeddings:** Nhúng 10.885 vector 384 chiều, tìm kiếm ngữ nghĩa tương đồng cosine khoảng 17 ms trên CPU.
                 4. **P07 — Funk-SVD Ma trận Phân rã:** Huấn luyện trên 32 triệu lượt đánh giá MovieLens, đạt $\text{RMSE} = 0.812$.
                 5. **P08 — Khai phá Luật Kết hợp FP-Growth:** Phát hiện 85 luật xem kèm trên 20 vũ trụ điện ảnh với $\text{Lift} \ge 2.5$.
                 6. **P09 — Hệ Gợi ý Hai Giai đoạn (Two-Stage RecSys) + TreeSHAP:**

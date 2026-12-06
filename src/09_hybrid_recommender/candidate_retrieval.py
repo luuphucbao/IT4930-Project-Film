@@ -80,7 +80,7 @@ class Stage1CandidateRetriever:
             p06_row = self.catalog.p06_key_to_row.get(int(seed_movie_key))
             if p06_row is not None:
                 seed_vec = self.catalog.p06_embeddings[p06_row]
-                # Direct dot product against all 10,795 normalized vectors (<0.5 ms)
+                # Direct dot product against all 10,885 normalized vectors (~1 ms)
                 scores = np.dot(self.catalog.p06_embeddings, seed_vec)
                 k_extract = min(STAGE1_P06_LIMIT + 5, len(scores))
                 top_part = np.argpartition(scores, -k_extract)[-k_extract:]

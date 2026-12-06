@@ -10,7 +10,7 @@
       "url": "https://github.com/luuphucbao/IT4930-Project-Film.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "1323fa1bb9b8978e8f33646a5e184a6f3041d7cc"
+      "revision": "e8c601fb42312ebb788d063566185ee94094f8b6"
     },
     "legend": {
       "mode": "auto",
@@ -154,7 +154,7 @@
       "label": "P06–P08 · 3 Tín Hiệu",
       "sublabel": "SBERT 384d · SVD · 22.2k FP",
       "tag": "32M ratings · 20 Vũ trụ",
-      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384d trên 10.795 phim (9.33ms); cấp ứng viên cho P09 và corpus cho P10.\n• P07 Funk-SVD (64 factors, Numba): Huấn luyện trên 32M ratings từ Gold (RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 22.215 luật xem kèm (Lift > 1.5, 198.357 giỏ) và 20 vũ trụ (11/15 >5 phần giảm 5–8%/phần), cấp cho cả P09 và P10 Gateway (Phân hệ 4).",
+      "explanation": "• P06 Sentence-BERT (all-MiniLM-L6-v2): Nhúng 384d trên 10.885 phim (~17 ms CPU; riêng tìm kiếm ~1.2 ms); cấp ứng viên cho P09 và corpus cho P10.\n• P07 Funk-SVD (64 factors, Numba): Huấn luyện trên 32M ratings (186.629 users, 65.531 movies; RMSE=0.958, HR@10=67.7%).\n• P08 FP-Growth & Franchise: 22.215 luật xem kèm (Lift > 1.5, 198.357 giỏ) và 20 vũ trụ (11/15 >5 phần giảm 5–8%/phần), cấp cho cả P09 và P10 Gateway (Phân hệ 4).",
       "sources": [
         { "path": "src/06_semantic_search/search.py", "line": 19, "end_line": 60, "label": "1. P06 SemanticSearchEngine (SBERT)" },
         { "path": "src/07_collaborative_svd/model.py", "line": 36, "end_line": 60, "label": "2. P07 Funk-SVD SGD (Numba 32M)" },
@@ -181,9 +181,9 @@
       "col": 2,
       "type": "cloud",
       "label": "P09 · Hybrid Ranker",
-      "sublabel": "Two-Stage LightGBM · XAI",
+      "sublabel": "Two-Stage GBDT + MMR · XAI",
       "tag": "HR@10 87.5% · ~50ms",
-      "explanation": "• Kiến trúc Lai 2 Giai đoạn: Stage 1 gom ứng viên đa kênh (SBERT + Funk-SVD p07_full + FP-Growth P08 thật + thẻ/CPI P05).\n• Stage 2 LightGBM Reranker: Đạt HR@10=87.5%, MRR@10=0.6845 (vượt đơn nhánh SBERT 50% và SVD 25%).\n• Dual TreeSHAP XAI (~10ms): Bóc tách minh bạch 6 nhóm lý do (tách rạch ròi Nội dung vs Ngôi sao/Đạo diễn).",
+      "explanation": "• Kiến trúc Lai 2 Giai đoạn: Stage 1 gom ứng viên đa kênh (SBERT P06 + nhãn/CPI P05 + FP-Growth P08 thật + metadata; P07 Funk-SVD p07_full chấm điểm ở Stage 2).\n• Stage 2 GradientBoostingRegressor (scikit-learn) + MMR: HR@10=87.5%, NDCG@10=0.4414, MRR@10=0.6792 (benchmark 8 ca ngày 05/12/2026).\n• Dual TreeSHAP XAI: Mục tiêu độ trễ <45 ms (gợi ý) và <15 ms (TreeSHAP); thực đo live trên Inception ~50 ms, bóc tách 6 nhóm lý do.",
       "sources": [
         { "path": "src/09_hybrid_recommender/corpus_bridge.py", "line": 277, "end_line": 310, "label": "1. Cầu nối P08 CowatchFranchiseEngine thật" },
         { "path": "src/09_hybrid_recommender/api.py", "line": 23, "end_line": 81, "label": "2. HybridMovieRecommenderAPI" },
@@ -209,13 +209,14 @@
       "lane": "pillar3_serve",
       "col": 5,
       "type": "frontend",
-      "label": "P10 · Web DSS",
-      "sublabel": "4 Phân hệ · Chốt Greenlight",
-      "tag": "100% Offline · 99/99 tests",
-      "explanation": "• Hành trình 4 Phân hệ (Robert · 60 phút): Phân hệ 4 (Pareto P03 + 20 Vũ trụ P08 cho CEO) → Phân hệ 2 (Radar/Word Cloud/CPI P05 cho Sáng tạo) → Phân hệ 3 (What-if $150M→$120M P04 cho CFO) → Phân hệ 1 (Gợi ý ~48ms P09 cho Marketing).\n• 100% Offline Ready: Tự sinh Poster SVG tại máy, không phụ thuộc API ngoài.\n• Kiểm chứng toàn diện: Vượt qua 99/99 bài kiểm thử tích hợp P09 + P10.",
+      "label": "P10 · Web DSS & MyCíne",
+      "sublabel": "4 Phân hệ · FastAPI/Next.js",
+      "tag": "100% Offline · 98/98 tests",
+      "explanation": "• Web DSS Streamlit 4 Phân hệ (Robert · 60 phút, 100% Offline): Phân hệ 4 (CEO) → Phân hệ 2 (Sáng tạo) → Phân hệ 3 (CFO) → Phân hệ 1 (Marketing); Poster SVG tự sinh tại máy.\n• MyCíne Full-Stack (api/ FastAPI + frontend/ Next.js 16): Dùng chung PlatformDataGateway cấp REST API (/api/v1/*), EntityCrosswalk 4 tầng và MySQL 8.4.\n• Kiểm chứng toàn diện: Vượt qua 98/98 bài kiểm thử tích hợp P09 + P10.",
       "sources": [
         { "path": "src/10_web_dashboard/app.py", "line": 45, "end_line": 171, "label": "1. Giao diện Streamlit 4 Phân hệ Offline" },
-        { "path": "src/10_web_dashboard/subsystem4_benchmarks_franchise.py", "line": 440, "end_line": 446, "label": "2. Đọc trực tiếp JSON Pareto P03" }
+        { "path": "src/10_web_dashboard/subsystem4_benchmarks_franchise.py", "line": 440, "end_line": 446, "label": "2. Đọc trực tiếp JSON Pareto P03" },
+        { "path": "api/main.py", "line": 69, "end_line": 187, "label": "3. MyCíne FastAPI REST Backend (/api/v1/*)" }
       ]
     }
   ],
@@ -250,8 +251,8 @@
       "dot": "emerald",
       "title": "Suy Luận Động 100% Offline (P04, P09) & 4 Phân Hệ Web (P10)",
       "items": [
-        "P04 dùng bảng P03 + lạm phát CPI-U + 11 đặc trưng P02 (không dùng CPI uy tín P05); P09 tích hợp thật P06 + P07 + P08 + P05 (~48ms)",
-        "Hành trình 60 phút của Robert đi qua Phân hệ 4 → 2 → 3 → 1 trả lời đủ CEO, Sáng tạo, CFO, Marketing (99/99 tests P09+P10 PASS)"
+        "P04 dùng bảng P03 + lạm phát CPI-U + 11 đặc trưng P02 (không dùng CPI uy tín P05); P09 tích hợp thật P06 + P07 + P08 + P05 (~50ms)",
+        "Hành trình 60 phút của Robert đi qua Phân hệ 4 → 2 → 3 → 1 + MyCíne FastAPI/Next.js (98/98 tests P09+P10 PASS)"
       ]
     }
   ]

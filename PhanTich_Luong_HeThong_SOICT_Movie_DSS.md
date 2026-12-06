@@ -2,8 +2,7 @@
 
 > **Mục đích tài liệu:** Đặc tả kiến trúc chuẩn hóa, đầy đủ ngữ cảnh kỹ thuật và nghiệp vụ (tối ưu cho cả **thành viên nhóm** lẫn **AI Agent đọc tiếp ngữ cảnh** để hỗ trợ bảo vệ, viết báo cáo hoặc phát triển tiếp).  
 > **Sơ đồ tương tác chuẩn (Single Visual Reference):** [soict-movie-dss.html](.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html) · Đặc tả đồ thị: [candidate.json](.archify/workflow-soict-movie-dss-20261203-091313/candidate.json)  
-> **Nhật ký kiểm toán & hiệu chỉnh theo `src/`:** [DeXuat_ChinhSua_Luong_HeThong_SOICT_Movie_DSS.md](DeXuat_ChinhSua_Luong_HeThong_SOICT_Movie_DSS.md)  
-> **Cập nhật lần cuối:** `2026-12-05` · **Trạng thái kiểm thử tích hợp P09 + P10:** `99/99 tests PASS`
+> **Cập nhật lần cuối:** `2026-12-07` · **Trạng thái kiểm thử tích hợp P09 + P10:** `98/98 tests PASS`
 
 ---
 
@@ -17,7 +16,7 @@
 | :--- | :---: | :--- |
 | **Trụ Cột I · Dữ Liệu & Quản Trị** | `P01–P02` | Thu thập 6 nguồn thô theo kỳ (*Periodic Batch Snapshot*), chuẩn hóa Medallion (`Bronze → 20 Silver → 10 Gold`), chạy cổng kiểm định tại chỗ `P02 · Pandera` (239 quy tắc, `0 FAIL`), giám sát Drift và xuất Feature Store. |
 | **Trụ Cột II · Phân Tích & Học Máy** | `P03–P08` | Phân tích quy luật phòng vé & lạm phát `CPI-U` (P03), NLP cảm xúc 5 khía cạnh & chỉ số uy tín `CPI` (P05), 3 tín hiệu gợi ý + 20 Vũ trụ (P06–P08) và dự báo doanh thu tiền phát hành GBDT `P10–P90` (P04). |
-| **Trụ Cột III · Web & XAI** | `P09–P10` | Xếp hạng gợi ý lai 2 giai đoạn + Dual TreeSHAP `~48 ms` (P09), cổng DuckDB In-Memory `17 views` tự nạp Snapshot mới (P10 Gateway) và giao diện Web Streamlit 4 phân hệ chạy **100% Offline** (P10 Web DSS). |
+| **Trụ Cột III · Web & XAI** | `P09–P10` | Xếp hạng gợi ý lai 2 giai đoạn GBDT + MMR + Dual TreeSHAP `~50 ms` (P09), cổng DuckDB In-Memory `17 views` tự nạp Snapshot mới (P10 Gateway) phục vụ song song **Web DSS Streamlit 4 phân hệ 100% Offline** và **MyCíne Full-Stack** (`api/` FastAPI + `frontend/` Next.js 16). |
 
 - **3 Giai đoạn thực thi ngang (`phases`):**
   1. `1. Medallion Batch (P01)` *(cột 0–2)*: Nạp 6 nguồn, làm sạch Silver, dựng Gold Star Schema.
@@ -32,7 +31,7 @@
    - **Không chạy real-time streaming** vì bài toán *Pre-Release Greenlight DSS* cần tránh lỗi **cắt cụt phải (*Right-Censoring*)**: phim mới ra rạp 1–2 tuần chỉ mới thu `30–40%` doanh thu vòng đời và chưa có kết quả Oscar năm sau; ngoài ra `97.8%` trong `8.764` bản ghi TMDB 2026 khuyết vốn/doanh thu.
    - Khi chạy lại batch `P01 → P02` cuối quý/mùa phim để xuất bộ Parquet mới, **Disk Cache kiểm tra chữ ký nguồn (`mtime + file size`)** trong `data_gateway.py` tự động xả cache cũ và nạp Snapshot mới **không cần sửa code Web**.
 2. **Tầng Suy luận & Tương tác — 100% Động, 100% Offline (`P04, P09, P10`):**
-   - Mọi thao tác đổi ngân sách/tháng chiếu/thể loại (Phân hệ 3) hay chọn phim mồi Cold-Start (Phân hệ 1) đều chạy trực tiếp **LightGBM + TreeSHAP** trên máy cục bộ (`~48 ms` cho P09), tự sinh Poster SVG Offline, không gọi API ngoài.
+   - Mọi thao tác đổi ngân sách/tháng chiếu/thể loại ở Phân hệ 3 (**LightGBM + TreeSHAP** của P04) hay chọn phim mồi Cold-Start ở Phân hệ 1 (**`GradientBoostingRegressor` GBDT + MMR + Dual TreeSHAP** của P09, thực đo live `~50 ms`) đều chạy trực tiếp trên máy cục bộ, tự sinh Poster SVG Offline, không gọi API ngoài.
 
 ### 1.3. Sơ Đồ Luồng Quy Trình (Khớp 100% với `soict-movie-dss.html` — 12 Nút, 16 Cạnh)
 
@@ -54,9 +53,9 @@ flowchart LR
   end
 
   subgraph L3["Trụ Cột III · Web & XAI (P09–P10)"]
-    p09_hybrid["P09 · Hybrid Ranker<br/>(HR@10 87.5% · ~48ms · Dual TreeSHAP)"]
+    p09_hybrid["P09 · Hybrid Ranker<br/>(HR@10 87.5% · GBDT+MMR · Dual TreeSHAP)"]
     p10_gateway["P10 · DuckDB Gateway<br/>(17 views · Cache mtime)"]
-    p10_web_dss["P10 · Web DSS<br/>(4 Phân hệ · 100% Offline · 99/99 tests)"]
+    p10_web_dss["P10 · Web DSS & MyCíne<br/>(Streamlit Offline + FastAPI/Next.js · 98/98 tests)"]
   end
 
   raw_sources -->|6 nguồn thô| p01_bronze_silver
@@ -129,8 +128,8 @@ flowchart LR
 - **Mã nguồn:** `src/05_nlp_movie_absa/studies/prestige/pipeline.py:20-60`; `shared/data_loader.py:62-67`.
 
 #### 7. `p06_p08_signals` — **P06–P08 · 3 Tín Hiệu** *(Type: `backend` · Col 2)*
-- **P06 (Semantic Search — Sentence-BERT):** Mô hình `all-MiniLM-L6-v2` nhúng 384 chiều trên `10.795` phim có mô tả đầy đủ; độ trễ truy vấn Cosine TB `9.33 ms` (`p95 = 11.43 ms`, `107.2 QPS`). Cấp ứng viên ngữ nghĩa cho **P09** và `movie_corpus.parquet` / `movie_embeddings.npy` cho **P10 Gateway**.
-- **P07 (Collaborative Filtering — Funk-SVD):** `64` latent factors, `scipy.sparse.coo_matrix` theo batch `250k` + Numba trên `31.995.478` đánh giá (`186.655` users, `65.531` movies), chia theo thời gian 90/10 (`RMSE = 0.958`, `MAE = 0.721`, tốt hơn baseline `8.72%`; sampled-negative `HR@10 = 67.7%`). Cấp `svd_model.npz` (`p07_full`) cho **P09**.
+- **P06 (Semantic Search — Sentence-BERT):** Mô hình `all-MiniLM-L6-v2` nhúng 384 chiều trên `10.885` phim có mô tả (overview TMDB hoặc plot OMDb); độ trễ truy vấn khoảng `17 ms` trên CPU (dao động `12–20 ms`; riêng tìm kiếm `≈1.2 ms`). Cấp ứng viên ngữ nghĩa cho **P09** và `movie_corpus.parquet` / `movie_embeddings.npy` cho **P10 Gateway**.
+- **P07 (Collaborative Filtering — Funk-SVD):** `64` latent factors, `scipy.sparse.coo_matrix` theo batch `250k` + Numba trên `31.995.478` đánh giá (`186.629` users, `65.531` movies), chia theo thời gian 90/10 (`RMSE = 0.958`, `MAE = 0.721`, tốt hơn baseline `8.72%`; sampled-negative `HR@10 = 67.7%`). Cấp `svd_model.npz` (`p07_full`) cho **P09**.
 - **P08 (FP-Growth & Franchise Dynamics):** `22.215` luật kết hợp xem kèm (`Lift > 1.5`, `15.128` luật `Lift > 2.0`) trên `198.357` giỏ × `2.485` phim (`Lift_max = 8.01`, TB `2.39`, `Zhang = 0.625`, tự cài FP-Tree & kiểm định P07) và động học **20 vũ trụ điện ảnh** (`11/15` franchise `>5` phim có độ dốc doanh thu thực CPI-U âm, giảm `5–8%/phần`; `14/15` thấp hơn đỉnh, trung vị `34%` đỉnh; `82/82` pytest). Cấp cho cả **P09** (`CowatchFranchiseEngine`) và **P10 Gateway** (Phân hệ 4).
 - **Mã nguồn:** `src/06_semantic_search/search.py`; `src/07_collaborative_svd/model.py`; `src/08_association_franchise/engine.py`.
 
@@ -160,10 +159,10 @@ flowchart LR
 #### 10. `p09_hybrid` — **P09 · Hybrid Ranker** *(Type: `cloud` · Col 2)*
 - **Kiến trúc Lai 2 Giai đoạn:**
   - *Stage 1 (Candidate Retrieval):* Gom ứng viên đa kênh từ **P06 SBERT**, **P07 Funk-SVD thật (`p07_full`)**, **P08 `CowatchFranchiseEngine` thật** (`1.605` cặp luật xem kèm & `198` phim franchise trong `corpus_bridge.py:277-310`), **P05 Tags/BERTopic/CPI** và metadata Gold/Silver.
-  - *Stage 2 (LightGBM Reranker):* Đạt **`HR@10 = 87.5%`**, **`MRR@10 = 0.6845`** trên bộ benchmark 8 ca chuẩn (vượt `Pure SBERT 50%`, `Pure SVD 25%`, `Pure Co-Watch 62.5%`).
-- **Độ trễ & Dual TreeSHAP XAI:** Tổng độ trễ thực đo trên `Inception` là **`47.68 ms`** (`~12 ms` cho TreeSHAP 6 nhóm). Kết quả thực đo Top-5 `Inception`:
-  - `#1 The Dark Knight`: `30.5%` Nolan/Thể loại · `26.3%` SBERT · `25.7%` Xem kèm (P08) · `14.0%` Funk-SVD (P07).
-  - `#2 Total Recall` · `#3 Interstellar` (`64.5%` SBERT) · `#4 Déjà Vu`.
+  - *Stage 2 (`GradientBoostingRegressor` của `scikit-learn` + MMR):* Đạt **`HR@10 = 87.5%`**, **`NDCG@10 = 0.4414`**, **`MRR@10 = 0.6792`** trên bộ benchmark đối sánh nội bộ ngày 05/12/2026 gồm 8 ca (vượt xa `Pure SBERT 50%`, `Pure SVD 25%`; đồng hạng `HR@10 = 87.5%` với `Pure Co-Watch` nhưng vượt trội về `NDCG@10: 0.4414 vs 0.3261` và `MRR@10: 0.6792 vs 0.2896`).
+- **Độ trễ & Dual TreeSHAP XAI:** Mục tiêu độ trễ đồ án `<45 ms` (gợi ý) và `<15 ms` (TreeSHAP); thực đo live trên `Inception` `~50 ms`. Kết quả thực đo Top-5 `Inception`:
+  - `#1 The Dark Knight`: `31.0%` Nolan/Thể loại · `26.2%` SBERT · `25.0%` Xem kèm (P08) · `14.2%` Funk-SVD (P07).
+  - `#2 Total Recall` · `#3 Déjà Vu` · `#4 Interstellar` (`69.4%` SBERT).
   - `#5 Catch Me If You Can`: `75.8%` SBERT + `17.4%` Funk-SVD (fan chung DiCaprio), `Đạo diễn/Thể loại = 0%`.
 - **Mã nguồn:** `src/09_hybrid_recommender/corpus_bridge.py:277-310`; `candidate_retrieval.py`; `api.py`; `shap_explainer.py`.
 
@@ -175,14 +174,15 @@ flowchart LR
 - **Tích hợp & Tối ưu:** Giải nén trực tiếp `p05-release-01-team.zip`, nạp trực tiếp bảng P06/P08, **Lazy Load** cho `BoxOfficePredictor` (P04) và `HybridMovieRecommenderAPI` (P09); Disk Cache kiểm tra chữ ký nguồn (`mtime + size`) giúp khởi động lạnh giảm `3.3×` (`16.9s → 5.1s`) và tự động nhận Snapshot mới.
 - **Mã nguồn:** `src/10_web_dashboard/data_gateway.py:98-120,284-354,988-1295`.
 
-#### 12. `p10_web_dss` — **P10 · Web DSS** *(Type: `frontend` · Col 5)*
-- **4 Phân hệ nghiệp vụ 100% Offline (hành trình 60 phút của Robert):**
+#### 12. `p10_web_dss` — **P10 · Web DSS & MyCíne Platform** *(Type: `frontend` · Col 5)*
+- **Giao diện 1 — Web DSS Streamlit 4 Phân hệ 100% Offline (hành trình 60 phút của Robert):**
   - *Phân hệ 4 (`subsystem4_benchmarks_franchise.py`):* Bảng Vàng Doanh thu (biểu đồ chấm điểm *Cleveland dot plot*), đường cong Lorenz Pareto (P03), AFI 100 & 20 Vũ trụ (P08) → trả lời **CEO**.
   - *Phân hệ 2:* Radar cảm xúc 5 trục, Đám mây bình luận Word Cloud & CPI (P05) → trả lời **Đội Sáng tạo**.
   - *Phân hệ 3 (`subsystem3_box_office_simulator.py`):* Studio Simulator What-if (`$150M → $120M`, đổi tháng 7/9, phối `Action+Adventure`, Blumhouse Kinh dị `$15M`) & TreeSHAP (P04) → trả lời **CFO**.
-  - *Phân hệ 1 (`subsystem1_recommender.py`):* Gợi ý Cold-Start `~48 ms` & Dual TreeSHAP 6 nhóm (P09) → trả lời **Marketing**.
-- **Kiểm chứng:** Poster SVG tự sinh 100% Offline; **`99/99` kiểm thử tích hợp `pytest` P09 + P10 PASS**.
-- **Mã nguồn:** `src/10_web_dashboard/app.py`; `subsystem1..4_*.py`.
+  - *Phân hệ 1 (`subsystem1_recommender.py`):* Gợi ý Cold-Start `~50 ms` & Dual TreeSHAP 6 nhóm (P09) → trả lời **Marketing**.
+- **Giao diện 2 — MyCíne Full-Stack (`api/` FastAPI + `frontend/` Next.js 16):** Dùng chung `PlatformDataGateway` để cung cấp REST API (`/api/v1/recommend/next-up`, `/api/v1/search/semantic`, `/api/v1/movies/{movie_key}/intelligence`, `/api/v1/user/cinema-dna`, `/api/v1/benchmarks/franchise`) kết hợp `EntityCrosswalk` 4 tầng và CSDL MySQL 8.4 cho ứng dụng xem phim tương tác.
+- **Kiểm chứng:** Poster SVG tự sinh 100% Offline; **`98/98` kiểm thử tích hợp `pytest` P09 + P10 PASS**.
+- **Mã nguồn:** `src/10_web_dashboard/app.py`, `subsystem1..4_*.py`; `api/main.py`, `api/services.py`, `api/crosswalk.py`; `frontend/`.
 
 ---
 
@@ -239,3 +239,19 @@ flowchart LR
    - **Tài chính danh nghĩa (`1980s` vs `1990–2001`):** **Có lệch mạnh** ở `budget` (`PSI = 0.765`) và lệch nhẹ ở `revenue` (`PSI = 0.175`) → là căn cứ bắt buộc quy đổi lạm phát `CPI-U`.
 6. **Phân biệt ROI P04 với hòa vốn thực:**
    - `ROI P04 = 100 × (revenue / budget - 1)` chưa trừ chi phí marketing (P&A) và phần chia rạp; ngưỡng hòa vốn thực ngành điện ảnh là `revenue ≥ 2.5 × budget` (P03: `66.6%` phim không đạt mốc này).
+
+---
+
+## 5. Nhật Ký Thực Hiện Đồng Bộ `.archify/` Với Đặc Tả Mới Nhất
+
+> **Trạng thái:** ✅ **Đã hoàn tất đồng bộ** lúc **`2026-12-07 01:05 (+07:00)`** (chưa commit) · **Bản kiểm chứng:** `.archify/workflow-soict-movie-dss-20261203-091313/review-6/` (`validate`, `deliver`, `check`, `browser-check` đều **PASS**, xác thực `26/26` dẫn chiếu mã nguồn tại `revision e8c601f`).
+
+Toàn bộ 5 hạng mục cập nhật đã được áp dụng vào `candidate.json` và tái xuất `soict-movie-dss.html` giữ nguyên bố cục **12 nút – 16 cạnh (0 giao cắt)**:
+
+| STT | Vị trí trong `candidate.json` | Nội dung cũ | Nội dung đã cập nhật (`2026-12-07 01:05`) |
+| :-: | :--- | :--- | :--- |
+| 1 | `meta.repository.revision` *(L13)* | `1323fa1bb9b8978e8f33646a5e184a6f3041d7cc` | `e8c601fb42312ebb788d063566185ee94094f8b6` (`main` hiện tại). |
+| 2 | Nút `p06_p08_signals` *(L157)* | `10.795 phim (9.33ms)` | **`10.885 phim (~17 ms CPU; riêng tìm kiếm ~1.2 ms)`** và P07 **`186.629` users** (`RMSE=0.958`, `HR@10=67.7%`). |
+| 3 | Nút `p09_hybrid` *(L184–186)* | `Two-Stage LightGBM · XAI`; `Stage 2 LightGBM Reranker: HR@10=87.5%, MRR@10=0.6845`; `Dual TreeSHAP XAI (~10ms)` | `sublabel`: **`Two-Stage GBDT + MMR · XAI`**; `explanation`: **`GradientBoostingRegressor (scikit-learn) + MMR: HR@10=87.5%, NDCG@10=0.4414, MRR@10=0.6792 (05/12/2026)`**; mục tiêu `<45 ms / TreeSHAP <15 ms` (thực đo live `~50 ms`). |
+| 4 | Nút `p10_web_dss` *(L212–219)* | `100% Offline · 99/99 tests`; chỉ mô tả Streamlit | `label`: **`P10 · Web DSS & MyCíne`**, `tag`: **`100% Offline · 98/98 tests`**, bổ sung mô tả **MyCíne Full-Stack (`api/` FastAPI + `frontend/` Next.js 16)** dùng chung `PlatformDataGateway` và dẫn chiếu `api/main.py:69-187`. |
+| 5 | `cards[1]` *(L253–254)* | `(~48ms)` và `99/99 tests P09+P10 PASS` | **`(~50ms)`**, bổ sung **`+ MyCíne FastAPI/Next.js`** và **`98/98 tests P09+P10 PASS`**. |
