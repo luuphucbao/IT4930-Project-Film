@@ -6,6 +6,8 @@
 
 **Nguồn số liệu:** [ket_qua_validation.json](ket_qua_validation.json), các mục `selected_model`, `commit3_candidate`, `pipeline`, `studio_refinement_release` và `commit6_verification`. Bằng chứng cập nhật tài liệu ngày 30/11/2026 nằm tại `commit6_verification.latest_review`. Kết quả cũ tại `legacy_pre_commit4` không đại diện bản bàn giao hiện tại.
 
+**Phạm vi số liệu:** Bảng complete trong báo cáo này phản ánh kết quả validation đã lưu trước cập nhật profile sparse. ZIP hiện tại có checksum `a16f1da9…`, khác mã băm ZIP lịch sử `2e5d64a0…` trong JSON; checksum ZIP hiện hành khớp file `.sha256.json`. Không coi các số liệu complete lịch sử là kết quả đánh giá mới của toàn bộ ZIP hiện tại. Kết quả sparse mới và các phép so sánh đầu vào basic/complete xem [hồ sơ missingness](KE_HOACH_SUA_MISSINGNESS_BIAS_P04.md) và `artifacts/p04_sparse_clean_v2/model_selection.json`.
+
 ## 1. Mục tiêu và phạm vi đóng góp
 
 P04 nhận dữ liệu P01-P03, tái dựng đặc trưng, xây dựng hồi quy doanh thu và ba bộ phân loại ROI, lưu phương án đã chọn và cung cấp `BoxOfficePredictor` cho P09/P10. Quy trình bao gồm kiểm định dữ liệu, chia thời gian, so sánh mô hình, tối ưu hữu hạn, phân tích sai số, xuất hình và đóng gói runtime.
