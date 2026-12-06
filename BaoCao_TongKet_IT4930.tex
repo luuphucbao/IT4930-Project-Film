@@ -350,13 +350,24 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
 \end{itemize}
 
 \subsection{Nguyễn Quang Huy --- 20230039: Phần 9 (Hệ Gợi ý Lai ghép Hai tầng \& Giải thích TreeSHAP)}
+\begin{tcolorbox}[colback=gray!3!white, colframe=black!65!white, boxrule=0.7pt, arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt]
+\textbf{Đóng góp chính của Nguyễn Quang Huy.} Thiết kế và hiện thực hóa tuyến xử lý từ phim mẫu hoặc mô tả cốt truyện đến danh sách Top-$K$ có giải thích. P09 nối các kết quả P05--P08, xử lý phiên thiếu lịch sử và bàn giao cho P10 điểm xếp hạng cùng lý do gợi ý bằng tiếng Việt.
+\end{tcolorbox}
+
+\paragraph{Kiến thức cần nắm theo kế hoạch.}
+Công việc 2 yêu cầu khảo sát cách hệ gợi ý tách thu hồi ứng viên và xếp hạng. Để thực hiện Công việc 6, cần hiểu độ tương đồng cosine của vector nội dung, nhân tố ẩn của SVD, chỉ số \textit{lift} trong luật xem kèm, cách GBDT kết hợp đặc trưng, cách MMR tăng đa dạng và cách TreeSHAP phân rã điểm của mô hình cây. Công việc 7 đưa kết quả thành lớp dịch vụ mà Web có thể gọi và kiểm thử.
+
+\paragraph{Các công đoạn thực hiện.}
+\begin{enumerate}
+    \item \textbf{Ghép dữ liệu và kiểm tra định danh.} Nối P05--P08 theo \texttt{movie\_key} và dùng \texttt{np.searchsorted} để tra đúng hàng trong mô hình P07 khi mã không liên tục.
+    \item \textbf{Thu hồi ứng viên.} Hợp nhất phim từ ngữ nghĩa cốt truyện, nhãn cộng đồng, quan hệ xem kèm và siêu dữ liệu. Áp dụng bộ lọc năm và thể loại trước khi chuyển tập ứng viên sang tầng xếp hạng.
+    \item \textbf{Xử lý khởi đầu lạnh.} Phân biệt người dùng có lịch sử, khách mới và phim mới phát hành. Khi thiếu tệp trọng số P07, dùng SVD dự phòng và trả thông tin nguồn mô hình qua \texttt{svd\_source}.
+    \item \textbf{Xếp hạng và tăng đa dạng.} Tạo 14 đặc trưng cho từng ứng viên, chấm điểm bằng GBDT rồi dùng MMR để hạn chế các phim quá giống nhau trong Top-$K$.
+    \item \textbf{Giải thích từng gợi ý.} Tính đóng góp có dấu bằng TreeSHAP, kiểm tra tính cộng và gom thành sáu nhóm lý do để diễn giải bằng tiếng Việt.
+    \item \textbf{Kiểm thử và bàn giao.} Đối sánh với bốn đường cơ sở, kiểm thử hợp đồng dữ liệu và đóng gói \texttt{HybridMovieRecommenderAPI} cho Phân hệ 1 của P10.
+\end{enumerate}
+
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Hợp nhất 4 kênh tín hiệu từ P05, P06, P07 và P08 thành hệ gợi ý hai tầng xử lý được Cold-Start, cân bằng độ đa dạng và giải thích được bằng tiếng Việt.
-    \item \textbf{Đóng góp quan trọng cho nhóm:}
-    \begin{itemize}
-        \item \textit{Ánh xạ ID không liên tục với \texttt{svd\_model.npz} (\texttt{p07\_full}):} Dùng tìm kiếm nhị phân \texttt{np.searchsorted} trong \texttt{corpus\_bridge.py}, \texttt{cold\_start.py} và \texttt{hybrid\_ranker.py} (giúp nhánh Pure P07 tăng +57\% NDCG@10 và +78\% MRR@10), vẫn giữ cơ chế fallback khi thiếu tệp trọng số.
-        \item \textit{Cân bằng độ chính xác, đa dạng và độ trễ XAI:} Ghép GBDT Reranker với MMR và \texttt{DualTreeSHAPExplainer} gom đóng góp $\phi_j$ thành 6 nhóm lý do dưới 15 ms.
-    \end{itemize}
     \item \textbf{Bàn giao:} 11 tệp \texttt{src/09\_hybrid\_recommender/} (2,765 dòng, tích hợp Disk Cache chữ ký nguồn và \texttt{mmap} trong \texttt{corpus\_bridge.py}); \texttt{HybridMovieRecommenderAPI} và \texttt{gbdt\_meta\_ranker.joblib}; trên 8 kịch bản đối chứng nội bộ (có \texttt{p07\_full}) đạt HR@10 $=87.5\%$, NDCG@10 $=0.4197$, MRR@10 $=0.6845$, độ trễ gợi ý P95 $=42.1$ ms và TreeSHAP P95 $=13.5$ ms; 26/26 ca \texttt{pytest} đạt (Chương~\ref{chap:p09}).
 \end{itemize}
 
@@ -1733,7 +1744,7 @@ Phân hệ P08 được kiểm định bởi \textbf{3 tệp với 25 ca kiểm 
 % CHUONG 10: CHI TIET CHUYEN MON PHAN 9 (P09)
 % ===========================================================================
 
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 9: HỆ THỐNG GỢI Ý LAI GHÉP HAI TẦNG VÀ GIẢI THÍCH NHÂN QUẢ TREESHAP (P09)}
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 9: HỆ GỢI Ý LAI HAI TẦNG VÀ GIẢI THÍCH CỤC BỘ BẰNG TREESHAP (P09)}
 \label{chap:p09}
 
 Phân hệ tại \texttt{src/09\_\allowbreak hybrid\_\allowbreak recommender/} kết hợp 4 kênh tín hiệu từ P05 (BERTopic, CPI), P06 (Sentence-BERT 384 chiều), P07 (Bias-Aware Funk-SVD \texttt{p07\_full}) và P08 (luật xem kèm FP-Growth, franchise) thành kiến trúc gợi ý lai ghép hai tầng, kèm bộ định tuyến Cold-Start, tái xếp hạng đa dạng MMR và giải thích cục bộ Dual TreeSHAP gom theo 6 nhóm lý do tiếng Việt. Dịch vụ \texttt{HybridMovieRecommenderAPI} phục vụ trực tiếp Phân hệ 1 của Web Dashboard P10 với độ trễ P95 $= 42.1$ ms ($<45$ ms SLA).
@@ -1742,28 +1753,27 @@ Phân hệ tại \texttt{src/09\_\allowbreak hybrid\_\allowbreak recommender/} k
 \section{Bài toán hợp nhất đa kênh và kiến trúc module}
 % ---------------------------------------------------------------------------
 
-Mỗi nhánh gợi ý đơn lẻ đều có điểm hạn chế riêng: lọc cộng tác P07 (SVD) mạnh về hành vi cá nhân hóa nhưng không xử lý được người dùng hoặc phim mới (\textit{Cold-Start}); lọc nội dung P06 (SBERT) xử lý tốt truy vấn cốt truyện tự do nhưng thiếu tín hiệu thị hiếu cộng đồng; luật kết hợp P08 (FP-Growth) chính xác với các cụm xem kèm phổ biến nhưng độ bao phủ hẹp trên danh mục đuôi dài. P09 kết hợp cả ba nhánh trong pipeline hai tầng (thu hồi đa kênh $\to$ xếp hạng GBDT + MMR) đi kèm giải thích TreeSHAP cho từng phim được đề xuất.
+P06 biểu diễn cốt truyện, P05 khai thác chủ đề nhãn cộng đồng, P07 học sở thích từ đánh giá và P08 cung cấp quan hệ xem kèm. Các nguồn có độ phủ khác nhau, đặc biệt với phim mới hoặc người dùng chưa có lịch sử. P09 hợp nhất bằng chứng sẵn có qua hai tầng để nhận các ứng viên phù hợp và xếp hạng chúng trong cùng một quy trình.
 
-Mã nguồn \texttt{src/09\_hybrid\_recommender/} gồm \textbf{11 tệp Python (2,696 dòng)} tách biệt rõ cầu nối dữ liệu, định tuyến Cold-Start, thu hồi Tầng 1, xếp hạng Tầng 2 và giải thích TreeSHAP (Bảng~\ref{tab:p09_files}).
+Mã nguồn \texttt{src/09\_hybrid\_recommender/} tổ chức theo các bước ghép dữ liệu, nhận diện Cold-Start, thu hồi, xếp hạng và giải thích (Bảng~\ref{tab:p09_files}).
 
 \begin{table}[H]
 \centering
 \caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/09\_hybrid\_recommender/}}
 \label{tab:p09_files}
 \footnotesize
-\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\textbf{Tệp mã nguồn} & \textbf{Vai trò chuyên môn trong hệ thống} \\
 \midrule
-\texttt{corpus\_bridge.py} & 597 dòng (24.6 KB) & Cầu nối hợp nhất Lakehouse P01/P02, P05, P06, P07 (\texttt{svd\_model.npz} với cờ \texttt{p07\_full\_loaded}) và P08. \\
-\texttt{hybrid\_ranker.py} & 373 dòng (15.7 KB) & Tầng 2 \texttt{Stage2GBDTRanker} nạp \texttt{gbdt\_meta\_ranker.joblib}, tra cứu vector SVD qua \texttt{np.searchsorted} và đa dạng hóa MMR. \\
-\texttt{visualizations.py} & 321 dòng (12.7 KB) & Xuất bộ 5 đồ thị 300 DPI: ablation đa mô hình, SHAP Beeswarm, thác nước Waterfall và đánh giá Cold-Start. \\
-\texttt{evaluation.py} & 297 dòng (11.9 KB) & Khung đối sánh 5 mô hình (HR@K, NDCG@K, MRR@10, ILD@10) và kiểm định SLA độ trễ P50/P95. \\
-\texttt{candidate\_retrieval.py} & 265 dòng (11.0 KB) & Tầng 1 \texttt{Stage1CandidateRetriever} thu hồi hợp nhất ứng viên từ 4 kênh độc lập xuống tập tinh gọn. \\
-\texttt{shap\_explainer.py} & 264 dòng (12.2 KB) & \texttt{DualTreeSHAPExplainer} phân rã $\hat{y}=\phi_0+\sum_j\phi_j$, kiểm định sai số cộng tính và sinh giải thích tiếng Việt 6 nhóm. \\
-\texttt{api.py} & 197 dòng (7.8 KB) & Lớp dịch vụ \texttt{HybridMovieRecommenderAPI} đóng gói cho Phân hệ 1 Web Dashboard P10. \\
-\texttt{cold\_start.py}, \texttt{config.py} & 257 dòng (10.8 KB) & \texttt{ColdStartRouter} phân loại 4 chế độ phiên truy vấn, kiểm tra user ID qua \texttt{np.searchsorted} và fallback an toàn. \\
-\texttt{run\_pipeline.py}, \texttt{\_\_init\_\_.py} & 125 dòng (5.0 KB) & Chạy huấn luyện meta-ranker, benchmark định lượng, sinh đồ thị và khai báo public API. \\
+\texttt{corpus\_bridge.py} & Ghép catalog, vector P05/P06, mô hình SVD P07 và luật xem kèm P08. \\
+\texttt{cold\_start.py}, \texttt{config.py} & Nhận diện ba chế độ Cold-Start và khai báo cấu hình, đặc trưng. \\
+\texttt{candidate\_retrieval.py} & Tầng 1 hợp nhất ứng viên từ bốn kênh và áp dụng bộ lọc. \\
+\texttt{hybrid\_ranker.py} & Tầng 2 trích xuất 14 đặc trưng, chấm điểm bằng GBDT và tái xếp hạng bằng MMR. \\
+\texttt{shap\_explainer.py} & Giải thích điểm của mô hình cây và chuyển đóng góp thành sáu nhóm lý do tiếng Việt. \\
+\texttt{api.py} & Đóng gói \texttt{HybridMovieRecommenderAPI} cho Phân hệ 1 của P10. \\
+\texttt{evaluation.py}, \texttt{visualizations.py} & Đối sánh chất lượng xếp hạng và xuất hình minh họa. \\
+\texttt{run\_pipeline.py}, \texttt{profile\_api.py} & Chạy thực nghiệm offline và đo độ trễ API theo kịch bản cố định. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1775,14 +1785,14 @@ Mã nguồn \texttt{src/09\_hybrid\_recommender/} gồm \textbf{11 tệp Python 
 \subsection{Luồng xử lý bốn bước}
 
 \begin{enumerate}
-    \item \textbf{Định tuyến Cold-Start (\texttt{ColdStartRouter}):} Tự động phân loại mỗi phiên truy vấn thành 4 chế độ: (a) \textit{Warm User + Seed Movie} (kích hoạt toàn bộ 4 kênh), (b) \textit{Seed Movie Only} (dựa vào SBERT, FP-Growth, BERTopic và tương đồng nhân tố ẩn phim), (c) \textit{Free-Text Query} (ưu tiên SBERT cốt truyện kết hợp uy tín/chất lượng), và (d) \textit{Full Cold-Start} (dùng Bayesian rating, CPI và đa dạng thể loại).
-    \item \textbf{Tầng 1 (Thu hồi Ứng viên Đa kênh, \texttt{Stage1CandidateRetriever}):} Hợp nhất ứng viên từ 4 nguồn song song: tương đồng ngữ nghĩa Sentence-BERT (P06), chủ đề nhãn cộng đồng BERTopic (P05), luật xem kèm và cùng vũ trụ (P08), cùng tín hiệu đạo diễn/thể loại/chất lượng Bayesian từ Lakehouse.
-    \item \textbf{Tầng 2 (Xếp hạng GBDT \& Đa dạng hóa MMR, \texttt{Stage2GBDTRanker}):} Xây dựng vector đặc trưng lai ghép chấm điểm bằng LightGBM meta-ranker (\texttt{gbdt\_\allowbreak meta\_\allowbreak ranker.joblib}), sau đó tái xếp hạng bằng \textbf{Maximal Marginal Relevance (MMR)} (Carbonell \& Goldstein, 1998):
+    \item \textbf{Nhận diện Cold-Start.} \texttt{ColdStartRouter} trả ba trạng thái gồm \texttt{WARM\_HYBRID}, \texttt{COLD\_USER\_WITH\_SEED} và \texttt{COLD\_NEW\_RELEASE\_ITEM}. Phim mẫu, mô tả cốt truyện và mã người dùng là các kiểu đầu vào của API. Phản hồi công bố trọng số kênh theo trạng thái. Bộ thu hồi và GBDT hiện sử dụng đầu vào và đặc trưng sẵn có để tính kết quả.
+    \item \textbf{Tầng 1 -- thu hồi ứng viên.} \texttt{Stage1CandidateRetriever} hợp nhất bốn kênh gồm Sentence-BERT (P06), nhãn và chủ đề (P05), phim xem kèm hoặc cùng vũ trụ (P08), và siêu dữ liệu như đạo diễn, thể loại, điểm Bayesian. API yêu cầu tối đa 60 ứng viên.
+    \item \textbf{Tầng 2 -- xếp hạng GBDT và đa dạng hóa MMR.} \texttt{Stage2GBDTRanker} chấm 14 đặc trưng, trong đó có tín hiệu SVD của P07, bằng \texttt{GradientBoostingRegressor} của scikit-learn. Mô hình học từ các cặp phim có điểm liên quan được gán theo quy tắc. Sau đó, Maximal Marginal Relevance (MMR) cân bằng điểm dự đoán và độ giống các phim đã chọn:
     \begin{equation}
     \operatorname{MMR}(i) = \lambda \cdot \hat{s}(i) - (1 - \lambda) \cdot \max_{j \in \mathcal{S}} \operatorname{Sim}(i, j),
     \end{equation}
     nhằm tránh trả về 10 phần liên tiếp của cùng một thương hiệu mà vẫn giữ độ liên quan cao.
-    \item \textbf{Giải thích cục bộ (\texttt{DualTreeSHAPExplainer}):} Áp dụng TreeSHAP chính xác (Lundberg \& Lee, 2017) phân rã điểm xếp hạng $\hat{y} = \phi_0 + \sum_j \phi_j$ (kèm kiểm định sai số cộng tính cục bộ), gom tỷ trọng đóng góp vào \textbf{6 nhóm lý do}: \texttt{plot\_semantics} (P06), \texttt{collaborative\_svd} (P07), \texttt{cowatch\_franchise} (P08), \texttt{community\_tags} (P05), \texttt{quality\_prestige} (P02/P05) và \texttt{director\_cast\_genre} (P01), rồi chuyển sang câu giải thích tiếng Việt trên Phân hệ 1 Web P10.
+    \item \textbf{Giải thích cục bộ bằng TreeSHAP.} \texttt{DualTreeSHAPExplainer} phân rã điểm GBDT trước MMR theo $\hat{y} = \phi_0 + \sum_j \phi_j$ và kiểm tra sai số cộng tính. Sáu nhóm lý do gồm cốt truyện, nhãn cộng đồng, sở thích SVD, xem kèm và franchise, siêu dữ liệu, đánh giá và uy tín. P10 diễn giải các đóng góp bằng tiếng Việt. Thứ hạng cuối còn phụ thuộc các phim mà MMR đã chọn.
 \end{enumerate}
 
 \subsection{Khắc phục tích hợp trực tiếp mô hình thật \texttt{svd\_model.npz} (\texttt{p07\_full})}
@@ -1837,7 +1847,7 @@ Bảng~\ref{tab:p09-ablation} được đo trên bộ kiểm thử chuẩn hóa 
 \includegraphics[width=0.49\textwidth]{docs/09_p09/figures/fig02_shap_global_beeswarm_summary.png}
 \hfill
 \includegraphics[width=0.49\textwidth]{docs/09_p09/figures/fig04_cold_start_fallback_performance.png}
-\caption{Phân phối đóng góp TreeSHAP toàn cục (trái) và Kiểm định định tuyến Cold-Start/Fallback (phải).}
+\caption{Phân phối đóng góp TreeSHAP trên tập cặp minh họa (trái) và trọng số cấu hình của bộ định tuyến Cold-Start (phải).}
 \label{fig:p09-beeswarm-coldstart}
 \end{figure}
 
