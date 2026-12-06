@@ -1151,8 +1151,13 @@ def get_franchise_roadmap(
     installments: List[Dict[str, Any]] = []
     if not seq_df.empty and "franchise_name" in seq_df.columns:
         sub = seq_df[seq_df["franchise_name"] == franchise_name].copy()
-        if "installment_number" in sub.columns:
-            sub = sub.sort_values(by=["installment_number", "release_year"], na_position="last")
+        order_col = (
+            "installment_order"
+            if "installment_order" in sub.columns
+            else ("installment_number" if "installment_number" in sub.columns else None)
+        )
+        if order_col:
+            sub = sub.sort_values(by=[order_col, "release_year"], na_position="last")
         for row in sub.to_dict(orient="records"):
             mk = _safe_int(row.get("movie_key"))
             meta = gw.movie_meta.get(mk, {}) if mk else {}
@@ -1163,12 +1168,17 @@ def get_franchise_roadmap(
                 or _safe_str(row.get("title_source"))
                 or ""
             )
+            inst_num = _safe_int(
+                row.get("installment_order")
+                if row.get("installment_order") is not None
+                else row.get("installment_number")
+            )
             installments.append(
                 {
                     "movie_key": mk,
                     "title": inst_title,
                     "release_year": _safe_int(row.get("release_year") or meta.get("release_year")),
-                    "installment_number": _safe_int(row.get("installment_number")),
+                    "installment_number": inst_num,
                     "gross_real_musd": round(float(row["worldwide_gross_real_usd"]) / 1e6, 1)
                     if _safe_float(row.get("worldwide_gross_real_usd")) is not None
                     else None,
@@ -1198,12 +1208,32 @@ def get_franchise_roadmap(
         f_hit = gw.df_p08_franchises[gw.df_p08_franchises["franchise_name"] == franchise_name]
         if not f_hit.empty:
             r0 = f_hit.iloc[0]
-            raw_regime = str(r0.get("dynamics_regime") or "")
-            regime = _REGIME_VI.get(raw_regime, raw_regime)
-            total_col = (
-                "total_real_gross_usd"
-                if "total_real_gross_usd" in r0
-                else ("total_nominal_gross_usd" if "total_nominal_gross_usd" in r0 else None)
+            raw_regime = _safe_str(r0.get("dynamics_regime")) or ""
+            if raw_regime:
+                regime = _REGIME_VI.get(raw_regime, raw_regime)
+            else:
+                slope = _safe_float(r0.get("sequel_decay_slope_log_real"))
+                if slope is None:
+                    slope = _safe_float(r0.get("sequel_decay_slope_log"))
+                if slope is not None:
+                    pct_per_film = (math.exp(slope) - 1.0) * 100.0
+                    if pct_per_film >= 5.0:
+                        regime = f"Tăng trưởng theo phần mới (+{pct_per_film:.1f}%/phần)"
+                    elif pct_per_film >= -5.0:
+                        regime = f"Ổn định qua các phần ({pct_per_film:+.1f}%/phần)"
+                    else:
+                        regime = f"Suy giảm theo phần mới ({pct_per_film:.1f}%/phần)"
+            total_col = next(
+                (
+                    c
+                    for c in (
+                        "total_real_gross_usd",
+                        "total_worldwide_gross_usd",
+                        "total_nominal_gross_usd",
+                    )
+                    if c in r0
+                ),
+                None,
             )
             tg = _safe_float(r0.get(total_col)) if total_col else None
             if tg is not None:
