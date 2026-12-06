@@ -247,7 +247,7 @@ P06 & II & Phạm Đức Mạnh & 20235155 & \texttt{06\_semantic\_search/} & Tr
 P07 & II & Nguyễn Hoàng Anh & 202416121 & \texttt{07\_collaborative\_svd/} & Bias-Aware Funk-SVD 32M ratings, Numba COO (7 tests). \\
 P08 & II & Hoàng Ngọc Nam & 20235172 & \texttt{08\_association\_\allowbreak franchise/} & FP-Growth 22,215 luật, Sequel Decay \& Hoạt hình (82 tests). \\
 P09 & II & Nguyễn Quang Huy & 20230039 & \texttt{09\_hybrid\_\allowbreak recommender/} & Gợi ý lai ghép 2 tầng, GBDT+MMR, TreeSHAP (26 tests). \\
-P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS Streamlit 4 phân hệ Offline-First (54 hàm / 56 ca). \\
+P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/}, \texttt{backend/api/}, \texttt{frontend/} & Web DSS Streamlit Offline-First \& Nền tảng xem phim MyCíne (Next.js + FastAPI + MySQL). \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -363,15 +363,17 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
     \item \textbf{Bàn giao:} 11 tệp \texttt{src/09\_hybrid\_recommender/} (2,765 dòng, tích hợp Disk Cache chữ ký nguồn và \texttt{mmap} trong \texttt{corpus\_bridge.py}); \texttt{HybridMovieRecommenderAPI} và \texttt{gbdt\_meta\_ranker.joblib}; trên 8 kịch bản đối chứng nội bộ (có \texttt{p07\_full}) đạt HR@10 $=87.5\%$, NDCG@10 $=0.4197$, MRR@10 $=0.6845$, độ trễ gợi ý P95 $=42.1$ ms và TreeSHAP P95 $=13.5$ ms; 26/26 ca \texttt{pytest} đạt (Chương~\ref{chap:p09}).
 \end{itemize}
 
-\subsection{Lê Quang Phúc --- 202416316: Phần 10 (Nền tảng Web DSS Streamlit Offline-First)}
+\subsection{Lê Quang Phúc --- 202416316: Phần 10 (Web DSS Streamlit Offline-First \& Nền tảng Xem phim MyCíne)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Tích hợp 9 phân hệ (P01--P09) vào ứng dụng Web Streamlit + Plotly vận hành ngoại tuyến với 4 phân hệ làm việc.
+    \item \textbf{Nhiệm vụ:} Triển khai Trụ cột III theo kiến trúc hai lớp ứng dụng dùng chung một tầng cổng dữ liệu và mô hình: (i) cổng phân tích hỗ trợ ra quyết định nội bộ trên \textbf{Streamlit} (phục vụ trực tiếp việc trình diễn các phân hệ định lượng P03, P04, P08) và (ii) trang web xem phim trực tuyến thông minh \textbf{MyCíne} (\texttt{frontend/} Next.js + MySQL kết nối \texttt{backend/api/} FastAPI) đưa các mô hình P05--P09 vào trải nghiệm người dùng cuối.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Phụ thuộc đường dẫn cứng và mạng Internet khi demo:} Thiết kế lớp Singleton \texttt{PlatformDataGateway} mở DuckDB \texttt{:memory:} đăng ký 17 view Parquet, kiểm tra chữ ký SHA-256 cho gói bàn giao P02/P04/P05 và tự sinh Poster SVG Base64 nội bộ.
-        \item \textit{Thời gian khởi động lâu và bố cục biểu đồ dày chữ:} Bổ sung Disk Cache kiểm tra chữ ký nguồn (\texttt{mtime}/size), Lazy Loading cho P04/\texttt{shap} và \texttt{mmap} giúp giảm khởi động lạnh 3.3$\times$ (16.9s $\to$ 5.1s) và tự nạp Snapshot mới không sửa code Web; sửa bố cục biểu đồ TreeSHAP full-width, nhúng 4 thẻ KPI + Lorenz P03 vào Phân hệ 4 Tab 1 và giữ SLA phản hồi dưới 1,000 ms.
+        \item \textit{Tầng cổng dữ liệu hợp nhất không phụ thuộc môi trường (\texttt{PlatformDataGateway}):} Xây dựng lớp Singleton khởi tạo DuckDB \texttt{:memory:} đăng ký 17 view Parquet trên hồ dữ liệu P01--P02, kiểm tra chữ ký SHA-256 cho các gói \texttt{p02}, \texttt{p04}, \texttt{p05}, tự sinh Poster SVG ngoại tuyến, kết hợp Disk Cache theo chữ ký tệp nguồn, Lazy Loading và \texttt{mmap} giúp rút ngắn khởi động lạnh 3.3$\times$ (16.9s $\to$ 5.1s) và bảo đảm SLA phản hồi dưới 1,000 ms.
+        \item \textit{Cổng phân tích Streamlit 4 phân hệ cho trình diễn chuyên sâu:} Đóng gói 4 phân hệ tương tác phục vụ nhà đầu tư và đội ngũ kỹ thuật, trong đó Phân hệ 3 (giả lập phòng vé What-if P04 với khoảng CQR P10--P90 và đường cong nhạy cảm ngân sách) cùng Phân hệ 4 (4 thẻ KPI, đường cong Lorenz Pareto P03 và 20 vũ trụ điện ảnh P08) tiếp tục đóng vai trò công cụ demo trực tiếp cho các bài toán dự báo và phân tích vĩ mô.
+        \item \textit{Dịch vụ suy luận FastAPI (\texttt{backend/api/}) \& Cầu nối Thực thể hai chiều (\texttt{EntityCrosswalk}):} Bao bọc \texttt{PlatformDataGateway} và các nhánh P05--P09 thành REST API phục vụ gợi ý lai ghép \textit{Next-Up} kèm giải thích TreeSHAP, tìm kiếm ngữ nghĩa Sentence-BERT (P06) có fallback chỉ mục từ vựng ngược, hồ sơ cảm xúc 5 khía cạnh + nghịch lý danh tiếng (P05), lộ trình vũ trụ điện ảnh (P08) và hồ sơ gu xem phim \textit{Cinema DNA}; xử lý lệch danh mục phim trực tuyến qua 4 tầng đối khớp thực thể và bảng ánh xạ 30 nhãn thể loại Anh--Việt.
+        \item \textit{Ứng dụng xem phim MyCíne (\texttt{frontend/}):} Xây dựng bằng Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 và MySQL 8.4 theo mô hình \textit{Cache-Aside + Graceful Degradation} (tự động chuyển về \texttt{localStorage} phân tách theo người dùng khi DB ngoại tuyến); tích hợp bộ hợp nhất danh mục 6 nguồn, trình phát HLS đa nguồn tự loại bỏ quảng cáo M3U8 và giải mã phân đoạn MPEG-TS ngụy trang PNG, BXH thịnh hành 7 nền tảng và cổng quản trị 5 phân khu.
     \end{itemize}
-    \item \textbf{Bàn giao:} 12 tệp \texttt{src/10\_web\_dashboard/} (5,330 dòng); biên bản kiểm định \texttt{p10\_platform\_audit.json} trạng thái \texttt{HEALTHY\_AND\_READY}; 54 hàm / 56 ca \texttt{pytest} đạt (Chương~\ref{chap:p10}).
+    \item \textbf{Bàn giao:} 12 tệp \texttt{src/10\_web\_\allowbreak dashboard/} (5,330 dòng, biên bản \texttt{p10\_platform\_\allowbreak audit.json}, 54 hàm / 56 ca \texttt{pytest} đạt cho bản Streamlit); 5 tệp \texttt{backend/api/} (1,793 dòng, 21/21 ca \texttt{pytest} đạt cho cổng dữ liệu và FastAPI); ứng dụng \texttt{frontend/} gồm 27 tệp App Router, 32 tuyến API, 34 thành phần React cùng lược đồ MySQL 16 bảng.
 \end{itemize}
 
 % ===========================================================================
@@ -1734,18 +1736,22 @@ Hiệu năng SLA \& API P10 & Kiểm định độ trễ khuyến nghị ($<45$ 
 % CHUONG 11: CHI TIET CHUYEN MON PHAN 10 (P10)
 % ===========================================================================
 
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 10: NỀN TẢNG WEB HỖ TRỢ RA QUYẾT ĐỊNH STREAMLIT OFFLINE-FIRST (P10)}
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 10: HỆ SINH THÁI WEB DSS STREAMLIT VÀ NỀN TẢNG XEM PHIM THÔNG MINH MYCÍNE (P10)}
 \label{chap:p10}
 
-Phân hệ tại \texttt{src/10\_\allowbreak web\_\allowbreak dashboard/} tích hợp 9 phân hệ P01--P09 vào ứng dụng \textbf{SOICT Movie Intelligence \& Decision Platform} viết bằng Streamlit và Plotly. Hệ thống chạy 100\% Offline-First qua lớp cổng dữ liệu Singleton \texttt{PlatformDataGateway} (17 DuckDB In-Memory Views đọc trực tiếp Parquet, Disk Cache tự kiểm tra chữ ký nguồn, Lazy Loading cho P04/\texttt{shap}, \texttt{mmap}, xác thực SHA-256 và sinh Poster SVG Base64 ngoại tuyến), tổ chức thành 4 phân hệ điều hành với thời gian khởi tạo cổng 1,690.73 ms, các truy vấn ấm dưới 1,000 ms SLA và 56/56 ca kiểm thử PASSED.
+Phân hệ P10 (Trụ cột III) chịu trách nhiệm đưa toàn bộ tài nguyên của Hồ dữ liệu P01--P02 và các mô hình phân tích, dự báo, gợi ý từ P03--P09 ra lớp ứng dụng tương tác. Thay vì dồn toàn bộ nghiệp vụ nghiên cứu lẫn tiêu dùng nội dung vào một giao diện duy nhất, P10 được tổ chức thành \textbf{hai tầng ứng dụng dùng chung một lõi dữ liệu và mô hình tại \texttt{PlatformDataGateway}}:
+\begin{enumerate}
+    \item \textbf{Cổng Phân tích \& Hỗ trợ Ra quyết định Nội bộ (\texttt{src/10\_web\_dashboard/}):} Ứng dụng Streamlit + Plotly vận hành 100\% \textit{Offline-First}, đóng gói 4 phân hệ tác nghiệp phục vụ nhà đầu tư, biên tập viên và đội ngũ Khoa học Dữ liệu; trong đó các phân hệ định lượng vĩ mô như Giả lập Phòng vé What-if (P04) và Phân tích Pareto/20 Vũ trụ (P03, P08) tiếp tục được duy trì làm công cụ trình diễn trực tiếp.
+    \item \textbf{Nền tảng Xem phim Trực tuyến Thông minh MyCíne (\texttt{frontend/} + \texttt{backend/api/}):} Ứng dụng web Full-stack sử dụng Next.js 16, React 19, MySQL 8.4 và FastAPI, chuyển hóa các năng lực tìm kiếm ngữ nghĩa (P06), gợi ý lai ghép kèm giải thích TreeSHAP (P07--P09), phân tích sắc thái 5 khía cạnh + nghịch lý danh tiếng (P05) và lộ trình vũ trụ điện ảnh (P08) thành các tính năng tự nhiên ngay trong luồng tìm kiếm và xem phim của người dùng cuối.
+\end{enumerate}
 
 % ---------------------------------------------------------------------------
-\section{Kiến trúc Cổng dữ liệu Offline-First và cấu trúc module}
+\section{Cổng dữ liệu lõi Offline-First và Nền tảng Streamlit DSS}
 % ---------------------------------------------------------------------------
 
 \subsection{Cấu trúc mã nguồn module \texttt{src/10\_web\_dashboard/}}
 
-Để vừa dễ bảo trì vừa tránh trùng lặp truy vấn giữa các trang, mã nguồn \texttt{src/10\_web\_\allowbreak dashboard/} gồm \textbf{12 tệp Python (5,330 dòng)} tách biệt tầng cổng dữ liệu, tầng định dạng/đồ họa, 4 phân hệ điều hành độc lập và pipeline kiểm định tự động (Bảng~\ref{tab:p10_files}).
+Mã nguồn bảng điều khiển phân tích tại \texttt{src/10\_web\_\allowbreak dashboard/} gồm \textbf{12 tệp Python (5,330 dòng)}, tách biệt rạch ròi tầng cổng dữ liệu, tầng đồ họa chuẩn hóa, 4 phân hệ điều hành độc lập và pipeline kiểm định tự động (Bảng~\ref{tab:p10_files}).
 
 \begin{table}[H]
 \centering
@@ -1770,137 +1776,227 @@ Phân hệ tại \texttt{src/10\_\allowbreak web\_\allowbreak dashboard/} tích 
 \end{tabularx}
 \end{table}
 
-\subsection{Cơ chế vận hành 100\% Offline-First và Tối ưu khởi động của \texttt{PlatformDataGateway}}
+\subsection{Cơ chế vận hành Offline-First và Tối ưu khởi động của \texttt{PlatformDataGateway}}
 
-Để tránh hai lỗi thường gặp khi trình diễn ứng dụng dữ liệu (mất kết nối Internet và lỗi đường dẫn tuyệt đối trong tệp \texttt{.duckdb} khi đổi máy), P10 áp dụng 5 nguyên tắc thiết kế (Hình~\ref{fig:p10-architecture}):
+Lớp \texttt{PlatformDataGateway} đóng vai trò hạt nhân dùng chung cho cả Streamlit DSS lẫn dịch vụ FastAPI của MyCíne. Để tránh phụ thuộc kết nối mạng và lỗi đường dẫn tuyệt đối trong tệp \texttt{.duckdb} khi di chuyển giữa các máy, cổng dữ liệu tuân thủ 5 nguyên tắc thiết kế (Hình~\ref{fig:p10-architecture}):
 \begin{enumerate}
     \item \textbf{DuckDB In-Memory Views đọc trực tiếp Parquet:} Khởi tạo \texttt{duckdb.connect(\allowbreak":memory:")} và đăng ký tự động \textbf{17 view Parquet} phủ toàn bộ Silver/Gold P01 và Feature Store P02 (96,187 phim $\times$ 54 cột), bảo toàn nghiêm ngặt quy ước \texttt{NULL $\neq$ 0}, đạt độ phủ thể loại \textbf{98.2\%}, điểm IMDb \textbf{88.8\%} và \textbf{3,132 phim} có Metascore từ OMDb.
-    \item \textbf{Tối ưu khởi động lạnh 3.3$\times$ (16.9s $\to$ 5.1s) \& tự nạp Snapshot mới:} Triển khai lớp \textbf{Disk Cache tự kiểm tra chữ ký nguồn} (\texttt{mtime} + kích thước tệp Parquet) cho \texttt{gateway\_catalog\_cache.joblib} và \texttt{unified\_catalog\_cache.joblib}, kết hợp \textbf{Lazy Loading} cho \texttt{shap}/P04 và \texttt{mmap\_mode="r"} cho ma trận embedding P05/P06. Khi chạy lại batch P01$\to$P02 xuất Parquet mới sau mỗi quý, Web tự động xả cache cũ và nạp bản Snapshot mới mà không cần sửa mã nguồn.
+    \item \textbf{Tối ưu khởi động lạnh 3.3$\times$ (16.9s $\to$ 5.1s) \& tự nạp Snapshot mới:} Triển khai lớp \textbf{Disk Cache tự kiểm tra chữ ký nguồn} (\texttt{mtime} + kích thước tệp Parquet) cho \texttt{gateway\_catalog\_cache.joblib} và \texttt{unified\_catalog\_cache.joblib}, kết hợp \textbf{Lazy Loading} cho \texttt{shap}/P04 và \texttt{mmap\_mode="r"} cho ma trận embedding P05/P06. Khi batch P01$\to$P02 xuất Parquet mới theo quý, cổng tự động xả cache cũ và nạp bản Snapshot mới mà không cần sửa mã nguồn.
     \item \textbf{Xác thực chữ ký SHA-256 \& Chạy mô hình thật:} Tự động kiểm tra checksum của \texttt{p02-release-02}, \texttt{p04-release-01} (LightGBM/CatBoost v2 đã vá \textit{missingness bias}) và \texttt{p05-release-01}, đồng thời nạp trực tiếp \texttt{HybridMovieRecommenderAPI} (P09 + \texttt{svd\_model.npz} P07).
-    \item \textbf{Đồ họa SVG ngoại tuyến \& Giao diện học thuật tối giản:} Lớp \texttt{poster\_renderer.py} sinh Poster SVG nhúng Base64 trực tiếp theo tựa phim, năm và thể loại mà không gọi ảnh CDN ngoài; toàn bộ giao diện đã gỡ bỏ emoji màu và tiêm CSS chủ đề chuẩn qua \texttt{st.markdown}.
+    \item \textbf{Đồ họa SVG ngoại tuyến \& Giao diện học thuật tối giản:} Lớp \texttt{poster\_renderer.py} sinh Poster SVG nhúng Base64 trực tiếp theo tựa phim, năm và thể loại mà không gọi CDN ngoài; giao diện loại bỏ emoji màu và tiêm CSS chuẩn qua \texttt{st.markdown}.
     \item \textbf{Tối giản điều hướng 4 Phân hệ điều hành:} Phiên bản hoàn thiện của \texttt{app.py} ẩn tab Storytelling khỏi thanh Sidebar và nhúng thẳng 4 thẻ KPI + đường cong Lorenz P03 vào Phân hệ 4 -- Tab 1, giúp người dùng tập trung vào 4 công cụ ra quyết định thực dụng.
 \end{enumerate}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig01_platform_4_subsystems_architecture.png}
-\caption{Kiến trúc tổng thể Cổng dữ liệu Offline-First và 4 Phân hệ Điều hành của Nền tảng Web P10.}
+\caption{Kiến trúc tổng thể Cổng dữ liệu Offline-First \texttt{PlatformDataGateway} và 4 Phân hệ Điều hành trên Streamlit DSS.}
 \label{fig:p10-architecture}
 \end{figure}
 
-% ---------------------------------------------------------------------------
-\section{Phân tích chi tiết 4 Phân hệ Điều hành trên Giao diện Web}
-% ---------------------------------------------------------------------------
+\subsection{Bốn Phân hệ Điều hành phục vụ Demo Chuyên sâu trên Streamlit}
 
-\subsection{Phân hệ 1: Khám phá \& Gợi ý Phim Lai ghép Hai tầng + TreeSHAP XAI}
-
-\textbf{Chức năng nghiệp vụ (\texttt{subsystem1\_recommender.py}):} Hỗ trợ cả 3 kiểu nhập liệu tương ứng 4 chế độ Cold-Start của P09: chọn phim hạt giống từ danh mục 96,187 phim, nhập mô tả cốt truyện tự do bằng ngôn ngữ tự nhiên, hoặc kết hợp thêm \texttt{User ID} từ MovieLens 32M để kích hoạt cá nhân hóa Funk-SVD (\texttt{p07\_full}). Với mỗi tác phẩm gợi ý, giao diện hiển thị điểm lai ghép tổng hợp, nhãn chế độ Cold-Start, biểu đồ \textbf{thác nước TreeSHAP} và tỷ trọng \textbf{6 nhóm lý do tiếng Việt}. Kiểm định khói trong \texttt{p10\_platform\_audit.json} với truy vấn \textit{Inception} trả về Top-1 là \textit{Interstellar} (điểm $0.5723$, đủ 6 nhóm giải thích) chỉ trong \textbf{39.74 ms}.
-
-\begin{figure}[H]
-\centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt]
-\centering
-\textbf{[PLACEHOLDER 1 --- PHÂN HỆ 1: GỢI Ý PHIM LAI GHÉP \& GIẢI THÍCH TREESHAP]}\\[3pt]
-{\small \textit{Vị trí chụp:} Thanh Sidebar chọn \texttt{Phân hệ 1: Smart Discovery \& TreeSHAP Recommender}, truy vấn phim \texttt{Inception (2010)} (kèm hoặc không kèm User ID), hiển thị thẻ Top-K gợi ý, Poster SVG ngoại tuyến và biểu đồ thác nước TreeSHAP 6 nhóm lý do.\\
-\textit{Tệp ảnh thay thế:} Lưu ảnh chụp màn hình thành \texttt{docs/10\_p10/figures/web\_sub1\_recommender.png} và thay khung này bằng \texttt{\textbackslash fcolorbox\{black!15\}\{white\}\{\textbackslash includegraphics...\}}.}
-\end{tcolorbox}
-\caption{Giao diện Phân hệ 1 --- Hệ Gợi ý Lai ghép Hai tầng và Giải thích TreeSHAP 6 nhóm lý do trên Web}
-\label{fig:web_sub1}
-\end{figure}
-
-\subsection{Phân hệ 2: Ngữ nghĩa Nhãn Cộng đồng, Cảm xúc 5 chiều \& Nghịch lý Danh tiếng}
-
-\textbf{Chức năng nghiệp vụ} (\path{subsystem2_tag_prestige.py}): Khai thác gói \texttt{p05-release-01} kết hợp tầng Gold để mở hồ sơ chiều sâu cho từng tác phẩm: biểu đồ \textbf{Radar cảm xúc 5 khía cạnh} (kỹ xảo/hình ảnh, kịch bản, diễn xuất, nhịp độ, âm thanh), đám mây nhãn cộng đồng từ 2 triệu MovieLens tags và bảng đối soát \textbf{Tam giác Danh tiếng} (IMDb đại chúng vs. Metascore hàn lâm vs. Chỉ số Uy tín CPI/Oscar). Đúng theo chính sách P05, phim thiếu bằng chứng giải thưởng hiển thị rõ ``Chưa có dữ liệu giải thưởng'' thay vì số 0. Kiểm định khói trên phim \textit{Avatar} ghi nhận độ tích cực VFX \textbf{81.7\%}, cốt truyện \textbf{62.9\%}, có bằng chứng Oscar xác thực, độ trễ phản hồi \textbf{79.27 ms} (Hình~\ref{fig:p10-sub2}).
+Trên giao diện Streamlit, bốn phân hệ tiếp tục đảm nhiệm vai trò trình diễn các bài toán phân tích, thống kê vĩ mô và mô phỏng đầu tư vốn không thuộc phạm vi sử dụng của khán giả xem phim phổ thông:
+\begin{itemize}
+    \item \textbf{Phân hệ 1 (\texttt{subsystem1\_recommender.py} --- Gợi ý Lai ghép \& TreeSHAP XAI):} Hỗ trợ chọn phim hạt giống trong 96,187 phim, nhập cốt truyện tự do hoặc kết hợp \texttt{User ID} MovieLens 32M (\texttt{p07\_full}); hiển thị biểu đồ thác nước TreeSHAP và tỷ trọng 6 nhóm lý do tiếng Việt. Kiểm định khói trên \textit{Inception} trả về Top-1 là \textit{Interstellar} (điểm $0.5723$) trong \textbf{39.74 ms}.
+    \item \textbf{Phân hệ 2 (\texttt{subsystem2\_tag\_prestige.py} --- Ngữ nghĩa Nhãn \& Nghịch lý Danh tiếng):} Khai thác gói \texttt{p05-release-01} cùng tầng Gold để dựng Radar cảm xúc 5 khía cạnh, đám mây nhãn cộng đồng và bảng đối soát \textit{Tam giác Danh tiếng} (IMDb vs. Metascore vs. CPI/Oscar), giữ nguyên trạng thái khuyết giải thưởng thay vì điền 0. Kiểm định khói trên \textit{Avatar} ghi nhận độ tích cực VFX \textbf{81.7\%}, cốt truyện \textbf{62.9\%} trong \textbf{79.27 ms} (Hình~\ref{fig:p10-sub2}).
+    \item \textbf{Phân hệ 3 (\texttt{subsystem3\_box\_office\_simulator.py} --- Giả lập Phòng vé What-if P04):} Là phân hệ trọng tâm vẫn được demo trực tiếp trên Streamlit cho nhà sản xuất. Hệ thống vận hành gói \texttt{p04-release-01} với hai profile \texttt{complete} (chọn phim từ Catalog, chỉ đọc doanh thu thật sau dự đoán để đối chiếu) và \texttt{sparse} (nhập kịch bản What-if năm mặc định \textbf{2026}), trả về doanh thu điểm USD, khoảng bất định \textbf{P10--P90}, \textbf{3 xác suất ROI hiệu chuẩn Platt} ($\ge 0, \ge 1, \ge 2.5$), biểu đồ TreeSHAP tiếng Việt và đường cong nhạy cảm ngân sách (Hình~\ref{fig:p10-sub3}). Kịch bản mẫu ``\$150M Sci-Fi Summer 2026'' trả về doanh thu dự báo \textbf{\$162.80M} (ROI $+8.53\%$, xác suất vượt vốn $65.7\%$, xác suất bom tấn $13.61\%$, khoảng P10--P90 $\$34.8\text{M}$--$\$278.1\text{M}$).
+    \item \textbf{Phân hệ 4 (\texttt{subsystem4\_benchmarks\_franchise.py} --- Benchmarks, Pareto P03 \& 20 Vũ trụ P08):} Kết hợp kết quả P01, P03 và P08 thành 3 tab trực quan (Hình~\ref{fig:p10-sub4}): (1) Bảng xếp hạng kỷ lục doanh thu (đã hiệu chỉnh \textit{The Fate of the Furious} về đúng \$1,238,764,765, hạng 31), Top 50 phim hoạt hình, 4 thẻ KPI và đường cong Lorenz Pareto P03 (Gini $=0.670$); (2) Tra cứu AFI 100 và 1,408 phim Oscar; (3) Phân tích quỹ đạo Sequel Decay thực CPI-U trên 20 vũ trụ, lọc động 22,215 luật kết hợp theo Lift/Zhang và nhúng đồ thị mạng lưới tương tác \texttt{franchise\_cowatch\_network.html} (độ trễ \textbf{235.81 ms}).
+\end{itemize}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig03_tag_sentiment_radar_prestige_paradox.png}
-\caption{Minh họa Phân hệ 2: Biểu đồ Radar cảm xúc 5 khía cạnh và Tam giác Nghịch lý Danh tiếng.}
+\caption{Minh họa Phân hệ 2 trên Streamlit DSS: Biểu đồ Radar cảm xúc 5 khía cạnh và Tam giác Nghịch lý Danh tiếng.}
 \label{fig:p10-sub2}
 \end{figure}
-
-\subsection{Phân hệ 3: Giả lập Phòng vé What-if \& Lượng hóa Bất định P10--P90}
-
-\textbf{Chức năng nghiệp vụ (\texttt{subsystem3\_box\_office\_simulator.py}):} Vận hành trực tiếp gói mô hình GBDT \texttt{p04-release-01} (đã vá \textit{missingness bias}) với hai chế độ rõ ràng: (i) \textit{Chọn phim từ Catalog} (kích hoạt profile \texttt{complete}, chỉ đọc doanh thu thật sau khi dự đoán để đối chiếu); và (ii) \textit{Nhập kịch bản What-if mới} (năm mặc định \textbf{2026}, tự động định tuyến sang profile \texttt{sparse} sạch). Giao diện trả về doanh thu điểm USD, \textbf{khoảng bất định P10--P90} (thoát ký tự \texttt{\textbackslash\$} chống lỗi LaTeX), \textbf{3 xác suất ROI hiệu chuẩn Platt} ($\ge 0, \ge 1, \ge 2.5$), biểu đồ \textbf{TreeSHAP full-width nhãn 100\% tiếng Việt} và \textbf{đường cong nhạy cảm ngân sách} (Hình~\ref{fig:p10-sub3}). Kiểm định kịch bản mẫu ``\$150M Sci-Fi Summer 2026'' trên bản phát hành sạch trả về doanh thu dự báo \textbf{\$162.80M} (ROI $+8.53\%$, xác suất vượt vốn $65.7\%$, xác suất bom tấn $13.61\%$, P10--P90 $\$34.8\text{M}$--$\$278.1\text{M}$).
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{docs/10_p10/figures/fig04_studio_simulator_response_surface.png}
-\caption{Minh họa Phân hệ 3: Đường cong nhạy cảm ngân sách và Mặt phản ứng xác suất bom tấn What-if.}
+\caption{Minh họa Phân hệ 3 trên Streamlit DSS: Đường cong nhạy cảm ngân sách và Mặt phản ứng xác suất bom tấn What-if (P04).}
 \label{fig:p10-sub3}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt]
-\centering
-\textbf{[PLACEHOLDER 2 --- PHÂN HỆ 3: GIẢ LẬP PHÒNG VÉ WHAT-IF \& ĐƯỜNG CONG NGÂN SÁCH]}\\[3pt]
-{\small \textit{Vị trí chụp:} Sidebar chọn \texttt{Phân hệ 3: Box Office Predictor \& Studio Simulator}, chạy kịch bản What-if ngân sách \$150M mùa Hè (Sci-Fi) hiển thị thẻ dự báo P10--P50--P90, 3 xác suất ROI, thác nước TreeSHAP và đường cong nhạy cảm ngân sách.\\
-\textit{Tệp ảnh thay thế:} Lưu ảnh chụp màn hình thành \texttt{docs/10\_p10/figures/web\_sub3\_simulator.png}.}
-\end{tcolorbox}
-\caption{Giao diện Phân hệ 3 --- Giả lập Phòng vé What-if chạy gói mô hình GBDT thực P04 trên Web}
-\label{fig:web_sub3}
-\end{figure}
-
-\subsection{Phân hệ 4: Bảng vàng Benchmarks, Đường cong Pareto P03 \& 20 Vũ trụ Điện ảnh}
-
-\textbf{Chức năng nghiệp vụ (\texttt{subsystem4\_benchmarks\_franchise.py}):} Kết hợp liền mạch kết quả từ P01, P03 và P08 thành 3 tab trực quan (Hình~\ref{fig:p10-sub4}):
-\begin{itemize}
-    \item \textbf{Tab 1 (Top Doanh Thu, Hoạt Hình \& Đường cong Lorenz Pareto, P01 + P03):} Hiển thị bảng xếp hạng kỷ lục doanh thu (đã sửa lỗi \textit{The Fate of the Furious} về đúng \$1,238,764,765, hạng 31), Top 50 phim hoạt hình, \textbf{4 thẻ KPI động từ P03} và \textbf{biểu đồ đường cong Lorenz Pareto} (Gini $=0.670$, Top 10\% chiếm 50.7\%, Top 20\% chiếm 70.5\% doanh thu) ở nửa dưới màn hình.
-    \item \textbf{Tab 2 (AFI 100 \& Giải thưởng Oscar, P01 + P05):} Tra cứu danh sách AFI 100 và đối soát 1,408 phim có dữ liệu giải thưởng Oscar theo thời kỳ.
-    \item \textbf{Tab 3 (20 Vũ Trụ Điện Ảnh, Sequel Decay \& Luật FP-Growth, P08):} So sánh quy mô, doanh thu và quỹ đạo suy giảm thực CPI-U (11/15 vũ trụ $>5$ phần có độ dốc âm, giảm 5--8\%/phần; doanh thu thực Phần 5+ giảm về \$919.1M), đồng thời lọc động 22,215 luật kết hợp theo Lift/Zhang và nhúng đồ thị mạng lưới tương tác \texttt{franchise\_cowatch\_network.html} (độ trễ toàn phân hệ \textbf{235.81 ms}).
-\end{itemize}
-
-\begin{figure}[H]
-\centering
 \includegraphics[width=0.88\textwidth]{docs/10_p10/figures/fig05_franchise_network_and_benchmarks.png}
-\caption{Tổng hợp trực quan Phân hệ 4 --- Bảng vàng Benchmarks, 20 Vũ trụ Điện ảnh và Mạng lưới xem kèm P08.}
+\caption{Tổng hợp trực quan Phân hệ 4 trên Streamlit DSS: Bảng vàng Benchmarks, 20 Vũ trụ Điện ảnh và Mạng lưới xem kèm P08.}
 \label{fig:p10-sub4}
 \end{figure}
 
 % ---------------------------------------------------------------------------
-\section{Kiểm định hiệu năng SLA và Kiểm thử tự động bộ module Phần 10}
+\section{Nền tảng Xem phim Thông minh MyCíne: Kiến trúc và Công nghệ}
 % ---------------------------------------------------------------------------
 
-Pipeline kiểm định tự động \texttt{src/10\_web\_dashboard/run\_pipeline.py} đo độ trễ thực thi của từng phân hệ (sau lượt khởi tạo cổng Singleton \texttt{gateway\_init} một lần duy nhất được giữ trong \texttt{@st.cache\_resource}) và xuất biên bản \texttt{p10\_platform\_audit.json} xác nhận trạng thái \texttt{HEALTHY\_AND\_READY} (Bảng~\ref{tab:p10-sla}).
+\subsection{Động lực thiết kế và kiến trúc 3 tầng liên thông}
+
+Trong khi ứng dụng Streamlit phù hợp cho trình diễn mô hình và phân tích định lượng nội bộ, trải nghiệm của khán giả xem phim đòi hỏi cơ chế phát video độ trễ thấp, bộ lọc danh mục đa nguồn, quản lý phiên tài khoản và giao diện phản hồi nhanh. Để hiện thực hóa các mô hình khoa học dữ liệu thành sản phẩm hoàn chỉnh, nhóm phát triển nền tảng \textbf{MyCíne} theo kiến trúc 3 tầng tách biệt:
+\begin{enumerate}
+    \item \textbf{Tầng trình diễn \& cổng BFF (\texttt{frontend/}):} Ứng dụng Next.js 16 (App Router) đảm nhiệm kết xuất giao diện người dùng, hợp nhất danh mục phim từ các nguồn phát trực tuyến, xử lý proxy làm sạch luồng HLS và giao tiếp với MySQL cũng như Python backend thông qua các Route Handlers phía máy chủ.
+    \item \textbf{Tầng lưu trữ nghiệp vụ (\texttt{MySQL 8.4}):} Quản lý dữ liệu tài khoản, danh sách yêu thích, xem sau, lịch sử tiến độ từng tập, bình luận, thông báo, bộ nhớ đệm chi tiết phim và bảng xếp hạng thịnh hành.
+    \item \textbf{Tầng dịch vụ trí tuệ điện ảnh (\texttt{backend/api/}):} Dịch vụ FastAPI mở các điểm cuối REST ở cổng \texttt{8000}, dùng chung trực tiếp thực thể Singleton \texttt{PlatformDataGateway} của Streamlit để suy luận từ các gói P05--P09 trên DuckDB \texttt{:memory:}.
+\end{enumerate}
 
 \begin{table}[H]
 \centering
+\caption{Tổng hợp công nghệ sử dụng của nền tảng xem phim MyCíne}
+\label{tab:mycine_techstack}
 \footnotesize
-\caption{Kết quả kiểm định SLA độ trễ thực đo trên 4 Phân hệ Web (\texttt{p10\_platform\_audit.json})}
-\label{tab:p10-sla}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X r r c}
+\begin{tabularx}{\textwidth}{L{3.2cm} L{4.5cm} >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Thành phần / Phân hệ đo lường} & \textbf{Độ trễ thực đo (ms)} & \textbf{Ngưỡng SLA (ms)} & \textbf{Trạng thái} \\
+\textbf{Tầng hệ thống} & \textbf{Công nghệ \& Phiên bản} & \textbf{Vai trò kiến trúc} \\
 \midrule
-Khởi tạo Cổng Singleton (\texttt{gateway\_init}, Disk Cache + Lazy P04) & \textbf{1,690.73} & Cached & PASSED \\
-\midrule
-Phân hệ 1: Gợi ý Lai ghép Hai tầng + TreeSHAP & \textbf{93.62} & $< 1{,}000$ & PASSED \\
-Phân hệ 2: Radar Cảm xúc Nhãn \& Tam giác Danh tiếng & \textbf{153.31} & $< 1{,}000$ & PASSED \\
-Phân hệ 3: Giả lập Phòng vé P04 (lượt gọi ấm / sau nạp Lazy) & \textbf{$<705$} & $< 1{,}000$ & PASSED \\
-Phân hệ 4: Benchmarks, Pareto P03 \& 20 Vũ trụ P08 & \textbf{235.81} & $< 1{,}000$ & PASSED \\
-\midrule
-\textbf{Độ trễ tối đa ở trạng thái ấm (Warm Max Latency)} & \textbf{$< 705$} & \textbf{$< 1{,}000$} & \textbf{SLA PASSED} \\
+\textbf{Frontend Web} & Next.js \texttt{16.2.12} (App Router, Turbopack), React \texttt{19.2.4}, TypeScript \texttt{5} & Định tuyến kết hợp SSR/CSR (27 tệp trang/layout), Route Handlers BFF (32 tuyến API) và an toàn kiểu dữ liệu. \\
+\textbf{UI \& Trạng thái} & Tailwind CSS \texttt{v4}, \texttt{@tanstack/react-query 5.101.4}, \texttt{next-themes}, \texttt{lenis}, \texttt{lucide-react} & Giao diện tối giản hỗ trợ Dark/Light mode, cache truy vấn phía client, cuộn mượt và 34 thành phần React mô-đun hóa. \\
+\textbf{Phát Video Trực tuyến} & \texttt{hls.js 1.6.16}, Custom HLS Loaders, WebVTT & Giải mã luồng HLS đa nguồn, cắt đoạn quảng cáo M3U8, bóc phần đầu PNG giả mạo khỏi phân đoạn \texttt{.ts} và giữ phát nền. \\
+\textbf{CSDL \& Xác thực} & MySQL \texttt{8.4} (Docker), \texttt{mysql2 3.26.1}, Node \texttt{crypto} (\texttt{scrypt}, \texttt{HMAC-SHA256}) & Lược đồ 16 bảng chuẩn hóa, cơ chế Cache-Aside + fallback \texttt{localStorage} và xác thực phiên qua cookie \texttt{HttpOnly}. \\
+\textbf{Backend Trí tuệ ML} & FastAPI \texttt{0.116.1}, Uvicorn \texttt{0.35.0}, Pydantic v2, DuckDB \texttt{2.0.1}, LightGBM \texttt{4.7.0}, SHAP \texttt{0.54.1} & Tái sử dụng \texttt{PlatformDataGateway} và các mô hình P05--P09 dưới dạng microservice REST suy luận thời gian thực. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Bộ kiểm thử tại \texttt{tests/test\_10\_web\_dashboard/} gồm \textbf{2 tệp với 54 hàm (56 ca thực thi)}, đạt \textbf{56/56 PASSED} ngay cả sau khi cập nhật bản vá Wikipedia \texttt{F8\$}, tích hợp \texttt{p07\_full}, ẩn tab Storytelling và nhúng đường cong Lorenz P03 (Bảng~\ref{tab:p10_pytest}).
+\subsection{Cấu trúc mã nguồn \texttt{backend/api/} và \texttt{frontend/}}
+
+Dịch vụ \texttt{backend/api/} được đóng gói gọn không phụ thuộc Streamlit hay Plotly, đảm bảo khởi động nhẹ và trả về thuần JSON qua các bộ điều phối tại \texttt{frontend/app/api/intelligence/} (Bảng~\ref{tab:mycine_modules}). Phía giao diện gồm 27 tệp App Router, 32 Route Handlers, 34 thành phần React, 9 module dịch vụ nguồn phát/danh mục và 2 tệp migration SQL tạo lược đồ 16 bảng trên MySQL 8.4.
 
 \begin{table}[H]
 \centering
-\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 10 (\texttt{tests/test\_10\_web\_dashboard/})}
-\label{tab:p10_pytest}
+\caption{Cấu trúc các module cốt lõi trong \texttt{backend/api/} và \texttt{frontend/}}
+\label{tab:mycine_modules}
 \footnotesize
-\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{L{5.1cm} r >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Tệp kiểm thử (54 hàm / 56 ca, 100\% PASSED)} & \textbf{Phạm vi kiểm chứng} \\
+\textbf{Đường dẫn / Nhóm module} & \textbf{Quy mô} & \textbf{Chức năng kỹ thuật chính} \\
 \midrule
-\texttt{test\_p01\_p02\_gateway\_integration.py} & Khởi tạo DuckDB In-Memory 17 views, kiểm định 96,187 phim, quy ước \texttt{NULL $\neq$ 0}, xác thực SHA-256 và Poster SVG. \\
-\texttt{test\_p10\_web\_dashboard.py} & Kiểm thử giao diện tự động Streamlit \texttt{AppTest} trên 4 phân hệ điều hành, tương tác What-if P04, gợi ý P09 và đường cong Lorenz P03. \\
+\texttt{backend/api/main.py}, \texttt{schemas.py} & 234 dòng & Khởi tạo FastAPI lifespan, CORS, \texttt{/health} và 6 endpoint suy luận chuẩn hóa Pydantic v2. \\
+\texttt{backend/api/crosswalk.py} & 340 dòng & \texttt{EntityCrosswalk} đối khớp 4 tầng và bảng ánh xạ 30 nhãn thể loại Anh--Việt hai chiều. \\
+\texttt{backend/api/services.py} & 1,218 dòng & Xử lý gợi ý Next-Up P09, \texttt{\_FallbackIndex}, tìm kiếm ngữ nghĩa P06, cảm xúc 5 khía cạnh + CPI, Cinema DNA và lộ trình Franchise. \\
+\texttt{frontend/services/\allowbreak unifiedCatalog.ts} & 1,328 dòng & Hợp nhất danh mục 6 nguồn (\textit{KKPhim, NguonC, VSMOV, ChoPhim, PhimHDCSS}, MySQL cache), khử trùng lặp tên/năm. \\
+\texttt{frontend/services/\allowbreak videoSources/} & 8 tệp & Bộ điều phối 6 adapter nguồn phát song song với soft deadline 3.2s và cache TTL 15 phút. \\
+\texttt{frontend/lib/\allowbreak hlsCleaner.ts}, \texttt{api/hls-proxy/} & 926 dòng & Cắt quảng cáo M3U8, gộp single-variant master playlist và giải mã phân đoạn PNG-TS. \\
+\texttt{frontend/lib/\allowbreak intelligenceBackend.ts} & 231 dòng & Client phía máy chủ kết nối FastAPI và ánh xạ ngược \texttt{movie\_key} về phim phát được trên MyCíne. \\
+\texttt{frontend/database/\allowbreak migrations/} & 2 tệp SQL & Khởi tạo 16 bảng MySQL (người dùng, phim, tập, lịch sử, yêu thích, BXH, đọc thông báo). \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\subsection{Lưu trữ Cache-Aside, Đồng bộ ngoại tuyến và Bảo mật phiên}
+
+Tầng dữ liệu nghiệp vụ của MyCíne vận hành theo mô hình \textbf{Cache-Aside kết hợp Graceful Degradation}:
+\begin{itemize}
+    \item \textbf{Bộ nhớ đệm phim (\texttt{movieRepository.ts}):} Khi người dùng truy cập trang chi tiết phim, hệ thống đối chiếu trước các cờ quản trị (\texttt{is\_hidden}, \texttt{admin\_edited}) trong MySQL, hợp nhất dữ liệu từ 6 nguồn trực tuyến rồi cập nhật bất đồng bộ vào các bảng \texttt{movies}, \texttt{genres}, \texttt{countries}, \texttt{servers} và \texttt{episodes}. Nếu các API nguồn gián đoạn, ứng dụng vẫn phục vụ được từ bản ghi đã lưu trong MySQL.
+    \item \textbf{Đồng bộ trạng thái người dùng (\texttt{userStore.ts} \& \texttt{userSyncManager.ts}):} Danh sách yêu thích, xem sau, lịch sử xem và tiến độ giây phát của từng tập được lưu lạc quan vào \texttt{localStorage} (đặt khóa theo \texttt{userId} để tránh rò rỉ dữ liệu khi đổi tài khoản) kết hợp hàng đợi đồng bộ lên MySQL qua \texttt{/api/user/sync}. Các tập hợp \textit{tombstone} (\texttt{mycine\_deleted\_hist}, \texttt{mycine\_deleted\_wl}) ngăn phim đã xóa bị khôi phục ngược khi đồng bộ đa thiết bị, đồng thời đảm bảo người dùng khách vẫn sử dụng đầy đủ giao diện ngay cả khi không cấu hình CSDL.
+    \item \textbf{Xác thực phiên nội bộ (\texttt{lib/auth/session.ts}):} Mật khẩu được băm bằng \texttt{crypto.scryptSync} với salt ngẫu nhiên 16 byte (độ dài khóa 64 byte); phiên đăng nhập sử dụng token tự ký \texttt{HMAC-SHA256} đặt trong cookie \texttt{HttpOnly}, \texttt{SameSite=Lax} thời hạn 30 ngày và đối chiếu chữ ký theo thời gian hằng bằng \texttt{crypto.timingSafeEqual}.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Cơ chế hoạt động và Giao diện của trang web MyCíne}
+% ---------------------------------------------------------------------------
+
+\subsection{Hợp nhất danh mục 6 nguồn, tối ưu trang chủ và khám phá đa chiều}
+
+Ở tầng hiển thị danh mục, mô-đun \texttt{unifiedCatalog.ts} xử lý truy vấn đồng thời tới 5 nguồn dữ liệu trực tuyến (\textit{KKPhim1}, \textit{NguonC}, \textit{VSMOV}, \textit{ChoPhim}, \textit{PhimHDCSS}) kết hợp MySQL, khử trùng lặp theo dấu vân tay tựa phim chuẩn hóa và năm phát hành, đồng thời ẩn hoàn toàn tên nguồn ở ngoài trình phát để giữ trải nghiệm thống nhất.
+
+Trên trang chủ (\texttt{app/page.tsx}), nhóm chia nội dung thành 3 đợt tải theo vùng nhìn bằng \texttt{IntersectionObserver} (\texttt{rootMargin = 180px}): đợt 1 tải ngay Hero Carousel 6 slide, kệ \textit{Tiếp tục xem}, kệ \textit{Dành Riêng Cho Bạn}, \textit{Top Phim Hôm Nay}, \textit{Phim Mới Cập Nhật} và \textit{Phim Bộ Đặc Sắc}; đợt 2 và đợt 3 chỉ kích hoạt truy vấn React Query khi người dùng cuộn tới gần ranh giới. Kệ \textit{Dành Riêng Cho Bạn} (\texttt{RecommendedForYouRow.tsx}) gom lịch sử xem, yêu thích và xem sau gần nhất gửi lên \texttt{/api/intelligence/next-up} ở chế độ \texttt{p09\_multi\_history\_blend}, trộn xen kẽ theo vòng tròn các ứng viên từ nhiều phim hạt giống để phản ánh đa dạng thị hiếu gần đây. Tại trang \texttt{/tim-kiem}, bộ lọc đa chiều cho phép kết hợp danh mục, nhiều thể loại cùng lúc, quốc gia, năm phát hành và sắp xếp nội trang (Hình~\ref{fig:mycine-home-discovery}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_home.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_discovery.png}
+\caption{Giao diện thực tế trang chủ MyCíne với Hero Carousel và kệ \textit{Tiếp tục xem} theo dõi tiến độ từng phim (trái) và trang Tìm kiếm \& Khám phá lọc đồng thời hai thể loại \textit{Hành Động + Khoa Học Viễn Tưởng} trả về 2,093 bộ phim (phải).}
+\label{fig:mycine-home-discovery}
+\end{figure}
+
+\subsection{Tìm kiếm ngữ nghĩa (Sentence-BERT) và Cầu nối thực thể \texttt{EntityCrosswalk}}
+
+Một thách thức kỹ thuật lớn khi nối kho trí tuệ P01--P09 vào trang xem phim tiếng Việt là sự lệch pha định danh: các nguồn phát dùng tiêu đề tiếng Việt, hậu tố mùa (\textit{``Phần 2''}, \textit{``Season 1''}) và thiếu khóa \texttt{movie\_key}, trong khi Lakehouse đánh chỉ mục 96,187 phim theo chuẩn quốc tế. Để giải quyết bài toán hai chiều này, hệ thống triển khai hai cơ chế:
+\begin{enumerate}
+    \item \textbf{Đối khớp 4 tầng ở \texttt{EntityCrosswalk} (\texttt{backend/api/crosswalk.py}):} Khi nhận metadata từ frontend, bộ chỉ mục $O(1)$ thực hiện truy vết tuần tự qua 4 lớp: (i) \texttt{tmdb\_id} thuần số, (ii) \texttt{imdb\_id}, (iii) cặp \texttt{(norm\_title, year $\pm 1$)} sau khi chuẩn hóa Unicode NFKD, bỏ dấu tiếng Việt và cắt hậu tố mùa/năm, và (iv) đối khớp mờ \texttt{difflib.get\_close\_matches} (ngưỡng $0.86$) được khoanh vùng theo 2 ký tự đầu và độ dài tựa đề để giữ thời gian tra cứu dưới $2\text{ ms}$. Song song, từ điển \texttt{GENRE\_VI\_TO\_EN} và \texttt{GENRE\_EN\_TO\_VI} ánh xạ chuẩn 30 nhãn thể loại Anh--Việt hai chiều.
+    \item \textbf{Truy vấn ngữ nghĩa \& ánh xạ ngược phim phát được:} Khi bật chế độ \textit{Theo mô tả} trong \texttt{SearchModal} (\texttt{Ctrl+K}), frontend gọi \texttt{GET /api/intelligence/semantic-search}. Phía backend gọi \texttt{SemanticSearchEngine} (Sentence-BERT 384 chiều, P06); nếu tập kết quả thô trống hoặc ngoài phạm vi 10,795 phim có embedding đầy đủ, bộ máy tự động chuyển sang chỉ mục ngược \texttt{\_FallbackIndex} chấm điểm theo từ khóa cốt truyện, đạo diễn, diễn viên và trọng số chất lượng Bayesian trong dưới $50\text{ ms}$. Cuối cùng, \texttt{resolvePlayableBatch()} ở phía Next.js ánh xạ các \texttt{movie\_key} trả về sang phim phát được thực tế trên MyCíne (kiểm tra bảng \texttt{movies} trong MySQL trước, rồi mới gọi API tìm kiếm KKPhim) và xếp các phim xem được ngay lên đầu danh sách.
+\end{enumerate}
+
+Hình~\ref{fig:mycine-semantic-search} ghi nhận hoạt động thực tế của hộp thoại tìm kiếm ngữ nghĩa khi nhập mô tả tự do bằng tiếng Anh \textit{``Rapunzel long hair tower princess''}, hệ thống truy hồi ngữ nghĩa và trả về ngay các phim có thể phát trực tiếp như \textit{Công Chúa Tóc Mây (Tangled, 2010)} hay \textit{Công Chúa Sói Mononoke (1997)}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\textwidth]{docs/10_p10/figures/mycine_semantic_search.png}
+\caption{Hộp thoại \texttt{SearchModal} ở chế độ Tìm kiếm ngữ nghĩa (\textit{Theo mô tả}) trả về các phim có thể phát trực tiếp từ truy vấn cốt truyện tự do.}
+\label{fig:mycine-semantic-search}
+\end{figure}
+
+\subsection{Bộ phát video đa nguồn HLS, chặn quảng cáo và Trình phát đơn thể}
+
+Hệ thống phát video của MyCíne giải quyết đồng thời hai bài toán thực tế: tính sẵn sàng của nguồn phát và độ sạch của luồng HLS (\texttt{.m3u8}). Bộ điều phối \texttt{services/\allowbreak videoSources/\allowbreak index.ts} truy vấn song song 6 adapter theo thứ tự ưu tiên (\texttt{KKPhim1 Direct} $\to$ \texttt{PhimHDCSS} $\to$ \texttt{K20 Direct} $\to$ \texttt{ChoPhim} $\to$ \texttt{VSMOV} $\to$ \texttt{NguonC/StreamC}) với giới hạn mềm \texttt{3,200 ms} cho mỗi adapter và bộ nhớ đệm 15 phút để chuyển tập tức thì. Hệ thống luôn ưu tiên luồng Native HLS trước iframe, tự động chia sẻ phụ đề WebVTT từ VSMOV cho nguồn PhimHDCSS khi thiếu softsub và khớp đúng bản âm thanh (\textit{Vietsub}, \textit{Thuyết Minh}, \textit{Lồng Tiếng}).
+
+Khi phát luồng HLS, hai kỹ thuật làm sạch chuyên sâu được áp dụng trong \texttt{lib/\allowbreak hlsCleaner.ts}, \texttt{/api/\allowbreak hls-proxy} và trình phát \texttt{CustomHlsPlayer.tsx}:
+\begin{itemize}
+    \item \textbf{Loại bỏ quảng cáo chèn trong playlist (\texttt{AdStripPlaylistLoader}):} Phân tích từng phân đoạn quanh thẻ \texttt{\#EXT-X-DISCONTINUITY} của nguồn KKPhim1 để loại bỏ các khối đoạn quảng cáo nhúng (\texttt{/v9/<hash>/segment\_*.ts}) mà vẫn bảo toàn các phân đoạn phim thực. Khi phát qua proxy, hàm \texttt{extractSingleVariantUrl()} gộp luôn master playlist đơn biến thể thành media playlist trong một lượt gọi.
+    \item \textbf{Giải mã phân đoạn MPEG-TS ngụy trang PNG (\texttt{PngUnwrapFragmentLoader}):} Một số CDN (như VSMOV hoặc FHDC) chèn phần đầu ảnh PNG (chữ ký byte PNG trước byte đồng bộ MPEG-TS \texttt{0x47}) nhằm né kiểm duyệt băng thông; bộ nạp tùy chỉnh của \texttt{hls.js} bóc tách phần đầu giả ngay trên \texttt{ArrayBuffer} ở client (hoặc qua proxy với Safari Native HLS) trước khi giải mã khung hình.
+    \item \textbf{Kiến trúc trình phát đơn thể \texttt{GlobalPlayerHost}:} Duy nhất một phần tử \texttt{<video>} và một thực thể \texttt{Hls} được gắn cố định ở tầng gốc. Chuyển đổi giữa chế độ xem trang chi tiết (\texttt{detail}, bám tọa độ khung \texttt{\#mycine-player-slot} qua \texttt{ResizeObserver} và \texttt{MutationObserver}), trình phát thu gọn (\texttt{mini} ở góc dưới phải khi người dùng chuyển sang trang khác) và \textit{Picture-in-Picture} chỉ thực hiện bằng CSS mà không phá hủy DOM hay nạp lại luồng video.
+\end{itemize}
+
+Hình~\ref{fig:mycine-player} minh họa giao diện phát thực tế bộ phim \textit{Câu Chuyện Đồ Chơi}, hiển thị thanh nguồn phát \texttt{KKPhim1 Direct HLS}, trình chọn 4 nguồn dự phòng nóng (3 nguồn Native HLS và 1 nguồn iframe) cùng thanh chuyển đổi \textit{Vietsub} / \textit{Thuyết Minh}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{docs/10_p10/figures/mycine_player.png}
+\caption{Trình phát \texttt{CustomHlsPlayer} đang phát phim \textit{Câu Chuyện Đồ Chơi} với menu \textit{Đổi nguồn (4)} gồm 3 luồng Native HLS và nút chuyển nhanh \textit{Vietsub} / \textit{Thuyết Minh}.}
+\label{fig:mycine-player}
+\end{figure}
+
+\subsection{Hồ sơ thông minh, Vũ trụ điện ảnh và Gợi ý phim tiếp theo}
+
+Tại trang chi tiết \texttt{/phim/[slug]}, ngoài mô-đun \texttt{movieEnricher.ts} (tổng hợp điểm IMDb, Douban, TMDB, diễn viên và lượt xem từ nhiều nguồn), giao diện tích hợp trực tiếp 3 thành phần từ FastAPI backend:
+\begin{enumerate}
+    \item \textbf{Hồ sơ 5 khía cạnh \& Nghịch lý Danh tiếng (\texttt{SidebarExpectationCard}):} Gọi \texttt{GET /api/v1/movies/\{movie\_key\}/intelligence} để phân tích các nhãn cộng đồng P05 thành 5 trục cảm xúc (\textit{Kịch bản \& Chiều sâu}, \textit{Kỹ xảo \& Hình ảnh}, \textit{Diễn xuất \& Đạo diễn}, \textit{Âm nhạc \& Không khí}, \textit{Tính Giải trí}), trong đó mỗi trục có điểm số tổng hợp theo trọng số $0.65 \cdot \bar{s}_{\text{tag}} + 0.35 \cdot q_{\text{base}}$ (với $q_{\text{base}}$ chuẩn hóa từ điểm đại chúng). Thẻ hiển thị song song 3 chỉ số \textit{Đại chúng} (IMDb quy thang 100), \textit{Metascore} (hiển thị \texttt{N/A} khi thiếu) và \textit{Uy tín CPI} (giữ nghiêm ngặt quy ước \texttt{NULL $\neq$ 0}), đồng thời gắn cờ \textit{Nghịch lý Danh tiếng} khi chênh lệch đại chúng -- hàn lâm đạt từ $12$ điểm trở lên.
+    \item \textbf{Vũ trụ điện ảnh (\texttt{FranchiseRoadmapBanner}):} Đọc dữ liệu chuỗi phần phim và chế độ động học (\textit{Post-Peak Sequel Decay}, \textit{Compounding / Event Universe}, \dots) từ P08, đánh dấu trực quan phần đang xem và các phần đã có trong lịch sử người dùng.
+    \item \textbf{Kệ \textit{Có Thể Bạn Muốn Xem Tiếp} \& Giải thích TreeSHAP (\texttt{NextUpRecommendations}):} Gọi \texttt{POST /api/v1/recommend/next-up} kích hoạt bộ gợi ý lai ghép 2 tầng P09 (GBDT + MMR + \texttt{DualTreeSHAPExplainer}), gắn \textit{reason pills} tóm tắt dưới từng thẻ phim và cung cấp nút \textit{Lý do} mở hộp thoại \texttt{ReasonDetailModal} phân rã tỷ trọng đóng góp từng nhóm yếu tố.
+\end{enumerate}
+
+Các Hình~\ref{fig:mycine-detail-intelligence} và Hình~\ref{fig:mycine-franchise-xai} cho thấy kết quả kiểm chứng thực tế trên phim \textit{Câu Chuyện Đồ Chơi} (\textit{Toy Story}, 1995): hệ thống nhận diện 29 giải thưởng, \textit{Đại chúng} \textbf{83/100}, \textit{Metascore} \textbf{96/100} (cảnh báo \textit{``Được giới phê bình đánh giá cao''} do chênh $+13$ điểm), \textit{Uy tín CPI} \textbf{94/100}, Radar 5 khía cạnh cùng các nhãn \textit{Pixar}, \textit{animation}, \textit{Tom Hanks}; hiển thị lộ trình 5 phần \textit{Toy Story (1995--2026)} và giải thích gợi ý sang \textit{Câu Chuyện Đồ Chơi 4 (2019)} với đóng góp \textit{Nội dung \& chủ đề} \textbf{70\%} và \textit{Đạo diễn, diễn viên \& thể loại} \textbf{29\%}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\textwidth]{docs/10_p10/figures/mycine_detail_intelligence.png}
+\caption{Thẻ \textit{Cảm Nhận \& Đánh Giá} mở rộng trên trang chi tiết \textit{Câu Chuyện Đồ Chơi}: biểu đồ Radar 5 khía cạnh, nghịch lý phê bình (+13 điểm), bộ 3 chỉ số Đại chúng--Metascore--CPI và nhãn cộng đồng P05.}
+\label{fig:mycine-detail-intelligence}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_franchise_nextup.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_nextup_xai.png}
+\caption{Lộ trình 5 phần \textit{Vũ Trụ Điện Ảnh: Toy Story} kèm kệ gợi ý \textit{Có Thể Bạn Muốn Xem Tiếp} (trái) và hộp thoại giải thích TreeSHAP \texttt{ReasonDetailModal} cho \textit{Câu Chuyện Đồ Chơi 4} (phải).}
+\label{fig:mycine-franchise-xai}
+\end{figure}
+
+\subsection{Gu Xem Phim (\textit{Cinema DNA}), BXH Thịnh hành và Cổng Quản trị}
+
+Hoàn thiện trải nghiệm sản phẩm là ba phân khu tổng hợp cấp người dùng và quản trị:
+\begin{itemize}
+    \item \textbf{Bảng xếp hạng Thịnh hành 7 Nền tảng (\texttt{/thinh-hanh}):} Dịch vụ \texttt{trendingCrawler.ts} thu thập dữ liệu xu hướng từ 7 hệ sinh thái (\textit{Netflix Top 10} tùy biến theo quốc gia và loại hình TV/Films, \textit{Douban}, \textit{Vân Hợp}, \textit{Khốc Vân}, \textit{VieON}, \textit{FPT Play}, \textit{iQIYI \& WeTV}), lưu đệm vào bảng \texttt{platform\_rankings\_cache} trong MySQL và tự động khớp sang danh mục phát được của MyCíne (Hình~\ref{fig:mycine-trending-dna}, trái).
+    \item \textbf{Gu Xem Phim \textit{Cinema DNA} (\texttt{/tai-khoan}):} Thành phần \texttt{UserTasteProfileCard} gửi tối đa 30 phim từ lịch sử xem và danh sách yêu thích tới \texttt{POST /api/v1/\allowbreak user/\allowbreak cinema-dna}, tổng hợp thành biểu đồ Radar 5 khía cạnh cá nhân, top 5 thể loại xem nhiều và top 10 từ khóa sắc thái. Trên tài khoản thử nghiệm đã xem 29 phim, hệ thống đối soát được 10 phim trong Lakehouse và chỉ ra thiên hướng nổi bật ở yếu tố \textit{Diễn xuất \& Đạo diễn} (76 điểm) cùng các từ khóa như \textit{Pixar}, \textit{thought-provoking}, \textit{twist ending} (Hình~\ref{fig:mycine-trending-dna}, phải).
+    \item \textbf{Cổng Quản trị (\texttt{/admin}):} Bảo vệ bằng hàm \texttt{requireAdminUser()} kiểm tra vai trò \texttt{admin} trên phiên MySQL, cung cấp 5 tab điều hành: \textit{Tổng Quan} (đếm bản ghi thực, lịch sử xem gần đây và thăm dò sức khỏe theo thời gian thực tới MySQL cùng 5 API ngoại vi: KKPhim, VSMOV, NguonC, Douban, Cinemeta), \textit{Kho Phim} (cào làm giàu theo slug, ghim nổi bật, ẩn phim, khóa bảo vệ trường chỉnh tay qua cờ \texttt{admin\_edited}), \textit{BXH \& Crawler} (kích hoạt làm mới BXH và đồng bộ phim mới), \textit{Thành Viên} (khóa/mở khóa tài khoản qua trường \texttt{status}, bảo vệ không tự khóa admin) và \textit{Cộng Đồng \& Thông Báo} (kiểm duyệt bình luận và phát thông báo toàn hệ thống tới bảng \texttt{notifications} / \texttt{notification\_reads}). Hình~\ref{fig:mycine-admin} minh họa giao diện \textit{Trung Tâm Điều Hành MyCíne} với toàn bộ 6/6 nguồn kiểm tra đạt trạng thái \texttt{ONLINE}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_trending.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{docs/10_p10/figures/mycine_account_dna.png}
+\caption{Trang BXH Thịnh hành 7 nền tảng tại \texttt{/thinh-hanh} (trái) và Hồ sơ \textit{Cinema DNA} đối soát 10 phim trên trang tài khoản \texttt{/tai-khoan} (phải).}
+\label{fig:mycine-trending-dna}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.76\textwidth]{docs/10_p10/figures/mycine_admin.png}
+\caption{Giao diện \textit{Trung Tâm Điều Hành MyCíne} (\texttt{/admin}) hiển thị thống kê CSDL thực tế (82 phim, 1,168 tập, 3 thành viên, 16 cache BXH), hoạt động xem gần đây và giám sát 6/6 nguồn kết nối \texttt{ONLINE}.}
+\label{fig:mycine-admin}
+\end{figure}
 
 
 % ===========================================================================
