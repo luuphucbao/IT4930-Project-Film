@@ -147,8 +147,8 @@ flowchart LR
 #### 9. `p04_boxoffice` — **P04 · GBDT Phòng Vé** *(Type: `cloud` · Col 4)*
 - **Mô tả kỹ thuật:** LightGBM bundle v2 dự báo doanh thu tiền phát hành (`log1p` quy đổi theo **`CPI-U` từ P03**). Loại bỏ tuyệt đối biến hậu phát hành (`imdb_score`, `votes`, `awards`, `CPI Uy tín P05`); thống kê lịch sử đạo diễn/diễn viên/franchise chỉ fit trên `year < t`.
 - **Hai profile:**
-  - `complete`: `RMSE log = 0.7875`, `MdAPE = 45.21%`, độ phủ `P10–P90 = 76.8%`.
-  - `sparse` *(cho kịch bản mới thiếu credits trên Web)*: đã vá *missingness bias*, `RMSE log = 0.9510`, `MdAPE = 48.15%`, độ phủ `P10–P90 = 72.8%`, giảm lệch nhạy cảm `PG-13` từ `-64.3%` về `-8.9%`.
+  - **Complete, kết quả đã lưu trước cập nhật sparse:** trên 646 phim validation, `RMSE log = 0.7875`, `MdAPE = 45.21%`, độ phủ thực nghiệm `P10–P90 = 86.38%`.
+  - **Sparse sạch, phép thử trên cùng validation:** đầu vào *basic* thiếu credits đạt `RMSE log = 0.9510`, `MdAPE = 48.15%`, độ phủ `72.8%`; khi dùng sparse với đầu vào *complete*, độ phủ là `76.8%`. Đây là các phép thử khác nhau; chưa có đánh giá độc lập mới.
 - **Lượng hóa bất định & XAI:** Khoảng `P10–P90`, 3 xác suất hiệu chuẩn đơn điệu (`F1 bom tấn = 0.6577`) và giải thích cục bộ TreeSHAP.
 - **Định nghĩa ROI P04:** `ROI = 100 × (revenue / budget - 1)` (chưa trừ chi phí P&A và chia sẻ rạp — cần tách bạch với ngưỡng hòa vốn thực `2.5×`).
 - **Mã nguồn:** `src/04_box_office_prediction/predictor.py:22-80`; `data.py:38-90,217-232`.

@@ -1,7 +1,8 @@
 {
-  "sha256": "50e0c7840dc00f50b904727e7956a59f8b2c07338c1b1577b304a0dfb880901c",
+  "sha256": "9d072434b0061b685e160fc7a26062a527eb369af582bd01dc8ad8a92f42bbfd",
   "file": "p03-eda-analytics.zip",
-  "size_bytes": 4739901,
-  "created": "2026-10-15",
-  "source_branch": "feature/p03-eda-analytics"
+  "size_bytes": 11170342,
+  "created": "2026-12-06",
+  "source_branch": "main",
+  "n_files": 46
 }

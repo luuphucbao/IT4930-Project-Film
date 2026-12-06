@@ -1,234 +1,247 @@
-# 🎬 IT4930 - Movie Intelligence & Analytics Platform (Nhóm 4)
+# 🎬 SOICT Movie Intelligence & Decision Platform (IT4930)
 
-> **Học phần:** Nhập môn Khoa học Dữ liệu (IT4930) — Học kỳ 2024.1 — SOICT, Đại học Bách khoa Hà Nội  
-> **Giảng viên hướng dẫn:** TS. Nguyễn Văn Sơn  
-> **Kiến trúc dữ liệu:** DuckDB Medallion Lakehouse đa nguồn (Bronze $\to$ Silver $\to$ Gold Star Schema) với **49,532,511 bản ghi** tầng Bronze (~702 MB)
+**Hệ thống Trí tuệ Dữ liệu Điện ảnh, Khám phá Xu hướng Phòng vé & Gợi ý Phim Đa Nguồn Toàn Diện**  
+*(Comprehensive Movie Intelligence, Box Office Dynamics & Multi-Source Recommendation Platform)*
 
----
-
-## 📌 1. Giới Thiệu Dự Án & Điểm Nổi Bật
-
-Dự án xây dựng một nền tảng trí tuệ dữ liệu điện ảnh toàn diện giải quyết 4 bài toán khoa học dữ liệu cốt lõi: **Dự báo doanh thu phòng vé & phát hiện phim bom tấn**, **Khai phá ngữ nghĩa 2M nhãn tags & sắc thái phê bình**, **Hệ thống gợi ý phim lai ghép hai tầng (Sentence-BERT + SVD)**, và **Khai phá luật kết hợp xem phim (FP-Growth) cùng động học 20 vũ trụ điện ảnh (Franchise)**.
-
-- **6 Nguồn dữ liệu thực tế:** TMDB API (11,757 phim, 727k credits), OMDb API (ratings, Metascore, giải thưởng), MovieLens 32M (32M ratings, 2M tags), IMDb Non-Commercial Datasets (title.basics, title.ratings), 7 bảng Wikipedia Curated Benchmarks (Top doanh thu, kinh phí, AFI 100, Franchise, Oscars, Animated), và Kaggle Movies Dataset.
-- **Hồ dữ liệu DuckDB Lakehouse:** Lưu trữ cột Snappy Parquet 3 tầng Medallion, truy vấn phân tích OLAP dưới 25ms, tiết kiệm 95% RAM so với Pandas truyền thống.
-- **Quản trị chất lượng & Kho đặc trưng:** 20 Pandera Contracts (239 checks), kiểm tra trôi dạt phân phối (Data Drift via KS-test, PSI, Wasserstein) và Feature Mart 96,187 phim với 29 đặc trưng chuyên sâu.
-- **Phân tích động học lũy thừa (Power-Law):** Kiểm định chặt chẽ quy luật đuôi nặng Pareto theo chuẩn Clauset (2009) và hiệu chỉnh Benjamini-Hochberg (FDR).
-- **Hệ thống 10 chuyên đề kỹ thuật khép kín (P01 $\to$ P10):** Mỗi thành viên phụ trách độc lập một mắt xích kỹ thuật theo chuẩn Agile/Monorepo.
+- **Học phần:** Nhập môn Khoa học Dữ liệu (`IT4930`) — Trường Công nghệ Thông tin và Truyền thông (SOICT), Đại học Bách khoa Hà Nội
+- **Kỳ học:** 2026.1 · **Nhóm thực hiện:** Nhóm 4 (10 thành viên) · **GVHD:** TS. Nguyễn Văn Sơn
+- **Kho dữ liệu Lakehouse (Google Drive):** [Tải thư mục `data/` tại đây](https://drive.google.com/drive/folders/154ww2C4unKhcLqtcGQxbsAmIpPUaQxLn?hl=vi)
+- **Tài liệu chính trong repo:** [Báo cáo tổng kết (PDF)](BaoCao_TongKet_IT4930.pdf) · [Slide thuyết trình (PDF)](Slide_ThuyetTrinh_IT4930.pdf) · [Đặc tả kiến trúc luồng hệ thống](PhanTich_Luong_HeThong_SOICT_Movie_DSS.md) · [Cẩm nang vận hành nhóm](HUONG_DAN_SU_DUNG_HE_THONG_NHOM_IT4930.md)
 
 ---
 
-## ⚡ 2. Khởi Động Nhanh (Quick Start)
+## 1. Tổng Quan & Kiến Trúc Hệ Thống
 
-### Bước 1: Tải kho dữ liệu Lakehouse
-Tải toàn bộ dữ liệu đã được nhóm trích xuất và chuẩn hóa sẵn tại:  
-👉 **Google Drive:** [Kho Dữ Liệu Lakehouse Nhóm 4](https://drive.google.com/drive/folders/154ww2C4unKhcLqtcGQxbsAmIpPUaQxLn?hl=vi)  
-Giải nén trực tiếp vào thư mục `data/` ở gốc repository:
-```text
-data/
-├── 01_bronze/                  # Dữ liệu thô 6 nguồn (20 tệp Parquet - 49.5M dòng)
-├── 02_silver/                  # Dữ liệu đã làm sạch & chuẩn hóa (20 tệp Parquet)
-├── 03_gold/                    # Bảng Fact / Dim mô hình Star Schema (10 tệp Parquet)
-└── movie_lakehouse.duckdb       # CSDL DuckDB chứa sẵn toàn bộ 30 views Silver & Gold
+Dự án xây dựng nền tảng **Pre-Release Greenlight Decision Support System (DSS)** và hệ gợi ý phim đa nguồn theo quy trình 7 bước Khoa học Dữ liệu, tổ chức thành **3 Trụ cột (Lanes)** với **10 phân hệ chuyên môn (`P01`–`P10`)**:
+
+1. **Trụ cột I · Dữ liệu & Quản trị (`P01`–`P02`):** Thu thập 6 nguồn thực tế (*TMDB, OMDb, MovieLens 32M, IMDb, Wikipedia, Kaggle*) vào **Medallion Lakehouse** (`20 Bronze → 20 Silver → 10 Gold Star Schema`, `96.187` phim), kiểm định tại chỗ bằng **20 hợp đồng Pandera + SQL Governance** (`239 checks · 0 FAIL`), giám sát Drift và đóng gói **Feature Store v1.1.0**.
+2. **Trụ cột II · Phân tích & Học máy (`P03`–`P08`):** Phân tích Pareto & quy đổi trượt giá `CPI-U` (`P03`), dự báo doanh thu tiền phát hành GBDT `P10–P90` kèm TreeSHAP (`P04`), khai phá 2M nhãn cộng đồng ABSA 5 khía cạnh + BERTopic + chỉ số uy tín `CPI` (`P05`), và 3 kênh tín hiệu gợi ý: **Sentence-BERT 384-d** (`P06`), **Bias-Aware Funk-SVD trên 32M ratings** (`P07`), **FP-Growth & động học 20 vũ trụ điện ảnh** (`P08`).
+3. **Trụ cột III · Gợi ý lai, XAI & Ứng dụng Web (`P09`–`P10`):** Xếp hạng lai 2 giai đoạn LightGBM + MMR + Dual TreeSHAP (`~48 ms`, `P09`), cổng **DuckDB In-Memory Gateway (`17 views`)** tự nhận snapshot mới theo chữ ký `mtime + size`, phục vụ đồng thời **2 giao diện Web**:
+   - **SOICT Movie DSS (Streamlit — `src/10_web_dashboard/`):** 4 phân hệ hỗ trợ ra quyết định đầu tư & khám phá phim chạy **100% Offline**.
+   - **MyCine Full-Stack Web (`api/` + `frontend/`):** Dịch vụ **FastAPI REST Backend** nối thẳng vào Lakehouse + mô hình `P01–P09`, kết hợp giao diện xem phim & phân tích tương tác **Next.js 16 / React 19**.
+
+```mermaid
+flowchart LR
+  subgraph L1["Trụ Cột I · Dữ Liệu & Quản Trị (P01–P02)"]
+    raw["6 Nguồn Dữ Liệu<br/>(49.54M bản ghi · 20 Bronze)"]
+    p01["P01 · Medallion Lakehouse<br/>(20 Silver · 10 Gold · 96.187 phim)"]
+    p02_gate["P02 · Pandera & SQL Gate<br/>(239 checks · 0 FAIL)"]
+    p02_fs["P02 · Feature Store v1.1.0<br/>(29 feat · 11 P04 · Drift)"]
+  end
+
+  subgraph L2["Trụ Cột II · Phân Tích & Học Máy (P03–P08)"]
+    p03["P03 · EDA & Pareto<br/>(2.588 phim · Gini 0.670 · CPI-U)"]
+    p04["P04 · GBDT Phòng Vé<br/>(Complete/Sparse · P10–P90 · SHAP)"]
+    p05["P05 · ABSA & CPI<br/>(2M tags · 34 topics · Oscar CPI)"]
+    p06_08["P06–P08 · 3 Tín Hiệu<br/>(SBERT 384d · Funk-SVD · 22.2k FP · 20 Vũ trụ)"]
+  end
+
+  subgraph L3["Trụ Cột III · Hybrid XAI & Web (P09–P10)"]
+    p09["P09 · Hybrid Ranker<br/>(HR@10 87.5% · ~48ms · Dual TreeSHAP)"]
+    gw["P10 · DuckDB Gateway<br/>(17 In-Memory views · Cache mtime)"]
+    st["P10a · Streamlit DSS<br/>(4 Phân hệ · 100% Offline)"]
+    mycine["P10b · MyCine Web<br/>(FastAPI + Next.js 16)"]
+  end
+
+  raw --> p01 --> p02_gate
+  p02_gate ==> p02_fs
+  p02_gate --> p03 & p05 & p06_08
+  p02_fs ==> p04
+  p03 ==> p04
+  p05 --> p09
+  p05 ==> gw
+  p06_08 ==> p09 & gw
+  p04 ==> gw
+  p09 ==> gw
+  gw ==> st & mycine
 ```
 
-### Bước 2: Cài đặt môi trường
-Khuyến nghị Python **3.10 – 3.12**:
-```bash
-pip install -r requirements.txt
-```
-
-### Bước 3: Kiểm thử toàn vẹn hệ thống
-```bash
-pytest tests/test_01_pipeline
-```
-*(Báo `25 passed` cho tầng pipeline, hoặc chạy `pytest` toàn bộ đạt `131 passed, 2 skipped`).*
-
-### Bước 4: Thu thập OMDb nối tiếp tự động hàng ngày (Daily Automation)
-Để bổ sung tối đa 1,000 phim OMDb mới mỗi ngày (tự động bỏ qua phim không tồn tại qua `.omdb_not_found.json`), nhấp đúp tệp launcher tại thư mục gốc:
-👉 **`run_daily_omdb.bat`**  
-*(Hoặc chạy lệnh: `python src/01_data_pipeline/daily_omdb.py --limit 1000`)*.
+> **Nguyên tắc dữ liệu cốt lõi:**
+> - **Tách biệt Batch Snapshot và suy luận động:** Kho dữ liệu `P01–P02` cập nhật theo kỳ để tránh lỗi *Right-Censoring* (phim mới ra rạp chưa đủ vòng đời doanh thu & giải thưởng); tầng suy luận `P04/P09/P10` chạy động cục bộ tức thời.
+> - **Trung thực dữ liệu (`NULL ≠ 0`):** Giữ nguyên `NULL` cho `84.430` phim archive thiếu trường tài chính (`P02`) và `2.150` phim thiếu bằng chứng giải thưởng (`P05`).
+> - **Phân biệt hai chỉ số `CPI`:** **`CPI-U`** (`P03/P04`) là chỉ số lạm phát BLS để quy đổi USD về giá trị thực; **`CPI`** (`P05`) là *Cultural Prestige Index* (uy tín nghệ thuật từ Oscar/Cannes/BAFTA/Golden Globe) và **tuyệt đối không đưa vào `P04`** để chống rò rỉ hậu phát hành.
+> - **Phân biệt ROI mô hình và hòa vốn thực:** `ROI P04 = 100 × (revenue / budget - 1)` chưa trừ chi phí P&A và chia rạp; ngưỡng hòa vốn thực ngành điện ảnh là `revenue ≥ 2.5 × budget` (`P03`: `66.6%` phim không đạt mốc này).
 
 ---
 
-## 🔌 3. Kết Nối & Tiêu Thụ Dữ Liệu Dành Cho Các Module Tiếp Theo
+## 2. Danh Sách Phân Hệ & Kết Quả Thực Nghiệm (`P01`–`P10`)
 
-### Cách 1: Truy vấn qua DuckDB SQL (Khuyên dùng)
-```python
-import duckdb
-
-# Luôn mở với read_only=True để tránh xung đột file lock
-con = duckdb.connect("data/movie_lakehouse.duckdb", read_only=True)
-
-df = con.execute("""
-    SELECT 
-        m.movie_key, m.title, m.release_year,
-        f.budget, f.revenue, f.roi, f.imdb_rating
-    FROM fact_box_office_financials f
-    JOIN dim_movie m ON f.movie_key = m.movie_key
-    WHERE f.revenue IS NOT NULL
-    ORDER BY f.revenue DESC
-    LIMIT 10
-""").df()
-con.close()
-```
-
-### Cách 2: Tiêu thụ Feature Store & Báo cáo chất lượng P02 (Không cần chạy lại nguồn)
-Gói bàn giao `p02-release-02` đã được commit sẵn trên Git tại [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/).  
-Mở PowerShell tại thư mục gốc và giải nén:
-```powershell
-Expand-Archive -LiteralPath 'deliveries/p02/p02-release-02/p02-release-02-team.zip' -DestinationPath 'src/02_data_quality/artifacts/team-release-02'
-```
-Sau đó nạp snapshot 96,187 phim hoặc candidate features trong Python:
-```python
-import pandas as pd
-
-# P03 (EDA) / P10 (Web): Đọc 29 đặc trưng của 96,187 phim
-df_features = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/movie_features_snapshot.parquet"
-)
-
-# P04 (Dự báo phòng vé): Đọc 11 đặc trưng an toàn tiền phát hành
-df_candidates = pd.read_parquet(
-    "src/02_data_quality/artifacts/team-release-02/delivery-656d7637f5714ca081ff/features/p04_candidate_features.parquet"
-)
-```
+| Mã | Phân hệ | Thành viên phụ trách (MSSV) | Công nghệ & Kết quả nổi bật |
+| :---: | :--- | :--- | :--- |
+| **P01** | Data Pipeline & Lakehouse | **Lưu Phúc Bảo** *(202416131 — Nhóm trưởng)* | Thu nạp 6 nguồn → `20 Bronze` (`49.54M` dòng) → `20 Silver` (`37.95M` dòng, ER 2 lớp Exact + Jaro-Winkler) → `10 Gold Star Schema` (`96.187` phim, `0.00%` khóa ngoại mồ côi). |
+| **P02** | Data Quality & Feature Store | **Nguyễn Tất Lê Huy** *(20235109)* | `20` hợp đồng Pandera + SQL Governance trên `20 Silver + 7 Gold` (`239 checks`: `202 PASS · 37 WARN · 0 FAIL`); Feature Store v1.1.0 (`29` đặc trưng tổng, tách riêng `11` đặc trưng tiền phát hành cho P04); Drift: Rating không lệch (`KS = 0.00897`, `PSI = 0.00212`), Budget danh nghĩa lệch mạnh (`PSI = 0.765`). |
+| **P03** | EDA & Box Office Dynamics | **Nguyễn Văn Phú Thái** *(20235214)* | Cohort chuẩn `2.588` phim (`1980–2001`, quy đổi `CPI-U`): `Gini = 0.670`, `α = 3.60`; Top 10% gom `50.7%` doanh thu & `72.6%` lợi nhuận; `66.6%` dưới ngưỡng `2.5×`; mùa Hè cao hơn `+54.8%`; `ρ(Metascore, Gross) = 0.05`. |
+| **P04** | Box Office Prediction & XAI | **Nguyễn Đức Nguyên** *(202416305)* | LightGBM Huber + CQR `P10–P90`, phân loại ROI và TreeSHAP. Kết quả complete đã lưu trước cập nhật sparse: `RMSE log = 0.7875`, `MdAPE = 45.21%`, phủ `86.38%`, F1 bom tấn `0.6577`. Sparse mới với đầu vào basic: `RMSE log = 0.9510`, `MdAPE = 48.15%`, phủ `72.8%`; với đầu vào complete, độ phủ là `76.8%`. Đánh giá hồi cứu, chưa có test độc lập mới. |
+| **P05** | NLP Tag Semantics, ABSA & CPI | **Hồ Đoàn Bảo Châu** *(202400032)* | Khai phá `2.000.072` nhãn MovieLens (`129.041` canonical keys), **BERTopic** (`34` chủ đề, diversity `0.962`), cảm xúc **ABSA 5 khía cạnh** & chỉ số uy tín nghệ thuật **CPI** (`444` phim có giải thưởng được chấm điểm, `2.150` phim giữ `NULL`). |
+| **P06** | Semantic Search | **Phạm Đức Mạnh** *(20235155)* | Sentence-BERT `all-MiniLM-L6-v2` (384 chiều) trên `10.885` phim có mô tả (overview TMDB hoặc plot OMDb); độ trễ truy vấn khoảng `17 ms` trên CPU (dao động 12–20 ms, riêng tìm kiếm ≈1.2 ms); 53 test. |
+| **P07** | Collaborative Filtering | **Nguyễn Hoàng Anh** *(202416121)* | Bias-Aware **Funk-SVD** (`64` latent factors, `scipy.sparse.coo_matrix` + Numba) trên `31.995.478` đánh giá (`186.655` users × `65.531` movies), chia thời gian 90/10: `RMSE = 0.958`, `MAE = 0.721` (vượt baseline `8.72%`, sampled `HR@10 = 67.7%`). |
+| **P08** | Association Rules & Franchises | **Hoàng Ngọc Nam** *(20235172)* | Tự cài **FP-Growth** trên `198.357` giỏ × `2.485` phim: `22.215` luật `Lift > 1.5` (`15.128` luật `Lift > 2.0`, `Lift_max = 8.01`, `Zhang = 0.625`); động học **20 vũ trụ điện ảnh** (`11/15` franchise `>5` phim suy giảm doanh thu thực `5–8%/phần`; `82/82` tests PASS). |
+| **P09** | Hybrid Recommender & XAI | **Nguyễn Quang Huy** *(20230039)* | Kiến trúc lai 2 giai đoạn (P06 SBERT + P07 Funk-SVD + P08 FP-Growth + P05 Tags/CPI → LightGBM Reranker + MMR): `HR@10 = 87.5%`, `MRR@10 = 0.6845`, độ trễ thực đo `47.68 ms` kèm **Dual TreeSHAP** 6 nhóm. |
+| **P10** | Web DSS & MyCine Platform | **Lê Quang Phúc** *(202416316)* | **DuckDB In-Memory Gateway** (`17 views`, Disk Cache `mtime+size` khởi động lạnh `5.1s`), **Streamlit Web DSS** 4 phân hệ 100% Offline (`99/99` tests P09+P10 PASS), và tích hợp **MyCine Full-Stack** (`api/` FastAPI + `frontend/` Next.js 16). |
 
 ---
 
-## 🧭 4. Bản Đồ Điều Hướng Tài Liệu Chuyên Môn (Documentation Index)
-Mỗi mảng chuyên môn được chuẩn hóa với **01 tệp `README.md`** tại thư mục [`docs/`](docs/) đóng vai trò là **Hợp đồng bàn giao & Hướng dẫn tiêu thụ nhanh** (kèm code mẫu nạp dữ liệu cho các mảng sau), cùng các tài liệu phân tích chuyên sâu:
-
-| Mảng | Tên Chuyên Đề & Sinh Viên Phụ Trách | Mã Nguồn (`src/`) | Hướng Dẫn Bàn Giao & Tiêu Thụ (`docs/`) | Sản Phẩm Bàn Giao (`deliveries/` hoặc `outputs/`) |
-| :---: | :--- | :--- | :--- | :--- |
-| **P01** | **Multi-Source Ingestion & Medallion Lakehouse Engine**<br>👤 *Lưu Phúc Bảo (MSSV: 202416131) — Leader* | [`src/01_data_pipeline/`](src/01_data_pipeline/) | 📖 **[`docs/01_p01/README.md`](docs/01_p01/README.md)**<br>*(Kèm [Phát biểu bài toán](docs/01_p01/01_business_formulation.md), [Star Schema](docs/01_p01/01_star_schema_spec.md))* | Lakehouse 50 Parquet & `movie_lakehouse.duckdb` |
-| **P02** | **Data Quality Governance, Pandera & Feature Store**<br>👤 *Nguyễn Tất Lê Huy (MSSV: 20235109)* | [`src/02_data_quality/`](src/02_data_quality/) | 📖 **[`docs/02_p02/README.md`](docs/02_p02/README.md)**<br>*(Kèm [Hợp đồng Handoff](docs/02_p02/03_handoff_contract.md), [Setup env](docs/02_p02/00_setup.md))* | 📦 [`deliveries/p02/p02-release-02/`](deliveries/p02/p02-release-02/) (Zip ~6.3MB) |
-| **P03** | **Movie EDA & Box Office Power-Law Dynamics**<br>👤 *Nguyễn Văn Phú Thái (MSSV: 20235214)* | [`src/03_eda_analytics/`](src/03_eda_analytics/) | 📖 **[`docs/03_p03/README.md`](docs/03_p03/README.md)**<br>*(Kèm [chapter\_p03.tex](docs/03_p03/chapter_p03.tex), [Audit](docs/03_p03/P03_AUDIT_REPORT.md), [Data Issues](docs/03_p03/P03_DATA_ISSUES.md))* | `p03_analysis_table.parquet`, `key_findings.json` |
-| **P04** | **Box Office Prediction & Blockbuster Modeling**<br>👤 *Nguyễn Đức Nguyên (MSSV: 202416305)* | [`src/04_box_office_prediction/`](src/04_box_office_prediction/) | 📖 [`docs/04_p04/README.md`](docs/04_p04/README.md) | Ridge doanh thu, Logistic ROI, gói dự đoán và báo cáo hồi cứu |
-| **P05** | **Movie Tag Semantics, User Sentiment & Awards**<br>👤 *Hồ Đoàn Bảo Châu (MSSV: 202400032)* | [`src/05_nlp_movie_absa/`](src/05_nlp_movie_absa/) | 📖 [`Hướng dẫn P05`](docs/05_p05/README.md), [`Checklist`](docs/05_p05/CHECKLIST.md) | Canonical tag filter, BERTopic/LDA/NMF; sentiment và CPI giải thưởng |
-| **P06** | **Content-Based Semantic Movie Retrieval**<br>👤 *Phạm Đức Mạnh (MSSV: 20235155)* | [`src/06_semantic_search/`](src/06_semantic_search/) | 📖 **[`docs/06_p06/README.md`](docs/06_p06/README.md)**<br>*(Kèm [Phạm vi corpus](docs/06_p06/01_corpus_scope.md))* | Sentence-BERT 384-d Embeddings & Cosine Matrix |
-| **P07** | **Collaborative Filtering SVD on MovieLens 32M**<br>👤 *Nguyễn Hoàng Anh (MSSV: 202416121)* | [`src/07_collaborative_svd/`](src/07_collaborative_svd/) | 📖 **[`docs/07_p07/README.md`](docs/07_p07/README.md)**<br>*(Kèm hướng dẫn chạy pipeline, API và bàn giao cho P09)* | Funk-SVD, metrics JSON, đánh giá xếp hạng và biểu đồ chẩn đoán |
-| **P08** | **Co-Watching Mining, Animated Trends & Franchises**<br>👤 *[Thành viên 8]* | `src/08_association_franchise/` | 📖 *[`docs/08_p08/README.md`](docs/)* *(Đang cập nhật)* | FP-Tree Association Rules ($X \Rightarrow Y$) & Sequel Decay |
-| **P09** | **Two-Stage Hybrid RecSys & Explainable AI (TreeSHAP)**<br>👤 *[Thành viên 9]* | `src/09_hybrid_recommender/` | 📖 *[`docs/09_p09/README.md`](docs/)* *(Đang cập nhật)* | Pipeline Hybrid Recommender & SHAP Explainer |
-| **P10** | **Streamlit Web Platform & Storytelling Presentation**<br>👤 *[Thành viên 10]* | `src/10_web_dashboard/` | 📖 *[`docs/10_p10/README.md`](docs/)* *(Đang cập nhật)* | Streamlit Web App (Live Offline) & Slide 3 Hồi |
-
----
-
-## 📂 5. Cấu Trúc Repository Tổng Thể
+## 3. Cấu Trúc Thư Mục Dự Án
 
 ```text
 IT4930-Project-Film/
-├── data/                               # Dữ liệu phân tầng Lakehouse (git ignored)
-│   ├── 01_bronze/                      # 20 tệp Parquet thô (49.5M bản ghi)
-│   ├── 02_silver/                      # Bảng quan hệ đã làm sạch & Entity Resolution (20 tệp)
-│   ├── 03_gold/                        # Fact / Dimension chuẩn Star Schema (10 tệp)
-│   └── movie_lakehouse.duckdb          # File CSDL DuckDB (30 views)
-├── docs/                               # CẨM NANG TÀI LIỆU CHI TIẾT TỪNG MẢNG
-│   ├── 01_p01/                         # README.md (bàn giao Lakehouse), Star Schema, Bài toán DS
-│   ├── 02_p02/                         # README.md (bàn giao Feature Store), Pandera, Drift, Setup
-│   ├── 03_p03/                         # README.md (bàn giao EDA & Power-Law), 14 Insights, Audit
-│   ├── 06_p06/                         # README.md (bàn giao Semantic Retrieval) + phạm vi corpus
-│   └── 07_p07/                         # README.md hướng dẫn dùng pipeline, model API và bàn giao P09
-├── deliveries/                         # CÁC GÓI BÀN GIAO ARTIFACTS ĐÓNG GÓI
-│   └── p02/p02-release-02/             # Bundle zip Feature Store ~6.3MB + checksums
-├── src/                                # MÃ NGUỒN CÁC PHÂN HỆ CHUYÊN MÔN
-│   ├── 01_data_pipeline/               # Ingestion, Cleaning, Entity Resolution, Lakehouse
-│   ├── 02_data_quality/                # Pandera Contracts, Drift Monitoring, Feature Store
-│   ├── 03_eda_analytics/               # 13 script EDA + 7 phân tích mở rộng + HTML Explorer
-│   ├── 06_semantic_search/             # Sentence-BERT 384-d, cosine index, API cho P09/P10
-│   └── 07_collaborative_svd/          # Funk-SVD, DuckDB batch I/O, đánh giá và artifacts P07
-├── tests/                              # KIỂM THỬ TỰ ĐỘNG PYTEST
-│   ├── test_01_pipeline/               # Unit test tầng Bronze, Silver, Gold, DuckDB
-│   ├── test_02_*/                      # Unit test hợp đồng Pandera, Feature store, Drift
-│   ├── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
-│   ├── test_06_semantic_search/        # 53 test corpus, index, API và bộ thực nghiệm (100% passed)
-│   └── test_07_collaborative_svd/     # Test ánh xạ Bronze/Gold, mô hình và SciPy Sparse
-├── run_daily_omdb.bat                  # Launcher nạp OMDb tự động hàng ngày 1-Click
-├── requirements.txt                    # Thư viện dùng chung toàn dự án
-├── requirements-p02.in / .lock         # Khóa phụ thuộc tái lập môi trường chuẩn P02
-├── BaoCao_TongKet_IT4930.tex           # Mã nguồn LaTeX Quyển báo cáo tổng kết BTL
-└── BaoCao_TongKet_IT4930.pdf           # Quyển báo cáo học thuật hoàn chỉnh (PDF)
+├── api/                                # MyCine FastAPI Backend (nối DuckDB Gateway & P01–P09)
+│   ├── main.py                         # Khởi tạo FastAPI & các endpoint /api/v1/*
+│   ├── services.py                     # Nghiệp vụ Next-Up, Semantic Search, Cinema DNA, Franchise
+│   ├── crosswalk.py                    # Đối khớp thực thể phim (TMDB / IMDb / Title+Year)
+│   └── schemas.py                      # Pydantic request/response schemas
+├── frontend/                           # MyCine Next.js 16 + React 19 + Tailwind CSS v4 Frontend
+│   ├── app/                            # App Router pages & Next.js API routes (/api/intelligence/*)
+│   ├── components/intelligence/        # AspectRadarSvg, NextUpRecommendations, UserTasteProfileCard
+│   ├── database/                       # MySQL migrations & seed scripts
+│   ├── docker-compose.yml              # Container MySQL 8.4 cho MyCine
+│   └── package.json
+├── src/                                # Mã nguồn 10 phân hệ Khoa học Dữ liệu (P01 -> P10)
+│   ├── 01_data_pipeline/               # P01: Ingestion, Bronze->Silver ER, Silver->Gold Star Schema
+│   ├── 02_data_quality/                # P02: Pandera Contracts, SQL Governance, Drift & Feature Store
+│   ├── 03_eda_analytics/               # P03: CPI-U, Pareto/Lorenz, Seasonality, Prestige Paradox
+│   ├── 04_box_office_prediction/       # P04: LightGBM/CatBoost v2, CQR P10–P90, TreeSHAP
+│   ├── 05_nlp_movie_absa/              # P05: Tag Filtering, BERTopic, ABSA 5 khía cạnh & Oscar CPI
+│   ├── 06_semantic_search/             # P06: Sentence-BERT 384-d Corpus & Vector Index
+│   ├── 07_collaborative_svd/           # P07: Bias-Aware Funk-SVD (Numba + SciPy COO)
+│   ├── 08_association_franchise/       # P08: FP-Growth Engine & 20 Franchises Dynamics
+│   ├── 09_hybrid_recommender/          # P09: Two-Stage Hybrid GBDT + MMR + Dual TreeSHAP
+│   └── 10_web_dashboard/               # P10: DuckDB Gateway (17 views) & Streamlit DSS (4 phân hệ)
+├── data/                               # Medallion Lakehouse (Tải từ Google Drive, bị ignore trên Git)
+│   ├── 01_bronze/                      # 20 tệp Parquet thô (49.54M bản ghi)
+│   ├── 02_silver/                      # 20 tệp Parquet đã làm sạch (37.95M bản ghi)
+│   ├── 03_gold/                        # 10 tệp Parquet Star Schema (96.187 phim)
+│   └── p05_sentiment_annotation/       # Dữ liệu nhãn cảm xúc P05 đã rà soát
+├── deliveries/                         # Gói bàn giao đóng gói sẵn có SHA-256 (p02, p03, p04, p05, p08)
+├── docs/                               # Tài liệu kỹ thuật, chương báo cáo & đồ họa (01_p01 -> 10_p10)
+├── tests/                              # Bộ kiểm thử tự động Pytest cho toàn bộ P01–P10
+├── .archify/                           # Sơ đồ kiến trúc HTML tương tác (soict-movie-dss.html)
+├── run_api.py                          # Trình khởi chạy MyCine FastAPI Backend (port 8000)
+├── requirements.txt                    # Thư viện Python chuẩn (Data, ML, NLP, XAI, FastAPI)
+├── BaoCao_TongKet_IT4930.pdf           # Báo cáo tổng kết học phần
+└── Slide_ThuyetTrinh_IT4930.pdf        # Slide thuyết trình bảo vệ
 ```
 
 ---
 
-## 📑 6. Quyển Báo Cáo Tổng Kết Học Thuật (Academic Report)
+## 4. Hướng Dẫn Cài Đặt & Khởi Chạy
 
-Toàn bộ cơ sở lý thuyết toán học, các bước chứng minh thuật toán, kiểm định thống kê và tổng hợp kết quả thực nghiệm được biên soạn chuẩn mực tại:
-👉 **`BaoCao_TongKet_IT4930.pdf`** *(biên dịch trực tiếp từ `BaoCao_TongKet_IT4930.tex`)*.
-
-- **Chương 1:** Tổng quan hệ thống và phân tích nghiệp vụ chuỗi giá trị điện ảnh
-- **Chương 2:** Chi tiết kỹ nghệ Hồ dữ liệu Lakehouse, làm sạch, khử trùng lặp và đối khớp Jaro-Winkler (P01)
-- **Chương 3:** Quản trị chất lượng dữ liệu, hợp đồng Pandera và kho đặc trưng điện ảnh (P02)
-- **Chương 4:** Khám phá dữ liệu phim và động học lũy thừa của doanh thu phòng vé (P03)
-- *(Các chương tiếp theo tương ứng từ P04 đến P10)*.
-
----
-
-## 🎯 7. P06 — Content-Based Semantic Movie Retrieval
-
-**Tầng 1 của hệ gợi ý lai ghép.** Nhúng cốt truyện phim bằng Sentence-BERT
-(`all-MiniLM-L6-v2`, 384 chiều, chuẩn hóa L2), truy hồi Top-K ứng viên bằng
-Cosine Similarity. P09 tiêu thụ danh sách ứng viên này trước khi xếp hạng lại.
-
-Với ~7.8k × 384 `float32`, tích ma trận đã đủ nhanh nên không dùng FAISS/ANN.
-Toàn bộ vector chỉ chiếm ~12MB RAM.
-
-### Sản phẩm bàn giao
-
-| Sản phẩm | Đường dẫn | Chức năng |
-| --- | --- | --- |
-| Corpus builder | `src/06_semantic_search/corpus.py` | Lọc và ghép văn bản nhúng từ Gold |
-| Encoder | `src/06_semantic_search/embedder.py` | Bọc Sentence-BERT, chuẩn hóa L2 |
-| Chỉ mục | `src/06_semantic_search/index.py` | Ma trận cosine, Top-K, lưu/đọc artifact |
-| API tiêu thụ | `src/06_semantic_search/search.py` | `SemanticSearchEngine` cho P09/P10 |
-| CLI demo | `src/06_semantic_search/run.py` | Demo, `--query`, `--like`, `--top-k`, `--rebuild` |
-| Bộ kiểm thử | `tests/test_06_semantic_search/` | 28 test; 21 test chạy được khi chưa cài torch |
-| Phạm vi corpus | `docs/06_p06/01_corpus_scope.md` | Số liệu đo được + 3 phương án mở rộng |
-
-### Cài đặt và chạy demo
-
+### Bước 1: Clone mã nguồn & tải dữ liệu Lakehouse
 ```powershell
-# torch bản CPU trước, tránh tải nhầm wheel CUDA ~2.5GB
-.\.venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+git clone https://github.com/luuphucbao/IT4930-Project-Film.git
+cd IT4930-Project-Film
+```
+Tải thư mục dữ liệu từ **[Google Drive Nhóm 4](https://drive.google.com/drive/folders/154ww2C4unKhcLqtcGQxbsAmIpPUaQxLn?hl=vi)** và giải nén vào `data/` sao cho có đủ `data/02_silver/` (`20` tệp `.parquet`) và `data/03_gold/` (`10` tệp `.parquet`).
 
-# Lần đầu: tải model (~90MB), nhúng 7.758 phim, lưu index
-.\.venv\Scripts\python.exe -m src.06_semantic_search.run
+> **Lưu ý:** Toàn bộ hệ thống `P02`–`P10` sử dụng **DuckDB In-Memory Views** đọc trực tiếp từ các tệp Parquet trong `data/02_silver/` và `data/03_gold/`, không phụ thuộc vào đường dẫn tuyệt đối trong file `movie_lakehouse.duckdb`.
 
-# Các lần sau đọc index đã lưu trong artifacts/
-.\.venv\Scripts\python.exe -m src.06_semantic_search.run --query "a heist gone wrong in Tokyo"
-.\.venv\Scripts\python.exe -m src.06_semantic_search.run --like "Hoppers" --top-k 20
+### Bước 2: Cài đặt môi trường Python (khuyến nghị Python 3.10–3.12)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Cài PyTorch CPU trước (~150 MB, tránh tải nhầm CUDA ~2.5 GB)
+python -m pip install --upgrade pip
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+# Cài toàn bộ thư viện của dự án + Streamlit
+python -m pip install -r requirements.txt
+python -m pip install streamlit
 ```
 
-Index lưu ở `src/06_semantic_search/artifacts/` (đã gitignore), sinh lại bằng `--rebuild`.
-Kiểm thử: `python -m pytest tests/test_06_semantic_search -q` → **28 passed**.
+### Bước 3: Khởi tạo các tệp mô hình dung lượng lớn *(dành cho máy mới clone)*
+Các gói `P02, P03, P04, P05, P08` đã có sẵn trong `deliveries/` và `src/*/outputs/`. Riêng các tệp nhị phân lớn của `P06, P07, P09` nằm trong `.gitignore`; chạy 3 lệnh sau để kích hoạt đầy đủ động cơ thật trên Phân hệ 1 và FastAPI:
+```powershell
+# 1. Tạo chỉ mục vector Sentence-BERT (P06)
+python -m src.06_semantic_search.run
 
-### API cho P09 / P10
+# 2. Huấn luyện mô hình Funk-SVD trên 32M đánh giá (P07)
+#    (Nếu bỏ qua, P09 sẽ tự dùng svd_fallback_model.npz nhẹ từ Gold ratings)
+python -m src.07_collaborative_svd.run_all
 
-```python
-from importlib import import_module
-
-engine = import_module("src.06_semantic_search.search").SemanticSearchEngine.load()
-
-engine.search_text("a lonely astronaut stranded far from home", top_k=50)
-engine.search_similar_to_movie(title="Hoppers", top_k=50)
+# 3. Huấn luyện bộ xếp hạng lai ghép GBDT + TreeSHAP (P09)
+python -m src.09_hybrid_recommender.run_pipeline
 ```
 
-Kết quả trả về DataFrame cột `rank, movie_key, title, release_year, genres, score, overview`.
-Dùng `movie_key` làm định danh — có 160 tựa phim trùng tên trong corpus.
-`search_similar_to_movie` tự loại phim gốc khỏi kết quả.
+---
 
-### ⚠️ Giới hạn phải đọc trước khi báo cáo
+### Chế độ A — Khởi chạy SOICT Movie DSS (Streamlit · 4 Phân hệ · 100% Offline)
+```powershell
+python -m streamlit run src/10_web_dashboard/app.py
+```
+Truy cập **`http://localhost:8501`** để sử dụng 4 phân hệ điều hành:
+1. **Phân Hệ 1 — Khám Phá & Gợi Ý Phim:** Truy hồi ngữ nghĩa SBERT (`P06`), lọc cộng tác Funk-SVD (`P07`), luật xem kèm FP-Growth (`P08`) và xếp hạng lai GBDT + Dual TreeSHAP (`P09`).
+2. **Phân Hệ 2 — Ngữ Nghĩa Thẻ & Nghịch Lý Danh Giá:** Radar cảm xúc ABSA 5 trục, Đám mây bình luận Word Cloud, chủ đề BERTopic và chỉ số uy tín nghệ thuật Oscar/CPI (`P05`).
+3. **Phân Hệ 3 — Dự Báo Phòng Vé & Studio Simulator:** Giả lập kịch bản What-if tiền phát hành (ngân sách, tháng chiếu, thể loại, độ tuổi) với khoảng dự báo `P10–P90`, xác suất hòa vốn/bom tấn và thác nước TreeSHAP (`P04`).
+4. **Phân Hệ 4 — Bảng Vàng Điện Ảnh & Động Học Franchise:** Wikipedia Benchmarks (`P01`), đường cong Lorenz Pareto thực nghiệm (`P03`), bản đồ 20 vũ trụ điện ảnh, đường cong suy giảm sequel và mạng lưới xem kèm FP-Growth (`P08`).
 
-Corpus hiện tại là **7.758 phim TMDB 2026**, không phải 96.187 phim: 87.423 dòng
-`movielens_archive` trong `dim_movie` có `overview` và `tagline` NULL 100%, không có
-gì để nhúng. Hệ quả là retriever **chưa phục vụ được phim trước 2026**, nên kịch bản
-Persona 1 (*Interstellar* → *Arrival*, *Contact*) chưa demo được.
+---
 
-Ngoài ra bản `data/movie_lakehouse.duckdb` đang có trong workspace (snapshot
-2026-09-26) chứa 28 VIEW trỏ path tuyệt đối ổ `D:` của máy upstream, nên P06
-**đọc thẳng Parquet**, không truy vấn qua file DuckDB.
+### Chế độ B — Khởi chạy MyCine Full-Stack (FastAPI Backend + Next.js Frontend)
 
-Chi tiết số liệu và 3 phương án mở rộng corpus (chờ chốt với nhóm):
-[`docs/06_p06/01_corpus_scope.md`](docs/06_p06/01_corpus_scope.md).
+**1. Khởi chạy FastAPI Backend (`api/`):**
+```powershell
+python run_api.py
+```
+API chạy mặc định tại **`http://localhost:8000`** (tài liệu Swagger tại `http://localhost:8000/docs`, đổi cổng qua biến môi trường `MYCINE_API_PORT`).
+
+**2. Khởi chạy MySQL & Next.js Frontend (`frontend/`):**
+```powershell
+cd frontend
+Copy-Item .env.example .env
+
+# Khởi động MySQL 8.4 bằng Docker (hoặc dùng MySQL cục bộ trên port 3306)
+docker compose up -d
+
+# Cài đặt thư viện Node.js, tạo schema & nạp dữ liệu mẫu
+npm install
+npm run db:migrate
+npm run db:seed
+
+# Khởi động giao diện Next.js
+npm run dev
+```
+Truy cập **`http://localhost:3000`**.
+
+#### Các Endpoint chính của MyCine FastAPI Backend
+| Method | Endpoint | Chức năng |
+| :---: | :--- | :--- |
+| `GET` | `/health` | Kiểm tra trạng thái Lakehouse, số phim đã lập chỉ mục, trạng thái `P09` & `P08`. |
+| `POST` | `/api/v1/resolve-entity` | Đối khớp phim ngoài (`tmdb_id`, `imdb_id`, `title + year`) sang `movie_key` nội bộ. |
+| `GET` | `/api/v1/movies/search-lakehouse` | Tìm kiếm nhanh danh mục phim trong DuckDB Lakehouse. |
+| `POST` | `/api/v1/recommend/next-up` | Gợi ý phim tiếp theo từ lịch sử xem / phim mồi (kèm giải thích tín hiệu `P09`). |
+| `GET` | `/api/v1/search/semantic` | Tìm kiếm ngữ nghĩa theo mô tả tự do bằng Sentence-BERT (`P06`), hỗ trợ lọc thể loại/năm. |
+| `GET` | `/api/v1/movies/{movie_key}/intelligence` | Trả về hồ sơ thông minh của phim: ABSA 5 khía cạnh, CPI (`P05`) & lộ trình Franchise (`P08`). |
+| `POST` | `/api/v1/user/cinema-dna` | Phân tích hồ sơ gu điện ảnh (*Cinema DNA*) từ danh sách phim đã xem/yêu thích. |
+| `GET` | `/api/v1/benchmarks/franchise` | Truy xuất lộ trình vũ trụ điện ảnh & thống kê phần tiếp theo (`P08`). |
+
+---
+
+## 5. Chạy Pipeline & Kiểm Thử Tự Động (`pytest`)
+
+| Phân hệ | Lệnh chạy lại Pipeline | Lệnh chạy kiểm thử (`pytest`) |
+| :---: | :--- | :--- |
+| **P01** | `python src/01_data_pipeline/bronze_to_silver.py; python src/01_data_pipeline/silver_to_gold.py` | `python -m pytest tests/test_01_pipeline -v` |
+| **P02** | `python -m src.02_data_quality.run` | `python -m pytest tests/test_02_quality tests/test_02_features tests/test_02_drift tests/test_02_delivery -v` |
+| **P03** | `python src/03_eda_analytics/run_all.py` | `python -m pytest tests/test_03_eda -v` |
+| **P04** | `python -m src.04_box_office_prediction.run_all` | `python -m pytest tests/test_04_box_office_prediction -v` |
+| **P05** | `python -m src.05_nlp_movie_absa.run_all` | `python -m pytest tests/test_05_nlp_movie_absa -v` |
+| **P06** | `python -m src.06_semantic_search.run` | `python -m pytest tests/test_06_semantic_search -v` |
+| **P07** | `python -m src.07_collaborative_svd.run_all` | `python -m pytest tests/test_07_collaborative_svd -v` |
+| **P08** | `python -m src.08_association_franchise.run_all` | `python -m pytest tests/test_08_association_franchise -v` |
+| **P09** | `python -m src.09_hybrid_recommender.run_pipeline` | `python -m pytest tests/test_09_hybrid_recommender -v` |
+| **P10** | `python -m src.10_web_dashboard.run_pipeline` | `python -m pytest tests/test_10_web_dashboard -v` |
+
+Chạy kiểm thử tích hợp nhanh cho toàn bộ tầng gợi ý & Web (`P09` + `P10`):
+```powershell
+python -m pytest tests/test_09_hybrid_recommender tests/test_10_web_dashboard -v
+```
+
+---
+
+## 6. Tài Liệu Chi Tiết Theo Phân Hệ
+
+- **Báo cáo & Thuyết trình:** [BaoCao_TongKet_IT4930.pdf](BaoCao_TongKet_IT4930.pdf) · [Slide_ThuyetTrinh_IT4930.pdf](Slide_ThuyetTrinh_IT4930.pdf) · [KICH_BAN_THUYET_TRINH_TAM_THOI_IT4930.md](KICH_BAN_THUYET_TRINH_TAM_THOI_IT4930.md)
+- **Kiến trúc & Vận hành:** [PhanTich_Luong_HeThong_SOICT_Movie_DSS.md](PhanTich_Luong_HeThong_SOICT_Movie_DSS.md) · [HUONG_DAN_SU_DUNG_HE_THONG_NHOM_IT4930.md](HUONG_DAN_SU_DUNG_HE_THONG_NHOM_IT4930.md) · [Sơ đồ kiến trúc tương tác (.archify)](.archify/workflow-soict-movie-dss-20261203-091313/soict-movie-dss.html)
+- **Tài liệu từng mảng:** [P01](docs/01_p01/README.md) · [P02](docs/02_p02/README.md) · [P03](docs/03_p03/README.md) · [P04](docs/04_p04/README.md) · [P05](docs/05_p05/README.md) · [P06](docs/06_p06/README.md) · [P07](docs/07_p07/README.md) · [P08](docs/08_p08/README.md) · [P09](docs/09_p09/chapter_p09.tex) · [P10](docs/10_p10/chapter_p10.tex)
+- **MyCine Frontend & DB Docs:** [frontend/docs/repository_structure.md](frontend/docs/repository_structure.md) · [frontend/docs/database.md](frontend/docs/database.md)

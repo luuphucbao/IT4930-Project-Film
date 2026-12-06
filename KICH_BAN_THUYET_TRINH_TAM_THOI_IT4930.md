@@ -37,7 +37,7 @@
 | **03:30 – 05:45** | 2.25 phút | **Slide 3** | **Hồi 1.2:** Trả lời CEO — Làm Sequel có an toàn? (`11/15` vũ trụ >5 phần giảm `5–8%/phần`, cú rơi Phần 5+) | **Phân hệ 4 (Tab 3)** — 20 Vũ trụ & FP-Growth (`P08`) |
 | **05:45 – 08:00** | 2.25 phút | **Slide 4** | **Hồi 2.1:** Trả lời Đội sáng tạo — Kỹ xảo hay Kịch bản? (`Avatar` vs `The Matrix` & Nghịch lý Danh giá) | **Phân hệ 2** — Radar 5 trục, Tag & Oscar/CPI (`P05`, `P03`) |
 | **08:00 – 10:30** | 2.5 phút | **Slide 5** | **Hồi 2.2 (Cao trào 1):** Trả lời CFO — Chạy mô phỏng `$150M` tháng 7/2026 (`$162.8M` vs `P10 = $34.8M`) | **Phân hệ 3** — Studio Simulator & TreeSHAP (`P04`) |
-| **10:30 – 12:45** | 2.25 phút | **Slide 6** | **Hồi 2.3 (Cao trào 2):** 3 phép thử What-if — Dời tháng 9 mất `$73.3M`, hạ về `$120M` cắt `$27.9M` lỗ P10, phối Action–Adventure bật `$394.3M` | **Phân hệ 3** — Độ nhạy Mùa, Vốn & Thể loại (`P04`) |
+| **10:30 – 12:45** | 2.25 phút | **Slide 6** | **Hồi 2.3 (Cao trào 2):** 3 phép thử What-if — dự báo tháng 9 thấp hơn `$73.3M`, so sánh rủi ro P10 theo vốn và phối thể loại | **Phân hệ 3** — Độ nhạy Mùa, Vốn & Thể loại (`P04`) |
 | **12:45 – 15:15** | 2.5 phút | **Slide 7** | **Hồi 2.4 (Cao trào 3):** Trả lời Marketing — Phim mới chưa ai xem, soi tệp khán giả từ `Inception` | **Phân hệ 1** — Hybrid RecSys `p07_full` & TreeSHAP (`P06–P09`) |
 | **15:15 – 17:00** | 1.75 phút | **Slide 8** | **Hồi 3 (`CHANGE`):** 10:00 sáng — Ba quyết định chốt trên bàn họp Greenlight & Chào kết | Tổng hợp hành động từ 4 phân hệ |
 | **Phụ lục cuối** | 1.75 phút | **Slide 9 (Cuối)** | **Hậu trường Kỹ thuật 1 (Dự phòng):** Vì sao dùng *Batch Snapshot* thay vì *Real-Time*? (`49.54M` dòng, `239` cổng Pandera, Right-Censoring & Drift) | `P01`, `P02` |
@@ -160,8 +160,8 @@
 >
 > Bấm chạy dự đoán, bốn con số lớn hiện ra ở hàng trên:
 > - **Doanh thu dự báo là `$162.8 triệu USD`**, tương ứng **ROI dự báo `+8.5%`** và **xác suất doanh thu vượt ngân sách sản xuất đạt `65.7%`**.
-> - Nhưng dừng lại một chút — mình vừa nói xong, cái ROI này chứa tính tới tiền chia cho rạp hay tiền quảng cáo, nên sự thật sẽ đau đớn hơn nhiều, nhìn công thức thì tưởng là lãi mà hóa ra là lỗ chổng vó. Ví dụ Valerian, Jupiter Ascending, Tommorowland. thậm chí riêng ***Valerian*** đã đẩy EuropaCorp đứng trước ngưỡng phá sản và phải tái cơ cấu tổ chức!
-> - Thứ hai, đáng lo hơn nữa: nhìn sang đồng hồ bên trái và dòng khoảng bất định `P10–P90`, **xác suất để phim thực sự đạt chuẩn bom tấn (`ROI ≥ 2.5`, tức thu gấp ít nhất 3.5 lần vốn) chỉ có `13.6%`**. Còn biên dưới **P10 rơi xuống tận `$34.8 triệu USD`**. Nói nôm na là trong 10% kịch bản xui rủi nhất, bộ phim này chỉ thu dưới `$34.8M` — tức **lỗ trắng ngay `$115.2 triệu USD` tiền quay**, chưa tính thêm tiền quảng cáo.
+> - ROI này **chưa tính tiền chia cho rạp và quảng cáo**, nên doanh thu vượt ngân sách sản xuất chưa chứng minh phim có lợi nhuận ròng.
+> - Mô hình ước tính xác suất đạt ngưỡng bom tấn (`ROI ≥ 2.5`, tức doanh thu ít nhất 3,5 lần ngân sách) là `13.6%`. Biên dưới dự báo P10 là `$34.8M`; nếu doanh thu bằng đúng mức này, chênh lệch so với ngân sách sản xuất là `-$115.2M`. Khoảng P10–P90 chỉ có độ phủ thực nghiệm, không bảo đảm chính xác cho phim mới.
 >
 > Robert tiếp tục nhìn xuống **biểu đồ thác nước TreeSHAP** để hiểu tại sao mô hình lại ra mức dự báo này. Hai tín hiệu bật lên rõ nhất ngay đầu biểu đồ:
 > - **Cửa sổ phát hành tháng 7 (`release_month_cos: +0.264`)** là yếu tố đóng góp dương mạnh nhất và duy nhất trên toàn biểu đồ, kéo kỳ vọng doanh thu đi lên (tương đương cộng thêm khoảng `30%`). Điều này hoàn toàn hợp lý với thực tế Hollywood: tháng 7 là cao điểm vàng của mùa phim Hè khi học sinh, sinh viên nghỉ hè toàn cầu kết hợp kỳ nghỉ Quốc khánh Mỹ 4/7, giúp lượng khách ra rạp đạt đỉnh trong năm.
@@ -171,15 +171,17 @@
 
 ---
 
-## Slide 6 (10:30 – 12:45 | 2.25 phút): Hồi 2.3 (Cao Trào 2) — Ba Phép Thử "What-if": Dời Tháng 9 Mất `$73.3M`, Hạ Về `$120M` Cắt `$27.9M` Lỗ P10 & Phối Thể Loại Bật Lên `$394.3M` *(P04 + Phân hệ 3)*
+## Slide 6 (10:30 – 12:45 | 2.25 phút): Hồi 2.3 — Ba phép thử What-if: so sánh dự báo theo tháng, ngân sách và thể loại *(P04 + Phân hệ 3)*
+
+**Cách đọc:** Các số dưới đây là đầu ra của mô hình cho các kịch bản giả định, không phải tác động nhân quả, khoản lỗ chắc chắn hay bằng chứng để đưa ra quyết định đầu tư. P10 là phân vị dự báo, không phải mức lỗ tối đa. Kết quả cần chạy lại với cùng phiên bản gói và đầu vào trước khi demo.
 
 ### Chỉ dẫn thiết kế Slide & Ảnh từ Web
-* **Good Title:** *"Dời sang tháng 9 mất `$73.3M` (`ROI -40.3%`); hạ vốn về `$120M` giữ vững ROI (`+8.5%`) mà cắt `$27.9M` lỗ P10 — còn phối `Action + Adventure` bật lên `$394.3M`"*
+* **Good Title:** *"What-if: dự báo tháng 9 thấp hơn `$73.3M`; so sánh ngân sách và phối thể loại"*
 * **Ảnh giao diện Web cần chụp (hoặc dùng trực tiếp ảnh xuất sẵn trong `slides_figures/`):**
   1. **Ảnh 6A (trái, ~50% — `slides_figures/s6_p04_budget_curve.png`):**
      * *Thao tác trên Web:* Giữ nguyên kết quả dự đoán `Sci-Fi $150M · tháng 7 · năm 2026` ở **`Phân Hệ 3`** $\to$ chụp **Đường cong Độ nhạy Ngân sách – ROI** nằm ở cột bên phải *(chỉ rõ khi bơm thêm `$50M` từ `$100M` lên `$150M`, ROI không cải thiện — nhích giảm `+10.9% → +8.5%` — trong khi mốc xấu P10 đứng im quanh `$32.7M–$34.8M`)*.
   2. **Bên phải (~48%), 2 bảng đối chiếu trực tiếp trên Slide (lấy số từ việc đổi `Tháng phát hành` sang `9`, đổi `Ngân sách` sang `$120M`/`$100M`, thêm thể loại `Action, Adventure` và bấm preset `Kinh dị · $15M · tháng 10` ở năm `2026`):**
-     * *Bảng 1 — Đổi tháng chiếu (`Sci-Fi $150M · 2026`):* **Tháng 7 (Hè):** `$162.8M` (`ROI +8.5%`, `P(BB) 13.6%`) vs. **Tháng 9 (Dump Month):** **`$89.5M`** (**mất `$73.3M`**, `ROI -40.3%`, `P(BB) 6.6%`) *(P03 đối chứng: mùa Hè cao hơn `+54.8%`)*.
+     * *Bảng 1 — Đổi tháng chiếu (`Sci-Fi $150M · 2026`):* **Tháng 7:** `$162.8M` (`ROI +8.5%`, `P(BB) 13.6%`) so với **tháng 9:** `$89.5M` (dự báo thấp hơn `$73.3M`, `ROI -40.3%`, `P(BB) 6.6%`).
      * *Bảng 2 — So sánh mức vốn, phối thể loại & Danh mục Blumhouse (`2026`):* `Sci-Fi $150M (T7)` (`$162.8M`, `ROI +8.5%`, **lỗ P10 `-$115.2M`**) vs. `Sci-Fi $120M (T7)` (`$130.2M`, **`ROI +8.5%`**, **lỗ P10 `-$87.3M`** — cắt `$27.9M`) | `Sci-Fi $100M (T7)` (`$110.9M`, **`ROI +10.9%`**) | `Kinh dị $15M (T10)` (`$29.4M`, **`ROI +96.3%`**, `P(vượt vốn) 84.2%`, `P(BB) 18.1%`) | `Sci-Fi + Action + Adventure $150M (T7)` (**`$394.3M`**, **`ROI +162.8%`**, `P(BB) 31.3%`).
 
 ### Lời thoại thuyết trình (Script)
@@ -187,18 +189,18 @@
 >
 > **Phép thử thứ nhất là đổi tháng phát hành**, giữ nguyên mọi thông số `Sci-Fi $150M` năm `2026`. Nhìn bảng trên bên phải:
 > - Nếu ra rạp **tháng 7**, doanh thu dự báo là **`$162.8M`**, ROI **`+8.5%`**.
-> - Nhưng nếu vì sợ cạnh tranh mà đẩy sang **tháng 9**, doanh thu rơi thẳng xuống **`$89.5M`**. Chỉ cần dời lịch 2 tháng, bộ phim bốc hơi ngay **`$73.3 triệu USD`** doanh thu kỳ vọng, ROI lao dốc xuống **`-40.3%`**, và xác suất bom tấn giảm hơn một nửa về **`6.6%`**! Con số này khớp hoàn toàn với kiểm định đa biến ở P03 rằng phim chiếu mùa Hè có doanh thu thực cao hơn trung bình **`+54.8%`** so với tháng thường. Ngoài đời, giới Hollywood cũng gọi thẳng tháng 9 là **'tháng xả phim yếu' (*Dump Month*)**, vì đây là lúc học sinh – sinh viên Mỹ và châu Âu bước vào **mùa tựu trường (*Back-to-School*)**, và cũng là lúc **mùa giải bóng bầu dục NFL khởi tranh** hút sạch sự chú ý cuối tuần. Vậy là chốt câu trả lời thứ nhất cho CFO: **bằng mọi giá phải giữ lịch tháng 7.**
+> - Khi thay tháng chiếu sang **tháng 9** và giữ các đầu vào khác, mô hình dự báo **`$89.5M`**, thấp hơn kịch bản tháng 7 **`$73.3M`**; ROI dự báo là **`-40.3%`** và xác suất bom tấn **`6.6%`**. Đây là chênh lệch giữa hai đầu ra của mô hình, không chứng minh thay lịch sẽ gây ra mức chênh lệch đó ngoài thực tế.
 >
-> **Phép thử thứ hai còn đắt giá hơn**, nằm ở **Đường cong Độ nhạy Ngân sách – ROI bên trái**. Hệ thống giữ nguyên toàn bộ metadata và lịch tháng 7/2026, chỉ thay đổi lần lượt mức ngân sách rồi chạy lại mô hình P04. Robert thấy ngay một tín hiệu rất rõ của lợi suất biên giảm dần: bơm thêm tới **`$50 triệu USD`** (từ `$100M` lên `$120M` rồi `$150M`) nhưng **tỷ suất sinh lời ROI hầu như không hề cải thiện — thậm chí nhích giảm nhẹ từ `+10.9%` về `+8.5%`** — trong khi **mốc rủi ro xấu nhất P10 gần như đứng im quanh `$32.7M – $34.8M`**, quy mô rạp và lượng khán giá toàn cầu có trần tự nhiên; việc rót thêm vốn không thể tương ứng kéo thêm lượng người mua vé tương ứng!
+> **Phép thử thứ hai** giữ nguyên metadata và tháng chiếu, chỉ thay đổi ngân sách. Trong các kịch bản mô hình, ROI dự báo chuyển từ `+10.9%` tại `$100M` sang `+8.5%` tại `$150M`, còn P10 nằm quanh `$32.7M–$34.8M`. Đường cong cho thấy phản ứng của mô hình theo đầu vào, không chứng minh lợi suất biên hay số lượng khán giả thực tế.
 >
 > Thử làm một phép tính nhẩm rất đơn giản cùng CFO:
-> - Nếu duyệt **`$150M`**, trong kịch bản xấu P10 (`$34.8M`), hãng lỗ ngay **`$115.2 triệu`** tiền sản xuất.
-> - Nếu Robert ép gọn dự án xuống **`$120M`** (hoặc **`$100M`**), hiệu suất vốn chẳng những không giảm mà còn **giữ vững ở `+8.5%` và nhích nhẹ lên `+10.9%`**, trong khi thiệt hại tối đa ở P10 giảm ngay **`$27.9M` xuống còn `$87.3M`**.
-> - Và khoản **`$30 triệu` ngân sách giải phóng được** (khi hạ vốn từ `$150M` xuống `$120M`) nên phân bổ vào đâu? Bấm thử preset **Kinh dị `$15M` chiếu tháng 10**: vốn chỉ bằng 1/10, doanh thu dự báo `$29.4M`, **ROI vọt lên `+96.3%`**, xác suất vượt vốn **`84.2%`** và xác suất bom tấn **`18.1%`** — vượt trội hoàn toàn so với canh bạc Sci-Fi trăm triệu đô! Ngoài đời, đây chính là **mô hình kinh doanh lừng danh của Blumhouse Productions **: không bỏ tất cả trứng vào một giỏ, chia lợi nhuận hậu kỳ, tận dụng mạng xã hội — như ***Get Out*** hay ***M3GAN***. Để học tập, bây giờ Robert có thể chốt giảm kinh phí xuống 120 triệu đô và làm thêm 2 hai dự án kinh phí thấp khác để chia rủi ro.
+> - Với ngân sách `$150M`, lấy doanh thu bằng P10 `$34.8M` thì doanh thu trừ ngân sách sản xuất là `-$115.2M`.
+> - Với kịch bản `$120M`, chênh lệch tương ứng tại P10 là `-$87.3M`, khác `$27.9M` so với kịch bản trên. Đây không phải mức lỗ tối đa và chưa tính các chi phí khác.
+> - Preset kinh dị `$15M` cho doanh thu dự báo `$29.4M` và ROI dự báo `+96.3%`; hai kịch bản chỉ hỗ trợ so sánh, chưa đủ để quyết định phân bổ vốn.
 >
-> **Và phép thử thứ ba — rất nhanh nhưng cực kỳ đáng chú ý ở góc độ sáng tạo:** nếu giữ nguyên `$150M` tháng 7 nhưng không làm Sci-Fi đơn điệu mà phối thêm yếu tố **Hành động và Phiêu lưu (`Action + Adventure`)** như công thức bom tấn thương mại, toàn bộ vùng đỏ thể loại biến mất và doanh thu kỳ vọng bật thẳng lên **`$394.3M` (`ROI +162.8%`, `P(bom tấn) 31.3%`)**.
+> **Phép thử thứ ba:** Giữ `$150M` và tháng 7, rồi thêm `Action + Adventure` vào đầu vào; mô hình đưa ra dự báo `$394.3M`, ROI `+162.8%` và xác suất bom tấn `31.3%`. Không thể suy ra rằng thêm thể loại sẽ làm doanh thu thực tế tăng tương ứng.
 >
-> Chốt xong hướng làm **Sci-Fi pha Hành động – Phiêu lưu** chiếu tháng 7 với vốn `$120M`. Đồng hồ chỉ còn đúng **15 phút** nữa là họp — Robert quay sang xử lý câu hỏi cuối cùng mà **Trưởng phòng Marketing** gửi trước: vì là **kịch bản gốc mới tinh**, vậy lúc ra rạp và lên nền tảng số thì nhắm quảng cáo vào ai?
+> Sau khi ghi lại các kịch bản để nhóm sản xuất xem xét, Robert quay sang câu hỏi của **Trưởng phòng Marketing**: với kịch bản gốc mới, khi ra rạp và lên nền tảng số thì nhắm quảng cáo vào ai?
 
 ---
 
@@ -234,15 +236,15 @@
 * **Good Title:** *"10:00 sáng: Không duyệt phim theo cảm tính — Ba quyết định cụ thể cắt ngay `$27.9M` rủi ro lỗ P10 mà vẫn giữ trọn hiệu suất vốn"*
 * **Bố cục 3 cột song song (*Call to Action*), mỗi cột neo bằng số liệu vừa phân tích:**
   1. **Với CFO — Thu gọn vốn về `$120M` & ghép 2 phim kinh dị `$15M`** *(Neo: Lỗ P10 giảm `$27.9M`, từ `$115.2M` $\to$ `$87.3M` | ROI giữ vững `+8.5%` / `+10.9%` ở `$100M`)*: Không duyệt cứng `$150M`; dùng khoản **`$30M` ngân sách giải phóng được** đầu tư thêm 2 dự án *Kinh dị `$15M` tháng 10* (`ROI +96.3%`, `P(vượt vốn) 84.2%`) để chia rủi ro danh mục.
-  2. **Với CEO & Đội sáng tạo — Khóa lịch Tháng 7, pha `Action–Adventure` chuẩn `The Matrix`** *(Neo: Né tháng 9 cứu `$73.3M` | Tránh `11/15` Franchise >5 phần giảm `5–8%/phần`)*: Giữ dự án kịch bản gốc chiếu mùa Hè; tránh làm Sci-Fi đơn điệu mà phối rõ chất **Hành động – Phiêu lưu**, giữ trải nghiệm hình ảnh rạp lớn nhưng gọt kịch bản chắc (tránh lỗi dễ đoán như `Avatar`).
+  2. **Với CEO & Đội sáng tạo — So sánh kịch bản tháng 7 và tháng 9:** Mô hình dự báo chênh `$73.3M` trong ví dụ; cân nhắc thêm thông tin phát hành và nội dung trước khi quyết định.
   3. **Với Marketing & Casting — Nhắm đúng tệp theo TreeSHAP** *(Neo: Phản hồi `~52ms` | Tách Nội dung vs. Ngôi sao)*: Nhắm chiến dịch vào tệp **fan nội dung cốt truyện** và **nhóm xem nối tiếp** xuyên suốt từ rạp đến streaming, đồng thời dùng **tín hiệu đạo diễn/ngôi sao** làm căn cứ tư vấn khâu casting.
 * **Câu kết ở đáy slide:** *"Dữ liệu cho ta sự thật (`Explain`). Trực quan cho ta góc nhìn (`Enlighten`). Câu chuyện kết nối cả hai để tạo ra **Hành Động (`CHANGE`)**."*
 
 ### Lời thoại thuyết trình (Script)
 > "Đồng hồ điểm **10:00 sáng**. Chỉ sau đúng một tiếng đi qua 4 phân hệ của hệ thống, Robert bước vào phòng họp Hội đồng Đầu tư. Thay vì cãi nhau cảm tính giữa bốn bộ phận, Robert chốt gọn **ba quyết định hành động** kèm đủ số liệu bảo vệ cho từng người:
 >
-> - **Thứ nhất, với CFO:** Robert đề nghị **không duyệt cứng `$150M`**, mà thu gọn dự án về mức **`$120M`**. Hiệu suất vốn không hề bị hy sinh — vẫn **giữ vững `+8.5%`** (thậm chí nhích lên `+10.9%` nếu gọn về `$100M`) — trong khi nếu rơi vào kịch bản xấu P10, thiệt hại tối đa giảm ngay **`$27.9M`**, từ `$115.2M` xuống còn **`$87.3M`**. Khoản **`$30M` ngân sách giải phóng được** đem phân bổ sang đầu tư thêm hai phim kinh dị vốn gọn (`$15M`, ROI dự báo `+96.3%`, xác suất vượt vốn `84.2%`) để chia rủi ro danh mục.
-> - **Thứ hai, với CEO và Đội sáng tạo:** **Giữ nguyên dự án kịch bản gốc và khóa cứng lịch chiếu tháng 7** — tuyệt đối không dời sang tháng 9 kẻo bốc hơi `$73.3M` kỳ vọng, và cũng không mua lại các Franchise đã bước sang Phần 5+ suy giảm. Về nội dung, tránh làm Sci-Fi đơn điệu mà pha trộn rõ chất **Hành động – Phiêu lưu** theo hướng cân bằng của `The Matrix`: giữ trải nghiệm hình ảnh xứng tầm rạp lớn nhưng gọt kịch bản thật chắc để không mắc lỗi dễ đoán.
+> - **Thứ nhất, với CFO:** So sánh các kịch bản vốn `$150M`, `$120M` và `$100M`: ROI dự báo lần lượt là `+8.5%`, `+8.5%` và `+10.9%`. Chênh lệch doanh thu trừ vốn tại P10 giữa hai kịch bản đầu là `$27.9M`; đây không phải mức lỗ tối đa hay cam kết lợi nhuận.
+> - **Thứ hai, với CEO và Đội sáng tạo:** Xem xét các kịch bản lịch chiếu và thể loại; trong ví dụ, dự báo tháng 9 thấp hơn tháng 7 `$73.3M`. Kết quả mô phỏng là tín hiệu để khảo sát thêm, không chứng minh tác động thực tế hay quyết định thay cho đội sản xuất.
 > - **Thứ ba, với đội Marketing:** Triển khai chiến dịch nhắm thẳng vào tệp fan nội dung cốt truyện và nhóm khán giả xem nối tiếp mà TreeSHAP đã bóc tách, đồng thời dựa vào tín hiệu hào quang đạo diễn/ngôi sao để tư vấn cho khâu casting — áp dụng xuyên suốt từ lúc chiếu rạp đến khi lên nền tảng streaming.
 >
 > Thưa Thầy, đó là trọn vẹn hành trình người dùng của hệ thống: dữ liệu giải thích sự thật, trực quan mở ra góc nhìn, và câu chuyện biến hai thứ đó thành thay đổi cụ thể trong quyết định.
@@ -281,7 +283,7 @@
 2. **P03 & P04 — Dự báo doanh thu phòng vé có bị rò rỉ dữ liệu (*Data Leakage*) từ các biến sau khi phim chiếu không? Và tại sao P04 cần 2 profile `complete` & `sparse`?**
    * *Trả lời:* P04 loại bỏ hoàn toàn các biến hậu phát hành (`imdb_score`, `votes`, `awards`, `revenue`, `roi`) khỏi đặc trưng đầu vào, và thống kê lịch sử đạo diễn/diễn viên/hãng/franchise chỉ fit trên các phim có năm nhỏ hơn (`year < t`). Khi người dùng trên Web nhập kịch bản phim mới bị thiếu số đếm credits, nếu dùng thẳng model `complete` thì sai số bị kéo vọt (`RMSE log = 1.7158`); nhờ tách riêng profile `sparse` đã vá thiên lệch dữ liệu thiếu (`enrich_mpaa_from_omdb`, gỡ `mpaa_missing` và `missingindicator_*`), `RMSE log` giảm mạnh về **`0.9510`** (`MdAPE = 48.15%`) và độ lệch nhạy cảm `PG-13` giảm từ `-64.3%` xuống chỉ `-8.9%`.
 3. **P04 — Tại sao hiển thị khoảng `P10–P90`, định nghĩa ROI ra sao, và tại sao ghi chú đường cong ngân sách không phải quan hệ nhân quả?**
-   * *Trả lời:* Doanh thu phòng vé có phân phối đuôi rất dày nên 1 con số điểm duy nhất dễ tạo ảo giác chính xác giả; khoảng quantile/CQR `P10–P90` (coverage validation `72.8%` trên *basic* / `76.8%` trên *complete*) giúp lượng hóa biên rủi ro giảm giá. ROI ở đây là `(revenue - budget) / budget`, chưa trừ marketing và chia sẻ rạp (không phải lợi nhuận ròng). Đường cong Ngân sách–ROI là phản ứng của mô hình khi thay đổi ngân sách (*what-if sensitivity*), không phải thí nghiệm nhân quả ngẫu nhiên, nên Web hiển thị cảnh báo trung thực ngay bên dưới.
+   * *Trả lời:* Doanh thu có phân phối đuôi dày nên dự báo điểm cần đi kèm khoảng bất định. Phép thử **profile sparse mới** cho độ phủ validation `72.8%` trên đầu vào *basic* và `76.8%` trên đầu vào *complete*; không ghép các số này với độ phủ `86.38%` của kết quả complete đã lưu trước cập nhật sparse. Đây là độ phủ thực nghiệm, không bảo đảm cho phim tương lai. ROI là `(revenue - budget) / budget`, chưa trừ marketing và chia sẻ rạp; đường cong What-if thể hiện phản ứng của mô hình, không chứng minh nhân quả.
 4. **P05 — Tại sao xây dựng chỉ số uy tín nghệ thuật CPI? Phim chưa có bằng chứng giải thưởng và phim thiếu Metascore được xử lý thế nào?**
    * *Trả lời:* CPI là chỉ số heuristic có trọng số kết hợp giải thắng và đề cử từ các giải thưởng uy tín (Oscar trọng số `10`, Cannes/Venice/Berlin `8`, BAFTA `7`, Golden Globe `6`...). Quan trọng nhất là chính sách trung thực dữ liệu (`unknown_awards_are_zero = false`): trong `2.594` dòng đối soát, chỉ `444` phim có bằng chứng giải thưởng mới có điểm CPI, còn `2.150` phim thiếu bằng chứng được giữ `NULL` và cảnh báo minh bạch trên Web thay vì gán bằng `0`. Tương tự, khi phim chưa có Metascore trong snapshot OMDb, Web hiển thị `N/A` chứ không điền giá trị giả.
 5. **P06 — Tại sao dùng Sentence-BERT (`384` chiều) thay vì lọc theo thể loại hoặc TF-IDF? Giới hạn hiện tại của corpus P06 là gì?**
