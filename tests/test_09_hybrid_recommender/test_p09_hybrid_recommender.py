@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
+import json
 import math
 from importlib import import_module
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -13,7 +13,6 @@ import pandas as pd
 import pytest
 
 # Dynamic module imports to handle Python digit package naming safely
-config_mod = import_module("src.09_hybrid_recommender.config")
 corpus_bridge_mod = import_module("src.09_hybrid_recommender.corpus_bridge")
 retrieval_mod = import_module("src.09_hybrid_recommender.candidate_retrieval")
 cold_start_mod = import_module("src.09_hybrid_recommender.cold_start")
@@ -307,7 +306,14 @@ def test_24_offline_evaluator_metrics_computation():
     assert eval_mod.compute_mrr(hits_zero, 3) == 0.0
 
 
-def test_25_offline_evaluator_benchmark_execution(catalog: Any, ranker: Any):
+@pytest.fixture
+def benchmark_output_dir(tmp_path, monkeypatch):
+    output_dir = tmp_path / "benchmark"
+    monkeypatch.setattr(eval_mod, "P09_ARTIFACTS_DIR", output_dir)
+    return output_dir
+
+
+def test_25_offline_evaluator_benchmark_execution(catalog: Any, ranker: Any, benchmark_output_dir):
     evaluator = OfflineRecSysEvaluator(catalog, ranker)
     report = evaluator.run_full_benchmark()
     assert "models_comparison" in report
@@ -315,13 +321,16 @@ def test_25_offline_evaluator_benchmark_execution(catalog: Any, ranker: Any):
     proposed = report["models_comparison"]["Proposed: P09 Two-Stage Hybrid + GBDT Reranker"]
     assert proposed["hr_at_10"] >= 0.5
     assert proposed["ndcg_at_10"] >= 0.4
-    assert Path(config_mod.P09_ARTIFACTS_DIR / "p09_evaluation_metrics.json").exists()
+    saved_report = (benchmark_output_dir / "p09_evaluation_metrics.json").read_text(encoding="utf-8")
+    assert json.loads(saved_report) == report
 
 
 # ---------------------------------------------------------------------------
 # Test 26: Visualizations Generation
 # ---------------------------------------------------------------------------
-def test_26_visualizations_generation(catalog: Any, ranker: Any, explainer: Any):
+def test_26_visualizations_generation(catalog: Any, ranker: Any, explainer: Any, benchmark_output_dir, monkeypatch):
+    figures_dir = benchmark_output_dir.parent / "figures"
+    monkeypatch.setattr(viz_mod, "FIGURES_DIR", figures_dir)
     evaluator = OfflineRecSysEvaluator(catalog, ranker)
     report = evaluator.run_full_benchmark()
     viz_mod.generate_all_p09_figures(catalog, ranker, explainer, report)
@@ -334,8 +343,8 @@ def test_26_visualizations_generation(catalog: Any, ranker: Any, explainer: Any)
         "fig05_box_office_shap_attribution",
     ]
     for fig_name in figures:
-        png_f = config_mod.FIGURES_DIR / f"{fig_name}.png"
-        pdf_f = config_mod.FIGURES_DIR / f"{fig_name}.pdf"
+        png_f = figures_dir / f"{fig_name}.png"
+        pdf_f = figures_dir / f"{fig_name}.pdf"
         assert png_f.exists(), f"Missing figure PNG: {png_f}"
         assert pdf_f.exists(), f"Missing figure PDF: {pdf_f}"
         assert png_f.stat().st_size > 1000, f"Figure PNG too small: {png_f}"
