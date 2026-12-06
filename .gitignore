@@ -1,107 +1,41 @@
-# Environment variables
-.env
-.env.*
-!.env.example
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-.venv/
-.venv*/
-*.zip
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
-# Pytest
-.pytest_cache/
+# testing
+/coverage
 
-# Data and Lakehouse DB (Bo qua file parquet/duckdb nhung giu khung thu muc)
-data/*
-!data/**/
-!data/**/.gitkeep
-*.parquet
-*.duckdb
-*.duckdb.wal
-data/**/.omdb_not_found.json
+# next.js
+/.next/
+/out/
 
-# OS
+# production
+/build
+
+# misc
 .DS_Store
-Thumbs.db
-*.numbers
-.claude/
-AGENTS.md
+*.pem
 
-# P03 analysis table delivery
-!/src/03_eda_analytics/outputs/p03_analysis_table.parquet
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
 
-# P08 outputs delivery
-!/src/08_association_franchise/outputs/*.parquet
-!/src/08_association_franchise/outputs/*.csv
-!/src/08_association_franchise/outputs/*.json
-!/src/08_association_franchise/outputs/*.html
-!/src/08_association_franchise/outputs/figures/*.png
+# env files (can opt-in for committing if needed)
+.env
 
-# P04 generated local artifacts
-src/04_box_office_prediction/artifacts/
+# vercel
+.vercel
 
-# LaTeX build artifacts
-*.aux
-*.log
-*.out
-*.toc
-*.fls
-*.fdb_latexmk
-*.synctex.gz
-
-# Backup directories
-_backup_old_ecommerce/
-_backup_modules/
-
-# P02 generated local artifacts (datasets, inventory, logs, reports)
-src/02_data_quality/artifacts/
-
-# P06 generated local artifacts (corpus snapshot, embedding matrix, index meta)
-src/06_semantic_search/artifacts/
-
-# P04 local trained bundles
-src/04_box_office_prediction/artifacts/
-
-# P09 generated local cache and models
-src/09_hybrid_recommender/artifacts/p05_cache/
-src/09_hybrid_recommender/artifacts/*.npz
-src/09_hybrid_recommender/artifacts/*.joblib
-!src/09_hybrid_recommender/artifacts/p09_evaluation_metrics.json
-
-# Personal learning notes and local recovery backups (never publish)
-/private_notes/
-
-# P05 generated data, trained models and figures
-src/05_nlp_movie_absa/outputs/
-
-# Reviewed P02 team delivery only (raw runs remain ignored)
-!/deliveries/p02/p02-release-02/p02-release-02-team.zip
-
-# P04 reviewed model delivery (local training artifacts remain ignored)
-!/deliveries/p04/p04-release-01/p04-release-01-team.zip
-
-src/07_collaborative_svd/artifacts/svd_model.npz
-
-# P05 consumption bundle for P09/P10; generated outputs remain ignored
-!/deliveries/p05/p05-release-01-team.zip
-
-# P05 reviewed sentiment annotations and review provenance
-!data/p05_sentiment_annotation/
-data/p05_sentiment_annotation/*
-!data/p05_sentiment_annotation/.gitkeep
-!data/p05_sentiment_annotation/*.csv
-!data/p05_sentiment_annotation/annotation_review.json
-
-# P10 local cache & models
-src/10_web_dashboard/artifacts/p02_cache/
-src/10_web_dashboard/artifacts/p05_cache/
-src/10_web_dashboard/artifacts/*.npz
-src/10_web_dashboard/artifacts/*.joblib
-!src/10_web_dashboard/artifacts/p10_platform_audit.json
+# typescript
+*.tsbuildinfo
+next-env.d.ts

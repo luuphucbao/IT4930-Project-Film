@@ -1,9 +1,0 @@
-# Full P05 dependencies for a dedicated Python environment.
--r requirements-p05.in
-# Pinned topic-modeling dependencies compatible with Python 3.9.
-bertopic==0.16.4
-sentence-transformers==3.4.1
-umap-learn==0.5.7
-hdbscan==0.8.40
-scikit-learn==1.6.1
-plotly==5.24.1
