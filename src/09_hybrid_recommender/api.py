@@ -145,7 +145,7 @@ class HybridMovieRecommenderAPI:
         t_shap = (time.perf_counter() - t_shap_start) * 1000.0
         t_total = (time.perf_counter() - t_start) * 1000.0
         rec_time_ms = t_stage1 + t_stage2
-        avg_shap_ms = (t_shap / max(min(5, len(rec_list)), 1)) if include_shap else 0.0
+        avg_shap_ms = (t_shap / max(len(rec_list), 1)) if include_shap else 0.0
 
         return {
             "status": "success",

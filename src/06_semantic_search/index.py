@@ -72,11 +72,17 @@ class SemanticIndex:
             years = pd.to_numeric(self.corpus["release_year"], errors="coerce").to_numpy()
             eligible &= (years >= min_y) & (years <= max_y)
         if genres_filter:
-            genre_masks = [
-                self.corpus["genres"].str.contains(g, case=False, regex=False, na=False).to_numpy()
-                for g in genres_filter
-            ]
-            eligible &= np.any(genre_masks, axis=0)
+            requested = {g.strip().lower() for g in genres_filter if g and g.strip()}
+            if requested:
+                genre_series = self.corpus["genres"].fillna("").astype(str)
+                genre_mask = np.array(
+                    [
+                        bool({part.strip().lower() for part in val.split(",") if part.strip()} & requested)
+                        for val in genre_series
+                    ],
+                    dtype=bool,
+                )
+                eligible &= genre_mask
 
         pool = np.flatnonzero(eligible)
         if pool.size == 0:

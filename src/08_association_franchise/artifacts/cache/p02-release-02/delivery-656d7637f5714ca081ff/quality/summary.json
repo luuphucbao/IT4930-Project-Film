@@ -1,0 +1,2407 @@
+{
+  "status": "WARN",
+  "fatal_failures": 0,
+  "warning_checks": 37,
+  "contract_version": "silver_snapshot_v1",
+  "checked_at_utc": "2026-10-16T04:57:04.547185+00:00",
+  "sample_rows": 2000,
+  "checks": [
+    {
+      "table": "silver_movie",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22876,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "physical_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_movie",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 96187,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_movie",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 96187,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_movie",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 96187,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_person",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_person",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_person",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_genre",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_genre",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_genre",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_franchise",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_franchise",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_franchise",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_user",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 200948,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_user",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 200948,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_user",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 200948,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_date",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 47847,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_date",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 47847,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "dim_date",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 47847,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "gold_join_key_structure",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "gold_key_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "gold_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "required_text_source_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "required_text_source_record_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "match_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 95331,
+      "violation_count": 2,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "required_text_source_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "required_text_source_record_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "required_text_unresolved_reason",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "unresolved_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 498,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 498,
+      "violation_count": 3,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 498,
+      "violation_count": 498,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "required_text_franchise_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "financial_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_franchise",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 20,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "required_text_franchise_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "required_text_title_source",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "member_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 217,
+      "violation_count": 1,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 217,
+      "violation_count": 35,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "required_text_genre_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "required_text_imdb_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "required_text_primary_title",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "year_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "runtime_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "adult_domain",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "imdb_id_format",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 931264,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_basics",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 931264,
+      "violation_count": 4,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "required_text_imdb_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "rating_range",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "votes_nonnegative",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "imdb_id_format",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_imdb_title_ratings",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 1720827,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "required_text_kaggle_key",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "required_text_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "kaggle_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 4000,
+      "violation_count": 7,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 4000,
+      "violation_count": 206,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "required_text_movie_title",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "date_parse",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "currentness"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "date_year",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "currentness"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "financial_positive",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "runtime_positive",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 11757,
+      "violation_count": 1673,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "scores",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "audit_missing",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 11757,
+      "violation_count": 7,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22876,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22876,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22876,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 22876,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "required_text_country_code",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 12480,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "required_text_imdb_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "enrichment_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 2594,
+      "violation_count": 10,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 11851,
+      "violation_count": 6,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "required_text_language_code",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 13532,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "required_text_credit_type",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "global_key_unique",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "credit_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 727072,
+      "violation_count": 4,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "required_text_person_name",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "global_key_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "rating_domain",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "rating_timestamp",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "rating_date_utc_difference",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 32000204,
+      "violation_count": 12376361,
+      "scope": "full_table_sql",
+      "dimension": "currentness"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 32000204,
+      "violation_count": 1,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 32000204,
+      "violation_count": 4726,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "required_text_tag",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "global_key_unique",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "tag_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 2000049,
+      "violation_count": 1,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 2000049,
+      "violation_count": 339,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "pandera_sample",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "bounded_ordered_sample",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "required_null",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "required_text_benchmark_type",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "id_positive",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "global_key_unique",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 1680,
+      "violation_count": 1,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "benchmark_domain",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "optional_completeness",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 1680,
+      "violation_count": 7,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 1680,
+      "violation_count": 264,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "mapping_unique_imdb_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "mapping_unique_movielens_movie_id",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11851,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "imdb_empty_or_invalid",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 11851,
+      "violation_count": 6,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "source_rank_collision",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 217,
+      "violation_count": 40,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "member_mapping_ambiguity",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "required_text_title_source",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 1680,
+      "violation_count": 7,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_entity_unresolved",
+      "check_id": "source_record_collision",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 498,
+      "violation_count": 3,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 11757,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_person",
+      "check_id": "fk_person_id_dim_person",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 361233,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_genre",
+      "check_id": "fk_genre_id_dim_genre",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 19,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_ids",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 11851,
+      "violation_count": 94,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "fk_person_id_silver_person",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "fk_genre_id_silver_genre",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "fk_franchise_name_silver_franchise",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "fk_movielens_user_id_dim_user",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "fk_movielens_user_id_dim_user",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 727072,
+      "violation_count": 2783,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_genre",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 22209,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_company",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 22876,
+      "violation_count": 191,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_country",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 12480,
+      "violation_count": 97,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_language",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 13532,
+      "violation_count": 94,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_movie_enrichment",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2594,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_tags",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 2000049,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_franchise_movie",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 217,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_wikipedia_benchmarks",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 1680,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 4000,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_entity_match",
+      "check_id": "fk_tmdb_id_dim_movie",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 95331,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "dim_movie",
+      "check_id": "gold_consumer_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 96187,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "gold_consumer_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_consumer_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "bridge_movie_person",
+      "check_id": "gold_consumer_schema",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_relation_schema",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "financial_finite",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "fact_box_office_financials",
+      "check_id": "financial_positive",
+      "severity": "WARN",
+      "status": "PASS",
+      "rows_checked": 14144,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_rating_domain",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_rating_keys",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_rating_pk_unique",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_rating_mapping_missing",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 32000204,
+      "violation_count": 4726,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_fk_movie_key",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "fact_movie_ratings",
+      "check_id": "gold_fk_user_key",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 32000204,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "bridge_movie_person",
+      "check_id": "bridge_required_keys",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "bridge_movie_person",
+      "check_id": "bridge_fk_movie_key",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 727072,
+      "violation_count": 2783,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "bridge_movie_person",
+      "check_id": "bridge_fk_person_key",
+      "severity": "FAIL",
+      "status": "PASS",
+      "rows_checked": 727072,
+      "violation_count": 0,
+      "scope": "full_table_sql",
+      "dimension": "consistency"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "mapped_release_year_agreement",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 4000,
+      "violation_count": 86,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_kaggle_movie",
+      "check_id": "mapped_title_agreement",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 4000,
+      "violation_count": 83,
+      "scope": "full_table_sql",
+      "dimension": "accuracy"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "credits_outside_silver",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 727072,
+      "violation_count": 2783,
+      "scope": "full_table_sql",
+      "dimension": "completeness"
+    },
+    {
+      "table": "silver_movie_person",
+      "check_id": "credit_movie_coverage_investigation",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 727072,
+      "violation_count": 2783,
+      "scope": "full_table_sql",
+      "dimension": "traceability"
+    },
+    {
+      "table": "silver_ratings",
+      "check_id": "date_timezone_provenance",
+      "severity": "WARN",
+      "status": "WARN",
+      "rows_checked": 32000204,
+      "violation_count": 12376361,
+      "scope": "full_table_sql",
+      "dimension": "currentness"
+    }
+  ],
+  "redacted": true,
+  "redaction_policy": "Aggregate check evidence only; row examples, raw details and sample records omitted. Sources and original run unchanged.",
+  "outputs": {
+    "summary": "summary.json",
+    "quarantine": "quarantine.json",
+    "html": "report.html"
+  }
+}

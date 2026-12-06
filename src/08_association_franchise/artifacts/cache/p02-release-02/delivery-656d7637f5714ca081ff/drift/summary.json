@@ -1,0 +1,443 @@
+{
+  "status": "WARN",
+  "comparison_kind": "1980s versus 1990..2001 trusted Kaggle movie cohorts from one snapshot",
+  "scope": "Not concept drift, not streaming causality, not evidence of model performance degradation.",
+  "planned_2020_comparison": {
+    "financial_basis": "Movie release-year cohorts from common-source finance; not MovieLens rating event time",
+    "status": "NOT_RUN",
+    "reason": "TMDB supplied cohort contains only 2026; supplied Kaggle contains only 1980..2001. No common-source financial population spanning 2020.",
+    "observed_gold_cohort_year_ranges": [
+      [
+        "movielens_archive",
+        1874,
+        2026,
+        84430
+      ],
+      [
+        "tmdb_2026",
+        1920,
+        2026,
+        11757
+      ]
+    ],
+    "policy": "Cutoff adaptation is explicit; no invented post-2020 records."
+  },
+  "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+  "metrics": {
+    "budget": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 875,
+      "current_valid": 1605,
+      "reference_missing_or_nonfinite": 614,
+      "current_missing_or_nonfinite": 580,
+      "status": "PASS",
+      "ks_D": 0.3827681352914998,
+      "ks_pvalue": 1.5677898102145668e-74,
+      "wasserstein_raw": 17971403.610958613,
+      "wasserstein_reference_IQR": 1.4670533559966215,
+      "reference_IQR": 12250000.0,
+      "psi": {
+        "status": "PASS",
+        "value": 0.7646971544051444,
+        "edges": [
+          null,
+          2500000.0,
+          4584000.000000001,
+          6000000.0,
+          8000000.0,
+          10000000.0,
+          13000000.0,
+          15000000.0,
+          19000000.0,
+          25000000.0,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          81,
+          94,
+          57,
+          97,
+          69,
+          116,
+          54,
+          124,
+          81,
+          102
+        ],
+        "current_counts": [
+          77,
+          70,
+          36,
+          77,
+          62,
+          136,
+          71,
+          142,
+          174,
+          760
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": true
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 4.7033694306437e-74,
+      "ks_warning_FDR_0_05": true
+    },
+    "revenue": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 1408,
+      "current_valid": 2154,
+      "reference_missing_or_nonfinite": 81,
+      "current_missing_or_nonfinite": 31,
+      "status": "PASS",
+      "ks_D": 0.1638363087701528,
+      "ks_pvalue": 2.0093040747848487e-20,
+      "wasserstein_raw": 31436155.279356662,
+      "wasserstein_reference_IQR": 1.4573912556194735,
+      "reference_IQR": 21570155.0,
+      "psi": {
+        "status": "PASS",
+        "value": 0.17520148624406967,
+        "edges": [
+          null,
+          798910.4,
+          2008122.4000000004,
+          3924099.9000000013,
+          6211633.800000002,
+          9293429.5,
+          13866374.80000001,
+          19728931.200000007,
+          30888595.200000003,
+          55482988.699999996,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          141,
+          141,
+          141,
+          140,
+          141,
+          141,
+          140,
+          141,
+          141,
+          141
+        ],
+        "current_counts": [
+          216,
+          155,
+          162,
+          139,
+          135,
+          184,
+          180,
+          238,
+          231,
+          514
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": false
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 3.013956112177273e-20,
+      "ks_warning_FDR_0_05": true
+    },
+    "runtime": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 1489,
+      "current_valid": 2185,
+      "reference_missing_or_nonfinite": 0,
+      "current_missing_or_nonfinite": 0,
+      "status": "PASS",
+      "ks_D": 0.10153605463713303,
+      "ks_pvalue": 2.097315387397399e-08,
+      "wasserstein_raw": 3.6094416260817335,
+      "wasserstein_reference_IQR": 0.21232009565186669,
+      "reference_IQR": 17.0,
+      "psi": {
+        "status": "PASS",
+        "value": 0.0673278310032899,
+        "edges": [
+          null,
+          88.0,
+          91.0,
+          95.0,
+          97.20000000000005,
+          101.0,
+          104.0,
+          108.0,
+          114.0,
+          122.0,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          129,
+          123,
+          186,
+          158,
+          139,
+          128,
+          156,
+          169,
+          144,
+          157
+        ],
+        "current_counts": [
+          195,
+          129,
+          196,
+          198,
+          190,
+          185,
+          200,
+          260,
+          234,
+          398
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": false
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 2.5167784648768787e-08,
+      "ks_warning_FDR_0_05": true
+    },
+    "score": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 1489,
+      "current_valid": 2185,
+      "reference_missing_or_nonfinite": 0,
+      "current_missing_or_nonfinite": 0,
+      "status": "PASS",
+      "ks_D": 0.08006509982434112,
+      "ks_pvalue": 2.1702894413823996e-05,
+      "wasserstein_raw": 0.15463218445564963,
+      "wasserstein_reference_IQR": 0.1189478341966535,
+      "reference_IQR": 1.3000000000000007,
+      "psi": {
+        "status": "PASS",
+        "value": 0.02734150281186871,
+        "edges": [
+          null,
+          4.9,
+          5.4,
+          5.8,
+          6.0,
+          6.3,
+          6.5,
+          6.8,
+          7.040000000000009,
+          7.4,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          136,
+          129,
+          173,
+          109,
+          196,
+          111,
+          183,
+          154,
+          130,
+          168
+        ],
+        "current_counts": [
+          140,
+          153,
+          229,
+          143,
+          262,
+          189,
+          300,
+          262,
+          208,
+          299
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": false
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 2.1702894413823996e-05,
+      "ks_warning_FDR_0_05": true
+    },
+    "budget_log1p": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 875,
+      "current_valid": 1605,
+      "reference_missing_or_nonfinite": 614,
+      "current_missing_or_nonfinite": 580,
+      "status": "PASS",
+      "ks_D": 0.3827681352914998,
+      "ks_pvalue": 1.5677898102145668e-74,
+      "wasserstein_raw": 0.8142564165487407,
+      "wasserstein_reference_IQR": 0.6575763250002429,
+      "reference_IQR": 1.2382690580419542,
+      "psi": {
+        "status": "PASS",
+        "value": 0.7646971544051444,
+        "edges": [
+          null,
+          14.731801689838349,
+          15.338058217689948,
+          15.607270193858982,
+          15.894952224644102,
+          16.118095750958314,
+          16.380459992348886,
+          16.52356082573315,
+          16.759949589762293,
+          17.034386422832473,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          81,
+          94,
+          57,
+          97,
+          69,
+          116,
+          54,
+          124,
+          81,
+          102
+        ],
+        "current_counts": [
+          77,
+          70,
+          36,
+          77,
+          62,
+          136,
+          71,
+          142,
+          174,
+          760
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": true
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 4.7033694306437e-74,
+      "ks_warning_FDR_0_05": true
+    },
+    "revenue_log1p": {
+      "reference_rows": 1489,
+      "current_rows": 2185,
+      "reference_valid": 1408,
+      "current_valid": 2154,
+      "reference_missing_or_nonfinite": 81,
+      "current_missing_or_nonfinite": 31,
+      "status": "PASS",
+      "ks_D": 0.1638363087701528,
+      "ks_pvalue": 2.0093040747848487e-20,
+      "wasserstein_raw": 0.577957295526143,
+      "wasserstein_reference_IQR": 0.2650062340476317,
+      "reference_IQR": 2.180919621016395,
+      "psi": {
+        "status": "PASS",
+        "value": 0.17520148624406967,
+        "edges": [
+          null,
+          13.5910031572299,
+          14.51270908799362,
+          15.182646839955693,
+          15.641933651910005,
+          16.04478495955406,
+          16.444975870346283,
+          16.797596337798968,
+          17.24589746360786,
+          17.83158608753117,
+          null
+        ],
+        "outer_edges": "negative/positive infinity",
+        "reference_counts": [
+          141,
+          141,
+          141,
+          140,
+          141,
+          141,
+          140,
+          141,
+          141,
+          141
+        ],
+        "current_counts": [
+          216,
+          155,
+          162,
+          139,
+          135,
+          184,
+          180,
+          238,
+          231,
+          514
+        ],
+        "pseudocount": 0.5,
+        "threshold": 0.2,
+        "threshold_is": "pilot diagnostic heuristic, not proof of a data error",
+        "warning": false
+      },
+      "limitations": [
+        "Values are retrospective movie cohorts, not repeated measurements of one population.",
+        "Ties and non-independent films limit interpretation of nominal KS p-values."
+      ],
+      "ks_pvalue_BH": 3.013956112177273e-20,
+      "ks_warning_FDR_0_05": true
+    }
+  },
+  "eligible_KS_tests": [
+    "budget",
+    "revenue",
+    "runtime",
+    "score",
+    "budget_log1p",
+    "revenue_log1p"
+  ],
+  "multiple_comparison": "Benjamini-Hochberg FDR alpha=0.05, including both raw/log financial representations (dependent tests).",
+  "financial_unit": "Nominal source USD, no inflation or FX adjustment.",
+  "ratings_2020_comparison": {
+    "status": "WARN",
+    "summary": "drift/ratings/summary.json",
+    "report": "drift/ratings/report.html",
+    "evidently_status": "NOT_RUN"
+  },
+  "evidently_version": null,
+  "evidently_status": "NOT_RUN",
+  "evidently_reason": "Evidently metadata unavailable."
+}

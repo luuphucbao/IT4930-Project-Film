@@ -8,6 +8,7 @@ import io
 import os
 import pickle
 import re
+import threading
 import zipfile
 from dataclasses import dataclass, field
 from importlib import import_module
@@ -276,7 +277,7 @@ class CoWatchFranchiseBridge:
 
 def build_cowatch_bridge(gold_dir: Path, silver_dir: Path) -> CoWatchFranchiseBridge:
     """Build or load co-watching and franchise relationships."""
-    # 1. Load live P08 CowatchFranchiseEngine (22,215 FP-Growth rules + 20 franchises)
+    # 1. Load live P08 CowatchFranchiseEngine (2,500 FP-Growth rules + 20 franchises)
     try:
         p08_mod = import_module("src.08_association_franchise.engine")
         engine = p08_mod.CowatchFranchiseEngine.load()
@@ -356,6 +357,7 @@ class UnifiedMovieCatalog:
     """Unified in-memory repository merging metadata, embeddings, and signals from P01-P08."""
 
     _instance: Optional[UnifiedMovieCatalog] = None
+    _load_lock = threading.Lock()
 
     def __init__(self):
         self.movies: Dict[int, MovieMetadata] = {}
@@ -383,11 +385,13 @@ class UnifiedMovieCatalog:
     def load(cls, force_reload: bool = False) -> UnifiedMovieCatalog:
         if cls._instance is not None and not force_reload:
             return cls._instance
-
-        catalog = cls()
-        catalog._initialize()
-        cls._instance = catalog
-        return catalog
+        with cls._load_lock:
+            if cls._instance is not None and not force_reload:
+                return cls._instance
+            catalog = cls()
+            catalog._initialize()
+            cls._instance = catalog
+            return cls._instance
 
     @staticmethod
     def _catalog_source_signature(p05_dir: Path) -> Tuple[Any, ...]:
@@ -543,6 +547,11 @@ class UnifiedMovieCatalog:
                             self.movies[mk].rating_mean = R
                             self.movies[mk].bayesian_rating = float(wr)
 
+            # Pre-sort title lookup lists once so concurrent resolve_movie calls never mutate them
+            for keys_list in self.title_to_keys.values():
+                if len(keys_list) > 1:
+                    keys_list.sort(key=lambda c: self.movies[c].rating_count, reverse=True)
+
             # 5. Load P05: embeddings, bertopic assignments, prestige CPI
             p05_order_file = p05_dir / "semantic" / "embedding_order.parquet"
             if p05_order_file.exists() and p05_emb_file.exists():
@@ -640,12 +649,10 @@ class UnifiedMovieCatalog:
             return None
 
         # Case 1: direct integer movie_key
-        try:
+        if isinstance(title_or_key, (int, np.integer)) and not isinstance(title_or_key, bool):
             val_int = int(title_or_key)
             if val_int in self.movies:
                 return val_int
-        except (ValueError, TypeError):
-            pass
 
         # Case 2: string title matching
         title_str = str(title_or_key).strip()
@@ -663,16 +670,20 @@ class UnifiedMovieCatalog:
 
         norm_title = title_str.lower()
 
-        # Exact match
+        # Exact match (check title before numeric key fallback so titles like "1984"/"300" resolve accurately)
         if norm_title in self.title_to_keys:
             candidates = self.title_to_keys[norm_title]
             if release_year is not None:
                 for c in candidates:
                     if self.movies[c].release_year == release_year:
                         return c
-            # Return candidate with highest rating count or highest bayesian rating
-            candidates.sort(key=lambda c: self.movies[c].rating_count, reverse=True)
             return candidates[0]
+
+        # Numeric string movie_key fallback
+        if title_str.isdigit():
+            val_int = int(title_str)
+            if val_int in self.movies:
+                return val_int
 
         # Fuzzy match
         all_titles = list(self.title_to_keys.keys())

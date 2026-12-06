@@ -1,0 +1,133 @@
+{
+  "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+  "status": "WARN",
+  "scope": "MovieLens event-time descriptive drift, not causal/concept drift or model degradation",
+  "time_basis": "rating_timestamp epoch seconds; explicit UTC boundaries, rating_date ignored",
+  "limitations": [
+    "Repeated users and movies violate independent-event inference; sample KS p-value is nominal.",
+    "Discrete ties, selection and unequal cohort durations affect interpretation.",
+    "No entity join: unmapped TMDB events remain included."
+  ],
+  "source_event_coverage": {
+    "rows": 32000204,
+    "missing_epoch": 0,
+    "invalid_epoch": 0,
+    "outside_requested_intervals": 19097892,
+    "earliest_epoch": 789652004,
+    "latest_epoch": 1697164147,
+    "earliest_utc": "1995-01-09T11:46:44Z",
+    "latest_utc": "2023-10-13T02:29:07Z"
+  },
+  "cohorts": {
+    "reference": {
+      "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+      "cohort": "reference",
+      "filter_sql": "rating_timestamp >= 1420070400 AND rating_timestamp < 1577836800",
+      "utc_interval": "2015-01-01 inclusive to 2020-01-01 exclusive",
+      "epoch_valid_events": 8267082,
+      "rating_missing": 0,
+      "rating_invalid_domain_or_nonfinite": 0,
+      "rating_valid_events": 8267082,
+      "distinct_users": 50576,
+      "distinct_movies": 59050,
+      "rating_histogram": [
+        204142,
+        193045,
+        172437,
+        421521,
+        545554,
+        1245128,
+        1396467,
+        1943969,
+        958533,
+        1186286
+      ],
+      "bin_values": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0
+      ],
+      "sample_rows": 10000,
+      "sample_signature_sha256": "41f0e767b13d7e6c53977e915c73e9db5a4681e0697ad4eb273337f17af17332",
+      "sampling": "DuckDB hash of user/movie/epoch/rating then full tuple order; duplicates exchangeable, multiplicity retained; stable within recorded DuckDB version",
+      "duckdb_version": "v1.5.5",
+      "invalid_epoch_policy": "NULL or epoch outside 1970..9999 cannot be assigned to a cohort; reported globally; otherwise valid epochs outside requested interval excluded explicitly"
+    },
+    "current": {
+      "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+      "cohort": "current",
+      "filter_sql": "rating_timestamp >= 1577836800 AND rating_timestamp < 1704067200",
+      "utc_interval": "2020-01-01 inclusive to 2024-01-01 exclusive",
+      "epoch_valid_events": 4635230,
+      "rating_missing": 0,
+      "rating_invalid_domain_or_nonfinite": 0,
+      "rating_valid_events": 4635230,
+      "distinct_users": 29346,
+      "distinct_movies": 70027,
+      "rating_histogram": [
+        99984,
+        98950,
+        95520,
+        231279,
+        306950,
+        685488,
+        823717,
+        1094326,
+        572698,
+        626318
+      ],
+      "bin_values": [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0
+      ],
+      "sample_rows": 10000,
+      "sample_signature_sha256": "823ec6a0bb7cc1da866af260fa3091a5deead35345c3e0e4e4fa03d76235ba9b",
+      "sampling": "DuckDB hash of user/movie/epoch/rating then full tuple order; duplicates exchangeable, multiplicity retained; stable within recorded DuckDB version",
+      "duckdb_version": "v1.5.5",
+      "invalid_epoch_policy": "NULL or epoch outside 1970..9999 cannot be assigned to a cohort; reported globally; otherwise valid epochs outside requested interval excluded explicitly"
+    }
+  },
+  "metrics": {
+    "ks_D_full": 0.00896569346936426,
+    "wasserstein_full_rating_units": 0.02230924420415718,
+    "psi_fixed_bins_full": 0.002115794568384146,
+    "pseudocount": 0.5,
+    "bin_values": [
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0
+    ],
+    "psi_warning_threshold": 0.2,
+    "ks_D_sample": 0.0105,
+    "ks_pvalue_sample_nominal": 0.6398931694241892,
+    "sample_ref_rows": 10000,
+    "sample_cur_rows": 10000,
+    "full_metrics_scope": "All valid cohort events, fixed 10 rating bins; no population p-value claimed"
+  },
+  "evidently": {
+    "status": "NOT_RUN",
+    "reason": "Evidently distribution metadata unavailable"
+  }
+}

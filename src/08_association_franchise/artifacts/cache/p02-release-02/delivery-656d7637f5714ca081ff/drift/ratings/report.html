@@ -1,0 +1,133 @@
+<!doctype html><meta charset='utf-8'><title>MovieLens event-time drift</title><h1>MovieLens epoch UTC drift</h1><p>Full histogram metrics and bounded nominal sample inference. No raw user/movie event records are published.</p><pre>{
+  &quot;source_snapshot_id&quot;: &quot;34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df&quot;,
+  &quot;status&quot;: &quot;WARN&quot;,
+  &quot;scope&quot;: &quot;MovieLens event-time descriptive drift, not causal/concept drift or model degradation&quot;,
+  &quot;time_basis&quot;: &quot;rating_timestamp epoch seconds; explicit UTC boundaries, rating_date ignored&quot;,
+  &quot;limitations&quot;: [
+    &quot;Repeated users and movies violate independent-event inference; sample KS p-value is nominal.&quot;,
+    &quot;Discrete ties, selection and unequal cohort durations affect interpretation.&quot;,
+    &quot;No entity join: unmapped TMDB events remain included.&quot;
+  ],
+  &quot;source_event_coverage&quot;: {
+    &quot;rows&quot;: 32000204,
+    &quot;missing_epoch&quot;: 0,
+    &quot;invalid_epoch&quot;: 0,
+    &quot;outside_requested_intervals&quot;: 19097892,
+    &quot;earliest_epoch&quot;: 789652004,
+    &quot;latest_epoch&quot;: 1697164147,
+    &quot;earliest_utc&quot;: &quot;1995-01-09T11:46:44Z&quot;,
+    &quot;latest_utc&quot;: &quot;2023-10-13T02:29:07Z&quot;
+  },
+  &quot;cohorts&quot;: {
+    &quot;reference&quot;: {
+      &quot;source_snapshot_id&quot;: &quot;34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df&quot;,
+      &quot;cohort&quot;: &quot;reference&quot;,
+      &quot;filter_sql&quot;: &quot;rating_timestamp &gt;= 1420070400 AND rating_timestamp &lt; 1577836800&quot;,
+      &quot;utc_interval&quot;: &quot;2015-01-01 inclusive to 2020-01-01 exclusive&quot;,
+      &quot;epoch_valid_events&quot;: 8267082,
+      &quot;rating_missing&quot;: 0,
+      &quot;rating_invalid_domain_or_nonfinite&quot;: 0,
+      &quot;rating_valid_events&quot;: 8267082,
+      &quot;distinct_users&quot;: 50576,
+      &quot;distinct_movies&quot;: 59050,
+      &quot;rating_histogram&quot;: [
+        204142,
+        193045,
+        172437,
+        421521,
+        545554,
+        1245128,
+        1396467,
+        1943969,
+        958533,
+        1186286
+      ],
+      &quot;bin_values&quot;: [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0
+      ],
+      &quot;sample_rows&quot;: 10000,
+      &quot;sample_signature_sha256&quot;: &quot;41f0e767b13d7e6c53977e915c73e9db5a4681e0697ad4eb273337f17af17332&quot;,
+      &quot;sampling&quot;: &quot;DuckDB hash of user/movie/epoch/rating then full tuple order; duplicates exchangeable, multiplicity retained; stable within recorded DuckDB version&quot;,
+      &quot;duckdb_version&quot;: &quot;v1.5.5&quot;,
+      &quot;invalid_epoch_policy&quot;: &quot;NULL or epoch outside 1970..9999 cannot be assigned to a cohort; reported globally; otherwise valid epochs outside requested interval excluded explicitly&quot;
+    },
+    &quot;current&quot;: {
+      &quot;source_snapshot_id&quot;: &quot;34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df&quot;,
+      &quot;cohort&quot;: &quot;current&quot;,
+      &quot;filter_sql&quot;: &quot;rating_timestamp &gt;= 1577836800 AND rating_timestamp &lt; 1704067200&quot;,
+      &quot;utc_interval&quot;: &quot;2020-01-01 inclusive to 2024-01-01 exclusive&quot;,
+      &quot;epoch_valid_events&quot;: 4635230,
+      &quot;rating_missing&quot;: 0,
+      &quot;rating_invalid_domain_or_nonfinite&quot;: 0,
+      &quot;rating_valid_events&quot;: 4635230,
+      &quot;distinct_users&quot;: 29346,
+      &quot;distinct_movies&quot;: 70027,
+      &quot;rating_histogram&quot;: [
+        99984,
+        98950,
+        95520,
+        231279,
+        306950,
+        685488,
+        823717,
+        1094326,
+        572698,
+        626318
+      ],
+      &quot;bin_values&quot;: [
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        3.5,
+        4.0,
+        4.5,
+        5.0
+      ],
+      &quot;sample_rows&quot;: 10000,
+      &quot;sample_signature_sha256&quot;: &quot;823ec6a0bb7cc1da866af260fa3091a5deead35345c3e0e4e4fa03d76235ba9b&quot;,
+      &quot;sampling&quot;: &quot;DuckDB hash of user/movie/epoch/rating then full tuple order; duplicates exchangeable, multiplicity retained; stable within recorded DuckDB version&quot;,
+      &quot;duckdb_version&quot;: &quot;v1.5.5&quot;,
+      &quot;invalid_epoch_policy&quot;: &quot;NULL or epoch outside 1970..9999 cannot be assigned to a cohort; reported globally; otherwise valid epochs outside requested interval excluded explicitly&quot;
+    }
+  },
+  &quot;metrics&quot;: {
+    &quot;ks_D_full&quot;: 0.00896569346936426,
+    &quot;wasserstein_full_rating_units&quot;: 0.02230924420415718,
+    &quot;psi_fixed_bins_full&quot;: 0.002115794568384146,
+    &quot;pseudocount&quot;: 0.5,
+    &quot;bin_values&quot;: [
+      0.5,
+      1.0,
+      1.5,
+      2.0,
+      2.5,
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0
+    ],
+    &quot;psi_warning_threshold&quot;: 0.2,
+    &quot;ks_D_sample&quot;: 0.0105,
+    &quot;ks_pvalue_sample_nominal&quot;: 0.6398931694241892,
+    &quot;sample_ref_rows&quot;: 10000,
+    &quot;sample_cur_rows&quot;: 10000,
+    &quot;full_metrics_scope&quot;: &quot;All valid cohort events, fixed 10 rating bins; no population p-value claimed&quot;
+  },
+  &quot;evidently&quot;: {
+    &quot;status&quot;: &quot;NOT_RUN&quot;,
+    &quot;reason&quot;: &quot;Evidently distribution metadata unavailable&quot;
+  }
+}</pre>

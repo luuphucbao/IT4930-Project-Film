@@ -299,7 +299,7 @@ class Stage2GBDTRanker:
     ) -> pd.DataFrame:
         """Score candidates using GBDT and return ranked DataFrame."""
         if not candidate_keys:
-            return pd.DataFrame(columns=["movie_key", "score"] + HYBRID_FEATURE_COLUMNS)
+            return pd.DataFrame(columns=["movie_key", "gbdt_score"] + HYBRID_FEATURE_COLUMNS)
 
         X_df = extract_candidate_features_df(catalog, seed_movie_key, candidate_keys, user_id)
         raw_scores = self.model.predict(X_df)

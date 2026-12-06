@@ -1,0 +1,195 @@
+{
+  "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+  "feature_version": "1.1.0",
+  "computed_at_utc": "2026-10-16T04:57:04.562426+00:00",
+  "status": "CANDIDATE_UNVERIFIED",
+  "predictive_status": "NOT_AVAILABLE",
+  "p04_approved": false,
+  "approved_p04_features": [],
+  "approved_p04_allowlist": [],
+  "candidate_features": [
+    "budget_log1p",
+    "runtime_minutes",
+    "release_month_sin",
+    "release_month_cos",
+    "is_summer_release",
+    "genre_count",
+    "cast_count",
+    "director_count",
+    "lead_cast_count",
+    "competition_density_snapshot",
+    "budget_per_minute"
+  ],
+  "columns": [
+    "movie_key",
+    "source_snapshot_id",
+    "feature_version",
+    "budget_log1p",
+    "runtime_minutes",
+    "release_month_sin",
+    "release_month_cos",
+    "is_summer_release",
+    "genre_count",
+    "cast_count",
+    "director_count",
+    "lead_cast_count",
+    "competition_density_snapshot",
+    "budget_per_minute"
+  ],
+  "row_count": 96187,
+  "data_path": "features/p04_candidate_features.parquet",
+  "grain": "one movie per source snapshot; retrospective candidate values",
+  "permitted_scenarios": [
+    "retrospective exploration with disclosed coverage and availability limitations"
+  ],
+  "prospective_use": "Not certified for pre-release prediction. Validate historical field observations, source mappings, release schedule revisions and cutoff-safe transformations before approval.",
+  "excluded_outcome_lineage": [
+    "revenue",
+    "profit",
+    "roi",
+    "ratings",
+    "awards",
+    "star_power_snapshot",
+    "director_power_snapshot",
+    "franchise_gross_snapshot_log1p",
+    "franchise_momentum_snapshot"
+  ],
+  "features": [
+    {
+      "name": "budget_log1p",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require a positive finite budget revision known before cutoff, using Silver TMDB priority or strictly title/year-validated unique Kaggle mapping."
+      ],
+      "non_null_count": 5525
+    },
+    {
+      "name": "runtime_minutes",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require positive runtime known before cutoff; final theatrical runtime may differ from the earlier announced value."
+      ],
+      "non_null_count": 90093
+    },
+    {
+      "name": "release_month_sin",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require an exact release date and the schedule version known before cutoff; archive year-only dates remain NULL."
+      ],
+      "non_null_count": 11757
+    },
+    {
+      "name": "release_month_cos",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require an exact release date and the schedule version known before cutoff; archive year-only dates remain NULL."
+      ],
+      "non_null_count": 11757
+    },
+    {
+      "name": "is_summer_release",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require an exact release date and the schedule version known before cutoff; archive year-only dates remain NULL."
+      ],
+      "non_null_count": 11757
+    },
+    {
+      "name": "genre_count",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require dated credits/genre observations before cutoff; missing bridge coverage is NULL, not observed zero."
+      ],
+      "non_null_count": 10958
+    },
+    {
+      "name": "cast_count",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require dated credits/genre observations before cutoff; missing bridge coverage is NULL, not observed zero."
+      ],
+      "non_null_count": 11754
+    },
+    {
+      "name": "director_count",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require dated credits/genre observations before cutoff; missing bridge coverage is NULL, not observed zero."
+      ],
+      "non_null_count": 11754
+    },
+    {
+      "name": "lead_cast_count",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require dated credits/genre observations before cutoff; missing bridge coverage is NULL, not observed zero.",
+        "Top-five orders 0..4 must themselves be known before cutoff; missing credit order is not zero."
+      ],
+      "non_null_count": 11754
+    },
+    {
+      "name": "competition_density_snapshot",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require an exact release date and the schedule version known before cutoff; archive year-only dates remain NULL.",
+        "WARNING: current cohort release-month density is retrospective; announced schedule history is missing, so prospective competition is not certified."
+      ],
+      "non_null_count": 11757
+    },
+    {
+      "name": "budget_per_minute",
+      "status": "CANDIDATE_UNVERIFIED",
+      "p04_approved": false,
+      "conditions": [
+        "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
+        "Validate canonical movie/source mapping; preserve unknown NULL values and assess coverage before fitting.",
+        "Split train/validation/test by time before fitting imputers, encoders, scalers or statistics; keep outcomes and targets separate.",
+        "Require a positive finite budget revision known before cutoff, using Silver TMDB priority or strictly title/year-validated unique Kaggle mapping.",
+        "Require positive runtime known before cutoff; final theatrical runtime may differ from the earlier announced value."
+      ],
+      "non_null_count": 5306
+    }
+  ],
+  "studio_simulator_power_policy": "Star/Director Power may support descriptive StudioSimulator scenarios only with support/coverage disclosure; snapshot association is noncausal and implies no R2 or forecast gain. These outcome-derived features are excluded from the candidate set."
+}

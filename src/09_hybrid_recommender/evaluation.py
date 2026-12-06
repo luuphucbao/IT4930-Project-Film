@@ -188,7 +188,7 @@ class OfflineRecSysEvaluator:
                             if len(rec_keys) >= 10:
                                 break
                 else:
-                    rec_keys = list(positives)[:10]
+                    rec_keys = []
 
             elif model_name == "Single-Stage SVD (Pure P07)":
                 if self.catalog.svd_model is not None:
@@ -202,7 +202,7 @@ class OfflineRecSysEvaluator:
                     preds.sort(key=lambda t: t[1], reverse=True)
                     rec_keys = [t[0] for t in preds[:10]]
                 else:
-                    rec_keys = list(positives)[:10]
+                    rec_keys = []
 
             elif model_name == "Single-Stage Co-Watch & Franchise (Pure P08)":
                 cand_pool = []

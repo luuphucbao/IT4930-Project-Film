@@ -1,0 +1,2407 @@
+<!doctype html><html lang='vi'><meta charset='utf-8'><title>P02 Team Quality</title><body><h1>P02 — Aggregate quality evidence</h1><p>Row examples and raw details removed for team delivery.</p><pre>{
+  &quot;status&quot;: &quot;WARN&quot;,
+  &quot;fatal_failures&quot;: 0,
+  &quot;warning_checks&quot;: 37,
+  &quot;contract_version&quot;: &quot;silver_snapshot_v1&quot;,
+  &quot;checked_at_utc&quot;: &quot;2026-10-16T04:57:04.547185+00:00&quot;,
+  &quot;sample_rows&quot;: 2000,
+  &quot;checks&quot;: [
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;physical_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_movie&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 96187,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_movie&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 96187,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_movie&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 96187,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_person&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_person&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_person&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_genre&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_genre&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_genre&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_franchise&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_franchise&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_franchise&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_user&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 200948,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_user&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 200948,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_user&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 200948,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_date&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 47847,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_date&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 47847,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_date&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 47847,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;gold_join_key_structure&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;gold_key_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;gold_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;required_text_source_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;required_text_source_record_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;match_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 2,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;required_text_source_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;required_text_source_record_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;required_text_unresolved_reason&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;unresolved_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 3,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 498,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;required_text_franchise_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;financial_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 20,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;required_text_franchise_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;required_text_title_source&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;member_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 1,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 35,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;required_text_genre_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;required_text_imdb_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;required_text_primary_title&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;year_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;runtime_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;adult_domain&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;imdb_id_format&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_basics&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 931264,
+      &quot;violation_count&quot;: 4,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;required_text_imdb_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;rating_range&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;votes_nonnegative&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;imdb_id_format&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_imdb_title_ratings&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1720827,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;required_text_kaggle_key&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;required_text_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;kaggle_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 7,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 206,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;required_text_movie_title&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;date_parse&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;currentness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;date_year&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;currentness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;financial_positive&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;runtime_positive&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 1673,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;scores&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;audit_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 7,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;required_text_country_code&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;required_text_imdb_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;enrichment_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 10,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 6,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;required_text_language_code&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;required_text_credit_type&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;credit_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 4,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;required_text_person_name&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;rating_domain&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;rating_timestamp&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;rating_date_utc_difference&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 12376361,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;currentness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 1,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 4726,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;required_text_tag&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;tag_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 1,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 339,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;pandera_sample&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;bounded_ordered_sample&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;required_null&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;required_text_benchmark_type&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;id_positive&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;global_key_unique&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 1,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;benchmark_domain&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;optional_completeness&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 7,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 264,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;mapping_unique_imdb_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;mapping_unique_movielens_movie_id&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;imdb_empty_or_invalid&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 6,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;source_rank_collision&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 40,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;member_mapping_ambiguity&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;required_text_title_source&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 7,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_unresolved&quot;,
+      &quot;check_id&quot;: &quot;source_record_collision&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 498,
+      &quot;violation_count&quot;: 3,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 11757,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_person&quot;,
+      &quot;check_id&quot;: &quot;fk_person_id_dim_person&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 361233,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_genre&quot;,
+      &quot;check_id&quot;: &quot;fk_genre_id_dim_genre&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 19,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_ids&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 11851,
+      &quot;violation_count&quot;: 94,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;fk_person_id_silver_person&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;fk_genre_id_silver_genre&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;fk_franchise_name_silver_franchise&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;fk_movielens_user_id_dim_user&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;fk_movielens_user_id_dim_user&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 2783,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_genre&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 22209,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_company&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 22876,
+      &quot;violation_count&quot;: 191,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_country&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 12480,
+      &quot;violation_count&quot;: 97,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_language&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 13532,
+      &quot;violation_count&quot;: 94,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_enrichment&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2594,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_tags&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 2000049,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_franchise_movie&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 217,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_wikipedia_benchmarks&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 1680,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_entity_match&quot;,
+      &quot;check_id&quot;: &quot;fk_tmdb_id_dim_movie&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 95331,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;dim_movie&quot;,
+      &quot;check_id&quot;: &quot;gold_consumer_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 96187,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;gold_consumer_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_consumer_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;bridge_movie_person&quot;,
+      &quot;check_id&quot;: &quot;gold_consumer_schema&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_relation_schema&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;financial_finite&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_box_office_financials&quot;,
+      &quot;check_id&quot;: &quot;financial_positive&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 14144,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_rating_domain&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_rating_keys&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_rating_pk_unique&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_rating_mapping_missing&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 4726,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_fk_movie_key&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;fact_movie_ratings&quot;,
+      &quot;check_id&quot;: &quot;gold_fk_user_key&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;bridge_movie_person&quot;,
+      &quot;check_id&quot;: &quot;bridge_required_keys&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;bridge_movie_person&quot;,
+      &quot;check_id&quot;: &quot;bridge_fk_movie_key&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 2783,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;bridge_movie_person&quot;,
+      &quot;check_id&quot;: &quot;bridge_fk_person_key&quot;,
+      &quot;severity&quot;: &quot;FAIL&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 0,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;consistency&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;mapped_release_year_agreement&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 86,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_kaggle_movie&quot;,
+      &quot;check_id&quot;: &quot;mapped_title_agreement&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 4000,
+      &quot;violation_count&quot;: 83,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;accuracy&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;credits_outside_silver&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 2783,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;completeness&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_movie_person&quot;,
+      &quot;check_id&quot;: &quot;credit_movie_coverage_investigation&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 727072,
+      &quot;violation_count&quot;: 2783,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;traceability&quot;
+    },
+    {
+      &quot;table&quot;: &quot;silver_ratings&quot;,
+      &quot;check_id&quot;: &quot;date_timezone_provenance&quot;,
+      &quot;severity&quot;: &quot;WARN&quot;,
+      &quot;status&quot;: &quot;WARN&quot;,
+      &quot;rows_checked&quot;: 32000204,
+      &quot;violation_count&quot;: 12376361,
+      &quot;scope&quot;: &quot;full_table_sql&quot;,
+      &quot;dimension&quot;: &quot;currentness&quot;
+    }
+  ],
+  &quot;redacted&quot;: true,
+  &quot;redaction_policy&quot;: &quot;Aggregate check evidence only; row examples, raw details and sample records omitted. Sources and original run unchanged.&quot;,
+  &quot;outputs&quot;: {
+    &quot;summary&quot;: &quot;summary.json&quot;,
+    &quot;quarantine&quot;: &quot;quarantine.json&quot;,
+    &quot;html&quot;: &quot;report.html&quot;
+  }
+}</pre></body></html>

@@ -1,0 +1,41 @@
+{
+  "source_snapshot_id": "34dd649cd694d71e1e834b17291c1b055ad5e4c7057621af6f0a46736153f7df",
+  "cohort": "reference",
+  "filter_sql": "rating_timestamp >= 1420070400 AND rating_timestamp < 1577836800",
+  "utc_interval": "2015-01-01 inclusive to 2020-01-01 exclusive",
+  "epoch_valid_events": 8267082,
+  "rating_missing": 0,
+  "rating_invalid_domain_or_nonfinite": 0,
+  "rating_valid_events": 8267082,
+  "distinct_users": 50576,
+  "distinct_movies": 59050,
+  "rating_histogram": [
+    204142,
+    193045,
+    172437,
+    421521,
+    545554,
+    1245128,
+    1396467,
+    1943969,
+    958533,
+    1186286
+  ],
+  "bin_values": [
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0
+  ],
+  "sample_rows": 10000,
+  "sample_signature_sha256": "41f0e767b13d7e6c53977e915c73e9db5a4681e0697ad4eb273337f17af17332",
+  "sampling": "DuckDB hash of user/movie/epoch/rating then full tuple order; duplicates exchangeable, multiplicity retained; stable within recorded DuckDB version",
+  "duckdb_version": "v1.5.5",
+  "invalid_epoch_policy": "NULL or epoch outside 1970..9999 cannot be assigned to a cohort; reported globally; otherwise valid epochs outside requested interval excluded explicitly"
+}

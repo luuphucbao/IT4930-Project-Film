@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import heapq
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -38,6 +39,44 @@ class Stage1CandidateRetriever:
 
     def __init__(self, catalog: UnifiedMovieCatalog):
         self.catalog = catalog
+        self._build_indexes()
+
+    def _build_indexes(self) -> None:
+        """Build inverted indexes once so per-request Stage 1 retrieval avoids full-catalog scans."""
+        movies = self.catalog.movies
+        sorted_keys = sorted(
+            movies,
+            key=lambda mk: movies[mk].bayesian_rating,
+            reverse=True,
+        )
+
+        self._topic_index: Dict[int, List[int]] = defaultdict(list)
+        self._franchise_index: Dict[str, List[int]] = defaultdict(list)
+        self._collection_index: Dict[str, List[int]] = defaultdict(list)
+        self._director_index: Dict[str, List[int]] = defaultdict(list)
+        self._genre_sets: Dict[str, Set[int]] = defaultdict(set)
+
+        for mk in sorted_keys:
+            m = movies[mk]
+            if m.p05_topic_id >= 0:
+                self._topic_index[m.p05_topic_id].append(mk)
+            if m.franchise_name:
+                self._franchise_index[m.franchise_name.lower()].append(mk)
+            if m.collection_name:
+                self._collection_index[m.collection_name.lower()].append(mk)
+            if m.director:
+                self._director_index[m.director].append(mk)
+            for g in m.genres:
+                self._genre_sets[g].add(mk)
+
+        self._cowatch_index: Dict[int, List[Tuple[int, float]]] = defaultdict(list)
+        if self.catalog.cowatch_bridge is not None:
+            for (s_k, c_k), (score, _lift) in self.catalog.cowatch_bridge.cowatch_pairs.items():
+                sc = float(score)
+                self._cowatch_index[s_k].append((c_k, sc))
+                self._cowatch_index[c_k].append((s_k, sc * 0.9))
+            for lst in self._cowatch_index.values():
+                lst.sort(key=lambda t: t[1], reverse=True)
 
     def retrieve(
         self,
@@ -64,13 +103,20 @@ class Stage1CandidateRetriever:
 
         seed_meta = self.catalog.movies.get(int(seed_movie_key)) if seed_movie_key else None
 
+        # Expand per-channel pool when genre or year filters are active so post-filtering retains enough candidates
+        pool_mult = 3 if (norm_genres or year_range is not None) else 1
+        p06_limit = STAGE1_P06_LIMIT * pool_mult
+        p05_limit = STAGE1_P05_LIMIT * pool_mult
+        p08_limit = STAGE1_P08_LIMIT * pool_mult
+        meta_limit = STAGE1_METADATA_LIMIT * pool_mult
+
         # -------------------------------------------------------------------
         # Channel 1: P06 Sentence-BERT Plot Retrieval
         # -------------------------------------------------------------------
         p06_keys: List[int] = []
         if query_text and self.catalog.p06_retriever is not None:
             try:
-                res = self.catalog.p06_retriever.search_text(query_text, top_k=STAGE1_P06_LIMIT)
+                res = self.catalog.p06_retriever.search_text(query_text, top_k=p06_limit)
                 for _, row in res.iterrows():
                     p06_keys.append(int(row["movie_key"]))
             except Exception:
@@ -82,7 +128,7 @@ class Stage1CandidateRetriever:
                 seed_vec = self.catalog.p06_embeddings[p06_row]
                 # Direct dot product against all 10,795 normalized vectors (<0.5 ms)
                 scores = np.dot(self.catalog.p06_embeddings, seed_vec)
-                k_extract = min(STAGE1_P06_LIMIT + 5, len(scores))
+                k_extract = min(p06_limit + 5, len(scores))
                 top_part = np.argpartition(scores, -k_extract)[-k_extract:]
                 sorted_idx = top_part[np.argsort(-scores[top_part])]
 
@@ -90,7 +136,7 @@ class Stage1CandidateRetriever:
                     mk = self.catalog.p06_row_to_key.get(int(idx))
                     if mk is not None and mk not in exclude_set:
                         p06_keys.append(mk)
-                        if len(p06_keys) >= STAGE1_P06_LIMIT:
+                        if len(p06_keys) >= p06_limit:
                             break
 
         for mk in p06_keys:
@@ -116,7 +162,7 @@ class Stage1CandidateRetriever:
             if p05_row is not None:
                 seed_vec = self.catalog.p05_embeddings[p05_row]
                 scores = np.dot(self.catalog.p05_embeddings, seed_vec)
-                k_extract = min(STAGE1_P05_LIMIT + 5, len(scores))
+                k_extract = min(p05_limit + 5, len(scores))
                 top_part = np.argpartition(scores, -k_extract)[-k_extract:]
                 sorted_idx = top_part[np.argsort(-scores[top_part])]
 
@@ -124,14 +170,14 @@ class Stage1CandidateRetriever:
                     mk = self.catalog.p05_row_to_key.get(int(idx))
                     if mk is not None and mk not in exclude_set:
                         p05_keys.append(mk)
-                        if len(p05_keys) >= STAGE1_P05_LIMIT:
+                        if len(p05_keys) >= p05_limit:
                             break
 
         # Also add BERTopic siblings
         if seed_meta and seed_meta.p05_topic_id >= 0:
             topic_count = 0
-            for mk, m_meta in self.catalog.movies.items():
-                if m_meta.p05_topic_id == seed_meta.p05_topic_id and mk not in exclude_set:
+            for mk in self._topic_index.get(seed_meta.p05_topic_id, ()):
+                if mk not in exclude_set:
                     p05_keys.append(mk)
                     topic_count += 1
                     if topic_count >= 8:
@@ -157,28 +203,32 @@ class Stage1CandidateRetriever:
         p08_keys: List[int] = []
         if seed_movie_key is not None:
             smk = int(seed_movie_key)
-            # 1. Franchise siblings
+            # 1. Franchise & collection siblings
             if seed_meta and (seed_meta.franchise_name or seed_meta.collection_name):
-                f_name = seed_meta.franchise_name.lower()
-                c_name = seed_meta.collection_name.lower()
-                for mk, m_meta in self.catalog.movies.items():
-                    if mk not in exclude_set:
-                        if (f_name and m_meta.franchise_name and m_meta.franchise_name.lower() == f_name) or (
-                            c_name and m_meta.collection_name and m_meta.collection_name.lower() == c_name
-                        ):
+                seen_p08: Set[int] = set()
+                f_name = seed_meta.franchise_name.lower() if seed_meta.franchise_name else ""
+                c_name = seed_meta.collection_name.lower() if seed_meta.collection_name else ""
+                if f_name:
+                    for mk in self._franchise_index.get(f_name, ()):
+                        if mk not in exclude_set and mk not in seen_p08:
+                            seen_p08.add(mk)
+                            p08_keys.append(mk)
+                            if len(p08_keys) >= 10:
+                                break
+                if c_name and len(p08_keys) < 10:
+                    for mk in self._collection_index.get(c_name, ()):
+                        if mk not in exclude_set and mk not in seen_p08:
+                            seen_p08.add(mk)
                             p08_keys.append(mk)
                             if len(p08_keys) >= 10:
                                 break
 
-            # 2. Co-watching rules from bridge
-            if self.catalog.cowatch_bridge is not None:
-                for (s_k, c_k), (score, lift) in self.catalog.cowatch_bridge.cowatch_pairs.items():
-                    if s_k == smk and c_k not in exclude_set:
-                        p08_keys.append(c_k)
-                    elif c_k == smk and s_k not in exclude_set:
-                        p08_keys.append(s_k)
+            # 2. Co-watching rules from bridge (sorted by affinity score descending)
+            for neighbor_k, _score in self._cowatch_index.get(smk, ()):
+                if neighbor_k not in exclude_set:
+                    p08_keys.append(neighbor_k)
 
-        for mk in p08_keys[:STAGE1_P08_LIMIT]:
+        for mk in p08_keys[:p08_limit]:
             meta = self.catalog.movies.get(mk)
             if meta:
                 cand = candidates_map.setdefault(
@@ -197,28 +247,47 @@ class Stage1CandidateRetriever:
         # -------------------------------------------------------------------
         meta_keys: List[int] = []
         if seed_meta:
-            # 1. Same director
+            # 1. Same director (pre-sorted by bayesian rating desc)
             if seed_meta.director:
-                dir_movies = [
-                    mk for mk, m in self.catalog.movies.items()
-                    if m.director == seed_meta.director and mk not in exclude_set
-                ]
-                dir_movies.sort(key=lambda k: self.catalog.movies[k].bayesian_rating, reverse=True)
-                meta_keys.extend(dir_movies[:8])
-
-            # 2. High-rated movies sharing >= 2 genres
-            if seed_meta.genres:
-                genre_matches = []
-                for mk, m in self.catalog.movies.items():
+                dir_added = 0
+                for mk in self._director_index.get(seed_meta.director, ()):
                     if mk not in exclude_set:
-                        overlap = len(m.genres & seed_meta.genres)
-                        if overlap >= 2:
-                            genre_matches.append((mk, overlap, m.bayesian_rating))
-                # Sort by overlap then bayesian rating
-                genre_matches.sort(key=lambda t: (t[1], t[2]), reverse=True)
-                meta_keys.extend([t[0] for t in genre_matches[:STAGE1_METADATA_LIMIT]])
+                        meta_keys.append(mk)
+                        dir_added += 1
+                        if dir_added >= 8:
+                            break
 
-        for mk in meta_keys[:STAGE1_METADATA_LIMIT]:
+            # 2. High-rated movies sharing >= 2 genres (via C-level set intersections)
+            if len(seed_meta.genres) >= 2:
+                seed_genres = seed_meta.genres
+                g_list = list(seed_genres)
+                eligible: Set[int] = set()
+                for i in range(len(g_list)):
+                    s1 = self._genre_sets.get(g_list[i])
+                    if not s1:
+                        continue
+                    for j in range(i + 1, len(g_list)):
+                        s2 = self._genre_sets.get(g_list[j])
+                        if s2:
+                            eligible |= s1 & s2
+                eligible -= exclude_set
+                if eligible:
+                    movies = self.catalog.movies
+                    if len(g_list) == 2:
+                        top_genre_matches = heapq.nlargest(
+                            meta_limit,
+                            eligible,
+                            key=lambda mk: movies[mk].bayesian_rating,
+                        )
+                    else:
+                        top_genre_matches = heapq.nlargest(
+                            meta_limit,
+                            eligible,
+                            key=lambda mk: (len(movies[mk].genres & seed_genres), movies[mk].bayesian_rating),
+                        )
+                    meta_keys.extend(top_genre_matches)
+
+        for mk in meta_keys[:meta_limit]:
             meta = self.catalog.movies.get(mk)
             if meta:
                 cand = candidates_map.setdefault(

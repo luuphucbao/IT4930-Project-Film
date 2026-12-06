@@ -8,10 +8,12 @@ import difflib
 import hashlib
 import io
 import json
+import logging
 import math
 import pickle
 import re
 import shutil
+import threading
 import time
 import zipfile
 from dataclasses import dataclass
@@ -22,6 +24,20 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import duckdb
 import numpy as np
 import pandas as pd
+
+logger = logging.getLogger(__name__)
+_GATEWAY_LOCK = threading.Lock()
+
+
+def _safe_extract_zip(zip_path: Path, target_dir: Path) -> None:
+    """Safely extract zip archive preventing ZipSlip path traversal."""
+    resolved_target = target_dir.resolve()
+    with zipfile.ZipFile(zip_path, "r") as archive:
+        for member in archive.infolist():
+            member_path = (resolved_target / member.filename).resolve()
+            if not (member_path == resolved_target or str(member_path).startswith(str(resolved_target) + "\\") or str(member_path).startswith(str(resolved_target) + "/")):
+                raise ValueError(f"Unsafe zip member path detected: {member.filename}")
+        archive.extractall(resolved_target)
 
 # ---------------------------------------------------------------------------
 # Path Configuration
@@ -102,6 +118,8 @@ class PlatformDataGateway:
 
     def __init__(self):
         t_init_start = time.perf_counter()
+        self._con_lock = threading.Lock()
+        self._init_lock = threading.Lock()
         self.con = duckdb.connect(":memory:")
         self._register_lakehouse_views()
 
@@ -166,7 +184,9 @@ class PlatformDataGateway:
     def _ensure_box_office_loaded(self) -> None:
         """Lazily load P04 box office predictor and TreeSHAP explainer on first access."""
         if not getattr(self, "_box_office_initialized", False):
-            self._init_box_office_simulator()
+            with self._init_lock:
+                if not getattr(self, "_box_office_initialized", False):
+                    self._init_box_office_simulator()
 
     @property
     def box_office_predictor(self) -> Any:
@@ -212,7 +232,9 @@ class PlatformDataGateway:
     def p09_api(self) -> Any:
         """Lazily initialize P09 recommender bridge on first access to keep gateway startup fast."""
         if not self._p09_api_initialized:
-            self._init_recommender_bridge()
+            with self._init_lock:
+                if not self._p09_api_initialized:
+                    self._init_recommender_bridge()
         return self._p09_api
 
     @p09_api.setter
@@ -276,7 +298,9 @@ class PlatformDataGateway:
     @classmethod
     def get_instance(cls) -> PlatformDataGateway:
         if cls._instance is None:
-            cls._instance = cls()
+            with _GATEWAY_LOCK:
+                if cls._instance is None:
+                    cls._instance = cls()
         return cls._instance
 
     def _register_lakehouse_views(self) -> None:
@@ -349,9 +373,15 @@ class PlatformDataGateway:
                     self.df_franchises = cached["df_franchises"]
                     self.movie_meta = cached["movie_meta"]
                     self.title_to_keys = cached["title_to_keys"]
+                    for keys_list in self.title_to_keys.values():
+                        if len(keys_list) > 1:
+                            keys_list.sort(
+                                key=lambda k: self.movie_meta.get(k, {}).get("rating_count", 0),
+                                reverse=True,
+                            )
                     return
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to load gateway catalog cache, rebuilding: %s", exc)
 
         self.df_movies = pd.read_parquet(
             movie_file,
@@ -865,6 +895,14 @@ class PlatformDataGateway:
             if yr:
                 self.title_to_keys.setdefault(f"{clean_t} ({yr})", []).append(mk)
 
+        # Pre-sort title lookup buckets once so concurrent resolve_movie calls stay read-only
+        for keys_list in self.title_to_keys.values():
+            if len(keys_list) > 1:
+                keys_list.sort(
+                    key=lambda k: self.movie_meta.get(k, {}).get("rating_count", 0),
+                    reverse=True,
+                )
+
         # Persist parsed catalog to disk cache atomically for fast subsequent server startups
         try:
             GATEWAY_CATALOG_CACHE.parent.mkdir(parents=True, exist_ok=True)
@@ -1102,7 +1140,8 @@ class PlatformDataGateway:
                 poster_tmdb_count += 1
 
         denom = max(total_movies, 1)
-        registered_views = [r[0] for r in self.con.execute("SHOW TABLES").fetchall()]
+        with self._con_lock:
+            registered_views = [r[0] for r in self.con.execute("SHOW TABLES").fetchall()]
         p02_gov = self.get_p02_governance_summary()
 
         self._cached_telemetry = {
@@ -1133,9 +1172,21 @@ class PlatformDataGateway:
         """Unzip and load P05 deliveries: Prestige, Canonical tags, Sentiment, BERTopic."""
         target_p05 = P05_CACHE_DIR / "p05-release-01"
         if not target_p05.exists() and P05_ZIP.exists():
-            P05_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-            with zipfile.ZipFile(P05_ZIP, "r") as archive:
-                archive.extractall(P05_CACHE_DIR)
+            staging_p05 = P05_CACHE_DIR.parent / ".p05_cache_staging"
+            if staging_p05.exists():
+                shutil.rmtree(staging_p05, ignore_errors=True)
+            staging_p05.mkdir(parents=True, exist_ok=True)
+            try:
+                _safe_extract_zip(P05_ZIP, staging_p05)
+                extracted_dir = staging_p05 / "p05-release-01"
+                if extracted_dir.exists():
+                    P05_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+                    if target_p05.exists():
+                        shutil.rmtree(target_p05, ignore_errors=True)
+                    shutil.move(str(extracted_dir), str(target_p05))
+            finally:
+                if staging_p05.exists():
+                    shutil.rmtree(staging_p05, ignore_errors=True)
 
         if not target_p05.exists():
             return
@@ -1157,6 +1208,8 @@ class PlatformDataGateway:
             mtc_df = pd.read_parquet(mtc_file, columns=["movielens_movie_id", "tag", "event_count"])
             mtc_df = mtc_df.sort_values(by="event_count", ascending=False)
             for row in mtc_df.itertuples(index=False):
+                if pd.isna(row.movielens_movie_id) or pd.isna(row.tag):
+                    continue
                 ml_id = int(row.movielens_movie_id)
                 bucket = self.p05_tags_by_ml_id.setdefault(ml_id, [])
                 if len(bucket) < 15:
@@ -1181,27 +1234,48 @@ class PlatformDataGateway:
                 if t_key and lbl in ("Positive", "Neutral", "Negative"):
                     self.p05_tag_sentiment[t_key] = lbl
 
-        # Map BERTopic topics if available
+        # Map BERTopic topics if available (document_id is movielens_movie_id)
         assign_file = target_p05 / "semantic" / "bertopic_assignments.parquet"
         topics_file = target_p05 / "semantic" / "bertopic_topics.csv"
-        docs_file = target_p05 / "semantic" / "movie_documents.parquet"
-        if assign_file.exists() and topics_file.exists() and docs_file.exists():
+        if assign_file.exists():
             try:
-                t_df = pd.read_csv(topics_file)
-                topic_names = {
-                    int(r["Topic"]): str(r.get("Name", f"Topic {r['Topic']}"))
-                    for r in t_df.to_dict(orient="records")
-                    if "Topic" in r
-                }
-                d_df = pd.read_parquet(docs_file, columns=["document_id", "movie_key"])
+                topic_names: Dict[int, str] = {}
+                if topics_file.exists():
+                    t_df = pd.read_csv(topics_file)
+                    for rec in t_df.to_dict(orient="records"):
+                        tid_raw = rec.get("topic_id") if "topic_id" in rec else rec.get("Topic")
+                        tid_val = _to_optional_int(tid_raw)
+                        if tid_val is None or tid_val < 0:
+                            continue
+                        name_val = _to_optional_str(rec.get("Name"))
+                        if name_val is not None:
+                            topic_names[tid_val] = name_val
+                            continue
+                        kw_val = _to_optional_str(rec.get("keywords"))
+                        if kw_val is not None:
+                            top_words = [w.strip() for w in kw_val.split("|") if w.strip()][:4]
+                            if top_words:
+                                topic_names[tid_val] = f"Topic {tid_val}: {', '.join(top_words)}"
+                                continue
+                        topic_names[tid_val] = f"Topic {tid_val}"
+
+                ml_id_to_key: Dict[int, int] = {}
+                for mk, meta in self.movie_meta.items():
+                    ml_id = _to_optional_int(meta.get("movielens_movie_id"))
+                    if ml_id is not None:
+                        ml_id_to_key[ml_id] = mk
+
                 a_df = pd.read_parquet(assign_file, columns=["document_id", "topic_id"])
-                merged = d_df.merge(a_df, on="document_id", how="inner")
-                for row in merged.itertuples(index=False):
-                    tid = int(row.topic_id)
-                    if tid >= 0 and row.movie_key is not None:
-                        self.p05_topic_by_key[int(row.movie_key)] = topic_names.get(tid, f"Topic {tid}")
-            except Exception:
-                pass
+                for row in a_df.itertuples(index=False):
+                    doc_id = _to_optional_int(row.document_id)
+                    tid = _to_optional_int(row.topic_id)
+                    if doc_id is None or tid is None or tid < 0:
+                        continue
+                    mk = ml_id_to_key.get(doc_id)
+                    if mk is not None:
+                        self.p05_topic_by_key[mk] = topic_names.get(tid, f"Topic {tid}")
+            except Exception as exc:
+                logger.warning("Failed to map BERTopic assignments: %s", exc)
 
     def get_movie_tags_p05(self, movie_key: int, limit: int = 12) -> List[Tuple[str, int]]:
         """Query top community tags for a movie from P05 movie_tag_counts or silver_tags DuckDB view."""
@@ -1211,24 +1285,25 @@ class PlatformDataGateway:
             return self.p05_tags_by_ml_id[ml_id][:limit]
 
         try:
-            registered = {r[0] for r in self.con.execute("SHOW TABLES").fetchall()}
-            if "silver_tags" in registered:
-                if ml_id is not None:
-                    rows = self.con.execute(
-                        "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
-                        "WHERE movielens_movie_id = ? OR tmdb_id = ? "
-                        "GROUP BY tag ORDER BY cnt DESC LIMIT ?",
-                        [ml_id, movie_key, limit],
-                    ).fetchall()
-                else:
-                    rows = self.con.execute(
-                        "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
-                        "WHERE tmdb_id = ? GROUP BY tag ORDER BY cnt DESC LIMIT ?",
-                        [movie_key, limit],
-                    ).fetchall()
-                return [(str(r[0]), int(r[1])) for r in rows if r[0]]
-        except Exception:
-            pass
+            with self._con_lock:
+                registered = {r[0] for r in self.con.execute("SHOW TABLES").fetchall()}
+                if "silver_tags" in registered:
+                    if ml_id is not None:
+                        rows = self.con.execute(
+                            "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
+                            "WHERE movielens_movie_id = ? OR tmdb_id = ? "
+                            "GROUP BY tag ORDER BY cnt DESC LIMIT ?",
+                            [ml_id, movie_key, limit],
+                        ).fetchall()
+                    else:
+                        rows = self.con.execute(
+                            "SELECT tag, COUNT(*) AS cnt FROM silver_tags "
+                            "WHERE tmdb_id = ? GROUP BY tag ORDER BY cnt DESC LIMIT ?",
+                            [movie_key, limit],
+                        ).fetchall()
+                    return [(str(r[0]), int(r[1])) for r in rows if r[0]]
+        except Exception as exc:
+            logger.warning("get_movie_tags_p05 DuckDB query failed for movie_key=%s: %s", movie_key, exc)
         return []
 
     def _load_p06_artifacts(self) -> None:
@@ -1240,6 +1315,8 @@ class PlatformDataGateway:
             self.p06_corpus = pd.read_parquet(p06_corpus_f)
             self.p06_embeddings = np.load(p06_emb_f, allow_pickle=False, mmap_mode="r")
             for idx, mk_val in enumerate(self.p06_corpus["movie_key"].tolist()):
+                if pd.isna(mk_val):
+                    continue
                 mk = int(mk_val)
                 self.p06_key_to_row[mk] = idx
                 self.p06_row_to_key[idx] = mk
@@ -1264,7 +1341,6 @@ class PlatformDataGateway:
 
     def _init_box_office_simulator(self) -> None:
         """Load the published P04 model once; never train a substitute on web startup."""
-        self._box_office_initialized = True
         self._box_office_predictor = None
         self._box_office_error = None
         self._box_office_model = None
@@ -1284,27 +1360,29 @@ class PlatformDataGateway:
         except Exception as exc:
             # Other subsystems remain usable; simulator displays the actual load failure.
             self._box_office_error = f"{type(exc).__name__}: {exc}"
+        finally:
+            self._box_office_initialized = True
 
     def _init_recommender_bridge(self) -> None:
         """Connect to P09 API if available."""
-        self._p09_api_initialized = True
         try:
             api_mod = import_module("src.09_hybrid_recommender.api")
             self._p09_api = api_mod.HybridMovieRecommenderAPI.get_instance()
-        except Exception:
+        except Exception as exc:
+            logger.warning("Failed to initialize P09 recommender bridge: %s", exc)
             self._p09_api = None
+        finally:
+            self._p09_api_initialized = True
 
     def resolve_movie(self, title_or_key: Any) -> Optional[int]:
         """Resolve title or movie_key into canonical movie_key."""
         if title_or_key is None:
             return None
 
-        try:
+        if isinstance(title_or_key, (int, np.integer)) and not isinstance(title_or_key, bool):
             val_int = int(title_or_key)
             if val_int in self.movie_meta:
                 return val_int
-        except (ValueError, TypeError):
-            pass
 
         clean_t = str(title_or_key).strip().lower()
         m = re.match(r"^(.*?)\s*\((\d{4})\)$", clean_t)
@@ -1312,9 +1390,12 @@ class PlatformDataGateway:
             clean_t = f"{m.group(1).strip()} ({m.group(2)})"
 
         if clean_t in self.title_to_keys:
-            cands = self.title_to_keys[clean_t]
-            cands.sort(key=lambda k: self.movie_meta[k]["rating_count"], reverse=True)
-            return cands[0]
+            return self.title_to_keys[clean_t][0]
+
+        if clean_t.isdigit():
+            val_int = int(clean_t)
+            if val_int in self.movie_meta:
+                return val_int
 
         all_titles = list(self.title_to_keys.keys())
         matches = difflib.get_close_matches(clean_t, all_titles, n=1, cutoff=0.7)
@@ -1324,7 +1405,7 @@ class PlatformDataGateway:
         return None
 
     def search_movies(self, query: str, limit: int = 20) -> List[Dict[str, Any]]:
-        """Fast fuzzy title search for autocomplete."""
+        """Fast title search ranked by exactness, prefix match, rating count, and rating."""
         query_clean = str(query or "").strip().lower()
         if not query_clean:
             # Return top bayesian rated movies
@@ -1335,13 +1416,19 @@ class PlatformDataGateway:
             )[:limit]
             return [self.movie_meta[k] for k in top_keys]
 
-        results = []
-        for k, meta in self.movie_meta.items():
-            if query_clean in meta["title"].lower():
-                results.append(meta)
-                if len(results) >= limit:
-                    break
-        return results
+        matches: List[Tuple[int, int, float, Dict[str, Any]]] = []
+        for meta in self.movie_meta.values():
+            t_low = meta["title"].lower()
+            if query_clean in t_low:
+                exact_tier = 2 if t_low == query_clean else (1 if t_low.startswith(query_clean) else 0)
+                matches.append((
+                    exact_tier,
+                    int(meta.get("rating_count") or 0),
+                    float(meta.get("bayesian_rating") or 0.0),
+                    meta,
+                ))
+        matches.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        return [item[3] for item in matches[:limit]]
 
     def simulate_box_office(
         self,
@@ -1485,6 +1572,4 @@ class PlatformDataGateway:
 
 def get_gateway() -> PlatformDataGateway:
     """Return singleton instance of PlatformDataGateway."""
-    if PlatformDataGateway._instance is None:
-        PlatformDataGateway._instance = PlatformDataGateway()
-    return PlatformDataGateway._instance
+    return PlatformDataGateway.get_instance()

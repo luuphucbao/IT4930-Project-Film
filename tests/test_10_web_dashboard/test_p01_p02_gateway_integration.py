@@ -13,16 +13,15 @@ Covers:
 10. Transparent overview_display and overview_source separation for movielens_archive.
 11. Recovery of missing tmdb_2026 overviews from silver_movie_enrichment OMDb plots.
 12. Bug-free fallback in query_top_grossing() when df_benchmarks is empty.
-13. SVG poster renderer handling of IMDb genre names and missing rating ("N/A", no fake "7.5").
-14. Live Lakehouse telemetry contract and honest Storytelling Mode Act 1 data representation.
-15. SLA latency (< 100 ms) for resolve_movie and search_movies after gateway initialization.
+13. Live Lakehouse telemetry contract and honest data representation.
+14. SLA latency (< 100 ms) for resolve_movie and search_movies after gateway initialization.
 """
 
 from __future__ import annotations
 
-import base64
 import importlib
 import json
+import logging
 import time
 from pathlib import Path
 
@@ -30,8 +29,6 @@ import pandas as pd
 import pytest
 
 data_gateway = importlib.import_module("src.10_web_dashboard.data_gateway")
-poster_renderer = importlib.import_module("src.10_web_dashboard.poster_renderer")
-storytelling_mode = importlib.import_module("src.10_web_dashboard.storytelling_mode")
 
 
 @pytest.fixture(scope="module")
@@ -220,26 +217,10 @@ def test_query_top_grossing_fallback_without_benchmarks_no_keyerror(gateway, mon
 
 
 # ---------------------------------------------------------------------------
-# 3. Poster SVG, Telemetry & SLA Tests
+# 3. Telemetry & SLA Tests
 # ---------------------------------------------------------------------------
-def test_poster_renderer_handles_imdb_genres_and_missing_rating():
-    """Verify SVG poster renderer supports IMDb genre names and displays 'N/A' when rating is None."""
-    uri = poster_renderer.generate_svg_poster_base64(
-        title="Classic Film-Noir Archive",
-        release_year=1946,
-        genres={"Film-Noir", "Sci-Fi"},
-        rating=None,
-        director="Unknown",
-    )
-    b64_data = uri.split(",")[1]
-    svg_text = base64.b64decode(b64_data).decode("utf-8")
-    assert "★ N/A" in svg_text
-    assert "7.5" not in svg_text
-    assert "Đạo diễn: Unknown" not in svg_text
-
-
-def test_lakehouse_telemetry_contract_and_storytelling_honesty(gateway):
-    """Verify get_lakehouse_telemetry() contract and Storytelling DAG chart labels."""
+def test_lakehouse_telemetry_contract_honesty(gateway):
+    """Verify get_lakehouse_telemetry() contract and P02 governance checks."""
     tel = gateway.get_lakehouse_telemetry()
     assert tel["total_movies"] == 96_187
     assert tel["tmdb_movies"] == 11_757
@@ -249,11 +230,8 @@ def test_lakehouse_telemetry_contract_and_storytelling_honesty(gateway):
     assert tel["imdb_rating_coverage_pct"] >= 85.0
     assert tel["p02_governance"]["quality_status"] == "WARN"
     assert tel["p02_governance"]["asof_status"] == "NOT_AVAILABLE"
-
-    fig = storytelling_mode.build_pipeline_dag_performance_chart(gateway)
-    y_labels = " | ".join(str(x) for x in fig.data[0].y)
-    assert "202 PASS" in y_labels
-    assert "37 WARN" in y_labels
+    assert tel["p02_governance"]["passed_checks"] >= 200
+    assert tel["p02_governance"]["fatal_failures"] == 0
 
 
 def test_gateway_lookup_latency_under_sla(gateway):
@@ -269,3 +247,17 @@ def test_gateway_lookup_latency_under_sla(gateway):
     dt_search = (time.perf_counter() - t1) * 1000.0
     assert len(results) > 0
     assert dt_search < 100.0
+
+
+def test_p05_bertopic_assignments_mapped_without_movie_key_error(gateway, caplog):
+    """Verify P05 BERTopic assignments map via movielens_movie_id -> movie_key with topic keywords."""
+    gateway.p05_topic_by_key.clear()
+    with caplog.at_level(logging.WARNING):
+        gateway._load_p05_artifacts()
+
+    assert "Failed to map BERTopic assignments" not in caplog.text
+    assert len(gateway.p05_topic_by_key) >= 3_000
+    # The Dark Knight (movie_key=155) is assigned to topic 0 in p05-release-01
+    topic_label = gateway.p05_topic_by_key.get(155)
+    assert topic_label is not None
+    assert topic_label.startswith("Topic 0:")
