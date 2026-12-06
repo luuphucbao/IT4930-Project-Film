@@ -141,7 +141,7 @@ IT4930-Project-Film/
 │   ├── test_01_pipeline/               # Unit test tầng Bronze, Silver, Gold, DuckDB
 │   ├── test_02_*/                      # Unit test hợp đồng Pandera, Feature store, Drift
 │   ├── test_03_eda/                    # Unit test các hàm thống kê Clauset, BH, Welch
-│   ├── test_06_semantic_search/        # 36 test corpus, index, tfidf và API (100% passed)
+│   ├── test_06_semantic_search/        # 53 test corpus, index, API và bộ thực nghiệm (100% passed)
 │   └── test_07_collaborative_svd/     # Test ánh xạ Bronze/Gold, mô hình và SciPy Sparse
 ├── run_daily_omdb.bat                  # Launcher nạp OMDb tự động hàng ngày 1-Click
 ├── requirements.txt                    # Thư viện dùng chung toàn dự án

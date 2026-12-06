@@ -3,7 +3,7 @@
 > **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT Embeddings & Cosine Search)  
 > **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155 — Thành viên 6)  
 > **Trạng thái:** ✅ Sẵn sàng bàn giao cho P09 (Two-Stage Hybrid RecSys) & P10 (Streamlit Web Platform).  
-> **Bộ kiểm thử tự động:** 36/36 tests PASSED (`pytest tests/test_06_semantic_search`).  
+> **Bộ kiểm thử tự động:** 53/53 tests PASSED (`pytest tests/test_06_semantic_search`). Thực nghiệm mở rộng (bộ đánh giá có đáp án, ablation, so sánh mô hình, fine-tune): [`02_experiments.md`](02_experiments.md).  
 > **Mốc số liệu:** đo ngày 05/12/2026 trên bản Lakehouse 29/11/2026. Corpus tăng dần khi dữ liệu OMDb được nạp thêm; chạy lại `run --rebuild` để cập nhật.
 
 ---
@@ -19,7 +19,7 @@
 | **Module Đối sánh Thực nghiệm** | `src/06_semantic_search/evaluation.py` | Đánh giá đối chứng với `TF-IDF Baseline` & `Random` trên 500 phim |
 | **Module Trực quan hóa 300 DPI** | `src/06_semantic_search/visualize.py` | Xuất 3 cặp biểu đồ PNG 300 DPI + PDF vào `docs/06_p06/figures/` |
 | **Pipeline Tự hành Toàn diện** | `src/06_semantic_search/run.py` | 1-Click build index, evaluate, plot figures & demo kịch bản |
-| **Bộ Kiểm thử Tự động** | `tests/test_06_semantic_search/` | 36 ca kiểm thử bao phủ toàn bộ chức năng, không phụ thuộc cứng vào GPU |
+| **Bộ Kiểm thử Tự động** | `tests/test_06_semantic_search/` | 53 ca kiểm thử bao phủ toàn bộ chức năng, không phụ thuộc cứng vào GPU |
 | **Chỉ số Đánh giá JSON** | `src/06_semantic_search/artifacts/evaluation_metrics.json` | Tự động sinh bởi pipeline: Agreement, Jaccard, HitRate, Latency |
 | **Tài liệu Phân tích Corpus** | `docs/06_p06/01_corpus_scope.md` | Báo cáo chi tiết phạm vi 10.795 phim và giải pháp phân giải trùng tên |
 | **Chương Báo Cáo Học Thuật** | `docs/06_p06/chapter_p06.tex` | Tích hợp vào `BaoCao_TongKet_IT4930.tex` với đầy đủ công thức & biểu đồ |

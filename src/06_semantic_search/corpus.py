@@ -1,6 +1,7 @@
 """Build the P06 retrieval corpus from the Gold star schema and Silver enrichments.
 
-Scope: Movies with valid textual plots from TMDB or OMDb (10,795 movies across 1920–2026).
+Scope: TMDB-slice movies with a TMDB overview or OMDb plot of at least 30 characters
+(10,885 movies across 1920–2026 on the 29/11/2026 Lakehouse).
 Enriched with genres, directors, top cast, OMDb plot, and MovieLens canonical tags.
 """
 

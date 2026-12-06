@@ -144,6 +144,13 @@ def evaluate_retrievers(
 
     n_movies = len(corpus)
     all_keys = corpus["movie_key"].to_numpy()
+    collection_col = corpus.get("collection_name", pd.Series("", index=corpus.index))
+    key_to_collection = {
+        int(k): str(c).strip()
+        for k, c in zip(all_keys, collection_col)
+        if c is not None and not pd.isna(c) and str(c).strip()
+    }
+    collection_sizes = pd.Series(list(key_to_collection.values()), dtype=object).value_counts().to_dict()
 
     for idx in sample_indices:
         seed_row = corpus.iloc[idx]
@@ -173,16 +180,17 @@ def evaluate_retrievers(
         results["random"]["jaccard"].append(genre_jaccard(seed_genres, rand_genres))
         results["random"]["diversity"].append(intra_list_diversity(rand_genres))
 
-        # Collection Hit Rate (if seed belongs to a known collection)
-        if seed_col:
-            if "collection_name" in sbert_res.columns:
-                sbert_cols = sbert_res["collection_name"].dropna().str.strip().tolist()
-                results["sentence_bert"]["collection_hits"].append(1.0 if seed_col in sbert_cols else 0.0)
-            if "collection_name" in tfidf_res.columns:
-                tfidf_cols = tfidf_res["collection_name"].dropna().str.strip().tolist()
-                results["tfidf"]["collection_hits"].append(1.0 if seed_col in tfidf_cols else 0.0)
-            rand_cols = corpus.iloc[rand_idx]["collection_name"].dropna().str.strip().tolist()
-            results["random"]["collection_hits"].append(1.0 if seed_col in rand_cols else 0.0)
+        # Collection Hit Rate (if seed belongs to a known collection). Search results
+        # carry only the 7 handoff columns, so collections are looked up by movie_key.
+        # Only seeds whose collection has another film in the corpus can score a hit.
+        if seed_col and collection_sizes.get(seed_col, 0) >= 2:
+            for name, keys in (
+                ("sentence_bert", sbert_res["movie_key"]),
+                ("tfidf", tfidf_res["movie_key"]),
+                ("random", all_keys[rand_idx]),
+            ):
+                hit = any(key_to_collection.get(int(k), "") == seed_col for k in keys)
+                results[name]["collection_hits"].append(1.0 if hit else 0.0)
 
     summary = {}
     for model_name, metrics in results.items():
