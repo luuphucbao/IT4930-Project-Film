@@ -21,8 +21,10 @@
 | **Pipeline Tự hành Toàn diện** | `src/06_semantic_search/run.py` | 1-Click build index, evaluate, plot figures & demo kịch bản |
 | **Bộ Kiểm thử Tự động** | `tests/test_06_semantic_search/` | 53 ca kiểm thử bao phủ toàn bộ chức năng, không phụ thuộc cứng vào GPU |
 | **Chỉ số Đánh giá JSON** | `src/06_semantic_search/artifacts/evaluation_metrics.json` | Tự động sinh bởi pipeline: Agreement, Jaccard, HitRate, Latency |
-| **Tài liệu Phân tích Corpus** | `docs/06_p06/01_corpus_scope.md` | Báo cáo chi tiết phạm vi 10.795 phim và giải pháp phân giải trùng tên |
-| **Chương Báo Cáo Học Thuật** | `docs/06_p06/chapter_p06.tex` | Tích hợp vào `BaoCao_TongKet_IT4930.tex` với đầy đủ công thức & biểu đồ |
+| **Tài liệu Phân tích Corpus** | `docs/06_p06/01_corpus_scope.md` | Phạm vi 10.885 phim (dữ liệu 29/11), độ phủ các trường và giải pháp phân giải 284 tựa trùng tên |
+| **Thực nghiệm mở rộng** | `docs/06_p06/02_experiments.md` | Bộ đánh giá có đáp án, ablation văn bản, so sánh 5 mô hình, fine-tune |
+| **Đề xuất sửa báo cáo** | `docs/06_p06/03_sua_doi_bao_cao.md` | LaTeX thay thế cho mục 1.2 và chương P06, danh sách chỗ cần sửa ngoài báo cáo |
+| **Bản thảo chương cũ** | `docs/06_p06/chapter_p06.tex` | Bản thảo theo dữ liệu 28/10, **không** được `BaoCao_TongKet_IT4930.tex` nạp; chỉ giữ để tham khảo |
 
 ### Các tệp Artifacts sinh bởi `SemanticIndex.save()` (nằm trong `artifacts/`, đã gitignore):
 
@@ -122,4 +124,7 @@ print(scores_df) # Trả về DataFrame gồm [movie_key, score] sắp xếp gi�
 - `src/06_semantic_search/evaluation.py`: Thuật toán baseline TF-IDF và hệ thống thước đo định lượng.
 - `src/06_semantic_search/visualize.py`: Mã nguồn vẽ và xuất biểu đồ học thuật PNG (300 DPI) + PDF.
 - `docs/06_p06/01_corpus_scope.md`: Nghiên cứu chuyên sâu về phân bố phân mảnh và kỹ thuật làm giàu văn bản.
-- `docs/06_p06/chapter_p06.tex`: Bản thảo chương báo cáo P06 tích hợp vào `BaoCao_TongKet_IT4930.tex`.
+- `src/06_semantic_search/experiments.py`, `finetune.py`, `freetext_queries.py`: Bộ thực nghiệm (3 bài có đáp án, ablation, so sánh mô hình, fine-tune).
+- `docs/06_p06/02_experiments.md`: Phương pháp, kết quả và đề xuất của các thực nghiệm.
+- `docs/06_p06/03_sua_doi_bao_cao.md`: Đề xuất sửa báo cáo tổng kết cho phần P06 và các tài liệu liên quan.
+- `docs/06_p06/chapter_p06.tex`: Bản thảo chương cũ (dữ liệu 28/10), không được báo cáo tổng kết nạp; số liệu hiện hành nằm trong chương P06 của `BaoCao_TongKet_IT4930.tex`.

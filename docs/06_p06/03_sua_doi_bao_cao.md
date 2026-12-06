@@ -16,7 +16,7 @@
 
 ---
 
-## 1. Mục 1.2 — bản LaTeX thay thế (dán đè dòng 319–328)
+## 1. Mục 1.2 — bản LaTeX thay thế (dán đè dòng 322–331)
 
 ```latex
 \subsection{Phạm Đức Mạnh --- 20235155: Phần 6 (Truy xuất Phim theo Ngữ nghĩa Nội dung Sentence-BERT)}
@@ -33,7 +33,7 @@
 \end{itemize}
 ```
 
-**Đồng bộ dòng 400:** thay `\textbf{P06} Sentence-BERT 384-d (10,795 phim, 9.33 ms)` bằng `\textbf{P06} Sentence-BERT 384-d (10,885 phim, $\approx$17 ms)`.
+**Đồng bộ dòng 405:** thay `\textbf{P06} Sentence-BERT 384-d (10,795 phim, 9.33 ms)` bằng `\textbf{P06} Sentence-BERT 384-d (10,885 phim, $\approx$17 ms)`.
 
 ---
 
@@ -452,6 +452,52 @@ Mới:
 ```latex
 ngoài phạm vi 10,885 phim có embedding đầy đủ
 ```
+
+---
+
+## 3c. Chỗ cần sửa ngoài báo cáo (slide, kịch bản, tài liệu, code của phần khác)
+
+Các tệp dưới đây không thuộc P06 nhưng còn số liệu P06 cũ (10,795 phim, 9.33 ms). Đề xuất thay như sau:
+
+| # | Tệp : dòng | Cũ | Mới | Ai sửa |
+|---|---|---|---|---|
+| 1 | `Slide_ThuyetTrinh_IT4930.tex:137` | `Sentence-BERT 384-d (10,795 phim)` | `Sentence-BERT 384-d (10,885 phim)` | Bảo (slide) |
+| 2 | `KICH_BAN_THUYET_TRINH_TAM_THOI_IT4930.md:270` | `` `10.795` phim``, ``**`9.33 ms`** (`p95 = 11.43 ms`, `107.2 QPS`)`` | `` `10.885` phim``, ``khoảng **`17 ms`** trên CPU (dao động 12–20 ms; riêng tìm kiếm ≈1.2 ms)`` | Bảo |
+| 3 | `KICH_BAN_THUYET_TRINH_TAM_THOI_IT4930.md:290` | `` `9.33 ms` (`p95 = 11.43 ms`)``, `` `10.795` phim`` | `` khoảng `17 ms` ``, `` `10.885` phim`` | Bảo |
+| 4 | `PhanTich_Luong_HeThong_SOICT_Movie_DSS.md:132` | `` `10.795` phim có mô tả đầy đủ; độ trễ truy vấn Cosine TB `9.33 ms` (`p95 = 11.43 ms`, `107.2 QPS`)`` | `` `10.885` phim có mô tả (overview TMDB hoặc plot OMDb); độ trễ truy vấn khoảng `17 ms` trên CPU`` | Bảo |
+| 5 | `src/10_web_dashboard/storytelling_mode.py:463` (chữ hiển thị trên Web) | `Nhúng 10.795 vector 384 chiều, tìm kiếm ngữ nghĩa tương đồng cosine $<15\text{ms}$.` | `Nhúng 10.885 vector 384 chiều, tìm kiếm ngữ nghĩa tương đồng cosine khoảng 17 ms trên CPU.` | P10 |
+| 6 | `src/10_web_dashboard/storytelling_mode.py:230` | `p06_count = 10795` (giá trị mặc định khi không đọc được `index_meta.json`) | `p06_count = 10885` | P10 |
+| 7 | `src/09_hybrid_recommender/candidate_retrieval.py:83` (chú thích code) | `all 10,795 normalized vectors (<0.5 ms)` | `all 10,885 normalized vectors (~1 ms)` | P09 |
+
+Không cần sửa theo P06: Top-5 *Inception* ở Slide 7, kịch bản (dòng 212, 220) và `PhanTich…md:160–167`
+(*The Dark Knight, Total Recall, Déjà Vu, Interstellar, Catch Me If You Can*) là kết quả **xếp hạng lai của P09**,
+không phải Top-5 thuần P06 trong bảng `tab:p06-cases`. Hai bảng khác nhau là đúng.
+
+Đã sửa trong nhánh P06 (không cần làm thêm): `README.md` (dòng P06), `docs/06_p06/README.md`,
+`docs/06_p06/01_corpus_scope.md`, 3 hình `docs/06_p06/figures/`; `docs/06_p06/chapter_p06.tex` được đánh dấu là bản thảo cũ (báo cáo không nạp tệp này).
+
+### ⚠️ Lưu ý khi demo: câu hỏi tiếng Việt
+
+`api/services.py → semantic_search()` (ô "Theo mô tả" của MyCine) truyền nguyên câu người dùng gõ xuống
+`p06_retriever.search_text()`. Mô hình `all-MiniLM-L6-v2` chỉ học tiếng Anh, nên câu tiếng Việt cho kết quả gần như ngẫu nhiên:
+
+| Câu hỏi | Kết quả Top-10 của bản đang chạy |
+|---|---|
+| "Tôi muốn xem phim siêu anh hùng." | 0/10 phim siêu anh hùng (Portraits, Hangman, The Hanged Woman…; điểm 0.24–0.32 ≈ mức ngẫu nhiên) |
+| "I want to watch a superhero movie." | ≈ 9/10 đúng (Batman v Superman, Superman, Watchmen, Justice League, Iron Man…) |
+| Câu tiếng Việt với MiniLM đa ngôn ngữ (thí nghiệm) | ≈ 6–7/10 đúng (Justice League, Batman & Robin, The Incredibles, Suicide Squad…) |
+
+**Khuyến nghị:** khi demo ô tìm theo mô tả, gõ câu **tiếng Anh**. Trên bộ 30 câu, tiếng Việt đạt 0/30, còn tiếng Anh đạt 22/30 trong Top-10.
+
+### Cần nhóm quyết định (code đã sẵn, production chưa đổi)
+
+| # | Đề xuất | Lợi ích (số đo) | Chi phí / ảnh hưởng |
+|---|---|---|---|
+| 1 | Bỏ tên phim khỏi văn bản nhúng (`no_title`) | Paraphrase R@10 0.617 → 0.702; Agreement 0.596 → 0.798; kết quả trùng tên 25% → 10% | Build lại ~5 phút; vẫn 384 chiều, cùng tệp và cột; số P09/P10 trong báo cáo thay đổi, P09 nên train lại |
+| 2 | Định tuyến câu tiếng Việt sang `paraphrase-multilingual-MiniLM-L12-v2` | Tiếng Việt 0/30 → 20/30 | Thêm chỉ mục 16.7 MB, ~36 ms/câu; sửa API P06 và chỗ gọi ở P09/MyCine |
+| 3 | Fine-tune MiniLM-L6 cho ô tìm theo mô tả | Paraphrase R@10 → 0.867; tiếng Anh đúng hạng 1 từ 10/30 lên 24/30 | Collection −5..7 điểm; P09 phải train lại → chỉ ghi là hướng phát triển |
+
+Nếu chưa kịp quyết, giữ production hiện tại: báo cáo (mục 3) đã viết các thay đổi này là **đề xuất có số liệu**, chưa phải là đã áp dụng.
 
 ---
 
