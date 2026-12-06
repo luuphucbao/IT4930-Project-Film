@@ -271,14 +271,12 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/}, \texttt{
 
 \subsection{Nguyễn Tất Lê Huy --- 20235109: Phần 2 (Quản trị Chất lượng Dữ liệu, Feature Store \& Drift)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Xây dựng cổng kiểm soát chất lượng giữa P01 và các mô hình phía sau, đóng gói \texttt{CinematicFeatureStore} và theo dõi dịch chuyển phân phối theo thời gian.
-    \item \textbf{Đóng góp quan trọng cho nhóm:}
-    \begin{itemize}
-        \item \textit{Tràn RAM khi kiểm tra 32 triệu ratings bằng Pandera:} Kết hợp hai lớp gồm Pandera kiểm tra mẫu có thứ tự (tối đa 2,000 dòng/bảng) cho 20 \texttt{DataFrameModel}, và SQL DuckDB chạy toàn bảng để kiểm tra khóa chính, khóa ngoại, miền giá trị và đối soát $31{,}995{,}478 + 4{,}726 = 32{,}000{,}204$.
-        \item \textit{Nhiễu ánh xạ và rò rỉ tương lai:} Xác minh theo năm và tiêu đề chuẩn hóa để loại 120 mapping Kaggle, 108 franchise và 202 Oscar xung đột khỏi đặc trưng mà không sửa dữ liệu nguồn; tách trạng thái \texttt{NOT\_AVAILABLE} cho đầu vào tiền phát hành P04 và giữ nguyên \texttt{NULL $\neq$ 0}.
-        \item \textit{Lệch múi giờ +1 ngày trên 12.38 triệu ratings:} Gắn cờ \texttt{WARN} và dùng \texttt{rating\_timestamp} UTC khi đo Rating Drift thay vì tự sửa ngày nguồn.
-    \end{itemize}
-    \item \textbf{Bàn giao:} 15 tệp \texttt{src/02\_data\_quality/} (2,494 dòng); 239 kiểm tra tự động (202 PASS, 37 WARN, 0 FAIL); gói \texttt{p02-release-02} (96,187 phim $\times$ 29 biến + 11 P04 candidates + báo cáo Evidently); 86 hàm / 108 ca kiểm thử trong 6 thư mục \texttt{test\_02\_*} (Chương~\ref{chap:p02}).
+    \item \textbf{Xây dựng cổng kiểm soát chất lượng cho dữ liệu dùng chung:} Kết hợp 20 hợp đồng Pandera trên mẫu với SQL DuckDB toàn bảng, kiểm tra và đối soát \textbf{32,000,204 ratings} mà không nạp toàn bộ vào pandas. Snapshot v2 có \textbf{239 kiểm tra: 202 PASS, 37 WARN, 0 FAIL}; cơ chế FAIL/WARN chặn lỗi cấu trúc và giữ bằng chứng chất lượng trước khi dữ liệu đi vào phân tích, mô hình (chi tiết xem Mục~\ref{subsec:p02-quality-gates}, Chương~\ref{chap:p02}).
+    \item \textbf{Ngăn ánh xạ thiếu bằng chứng làm sai đặc trưng của nhóm:} Đối chiếu năm và tiêu đề chuẩn hóa, loại khỏi phép tính \textbf{120 ánh xạ Kaggle, 108 franchise và 202 Oscar} không đạt chính sách xác minh; xuất riêng \textbf{74 cặp phim--franchise tin cậy} cho P08. Giữ nguyên nguồn và công bố các trường hợp bị loại để thành viên sau truy vết được (chi tiết xem Mục~\ref{subsec:p02-quality-findings}, Chương~\ref{chap:p02}).
+    \item \textbf{Cung cấp kho 29 đặc trưng trên 96,187 phim:} Xây dựng lớp OOP \texttt{CinematicFeatureStore} với Star Power, Director Power, Franchise Momentum, Oscar Prestige và các biến tài chính/mùa vụ; tổng hợp từng bảng quan hệ về grain phim trước JOIN để tránh nhân dòng. Catalog đi kèm công thức, nguồn gốc, độ phủ và quy tắc \texttt{NULL $\neq$ 0}, giúp các phân hệ dùng nhất quán cùng một kho đặc trưng (chi tiết xem Mục~\ref{subsec:p02-feature-store}, Chương~\ref{chap:p02}).
+    \item \textbf{Triển khai giám sát Rating Drift qua mốc 2020:} Dùng epoch UTC để so sánh \textbf{8,267,082 ratings giai đoạn 2015--2019} với \textbf{4,635,230 ratings giai đoạn 2020--2023}; tính KS, PSI và Wasserstein trên histogram đầy đủ, thu được PSI $=0.00212$. Phân biệt thời điểm đánh giá với năm phim phát hành, tránh dùng ngày nguồn lệch $+1$ ngày trên 12.38 triệu sự kiện để chia cohort (chi tiết xem Mục~\ref{subsec:p02-drift}, Chương~\ref{chap:p02}).
+    \item \textbf{Bàn giao 11 candidates và cơ chế kiểm soát rò rỉ cho P04:} Xuất ma trận ứng viên riêng không chứa target, rating, giải thưởng hoặc Star/Director Power hậu phát hành; cung cấp API/CLI opt-in cho phân tích hồi cứu. Khi thiếu lịch sử quan sát trước cutoff, giữ trạng thái \texttt{CANDIDATE\_UNVERIFIED} và từ chối chế độ dự báo được chứng nhận, giúp P04 phân biệt dữ liệu dùng để thử nghiệm với dữ liệu đủ bằng chứng tiền phát hành (chi tiết xem Mục~\ref{subsec:p02-feature-store}, Chương~\ref{chap:p02}).
+    \item \textbf{Đóng gói sản phẩm để các thành viên dùng ngay và kiểm tra được:} Bàn giao \texttt{p02-release-02} dung lượng khoảng \textbf{6.56 MB}, gồm CSDL DuckDB vật lý, Parquet, catalog/audit và báo cáo quality/drift HTML/JSON cho P03, P04, P08, P09, P10 mà không cần chạy lại nguồn. Manifest, dấu hoàn tất, SHA-256 và bộ kiểm thử publication/consumer bảo vệ tính toàn vẹn, phát hiện output bị sửa hoặc chưa hoàn tất (chi tiết xem Mục~\ref{sec:p02-delivery}, Chương~\ref{chap:p02}).
 \end{itemize}
 
 \subsection{Nguyễn Văn Phú Thái --- 20235214: Phần 3 (Khám phá Dữ liệu \& Động học Lũy thừa Phòng vé)}
@@ -690,6 +688,7 @@ Cấu trúc mã nguồn \texttt{src/02\_data\_quality/} gồm \textbf{15 tệp P
 % ---------------------------------------------------------------------------
 
 \subsection{Cơ chế kiểm định hai lớp và chính sách FAIL / WARN}
+\label{subsec:p02-quality-gates}
 
 Để vừa có thông báo lỗi rõ ràng vừa kiểm tra đủ 32 triệu bản ghi mà không tràn RAM, P02 kết hợp hai lớp:
 \begin{itemize}
@@ -703,6 +702,7 @@ Cấu trúc mã nguồn \texttt{src/02\_data\_quality/} gồm \textbf{15 tệp P
 Chính sách phân cấp tuân thủ 2 mức rạch ròi: \textbf{FAIL} chặn xuất bản khi sai cấu trúc, trùng khóa nhân dòng, ánh xạ không rỗng mơ hồ hoặc vi phạm miền giá trị cứng (rating ngoài $[0.5, 5.0]$ bước $0.5$, điểm IMDb ngoài $[1.0, 10.0]$); \textbf{WARN} giữ bằng chứng độ phủ thiếu hoặc xung đột ngữ nghĩa, yêu cầu phép tính đặc trưng loại bỏ dòng không đủ bằng chứng nhưng \textit{tuyệt đối không tự ý sửa dữ liệu nguồn}. Các chiều kiểm định được tham chiếu theo khung ISO/IEC 25012 (accuracy, completeness, consistency, currentness, traceability) ở mức hướng dẫn thiết kế.
 
 \subsection{Các vấn đề chất lượng thực tế đã đo lường và xử lý}
+\label{subsec:p02-quality-findings}
 
 Kết quả chạy \texttt{p02-release-02} ghi nhận \textbf{239 kiểm tra tự động} với \textbf{0 lỗi chặn (Fatal = 0)}, \textbf{202 PASS} và \textbf{37 WARN} (Status tổng thể: \texttt{WARN}). Bảng~\ref{tab:p02_quality_evidence} tóm lược 6 phát hiện kiểm toán chính và cách xử lý tương ứng.
 
@@ -730,6 +730,7 @@ Lệch ngày rating vs epoch & 12,376,361 dòng lệch $+1$ ngày & \texttt{WARN
 % ---------------------------------------------------------------------------
 
 \subsection{Danh mục 29 biến có ý nghĩa và các công thức trọng tâm}
+\label{subsec:p02-feature-store}
 
 Kho đặc trưng v1.1.0 chứa \textbf{96,187 khóa phim duy nhất} (11,757 TMDB + 84,430 archive MovieLens), tổng hợp từng bảng quan hệ về đúng grain phim trước khi JOIN. Tài chính canonical ưu tiên Silver TMDB dương hữu hạn rồi mới bổ sung Kaggle đã xác minh chặt (đạt độ phủ 5,525 budget, 5,466 revenue và 90,093 runtime, tức 93.66\%). Trong 31 biến triển khai (loại trừ 2 cờ phụ), \textbf{29 biến có ý nghĩa} chia thành 4 nhóm: \textit{Thuộc tính phim} (13 biến), \textit{Rating \& Nhân sự} (6 biến), \textit{Franchise \& Lịch sử tái dựng} (5 biến) và \textit{Ngữ cảnh} (5 biến). Một số công thức chính:
 \begin{align}
@@ -745,10 +746,11 @@ Dấu thời gian \texttt{\_ingested\_at} chỉ phản ánh lúc nạp ảnh ch�
 \end{tcolorbox}
 
 \subsection{Kết quả giám sát dịch chuyển phân phối (Financial \& Rating Drift)}
+\label{subsec:p02-drift}
 
 \begin{itemize}
-    \item \textbf{Drift tài chính hồi cứu (Cùng nguồn Kaggle tin cậy):} So sánh cohort 1980--1989 (1,423 phim) với 1990--2001 (2,053 phim) bằng kiểm định KS hai mẫu (hiệu chỉnh Benjamini--Hochberg $\alpha=0.05$), PSI (10 bin quantile, pseudocount 0.5, ngưỡng cảnh báo 0.2) và khoảng cách Wasserstein bậc 1 (Bảng~\ref{tab:p02_drift}). Trạng thái tổng thể là \texttt{WARN} do \texttt{Budget} vượt ngưỡng PSI ($0.7647$) và mang yếu tố USD danh nghĩa chưa khử lạm phát; Evidently 0.7.23 tạo báo cáo HTML thành công.
-    \item \textbf{Rating Event Drift qua mốc 2020 (MovieLens UTC):} Đối chiếu $[2015, 2020)$ (8,267,082 ratings) với $[2020, 2024)$ (4,635,230 ratings) trên 10 mức điểm rời rạc $0.5 \dots 5.0$ cho KS $D = 0.00897$, PSI $= 0.00212$, Wasserstein $= 0.02231$ điểm (\textbf{PASS} theo policy hiện hành).
+    \item \textbf{Drift tài chính hồi cứu (Cùng nguồn Kaggle tin cậy):} So sánh cohort 1980--1989 (1,489 phim) với 1990--2001 (2,185 phim) bằng kiểm định KS hai mẫu (hiệu chỉnh Benjamini--Hochberg $\alpha=0.05$), PSI (tối đa 10 bin quantile, pseudocount 0.5, ngưỡng cảnh báo 0.2) và khoảng cách Wasserstein bậc 1 (Bảng~\ref{tab:p02_drift}). Trạng thái tổng thể là \texttt{WARN}; \texttt{Budget} vượt ngưỡng PSI ($0.7647$), giá trị USD danh nghĩa chưa khử lạm phát. Trong bundle hiện tại, Evidently có trạng thái \texttt{NOT\_RUN} vì thiếu package metadata; các chỉ số KS/PSI/Wasserstein vẫn được tính, không có Evidently HTML từ lần chạy này.
+    \item \textbf{Rating Event Drift qua mốc 2020 (MovieLens UTC):} Đối chiếu $[2015, 2020)$ (8,267,082 ratings) với $[2020, 2024)$ (4,635,230 ratings) trên histogram đầy đủ 10 mức điểm rời rạc $0.5 \dots 5.0$ cho KS $D = 0.00897$, PSI $= 0.00212$, Wasserstein $= 0.02231$ điểm. PSI thấp hơn ngưỡng cảnh báo, nhưng monitor trong bundle hiện tại ghi \texttt{WARN} vì Evidently \texttt{NOT\_RUN} do thiếu package metadata. KS p-value $0.639893$ chỉ là giá trị nominal trên mẫu 10,000 sự kiện mỗi cohort; user/phim lặp và dữ liệu dừng tháng 10/2023 giới hạn suy luận. Đây là dịch chuyển theo thời điểm đánh giá, không chứng minh Covid/streaming gây thay đổi hay mô hình suy giảm chất lượng.
 \end{itemize}
 
 \begin{table}[H]
@@ -770,9 +772,10 @@ Score (điểm) & 1,489 / 2,185 & 0.08007 & 0.02734 & 0.15000 điểm \\
 
 % ---------------------------------------------------------------------------
 \section{Đóng gói bàn giao \texttt{p02-release-02} và Kiểm thử tự động}
+\label{sec:p02-delivery}
 % ---------------------------------------------------------------------------
 
-Gói bàn giao portable \texttt{deliveries/p02/p02-release-02/} (ZIP $\approx 6.3$ MB kèm SHA-256) đóng gói đầy đủ CSDL DuckDB cục bộ, Parquet phim/11 candidates/74 cặp franchise tin cậy và báo cáo quality/drift HTML/JSON đã ẩn sạch đường dẫn cá nhân và raw user ID, cho phép P03, P04, P08, P09 và P10 tiêu thụ ngay không cần chạy lại pipeline nguồn. Bộ kiểm thử P02 trải rộng trên \textbf{6 thư mục chuyên biệt} với \textbf{86 hàm kiểm thử (108 ca thực thi)} như Bảng~\ref{tab:p02_pytest}.
+Gói bàn giao portable \texttt{deliveries/p02/p02-release-02/} (ZIP $\approx 6.56$ MB kèm SHA-256) đóng gói đầy đủ CSDL DuckDB cục bộ, Parquet phim/11 candidates/74 cặp franchise tin cậy và báo cáo quality/drift HTML/JSON đã ẩn sạch đường dẫn cá nhân và raw user ID, cho phép P03, P04, P08, P09 và P10 tiêu thụ ngay không cần chạy lại pipeline nguồn. Bộ kiểm thử P02 trải rộng trên \textbf{6 thư mục chuyên biệt} với \textbf{86 hàm kiểm thử (108 ca thực thi)} như Bảng~\ref{tab:p02_pytest}.
 
 \begin{table}[H]
 \centering
