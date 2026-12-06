@@ -294,14 +294,15 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/} & Web DSS
 
 \subsection{Nguyễn Đức Nguyên --- 202416305: Phần 4 (Dự báo Doanh thu, Phân loại ROI \& CQR/SHAP)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Xây dựng mô hình dự báo doanh thu phòng vé, khoảng bất định P10--P90 và phân loại 3 mức ROI ($\ge 0,\; \ge 1,\; \ge 2.5$) kèm giải thích TreeSHAP cho Phân hệ 3 Web Dashboard.
+    \item \textbf{Nhiệm vụ:} Xây dựng mô hình hồi cứu dự báo doanh thu phòng vé, khoảng P10--P90 và phân loại ba mức ROI ($\ge 0$, $\ge 1$, $\ge 2.5$), bàn giao cho Phân hệ 3 và giải thích bằng TreeSHAP.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Rò rỉ lịch sử ở đặc trưng nghệ sĩ, hãng và thương hiệu:} Viết \texttt{history\_audit.py} để tính chỉ số Star Power, đạo diễn, hãng và vũ trụ chỉ từ các phim có năm phát hành trước đó kèm shrinkage Bayesian, chia tập theo thời gian.
-        \item \textit{Nhập thiếu metadata và thiên lệch dữ liệu thiếu (\textit{Missingness Bias}):} Tách hai profile \texttt{complete} và \texttt{sparse}; bổ sung \texttt{enrich\_mpaa\_from\_omdb} nâng độ phủ MPAA từ 61.3\% lên 98.2\% (+1,551 phim), bỏ cờ \texttt{mpaa\_missing}/\texttt{missingindicator\_*} giúp hạ MdAPE tình huống thiếu trường từ 79.28\% xuống 48.15\% (RMSE log 0.9510) và thu hẹp độ lệch nhạy cảm PG-13 từ $-64.3\%$ xuống $-8.9\%$.
-        \item \textit{Đuôi dày doanh thu làm lệch mất mát bình phương:} Dùng LightGBM Huber học phần dư ngân sách, kết hợp CQR cho P10--P90 và hiệu chuẩn Platt trên ngưỡng OOF.
+        \item \textit{Chuẩn bị dữ liệu và chống rò rỉ lịch sử:} Kết nối P01--P03, kiểm tra định danh và chia 4,036 phim theo thời gian: 2,898 train, 646 validation, 492 test cũ. \texttt{HistoricalEntityEncoder} chỉ dùng các phim có năm trước năm cần dự báo để tính lịch sử nghệ sĩ, hãng và franchise (chi tiết xem mục~\ref{sec:p04-split}, Chương~\ref{chap:p04}).
+        \item \textit{Xây dựng đặc trưng và mô hình phòng vé:} Kết hợp kinh phí, CPI, mùa vụ, thể loại và lịch sử; bổ sung tháng phát hành từ P03 giúp giảm tỷ lệ khuyết mùa vụ train từ $43.58\%$ xuống $0.07\%$. LightGBM Huber học phần dư ngân sách, kết hợp khoảng P10--P90 và phân loại ba mức ROI (chi tiết xem mục~\ref{sec:p04-features}, Chương~\ref{chap:p04}).
+        \item \textit{Cải thiện kịch bản thiếu thông tin phim:} Xây dựng profile \texttt{sparse}, phối hợp bổ sung MPAA và xử lý thiên lệch dữ liệu thiếu. Trên cùng đầu vào basic thiếu credits, MdAPE giảm từ $79.28\%$ xuống $48.15\%$ so với mô hình đầy đủ; đây không phải so sánh với sparse cũ (chi tiết xem mục~\ref{sec:p04-results}, Chương~\ref{chap:p04}).
+        \item \textit{Bàn giao dự báo và giải thích cho hệ thống:} Đóng gói \texttt{BoxOfficePredictor} với API dự báo doanh thu, ROI và khoảng bất định; cung cấp mô hình cây cho TreeSHAP và mô phỏng What-if theo ngân sách trên Web. Biểu đồ giải thích đóng góp của mô hình, không chứng minh quan hệ nhân quả (chi tiết xem mục~\ref{sec:p04-explain}, Chương~\ref{chap:p04}).
     \end{itemize}
-    \item \textbf{Bàn giao:} 18 tệp \texttt{src/04\_\allowbreak box\_\allowbreak office\_\allowbreak prediction/} (11,547 dòng); gói \texttt{p04-\allowbreak release-\allowbreak 01} kèm checksum SHA-256; trên 646 phim validation đạt RMSE log $=0.7875$, $R^2_{\log}=0.5982$, MAE $=\$83.43\text{M}$, F1 bom tấn $=0.6577$ (20/21 phép so sánh); 150 hàm kiểm thử trên 11 tệp \texttt{test\_04\_*} (Chương~\ref{chap:p04}).
+    \item \textbf{Kết quả và giới hạn:} Trên 646 phim validation, kết quả complete đã báo cáo trước cập nhật sparse gồm RMSE log $0.7875$, MdAPE $45.21\%$, F1 bom tấn $0.6577$; đạt 20/21 phép so sánh hiệu năng, riêng F1 hòa vốn bằng baseline luôn dương. Không suy rộng các chỉ số này sang sparse mới. Validation đã được xem nhiều lần, chưa có đánh giá độc lập mới (Chương~\ref{chap:p04}).
 \end{itemize}
 
 \subsection{Hồ Đoàn Bảo Châu --- 202400032: Phần 5 (Ngữ nghĩa Nhãn phim, Cảm xúc \& Chỉ số Uy tín CPI)}
@@ -957,7 +958,7 @@ Phân hệ tại \texttt{src/04\_\allowbreak box\_\allowbreak office\_\allowbrea
 
 \subsection{Cấu trúc mã nguồn module \texttt{src/04\_box\_office\_prediction/}}
 
-Phân hệ P04 là module học máy lớn nhất dự án với \textbf{18 tệp Python (11,478 dòng)}, phân tầng rạch ròi giữa kiểm định dữ liệu, kiểm toán lịch sử chống rò rỉ, huấn luyện/tinh chỉnh GBDT, giải thích TreeSHAP và đóng gói bàn giao (Bảng~\ref{tab:p04_files}).
+Phân hệ P04 gồm \textbf{18 tệp Python (11,547 dòng)}, phân tầng giữa kiểm định dữ liệu, kiểm toán lịch sử chống rò rỉ, huấn luyện/tinh chỉnh GBDT, giải thích TreeSHAP và đóng gói bàn giao (Bảng~\ref{tab:p04_files}).
 
 \begin{table}[H]
 \centering
@@ -968,17 +969,18 @@ Phân hệ P04 là module học máy lớn nhất dự án với \textbf{18 tệ
 \toprule
 \textbf{Nhóm / Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
 \midrule
-\texttt{models.py}, \texttt{classification\_\allowbreak selection.py} & 3,525 dòng (225.8 KB) & Cài đặt LightGBM Huber phần dư, CQR P10--P90, LightGBM/CatBoost 3 mức ROI, hiệu chuẩn Platt, phép chiếu đơn điệu và profile \texttt{sparse}. \\
-\texttt{experiments.py}, \texttt{tuning.py}, \texttt{model\_\allowbreak comparison.py} & 2,206 dòng (108.9 KB) & Điều phối đối sánh 8 họ mô hình, tinh chỉnh Optuna theo temporal CV và kiểm định bootstrap/t-test ghép cặp. \\
-\texttt{history\_audit.py}, \texttt{data\_checks.py}, \texttt{inspect\_data.py} & 1,979 dòng (75.1 KB) & Kiểm toán zero-leakage cho đặc trưng lịch sử Star/Studio/Franchise, lọc 14 phim cảnh báo và kiểm định toàn vẹn nguồn. \\
-\texttt{data.py}, \texttt{preprocessing.py}, \texttt{config.py} & 1,150 dòng (62.0 KB) & Nạp nguồn P01--P03, chia tập theo thời gian, backfill mùa vụ/thể loại, quy đổi CPI và tiền xử lý 85 cột đầu vào. \\
-\texttt{predictor.py}, \texttt{delivery.py}, \texttt{run\_all.py} & 1,718 dòng (108.9 KB) & API \texttt{BoxOfficePredictor} (\texttt{for\_input\_profile}), pipeline một lệnh và xuất gói ZIP \texttt{p04-release-01} kèm SHA-256. \\
-\texttt{error\_analysis.py}, \texttt{feature\_\allowbreak importance.py}, \texttt{baseline.py}, \texttt{classification.py} & 900 dòng (32.7 KB) & Chẩn đoán phần dư theo cohort, Gain/Permutation nhóm, xuất 6 hình 300 DPI và đường cơ sở đối chứng. \\
+\texttt{models.py}, \texttt{classification\_\allowbreak selection.py} & 3,526 dòng (225.9 KiB) & Cài đặt LightGBM Huber phần dư, CQR P10--P90, LightGBM/CatBoost 3 mức ROI, hiệu chuẩn Platt, phép chiếu đơn điệu và profile \texttt{sparse}. \\
+\texttt{experiments.py}, \texttt{tuning.py}, \texttt{model\_\allowbreak comparison.py} & 2,206 dòng (108.8 KiB) & Điều phối đối sánh 8 họ mô hình, tinh chỉnh Optuna theo temporal CV và kiểm định bootstrap/t-test ghép cặp. \\
+\texttt{history\_audit.py}, \texttt{data\_checks.py}, \texttt{inspect\_data.py} & 1,979 dòng (75.0 KiB) & Kiểm toán zero-leakage cho đặc trưng lịch sử Star/Studio/Franchise, lọc 14 phim cảnh báo và kiểm định toàn vẹn nguồn. \\
+\texttt{data.py}, \texttt{preprocessing.py}, \texttt{config.py} & 1,218 dòng (64.7 KiB) & Nạp nguồn P01--P03, chia tập theo thời gian, backfill mùa vụ/thể loại, quy đổi CPI và tiền xử lý 85 cột đầu vào. \\
+\texttt{predictor.py}, \texttt{delivery.py}, \texttt{run\_all.py} & 1,718 dòng (108.9 KiB) & API \texttt{BoxOfficePredictor} (\texttt{for\_input\_profile}), pipeline một lệnh và xuất gói ZIP \texttt{p04-release-01} kèm SHA-256. \\
+\texttt{error\_analysis.py}, \texttt{feature\_\allowbreak importance.py}, \texttt{baseline.py}, \texttt{classification.py} & 900 dòng (32.7 KiB) & Chẩn đoán phần dư theo cohort, Gain/Permutation nhóm, xuất 6 hình 300 DPI và đường cơ sở đối chứng. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \subsection{Phát biểu mục tiêu, chia tập thời gian và ranh giới hồi cứu}
+\label{sec:p04-split}
 
 Với doanh thu danh nghĩa $R > 0$ và ngân sách sản xuất $B > 0$, P04 định nghĩa tỷ suất sinh lời và 3 nhãn nhị phân:
 \begin{equation}
@@ -997,13 +999,14 @@ Toàn bộ encoder lịch sử nghệ sĩ, hãng sản xuất và franchise ch�
 % ---------------------------------------------------------------------------
 
 \subsection{Kỹ thuật đặc trưng và thiết kế mô hình}
+\label{sec:p04-features}
 
 P04 xây dựng \textbf{85 cột đầu vào} (74 cột nền + 11 thống kê hiệu quả hãng, mở rộng thành 95 cột sau imputer/prior cho cây nền và 117 cột cho cây bom tấn): backfill mùa vụ ($\sin/\cos$, mùa Hè, mùa Lễ, giảm tỷ lệ khuyết mùa vụ train từ 43.58\% xuống 0.07\%), 19 thể loại TMDB (0\% khuyết), MPAA, quy đổi ngân sách thực theo CPI, và lịch sử Star Power / Studio / Franchise có shrinkage (đồng thời chặn khóa franchise sai như lỗi \textit{The Dark Knight} trỏ nhầm Star Wars ở bảng fact, đối soát chuẩn về Batman theo P02/Silver).
 
 \begin{itemize}
     \item \textbf{Hồi quy doanh thu \& CQR P10--P90:} Thay vì học trực tiếp $y = \ln(1+R)$ dễ bị kéo lệch bởi đuôi dày, bản chọn dùng \textbf{LightGBM Huber} học phần dư ngân sách $z = y - 0.75\ln(1+B)$ (150 cây, 11 lá, $\eta = 0.0640$, Huber $\alpha = 0.7936$), cộng lại xu thế ngân sách kèm hiệu chỉnh bias smearing từ train; khoảng bất định P10--P90 xây bằng 2 mô hình quantile LightGBM hiệu chỉnh CQR trên OOF.
     \item \textbf{Phân loại 3 mức ROI:} LightGBM cho $\text{ROI}\ge 0$ (100 cây) và CatBoost (550 cây, độ sâu 3) cho $\text{ROI}\ge 1$ và $\text{ROI}\ge 2.5$ (tầng bom tấn kết hợp lịch sử hãng), áp dụng hiệu chuẩn xác suất \textbf{Platt} trên OOF và phép chiếu đơn điệu bảo đảm $P(\text{ROI}\ge 0) \ge P(\text{ROI}\ge 1) \ge P(\text{ROI}\ge 2.5)$.
-    \item \textbf{Profile nhập thiếu metadata (\texttt{sparse}):} Khi người dùng Web nhập kịch bản mới thiếu danh sách diễn viên/đạo diễn, chạy mô hình đầy đủ làm MdAPE tăng vọt từ 45.21\% lên 79.66\%. P04 huấn luyện riêng profile \texttt{sparse} (LightGBM Huber 180 cây, 15 lá, $\eta=0.035$, hệ số xu thế ngân sách $1.0$) không dùng credits/lịch sử nhân sự, giúp API \texttt{for\_input\_profile} tự động chọn đúng nhánh trên Phân hệ 3 Web P10.
+    \item \textbf{Profile nhập thiếu metadata (\texttt{sparse}):} Với đầu vào thiếu credits trong phép thử basic, mô hình đầy đủ đạt MdAPE 79.28\%. Profile \texttt{sparse} dùng LightGBM Huber (180 cây, 15 lá, $\eta=0.035$, hệ số xu thế ngân sách $1.0$), không dùng lịch sử nhân sự; API \texttt{for\_input\_profile} hỗ trợ chọn profile cho Phân hệ 3 Web P10.
 \end{itemize}
 
 % ---------------------------------------------------------------------------
@@ -1011,8 +1014,13 @@ P04 xây dựng \textbf{85 cột đầu vào} (74 cột nền + 11 thống kê h
 % ---------------------------------------------------------------------------
 
 \subsection{Hiệu năng hồi quy, phân loại 3 mức ROI và đối sánh 8 họ mô hình}
+\label{sec:p04-results}
+
+Các chỉ số \texttt{Selected GBDT} dưới đây là kết quả complete đã báo cáo trước cập nhật sparse, không phải kết quả của profile sparse mới. Validation đã được xem nhiều lần; chưa có đánh giá độc lập mới.
 
 Trên 646 phim validation (2002--2009), mô hình chốt \textbf{Selected GBDT} đạt kết quả tốt hơn các đường cơ sở tuyến tính và cây cổ điển (Bảng~\ref{tab:p04-benchmark}, Bảng~\ref{tab:p04-roi}, Hình~\ref{fig:p04-revenue}--\ref{fig:p04-benchmark}): \textbf{RMSE log $= 0.7875$}, \textbf{$R^2$ log $= 0.5982$}, \textbf{MAE $= \$83.43\text{M}$}, sai số tuyệt đối trung vị $\$41.18\text{M}$, \textbf{MdAPE $= 45.21\%$}, và độ bao phủ thực nghiệm khoảng P10--P90 đạt \textbf{86.38\%} (độ rộng trung bình $\$284.56\text{M}$). Kiểm định $t$ ghép cặp trên 1,604 phim train OOF xác nhận sai số log thấp hơn Ridge ($t = -2.0837, p = 0.0373$).
+
+Trong bảng đối sánh, Selected GBDT có RMSE log thấp nhất, nhưng LightGBM cơ sở có MdAPE thấp hơn ($43.94\%$ so với $45.21\%$). Các chỉ số đánh giá những khía cạnh khác nhau, vì vậy không kết luận Selected GBDT dẫn đầu ở mọi chỉ số.
 
 \begin{table}[H]
 \centering
@@ -1030,7 +1038,7 @@ Random Forest & 1.0086 & 0.3411 & 53.93 & 0.6654 \\
 XGBoost & 0.8805 & 0.4978 & 48.09 & 0.6448 \\
 LightGBM (cơ sở) & 0.8060 & 0.5792 & 43.94 & 0.6633 \\
 CatBoost (hồi quy cơ sở) & 1.7149 & $-0.9050$ & 48.32 & 0.6822 \\
-\textbf{Selected GBDT (Bản bàn giao)} & \textbf{0.7875} & \textbf{0.5982} & \textbf{45.21} & \textbf{0.6878} \\
+\textbf{Selected GBDT (Bản bàn giao)} & \textbf{0.7875} & \textbf{0.5982} & 45.21 & \textbf{0.6878} \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1073,6 +1081,8 @@ F1 bom tấn & 0.0929 & \textbf{0.5586} \\
 \end{minipage}
 \end{table}
 
+So sánh ở nửa phải của Bảng~\ref{tab:p04-roi} là giữa mô hình đầy đủ và sparse mới khi cùng thiếu credits, không phải so sánh với sparse cũ. Theo hồ sơ thử nghiệm, trên basic, sparse cũ đạt RMSE log $0.8920$ và độ phủ $78.3\%$, còn sparse mới đạt $0.9510$ và $72.8\%$; do đó bản mới giảm thiên lệch thiếu nhưng không cải thiện mọi chỉ số.
+
 Ở bài toán phân loại ROI, hệ thống đạt \textbf{20/21 phép so sánh chuẩn} (F1 bom tấn $0.6577$ vượt Logistic $0.6483$, nhiệm vụ $\text{ROI}\ge 1$ đạt đủ 6/6 chỉ tiêu); điểm duy nhất chưa vượt chuẩn là F1 hòa vốn ($0.9513$) do tỷ lệ dương tự nhiên lên tới 90.71\% khiến baseline đoán toàn dương cũng đạt đúng $0.9513$. Đối với trường hợp thiếu credits (\textit{basic view}), profile \texttt{sparse} đã làm sạch thiên lệch dữ liệu thiếu hạ RMSE log từ $1.7158$ xuống \textbf{0.9510}, MdAPE từ $79.28\%$ xuống \textbf{48.15\%} và F1 bom tấn từ $0.0929$ lên \textbf{0.5586} (độ phủ thực nghiệm P10--P90 đạt 72.8\% trên \textit{basic} và 76.8\% trên \textit{complete}, đồng thời cải thiện MAE trên \textit{complete} xuống \$90.2M).
 
 \paragraph{Kiểm toán TreeSHAP và khắc phục thiên lệch dữ liệu thiếu (\textit{Source-Schema Missingness Bias}).} Khi kiểm toán profile \texttt{sparse} phiên bản đầu bằng TreeSHAP trên kịch bản chuẩn \textit{Sci-Fi \$150M tháng 7}, nhóm phát hiện hai đặc trưng đóng góp dương lớn nhất không phải biến nghiệp vụ mà là hai cờ khuyết dữ liệu (\texttt{missingindicator\_genre\_count} $+0.343$ và \texttt{mpaa\_missing} $+0.276$). Chẩn đoán theo cohort cho thấy 99.7\% phim \texttt{archive} (1980--2001, doanh thu trung vị \$20.6M) có \texttt{mpaa}, trong khi 100\% phim \texttt{tmdb\_historical} (1,462 phim, trung vị \$107.9M) bị khuyết \texttt{mpaa}, khiến cây quyết định học nhầm \texttt{mpaa\_missing} thành biến đại diện nguồn dữ liệu và làm dự báo giảm $-64.3\%$ ($2.8\times$) khi người dùng chọn \texttt{PG-13}. Nhóm khắc phục theo 4 bước: (i) bổ sung hàm \texttt{enrich\_mpaa\_from\_omdb()} trong \texttt{data.py} khớp chặt \texttt{imdb\_id} (+1,551 dòng, 0 xung đột, tăng độ phủ MPAA từ 61.3\% lên 98.2\%); (ii) gỡ cột \texttt{mpaa\_missing}, sửa lỗi chồng chéo \texttt{mpaa\_other} và tắt mặc định \texttt{add\_indicator=False} trong \texttt{preprocessing.py}; (iii) huấn luyện lại và đóng gói \texttt{p04-release-01}; (iv) bổ sung kiểm thử chống tái phát. Sau khi sửa, các cờ \texttt{missing*} không còn xuất hiện trong biểu đồ TreeSHAP (Top 2 quay về \texttt{release\_month\_cos} $+0.264$ và \texttt{budget\_log1p} $-0.150$) và độ lệch nhạy cảm \texttt{PG-13} giảm xuống còn $-8.9\%$.
@@ -1098,6 +1108,7 @@ F1 bom tấn & 0.0929 & \textbf{0.5586} \\
 \end{figure}
 
 \subsection{Giải thích động lực doanh thu, chẩn đoán phần dư và kịch bản What-if}
+\label{sec:p04-explain}
 
 Phép hoán vị nhóm (20 lượt) chỉ ra \textbf{Budget} tăng RMSE log mạnh nhất ($+0.5555 \pm 0.0227$), kế đến là \textbf{Franchise} ($+0.0919 \pm 0.0110$), \textbf{Genre} ($+0.0315$) và \textbf{Runtime} ($+0.0127$), trong khi Star Power ($+0.0010 \pm 0.0032$) nhỏ so với độ dao động. Chẩn đoán phần dư theo thập kỷ/thể loại và mô phỏng đường cong ngân sách (Hình~\ref{fig:p04-residual}--\ref{fig:p04-budget}) cũng cho thấy mô hình đánh giá thấp nhóm siêu bom tấn (ví dụ \textit{Avatar} thực tế \$2,923.7M được dự báo \$751.9M ở catalog và \$510.5M ở sparse). Vì vậy, Phân hệ 3 trên Web Dashboard luôn hiển thị kèm khoảng P10--P90 và ghi chú giới hạn dự báo.
 
