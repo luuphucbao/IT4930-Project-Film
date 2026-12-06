@@ -54,7 +54,7 @@ def plot_embedding_space_2d(
     engine: Any,
     output_dir: Path | None = None,
 ) -> tuple[Path, Path]:
-    """Plot 2D projection of the 10,795 movie embeddings with key clusters annotated."""
+    """Plot 2D projection of all movie embeddings with key clusters annotated."""
     setup_matplotlib_style()
     output_dir = ensure_figures_dir() if output_dir is None else output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -160,7 +160,7 @@ def plot_embedding_space_2d(
     var_ratio = svd.explained_variance_ratio_ * 100
     ax.set_title(
         "Bản Đồ Không Gian Nhúng Ngữ Nghĩa Phim 2D (Sentence-BERT all-MiniLM-L6-v2)\n"
-        f"Quần thể 10,795 tác phẩm (1920–2026) & Cụm liên kết chủ đề kinh điển Inception / Interstellar",
+        f"Quần thể {len(embeddings):,} tác phẩm (1920–2026) & Cụm liên kết chủ đề kinh điển Inception / Interstellar",
         pad=12,
         color=COLOR_PRIMARY,
     )
@@ -341,5 +341,5 @@ def generate_all_figures(
     print("[*] [P06 Figures] Generating Cosine Distribution & Latency Plots...", flush=True)
     out["distribution_latency"] = plot_cosine_distribution_and_latency(metrics_report, engine, output_dir=output_dir)
 
-    print(f"[OK] [P06 Figures] All figures exported (PNG 300 DPI + PDF) to {ensure_figures_dir().as_posix()}", flush=True)
+    print(f"[OK] [P06 Figures] All figures exported (PNG 300 DPI + PDF) to {(output_dir or ensure_figures_dir()).as_posix()}", flush=True)
     return out
