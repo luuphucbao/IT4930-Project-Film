@@ -2,6 +2,8 @@
 
 **Nguyễn Đức Nguyên - MSSV 202416305.** Bản bàn giao: GBDT hồi cứu, `studio_refinement_train_oof` (đuôi phiên bản `input-repair-v1/studio-blockbuster-90c536f40175`). Đạt 20/21 phép so sánh hiệu năng; F1 hòa vốn chưa vượt baseline luôn dương. Chưa chứng nhận dự báo tiền phát hành hay đánh giá độc lập mới. ROI ở đây là `(revenue - budget) / budget`, không phải lợi nhuận ròng.
 
+**Đối chiếu phiên bản kết quả:** `selected_model.archive_sha256` trong `ket_qua_validation.json` là mã băm gói tại thời điểm đánh giá complete trước cập nhật sparse (`2e5d64a0…`), không phải checksum gói hiện tại (`a16f1da9…`). Checksum hiện hành được kiểm tra qua file `.sha256.json` bên cạnh ZIP. Không sửa mã băm lịch sử hoặc coi kết quả validation cũ là đánh giá mới của toàn bộ gói hiện tại.
+
 ## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables Manifest)
 
 Các đường dẫn dưới đây tính từ thư mục gốc repository.
