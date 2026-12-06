@@ -1895,6 +1895,13 @@ Tầng dữ liệu nghiệp vụ của MyCíne vận hành theo mô hình \textb
     \item \textbf{Xác thực phiên nội bộ (\texttt{lib/auth/session.ts}):} Mật khẩu được băm bằng \texttt{crypto.scryptSync} với salt ngẫu nhiên 16 byte (độ dài khóa 64 byte); phiên đăng nhập sử dụng token tự ký \texttt{HMAC-SHA256} đặt trong cookie \texttt{HttpOnly}, \texttt{SameSite=Lax} thời hạn 30 ngày và đối chiếu chữ ký theo thời gian hằng bằng \texttt{crypto.timingSafeEqual}.
 \end{itemize}
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{docs/10_p10/figures/mycine_mysql_erd.png}
+\caption{Sơ đồ thực thể liên kết của cơ sở dữ liệu.}
+\label{fig:mycine-mysql-erd}
+\end{figure}
+
 % ---------------------------------------------------------------------------
 \section{Cơ chế hoạt động và Giao diện của trang web MyCíne}
 % ---------------------------------------------------------------------------
