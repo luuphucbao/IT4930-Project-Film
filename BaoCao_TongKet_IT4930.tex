@@ -307,12 +307,18 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/}, \texttt{
 
 \subsection{Hồ Đoàn Bảo Châu --- 202400032: Phần 5 (Ngữ nghĩa Nhãn phim, Cảm xúc \& Chỉ số Uy tín CPI)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Khai phá 2,000,072 nhãn tự do MovieLens, phân loại sắc thái cảm xúc và xây dựng chỉ số uy tín CPI đối soát giữa OMDb và Wikipedia Oscars.
+    \item \textbf{Nhiệm vụ:}
+    \begin{itemize}
+        \item Áp dụng các phương pháp khai phá dữ liệu trên 2,000,072 nhãn MovieLens tự do do người dùng cung cấp để phân loại sắc thái cảm xúc và phân loại chủ đề.
+        \item Xây dựng chỉ số uy tín CPI với quy trình đối soát OMDb và Wikipedia Oscars: ưu tiên số liệu Wikipedia khi khớp được tên và năm, cách ly Wikipedia và giữ OMDb khi hai nguồn mâu thuẫn, đồng thời khử trùng lặp phần giải thưởng ngoài Oscar.
+    \end{itemize}
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Nhiễu chính tả và trùng khóa trên 2 triệu nhãn:} Chuẩn hóa hai tầng soft/hard key (129,041 canonical keys), chọn nhãn đại diện theo số người dùng phân biệt.
+        \item \textit{Nhiễu chính tả và trùng khóa trên 2 triệu nhãn:} Chuẩn hóa hai tầng soft/hard key (129,041 canonical keys) kèm chính sách lọc tường minh để loại nhãn quá hiếm hoặc vô nghĩa thay vì cắt ngưỡng tùy ý.
+        \item \textit{Nhãn cảm xúc được đánh tay:} Xây dựng tập nhãn gán tay đã qua rà soát và kiểm chứng.
         \item \textit{Tránh gán bằng 0 khi thiếu dữ liệu giải thưởng:} Giữ chính sách \texttt{unknown\_\allowbreak awards\_\allowbreak are\_\allowbreak zero = false}, chỉ tính CPI cho 444/2,594 phim OMDb có bằng chứng giải thưởng và giữ \texttt{NULL} cho phần còn lại.
-        \item \textit{Đối sánh công bằng giữa nhiều thuật toán:} So sánh BERTopic (34 chủ đề, diversity 0.962), LDA và NMF trên cùng tập chia và nhiều seed, kèm Ablation A1--A3 và đánh giá 4 mô hình cảm xúc.
+        \item \textit{Thực hiện đối sánh giữa nhiều thuật toán cho bài toán phân loại chủ đề và phân loại cảm xúc:} Về phân loại chủ đề, so sánh BERTopic (34 chủ đề, diversity 0.962), LDA và NMF trên cùng tập chia và nhiều seed, kèm Ablation A1--A3. Về phân loại cảm xúc, so sánh và đánh giá 4 mô hình cảm xúc.
+        \item \textit{Kiểm tra nhiều bộ trọng số với công thức tính CPI:} Khảo sát CPI theo các mức trọng số khác nhau và đối chiếu với điểm đánh giá sẵn có, nhằm cho thấy kết luận không phụ thuộc vào một lựa chọn tham số duy nhất.
     \end{itemize}
     \item \textbf{Bàn giao:} 44 tệp \texttt{src/05\_nlp\_movie\_absa/} (3,329 dòng); MiniLM + Logistic Regression đạt Macro-F1 $=0.917$ trên 480 nhãn cân bằng; gói \texttt{p05-release-01} nối vào P09 và Phân hệ 2 Web; 71 hàm kiểm thử trên 9 tệp \texttt{test\_05\_*} (Chương~\ref{chap:p05}).
 \end{itemize}
