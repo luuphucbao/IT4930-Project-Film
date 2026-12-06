@@ -3,7 +3,7 @@
 > **Chuyên đề:** Content-Based Semantic Movie Retrieval (Sentence-BERT Embeddings & Cosine Search)  
 > **Phụ trách:** Phạm Đức Mạnh (MSSV: 20235155 — Thành viên 6)  
 > **Trạng thái:** ✅ Sẵn sàng bàn giao cho P09 (Two-Stage Hybrid RecSys) & P10 (Streamlit Web Platform).  
-> **Bộ kiểm thử tự động:** 53/53 tests PASSED (`pytest tests/test_06_semantic_search`). Thực nghiệm mở rộng (bộ đánh giá có đáp án, ablation, so sánh mô hình, fine-tune): [`02_experiments.md`](02_experiments.md).  
+> **Bộ kiểm thử tự động:** 53/53 tests PASSED (`pytest tests/test_06_semantic_search`). Thực nghiệm mở rộng (bộ đánh giá có đáp án, ablation, so sánh mô hình, fine-tune): [`02_experiments.md`](02_experiments.md). Đề xuất sửa báo cáo tổng kết cho phần P06: [`03_sua_doi_bao_cao.md`](03_sua_doi_bao_cao.md).  
 > **Mốc số liệu:** đo ngày 05/12/2026 trên bản Lakehouse 29/11/2026. Corpus tăng dần khi dữ liệu OMDb được nạp thêm; chạy lại `run --rebuild` để cập nhật.
 
 ---
