@@ -283,13 +283,15 @@ P10 & III & Lê Quang Phúc & 202416316 & \texttt{10\_web\_dashboard/}, \texttt{
 
 \subsection{Nguyễn Văn Phú Thái --- 20235214: Phần 3 (Khám phá Dữ liệu \& Động học Lũy thừa Phòng vé)}
 \begin{itemize}
-    \item \textbf{Nhiệm vụ:} Phân tích thống kê trên 4,208 phim có dữ liệu tài chính theo khung ba cohort, kiểm định đuôi dày Clauset (2009) và rút ra 4 phát hiện làm nền cho P04 và P10.
+    \item \textbf{Nhiệm vụ:} Khám phá và kiểm định thống kê dữ liệu tài chính phòng vé (4,208 phim; suy luận chính trên 2,588 phim \texttt{archive} 1980--2001, quy đổi USD thực theo CPI-U), xác lập quy luật đuôi dày và bàn giao dữ liệu chuẩn cho P04, chỉ số cho Web P10.
     \item \textbf{Đóng góp quan trọng cho nhóm:}
     \begin{itemize}
-        \item \textit{Thiếu hệ số trượt giá và ngày phát hành giả ở tầng Gold:} Mở rộng bảng CPI-U (1920--2026) để loại toàn bộ NaN trượt giá trên 4,208 phim và khôi phục ngày/tháng phát hành thật từ Bronze (phủ 99.9\%) thay cho mốc giả \texttt{YYYY0101}.
-        \item \textit{Tránh sai số phương pháp thống kê:} Dùng ước lượng MLE + kiểm định Vuong theo Clauset (2009) thay vì hồi quy log-log trực tiếp; phân tích theo thập phân ngân sách để tránh định nghĩa vòng tròn cho \texttt{is\_blockbuster}; dùng sai số chuẩn HC3 và hiệu chỉnh Benjamini--Hochberg FDR.
+        \item \textit{Sửa dữ liệu nền dùng chung:} Phát hiện tầng Gold gán ngày giả \texttt{YYYY0101} cho mọi phim archive và khôi phục tháng phát hành thật từ Bronze (phủ 99.9\%), giúp P04 giảm tỷ lệ khuyết mùa vụ khi train từ 43.58\% xuống 0.07\%; phát hiện 23 phim bị ghép nhầm định danh (\texttt{er\_suspects.csv}, P04 loại khỏi huấn luyện); cung cấp bảng CPI-U 1920--2026 làm chuẩn quy đổi lạm phát chung cho P03/P04 (chi tiết xem mục~\ref{sec:p03-cohort}, Chương~\ref{chap:p03}).
+        \item \textit{Kiểm định đuôi dày đúng chuẩn Clauset (2009):} Thay hồi quy log-log (cho $\alpha$ sai $=0.62$) bằng MLE + KS + bootstrap 1,000 mẫu + Vuong LR: $\alpha_{\text{rev}}=3.60$, $\alpha_{\text{mult}}=2.79<3$ (phương sai vô hạn), là căn cứ để P04 học trên thang log với hàm mất mát Huber (chi tiết xem mục~\ref{sec:p03-powerlaw}, Chương~\ref{chap:p03}).
+        \item \textit{Bốn phát hiện kinh doanh:} 66.6\% phim dưới hòa vốn thực, Gini $=0.670$, top 10\% gom 72.6\% lợi nhuận; ``vùng chết'' ngân sách tầm trung (lỗ $\sim$47\%, OR $=2.0$, $p=4.3\times10^{-9}$); phim Hè thu gấp 1.66 lần khi cùng ngân sách; Metascore gần như không tương quan doanh thu ($\rho=0.05$, $n=98$) (chi tiết xem mục~\ref{sec:p03-findings}, Chương~\ref{chap:p03}).
+        \item \textit{Cảnh báo rò rỉ cho P04:} Baseline OLS chỉ dùng biến tiền phát hành đạt $R^2_{\text{CV}}=0.343$, thêm IMDb/votes/Oscar vọt lên 0.616, nên P04 loại các biến hậu phát hành (chi tiết xem mục~\ref{sec:p03-findings}, Chương~\ref{chap:p03}).
     \end{itemize}
-    \item \textbf{Bàn giao:} 31 tệp \texttt{src/03\_eda\_analytics/} (4,035 dòng: 15 script chính + 7 mở rộng); \texttt{p03\_analysis\_table.parquet} (4,208 phim, 0 NaN tài chính); kết quả $\alpha_{\text{rev}}=3.60$, $\alpha_{\text{mult}}=2.79$, Gini $=0.670$, OLS baseline $R^2_{\text{CV}}=0.343$; nhúng đường cong Lorenz lên Web P10; 16/16 ca \texttt{pytest} đạt (Chương~\ref{chap:p03}).
+    \item \textbf{Bàn giao:} \texttt{p03\_analysis\_table.parquet} (dữ liệu gốc của P04), \texttt{er\_suspects.csv}, bảng CPI-U, \texttt{p03\_key\_findings.json} (Lorenz + KPI trên Web Phân hệ 4); 15 script chính + 7 phân tích mở rộng, lớp OOP \texttt{MovieEDAAnalyzer}, 3 biểu đồ Plotly; 16/16 ca \texttt{pytest} đạt.
 \end{itemize}
 
 \subsection{Nguyễn Đức Nguyên --- 202416305: Phần 4 (Dự báo Doanh thu, Phân loại ROI \& CQR/SHAP)}
@@ -802,6 +804,7 @@ Phân hệ tại \texttt{src/03\_\allowbreak eda\_\allowbreak analytics/} thực
 
 % ---------------------------------------------------------------------------
 \section{Khung phân tích Ba Cohort, quy chuẩn dữ liệu và kiến trúc module}
+\label{sec:p03-cohort}
 % ---------------------------------------------------------------------------
 
 \subsection{Cấu trúc mã nguồn module \texttt{src/03\_eda\_analytics/}}
@@ -845,6 +848,7 @@ Từ bảng \texttt{fact\_box\_office\_financials}, P03 lọc tập \textbf{4,20
 
 % ---------------------------------------------------------------------------
 \section{Phân phối tài chính đuôi dày và Kiểm định Clauset (2009)}
+\label{sec:p03-powerlaw}
 % ---------------------------------------------------------------------------
 
 Phân phối doanh thu phòng vé lệch phải cực đoan với hệ số bất bình đẳng \textbf{Gini $= 0.670$} (cao hơn nhiều so với Gini kinh phí $= 0.450$). Cụ thể, \textbf{39.7\%} phim thua lỗ trên giấy ($\text{ROI} < 0$) và \textbf{66.6\%} chưa đạt ngưỡng hòa vốn thực tế ($\text{Revenue} < 2.5 \times \text{Budget}$); trong khi Top 20\% phim dẫn đầu thu về \textbf{70.5\%} tổng doanh thu và Top 10\% chiếm tới \textbf{72.6\%} lợi nhuận ròng toàn ngành (Hình~\ref{fig:p03_profit_lorenz}).
@@ -883,6 +887,7 @@ và thực hiện semi-parametric bootstrap ($B=1{,}000$) kèm kiểm định Vu
 
 % ---------------------------------------------------------------------------
 \section{Bốn kết quả phân tích chính và Baseline OLS tiền phát hành}
+\label{sec:p03-findings}
 % ---------------------------------------------------------------------------
 
 \begin{enumerate}
