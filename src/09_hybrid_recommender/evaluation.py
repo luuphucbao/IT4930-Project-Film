@@ -214,19 +214,21 @@ class OfflineRecSysEvaluator:
                             if mk != seed_key and m.franchise_name == s_meta.franchise_name:
                                 cand_pool.append((mk, 5.0))
                 cand_pool.sort(key=lambda t: t[1], reverse=True)
-                rec_keys = [t[0] for t in cand_pool[:10]]
-                if len(rec_keys) < 10:
-                    # fill with high bayesian
-                    fill = [mk for mk in self.catalog.all_movie_keys if mk != seed_key and mk not in rec_keys]
-                    rec_keys.extend(fill[:10 - len(rec_keys)])
+                rec_keys = [movie_key for movie_key, _ in cand_pool]
 
             elif model_name == "Proposed: P09 Two-Stage Hybrid + GBDT Reranker":
                 cands = self.retriever.retrieve(seed_movie_key=seed_key, user_id=u_id, top_k=50)
                 scored = self.ranker.score_candidates(self.catalog, seed_key, cands, user_id=u_id)
                 reranked = self.ranker.rerank_mmr(self.catalog, scored, top_k=10)
-                rec_keys = reranked["movie_key"].tolist()[:10]
+                rec_keys = reranked["movie_key"].tolist()
 
-            # Compute binary hits
+            # Preserve rank while giving each distinct film one position in Top-K.
+            rec_keys = list(dict.fromkeys(rec_keys))[:10]
+            if model_name == "Single-Stage Co-Watch & Franchise (Pure P08)" and len(rec_keys) < 10:
+                excluded = set(rec_keys) | {seed_key}
+                fill = [movie_key for movie_key in self.catalog.all_movie_keys if movie_key not in excluded]
+                rec_keys.extend(fill[:10 - len(rec_keys)])
+
             hits = [1 if mk in positives else 0 for mk in rec_keys]
             n_pos = len(positives)
 
