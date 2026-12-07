@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/run_all.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kịch bản điều phối chạy lại toàn bộ 15 bước phân tích EDA chính,
+#            đồng bộ kết quả qua MovieEDAAnalyzer và tùy chọn chạy phân tích mở rộng.
+# ==============================================================================
 """
 P03 - Chạy lại toàn bộ phân tích: python src/03_eda_analytics/run_all.py
        Hoặc chạy pipeline OOP:     python src/03_eda_analytics/run_all.py --oop
@@ -22,6 +29,7 @@ SCRIPTS = [
 ]
 
 
+# Điều phối thực thi pipeline P03 theo chế độ chuẩn, chế độ OOP (--oop) hoặc kèm phân tích mở rộng (--with-extra).
 def main():
     if "--oop" in sys.argv:
         from analyzer import MovieEDAAnalyzer

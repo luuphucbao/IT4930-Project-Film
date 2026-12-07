@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/hidden_gems_demo.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Minh họa khai phá phim ít phổ biến (nhóm 25% đuôi dài) có điểm dự đoán SVD cao và xuất bảng CSV đối chiếu với gợi ý theo độ phổ biến.
+# ==============================================================================
+
 """Find low-popularity/high-score candidates and compare with a popularity baseline."""
 from __future__ import annotations
 import argparse, csv
@@ -7,6 +14,7 @@ from .data import open_rating_source
 from .model import SVDMovieRecommender
 
 
+# [P07-HIDDEN-GEMS] Khai phá phim đuôi dài (nhóm 25% ít phổ biến nhất) có điểm dự đoán SVD cá nhân hóa cao nhất
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()

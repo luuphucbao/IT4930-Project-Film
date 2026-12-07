@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/hybrid_ranker.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Trích xuất 14 đặc trưng lai ghép chéo phân hệ và cài đặt bộ xếp hạng Giai đoạn 2 bằng GBDT kết hợp tái xếp hạng đa dạng hóa MMR.
+# ==============================================================================
+
 """Stage 2: Hybrid Feature Engineering & GBDT Meta-Ranker with Diversity Reranking.
 """
 
@@ -24,6 +31,7 @@ from .corpus_bridge import MovieMetadata, UnifiedMovieCatalog
 # ---------------------------------------------------------------------------
 # Feature Extraction
 # ---------------------------------------------------------------------------
+# Trích xuất đầy đủ 14 đặc trưng lai ghép (P06 SBERT, P05 nhãn/BERTopic/CPI, P07 SVD, P08 xem cùng/thương hiệu và siêu dữ liệu) cho một cặp phim mồi và ứng viên.
 def extract_single_pair_features(
     catalog: UnifiedMovieCatalog,
     seed_movie_key: Optional[int],
@@ -166,6 +174,7 @@ def extract_single_pair_features(
     }
 
 
+# Tổng hợp ma trận DataFrame kiểu float32 gồm 14 đặc trưng cho toàn bộ danh sách phim ứng viên.
 def extract_candidate_features_df(
     catalog: UnifiedMovieCatalog,
     seed_movie_key: Optional[int],
@@ -185,13 +194,16 @@ def extract_candidate_features_df(
 # ---------------------------------------------------------------------------
 # Stage 2 GBDT Meta-Ranker
 # ---------------------------------------------------------------------------
+# [P09-GBDT-MMR-RANKER] Xếp hạng Giai đoạn 2 bằng GradientBoostingRegressor (14 đặc trưng chéo) + đa dạng hóa tham lam MMR
 class Stage2GBDTRanker:
     """GBDT Meta-Ranker predicting user relevance and engagement score."""
 
+    # Khởi tạo bộ xếp hạng GBDT Giai đoạn 2 với mô hình hồi quy và danh sách 14 cột đặc trưng lai ghép.
     def __init__(self, model: Optional[Any] = None):
         self.model = model
         self.feature_columns = HYBRID_FEATURE_COLUMNS
 
+    # Nạp mô hình GBDT đã lưu sẵn hoặc huấn luyện mới trên tập cặp phim chuẩn hóa rồi lưu ra tệp joblib.
     @classmethod
     def train_or_load(cls, catalog: UnifiedMovieCatalog, force_retrain: bool = False) -> Stage2GBDTRanker:
         model_path = P09_ARTIFACTS_DIR / "gbdt_meta_ranker.joblib"
@@ -208,6 +220,7 @@ class Stage2GBDTRanker:
         joblib.dump(ranker.model, model_path)
         return ranker
 
+    # Tạo tập huấn luyện tổng hợp gồm các cặp dương, bán dương từ P06 và mẫu âm ngẫu nhiên xung quanh các phim mỏ neo để huấn luyện GradientBoostingRegressor.
     def _fit_on_curated_dataset(self, catalog: UnifiedMovieCatalog) -> None:
         """Synthesize training pairs reflecting domain truth across P01-P08."""
         records: List[Dict[str, float]] = []
@@ -290,6 +303,7 @@ class Stage2GBDTRanker:
         model.fit(X_train, y_train)
         self.model = model
 
+    # Trích xuất đặc trưng, chấm điểm các phim ứng viên bằng mô hình GBDT và trả về DataFrame đã sắp xếp giảm dần theo điểm dự báo.
     def score_candidates(
         self,
         catalog: UnifiedMovieCatalog,
@@ -310,6 +324,7 @@ class Stage2GBDTRanker:
         result_df = result_df.sort_values(by="gbdt_score", ascending=False)
         return result_df
 
+    # Áp dụng thuật toán tham lam Maximal Marginal Relevance (MMR) dựa trên độ tương đồng cosine P06 để cân bằng độ liên quan và tính đa dạng trong Top-K.
     def rerank_mmr(
         self,
         catalog: UnifiedMovieCatalog,

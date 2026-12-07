@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/data_loader.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Xây dựng và nạp bảng dữ liệu phân tích dùng chung cho phân hệ P03,
+#            hợp nhất Gold/Silver/Bronze, quy đổi trượt giá CPI-U và tách biệt 3 cohort.
+# ==============================================================================
 """
 P03 - Bảng phân tích dùng chung cho mọi script.
 
@@ -21,6 +28,7 @@ from config import (ANALYSIS_TABLE_PATH, BASE_CPI_YEAR, BRONZE_DIR, CPI_U, GOLD_
 MPAA_MAIN = ["G", "PG", "PG-13", "R"]
 
 
+# Tách ngày công chiếu đầy đủ và tháng phát hành từ chuỗi văn bản cột `released` của Kaggle.
 def _parse_release_month(released):
     text = released.astype(str).str.replace(r"\s*\(.*\)$", "", regex=True).str.strip()
     full = pd.to_datetime(text, format="%B %d, %Y", errors="coerce")
@@ -28,6 +36,7 @@ def _parse_release_month(released):
     return full, full.dt.month.fillna(month_only.dt.month)
 
 
+# Nạp siêu dữ liệu phim Kaggle (thể loại, MPAA, thời lượng, ngày chiếu thật) và khử trùng theo tmdb_id.
 def _kaggle_metadata():
     k = pd.read_parquet(SILVER_DIR / "silver_kaggle_movie.parquet")
     bronze = pd.read_parquet(BRONZE_DIR / "bronze_raw_kaggle_movies_dataset.parquet").reset_index(drop=True)
@@ -49,6 +58,8 @@ def _kaggle_metadata():
          "release_date_actual", "release_month", "release_country"]]
 
 
+# [P03-CPIU-COHORT] Quy đổi trượt giá CPI-U về USD thực 2001 & tách biệt cohort archive, tmdb_historical, recent_2026
+# Hợp nhất bảng fact/dim tầng Gold với siêu dữ liệu Kaggle, tính biến thực, biến log và cờ thắng/lỗ.
 def build_analysis_table():
     ff = pd.read_parquet(GOLD_DIR / "fact_box_office_financials.parquet")
     dm = pd.read_parquet(GOLD_DIR / "dim_movie.parquet")[
@@ -118,6 +129,7 @@ def build_analysis_table():
     return df[keep].sort_values(["cohort", "year", "title"]).reset_index(drop=True)
 
 
+# Đọc bảng phân tích tổng hợp từ cache Parquet, hoặc dựng lại và xuất Parquet/CSV khi cần.
 def load_all(rebuild=False):
     if rebuild or not ANALYSIS_TABLE_PATH.exists():
         table = build_analysis_table()
@@ -127,12 +139,14 @@ def load_all(rebuild=False):
     return pd.read_parquet(ANALYSIS_TABLE_PATH)
 
 
+# Nạp tập phân tích chính chỉ gồm cohort archive (Kaggle 1980-2001).
 def load_main():
     """Tập phân tích chính: cohort archive 1980-2001."""
     df = load_all()
     return df[df["cohort"] == "archive"].reset_index(drop=True)
 
 
+# Nạp toàn bộ phim lịch sử đến năm 2025 (archive + tmdb_historical), loại trừ cohort 2026 chưa chốt doanh thu.
 def load_historical_all():
     """Tất cả 4.050 phim lịch sử 1925-2025 (archive + tmdb_historical), loại trừ 2026 right-censored."""
     df = load_all()

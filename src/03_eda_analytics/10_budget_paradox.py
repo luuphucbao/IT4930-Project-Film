@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/10_budget_paradox.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm chứng nghịch lý kinh phí - ROI dạng chữ U qua 10 thập phân vị ngân sách
+#            bằng Chi-square, Fisher exact, Levene và mô hình xác suất tuyến tính bậc 2.
+# ==============================================================================
 """
 P03 - 10: Nghịch lý kinh phí – ROI (Q4, Q9 best settings)
 
@@ -22,6 +29,8 @@ from stats_utils import design_matrix, ols
 MID_DECILES = (5, 6, 7)  # 0-indexed: deciles 6-8
 
 
+# [P03-BUDGET-PARADOX] Kiểm chứng nghịch lý Ngân sách-ROI hình chữ U qua 10 phân vị ngân sách (Chi-square, Levene, LPM bậc 2)
+# Phân tích ROI trung vị, tỷ lệ lỗ, độ phân tán theo 10 thập phân vị kinh phí, vẽ biểu đồ 3 tầng và lưu kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

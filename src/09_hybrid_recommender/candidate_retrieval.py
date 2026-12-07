@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/candidate_retrieval.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Cài đặt bộ truy hồi ứng viên Giai đoạn 1 hợp nhất 4 kênh tín hiệu (P06 SBERT, P05 nhãn/BERTopic, P08 đồng thưởng thức/thương hiệu và siêu dữ liệu) kèm lọc theo thể loại và năm phát hành.
+# ==============================================================================
+
 """Stage 1: Multi-Channel Candidate Retrieval Engine.
 """
 
@@ -33,12 +40,15 @@ class CandidateMovie:
     bayesian_rating: float = 3.53
 
 
+# [P09-STAGE1-RETRIEVAL] Truy hồi ứng viên Giai đoạn 1 hợp nhất 4 kênh (P06 SBERT, P05 Tags/BERTopic, P08 FP-Growth, Metadata)
 class Stage1CandidateRetriever:
     """Retrieves candidates across P06, P05, P08, and P07/Metadata channels."""
 
+    # Khởi tạo bộ truy hồi Giai đoạn 1 gắn với danh mục phim hợp nhất UnifiedMovieCatalog.
     def __init__(self, catalog: UnifiedMovieCatalog):
         self.catalog = catalog
 
+    # Truy hồi và gộp danh sách ứng viên từ 4 kênh (P06 SBERT, P05 nhãn/BERTopic, P08 thương hiệu/xem cùng, đạo diễn & thể loại), áp dụng bộ lọc và ưu tiên các phim xuất hiện ở nhiều kênh.
     def retrieve(
         self,
         seed_movie_key: Optional[int] = None,

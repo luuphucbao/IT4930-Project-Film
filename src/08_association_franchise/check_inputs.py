@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/check_inputs.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Kiểm tra toàn vẹn chỉ-đọc đối với các tệp Parquet đầu vào, gói bàn giao franchise P02, danh sách nghi vấn P03 và DuckDB lakehouse.
+# ==============================================================================
 """Kiem tra dau vao P08 (chi doc, khong ghi gi vao data/).
 
 Chay tu thu muc goc repository:
@@ -74,32 +80,39 @@ INPUTS = {
 
 
 class Report:
+    # Khởi tạo danh sách rỗng lưu các mục kết quả kiểm tra PASS/WARN/FAIL.
     def __init__(self) -> None:
         self.items: list[dict] = []
 
+    # Ghi nhận một mục kiểm tra mới vào báo cáo và in trạng thái tương ứng ra màn hình.
     def add(self, status: str, check: str, detail: str) -> None:
         self.items.append({"status": status, "check": check, "detail": detail})
         print(f"[{status:<4}] {check}: {detail}")
 
+    # So sánh giá trị thực tế với kỳ vọng để ghi nhận PASS nếu khớp hoặc WARN/FAIL nếu lệch.
     def expect(self, check: str, actual: int, expected: int, fail: bool = False) -> None:
         if actual == expected:
             self.add("PASS", check, f"{actual:,}")
         else:
             self.add("FAIL" if fail else "WARN", check, f"{actual:,} (ky vong {expected:,})")
 
+    # Trả về tổng số mục kiểm tra có trạng thái FAIL trong báo cáo.
     @property
     def n_fail(self) -> int:
         return sum(item["status"] == "FAIL" for item in self.items)
 
 
+# Chuyển đường dẫn Path sang chuỗi SQL được bọc nháy đơn và thoát ký tự nháy an toàn cho DuckDB.
 def q(path: Path) -> str:
     return "'" + path.as_posix().replace("'", "''") + "'"
 
 
+# Thực thi câu lệnh SQL trên kết nối DuckDB và lấy ra đúng một bản ghi kết quả đầu tiên.
 def one(con: duckdb.DuckDBPyConnection, sql: str) -> tuple:
     return con.execute(sql).fetchone()
 
 
+# Kiểm tra sự tồn tại và đủ cột bắt buộc theo lược đồ Parquet của tất cả tệp đầu vào P08.
 def check_files(report: Report) -> dict[str, Path]:
     found = {}
     for name, (path, columns) in INPUTS.items():
@@ -116,6 +129,7 @@ def check_files(report: Report) -> dict[str, Path]:
     return found
 
 
+# Tìm đường dẫn mapping franchise tin cậy của P02 từ thư mục đã giải nén hoặc giải nén tạm từ ZIP sau khi xác thực SHA-256.
 def load_trusted_mapping(report: Report) -> Path | None:
     """Uu tien thu muc da giai nen; neu chua co thi doc tu ZIP (kiem SHA-256 truoc)."""
     extracted = P02_EXTRACTED_RUN / TRUSTED_MEMBER
@@ -141,6 +155,7 @@ def load_trusted_mapping(report: Report) -> Path | None:
     return tmp_path
 
 
+# Kiểm tra số lượng bản ghi, miền điểm, cấu trúc giao dịch và khóa ngoại của fact_movie_ratings so với dim_movie.
 def check_ratings(con, report: Report, files: dict[str, Path]) -> None:
     if "fact_movie_ratings" not in files:
         return
@@ -183,6 +198,7 @@ def check_ratings(con, report: Report, files: dict[str, Path]) -> None:
         report.add("PASS" if orphans == 0 else "FAIL", "ratings.movie_key khong co trong dim_movie", f"{orphans:,}")
 
 
+# Kiểm tra số dòng, khóa ngoại và độ phủ rating MovieLens của bảng silver_franchise, silver_franchise_movie và mapping tin cậy P02.
 def check_franchise(con, report: Report, files: dict[str, Path], trusted: Path | None) -> None:
     if "silver_franchise" in files:
         report.expect("silver_franchise", one(con, f"SELECT count(*) FROM {q(files['silver_franchise'])}")[0],
@@ -215,6 +231,7 @@ def check_franchise(con, report: Report, files: dict[str, Path], trusted: Path |
         report.add("PASS", "phim franchise tin cay co ratings MovieLens", f"{rated} / {n_movie} phim, {n_ratings:,} ratings")
 
 
+# Kiểm tra đủ 50 phim hoạt hình benchmark, độ phủ tmdb_id, ngày phát hành thật (không phải 01/01 giả) và lượt rating MovieLens.
 def check_animated(con, report: Report, files: dict[str, Path]) -> None:
     if "bronze_animated" in files:
         report.expect("bronze animated", one(con, f"SELECT count(*) FROM {q(files['bronze_animated'])}")[0],
@@ -240,6 +257,7 @@ def check_animated(con, report: Report, files: dict[str, Path]) -> None:
         report.add("PASS", "phim hoat hinh co ratings MovieLens", f"{rated} / {rows}")
 
 
+# Kiểm tra tệp er_suspects.csv của P03 và đếm số phim nghi ghép nhầm còn trùng trong mapping tin cậy P02.
 def check_p03(con, report: Report, trusted: Path | None) -> None:
     if not P03_SUSPECTS.exists():
         report.add("WARN", "P03 er_suspects.csv",
@@ -258,6 +276,7 @@ def check_p03(con, report: Report, trusted: Path | None) -> None:
         report.add("PASS" if overlap == 0 else "WARN", "phim nghi ghep nham nam trong mapping tin cay", f"{overlap}")
 
 
+# Kiểm tra khả năng mở chỉ-đọc và truy vấn bảng dim_movie trong movie_lakehouse.duckdb.
 def check_lakehouse_db(report: Report) -> None:
     """Chi thong tin: views trong DB nguon co the tro toi o D cua P01."""
     if not DUCKDB_PATH.exists():
@@ -273,6 +292,7 @@ def check_lakehouse_db(report: Report) -> None:
                    "src/02_data_quality/setup/build_local_catalog.py")
 
 
+# Điểm vào dòng lệnh chạy toàn bộ bộ kiểm tra đầu vào P08, tùy chọn xuất JSON và trả về mã thoát 1 nếu có FAIL.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Kiem tra dau vao P08")
     parser.add_argument("--json-out", type=Path, help="ghi ket qua ra file JSON")

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e1_portfolio_simulation.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Mô phỏng Monte Carlo danh mục phim (slate) theo quy mô N và phân khúc
+#            kinh phí để định lượng tác dụng đa dạng hóa rủi ro dưới phân phối đuôi dày.
+# ==============================================================================
 """
 EXTRA 1 — Mô phỏng Monte Carlo danh mục phim (slate) của một hãng
 
@@ -22,6 +29,8 @@ N_SIM = 20_000
 REAL_BREAKEVEN = 1.5
 
 
+# [P03-SLATE-MONTECARLO] Mô phỏng Monte Carlo 20.000 danh mục đầu tư phim chứng minh lợi thế quy mô trước phân phối đuôi béo
+# Rút mẫu có hoàn lại N_SIM danh mục cho từng quy mô N và tính tỷ lệ lỗ, dưới hòa vốn thật cùng các phân vị ROI.
 def simulate(rev, bud, sizes, rng):
     out = {}
     for n in sizes:
@@ -33,6 +42,7 @@ def simulate(rev, bud, sizes, rng):
     return pd.DataFrame(out).T
 
 
+# Chạy mô phỏng cho toàn thị trường và 3 phân khúc kinh phí (rẻ, trung bình, đắt), vẽ biểu đồ 3 panel và lưu JSON.
 def main():
     apply_style()
     fin = load_main()

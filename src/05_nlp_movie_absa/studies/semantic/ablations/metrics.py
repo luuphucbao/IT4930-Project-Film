@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/metrics.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Tính các chỉ số đánh giá nội tại cho ablation A1–A3 gồm coherence c_v/c_npmi, silhouette cosine gốc, trustworthiness và độ ổn định ARI giữa các seed.
+# ==============================================================================
 """A1–A3: coherence trên hai corpus, geometry gốc, trust và seed stability."""
 from itertools import combinations
 import hashlib
@@ -7,10 +13,12 @@ from sklearn.manifold import trustworthiness
 from sklearn.metrics import adjusted_rand_score, silhouette_score
 
 
+# Tính mã băm SHA-256 trên mảng nhãn cụm nguyên 64-bit để xác minh nhãn cụm cố định giữa các biến thể.
 def label_digest(labels):
     return hashlib.sha256(np.asarray(labels, dtype="<i8").tobytes()).hexdigest()
 
 
+# Tính coherence c_v và c_npmi cùng tỷ lệ bao phủ từ khóa trên tập tài liệu tham chiếu, giữ nguyên None khi thiếu hỗ trợ.
 def coherence_scores(topics, references, analyzer, top_words):
     """Giữ nguyên NA và công bố support; không thêm từ giả vào reference texts."""
     from gensim.corpora import Dictionary
@@ -46,6 +54,7 @@ def coherence_scores(topics, references, analyzer, top_words):
     return output
 
 
+# Tính tỷ lệ phủ không nhiễu, điểm silhouette cosine trên không gian embedding gốc và trustworthiness của phép chiếu giảm chiều.
 def geometry_scores(embeddings, labels, reduced, config):
     """Silhouette trong original SBERT/cosine; không đo trên UMAP/t-SNE."""
     labels = np.asarray(labels)
@@ -72,6 +81,7 @@ def geometry_scores(embeddings, labels, reduced, config):
     return result
 
 
+# Tổng hợp toàn bộ chỉ số hình học, độ đa dạng từ khóa, mã băm nhãn và coherence trên cả hai kho tham chiếu tag và movie cho một lần chạy.
 def evaluate_run(topics, labels, embeddings, reduced, references, analyzer, config):
     metric = geometry_scores(embeddings, labels, reduced, config)
     words = [row for row in topics.values() if row]
@@ -84,6 +94,7 @@ def evaluate_run(topics, labels, embeddings, reduced, references, analyzer, conf
     return metric
 
 
+# Tính độ ổn định phân cụm ARI (toàn bộ và trên tập giao không nhiễu) giữa từng cặp seed cho mỗi biến thể ablation.
 def seed_stability(assignments):
     """ARI đo cùng ordered tag universe, không nhầm với ground-truth accuracy."""
     rows = []

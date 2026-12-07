@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/11_powerlaw.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm định phân phối luật lũy thừa (Clauset-Shalizi-Newman 2009) trên
+#            doanh thu thực và hệ số thu hồi vốn, kèm mô phỏng độ bất ổn của ROI trung bình.
+# ==============================================================================
 """
 P03 - 11: Box Office Power-Law Dynamics (Q3 Distributional fit) — phương pháp Clauset
 
@@ -21,6 +28,7 @@ from stats_utils import compare_tail_models, fit_powerlaw, powerlaw_gof_pvalue
 N_BOOT = 1000
 
 
+# Ước lượng luật lũy thừa, tính p-value bootstrap GoF, so sánh với log-normal/exponential và in tóm tắt.
 def analyse(x, name):
     fit = fit_powerlaw(x)
     fit["gof_p"] = powerlaw_gof_pvalue(x, fit, n_boot=N_BOOT)
@@ -33,6 +41,7 @@ def analyse(x, name):
     return fit
 
 
+# Diễn giải kết luận kiểm định độ phù hợp luật lũy thừa và kết quả so sánh Vuong thành chuỗi tiếng Việt.
 def verdict(fit):
     plausible = "power-law CHẤP NHẬN được" if fit["gof_p"] > 0.1 else "power-law BỊ BÁC BỎ"
     ln = fit["pl_vs_lognormal"]
@@ -43,6 +52,7 @@ def verdict(fit):
     return f"{plausible} (GoF p = {fit['gof_p']:.2f}); {vs_ln}; {vs_ex}"
 
 
+# Vẽ đồ thị log-log CCDF thực nghiệm đối chiếu với đường khớp luật lũy thừa và log-normal cắt cụt tại xmin.
 def ccdf_panel(ax, x, fit, unit_scale, xlabel, title):
     xs = np.sort(x)
     ccdf = 1 - np.arange(len(xs)) / len(xs)
@@ -65,6 +75,7 @@ def ccdf_panel(ax, x, fit, unit_scale, xlabel, title):
     ax.legend(fontsize=10, loc="lower left")
 
 
+# Chạy kiểm định Clauset cho doanh thu và hệ số thu hồi, mô phỏng độ bất ổn của trung bình ROI, vẽ biểu đồ và lưu JSON.
 def main():
     apply_style()
     fin = load_main()
@@ -127,6 +138,7 @@ def main():
                  f"của trung vị chỉ {width_med:.2f}", fontsize=13)
     save_fig(fig, "11_mean_instability.png")
 
+    # Chuẩn hóa các giá trị số lồng trong từ điển kết quả power-law sang kiểu float chuẩn để xuất JSON.
     def clean(f):
         return {k: (v if not isinstance(v, dict) else {kk: float(vv) for kk, vv in v.items()})
                 for k, v in f.items()}

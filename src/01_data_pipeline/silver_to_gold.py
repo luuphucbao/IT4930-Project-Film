@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/silver_to_gold.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Điều phối đường ống ETL chuyển đổi tầng Silver sang 10 bảng Star Schema tầng Gold, đăng ký View DuckDB và kiểm tra toàn vẹn khóa ngoại.
+# ==============================================================================
+
 """
 Pipeline Chuyen Doi Du Lieu tu Tang Silver sang Tang Gold (Silver -> Gold ETL)
 He thong Ho Du lieu Dien anh (Movie Intelligence Medallion Lakehouse)
@@ -81,6 +88,7 @@ class SilverToGoldPipeline:
         "bridge_movie_person",
     ]
 
+    # Khởi tạo đường ống Silver -> Gold với các đường dẫn lưu trữ và tùy chọn rút gọn bảng đánh giá.
     def __init__(self, skip_large_ratings: bool = False):
         ensure_directories()
         self.silver_dir = Path(SILVER_DIR)
@@ -88,6 +96,7 @@ class SilverToGoldPipeline:
         self.duckdb_path = Path(DUCKDB_PATH)
         self.skip_large_ratings = skip_large_ratings
 
+    # Kiểm tra sự tồn tại và dung lượng của các bảng Parquet tầng Silver bắt buộc trước khi chạy ETL.
     def pre_flight_checks(self) -> bool:
         """Kiem tra truoc khi chay: cac bang Silver can thiet da san sang."""
         print("=" * 70)
@@ -112,6 +121,7 @@ class SilverToGoldPipeline:
         print(f"\n[OK] Tat ca cac bang Silver deu san sang trong '{self.silver_dir}'.")
         return True
 
+    # Khởi chạy GoldLayerBuilder để tạo toàn bộ 10 bảng Star Schema tầng Gold.
     def run_gold_builder(self):
         """Thuc thi buoc 2: Xay dung 10 bang Star Schema tang Gold."""
         print("\n" + "=" * 70)
@@ -125,6 +135,7 @@ class SilverToGoldPipeline:
         elapsed = time.time() - start_time
         print(f"[OK] Gold Layer Builder hoan tat trong {elapsed:.2f} giay.")
 
+    # Đăng ký toàn bộ 10 bảng Gold Parquet thành View trong cơ sở dữ liệu DuckDB.
     def register_duckdb_views(self):
         """
         Thuc thi buoc 3: Dang ky toan bo 10 bang Gold vao DuckDB Lakehouse.
@@ -151,6 +162,7 @@ class SilverToGoldPipeline:
 
         print(f"[OK] Hoan tat dang ky 10 bang Gold vao '{self.duckdb_path}'.")
 
+    # In bảng thống kê số bản ghi tầng Gold, kiểm tra khóa ngoại mồ côi và phân bố phim bom tấn.
     def print_star_schema_audit_summary(self):
         """Thuc thi buoc 4: Xuat bao cao kiem toan Star Schema va toan ven tham chieu."""
         print("\n" + "=" * 70)
@@ -234,6 +246,7 @@ class SilverToGoldPipeline:
         print("Star Schema san sang ban giao cho 9 mang chuyen mon (P02 - P10).")
         print("=" * 70)
 
+    # Điều phối thực thi tuần tự cả 4 bước của đường ống ETL từ tầng Silver sang tầng Gold.
     def run(self):
         """Chay toan bo pipeline theo trinh tu chuan hoa."""
         total_start = time.time()
@@ -248,6 +261,7 @@ class SilverToGoldPipeline:
         print(f"\n[TIME] Tong thoi gian thuc thi pipeline Silver -> Gold: {total_elapsed:.2f} giay.")
 
 
+# Phân tích tham số CLI và chạy toàn bộ đường ống Silver -> Gold hoặc chế độ chỉ đăng ký View DuckDB.
 def main():
     parser = argparse.ArgumentParser(
         description="Movie Lakehouse Silver -> Gold ETL Pipeline (Module P01)"

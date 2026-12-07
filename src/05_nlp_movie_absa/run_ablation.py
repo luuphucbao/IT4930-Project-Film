@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/run_ablation.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điểm chạy dòng lệnh cho chuỗi thí nghiệm ablation (A1–A3) trên không gian tag chung theo giao thức transductive.
+# ==============================================================================
 """A1–A3: reduction → fixed-label keyword weighting → match-K model comparison.
 
 Chạy riêng với run_baseline.py: protocol ablation transductive trên unique tags.
@@ -28,6 +34,7 @@ from .studies.semantic.ablations.experiment import prepare_universe, run_experim
 from .studies.semantic.ablations.reporting import GROUP_LABELS, save_report
 
 
+# Chạy trọn quy trình lọc tag, nhúng câu, thực nghiệm A1–A3 và ghi báo cáo cùng manifest trong thư mục tạm.
 def _run_ablation(bronze_tags, output_dir, config, embedding_model):
     """Hoàn tất toàn bộ artifacts trong staging trước khi publish manifest."""
     config.validate()
@@ -60,6 +67,7 @@ def _run_ablation(bronze_tags, output_dir, config, embedding_model):
     return results, stability
 
 
+# Đảm bảo thư mục đích rỗng, thực thi ablation trong vùng tạm rồi phát hành nguyên tử kèm manifest COMPLETE/FAILED.
 def run_ablation(bronze_tags, output_dir, config=None,
                  embedding_model="sentence-transformers/all-MiniLM-L6-v2"):
     """Output riêng, manifest COMPLETE chỉ xuất hiện sau khi publish mọi file."""
@@ -85,6 +93,7 @@ def run_ablation(bronze_tags, output_dir, config=None,
         raise
 
 
+# Khởi tạo bộ phân tích tham số dòng lệnh cho các cấu hình thí nghiệm ablation.
 def _build_parser():
     root = Path(__file__).resolve().parents[2]
     defaults = AblationConfig()
@@ -105,6 +114,7 @@ def _build_parser():
     return parser
 
 
+# Đọc tham số dòng lệnh, dựng đối tượng AblationConfig và kích hoạt chạy thí nghiệm ablation.
 def main(argv=None):
     args = _build_parser().parse_args(argv)
     config = AblationConfig(**{key: tuple(args.seeds) if key == "seeds" else getattr(args, key)

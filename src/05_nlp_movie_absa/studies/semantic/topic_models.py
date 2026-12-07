@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/topic_models.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Cài đặt cấu hình và thuật toán huấn luyện các mô hình chủ đề (LDA trên tần suất, NMF trên TF-IDF và BERTopic trên embedding đóng băng).
+# ==============================================================================
 """LDA counts, NMF TF-IDF and SBERT/UMAP/HDBSCAN BERTopic on canonical tags."""
 from __future__ import annotations
 from dataclasses import dataclass
@@ -41,6 +47,7 @@ class TopicResult:
     extra: dict
 
 
+# Khớp CountVectorizer trên tập văn bản huấn luyện và biến đổi tập kiểm tra bằng đúng bộ từ vựng đó.
 def vectorize(train: list[str], test: list[str], config: TopicConfig):
     """Fit CountVectorizer trên train rồi transform test bằng vocabulary đó."""
     if min(config.n_topics, config.min_df, config.top_words, config.lda_iterations, config.nmf_iterations,
@@ -53,6 +60,7 @@ def vectorize(train: list[str], test: list[str], config: TopicConfig):
     return vectorizer, counts, test_counts
 
 
+# Huấn luyện mô hình chủ đề cổ điển (LDA trên ma trận đếm hoặc NMF trên TF-IDF) với số chủ đề K cố định và trả về TopicResult.
 def fit_classical(name, vectorizer, train_counts, test_counts, config: TopicConfig) -> TopicResult:
     """LDA học counts; NMF học TF-IDF chỉ fit trên train, cùng vocabulary và K."""
     if name not in {"lda", "nmf"}:
@@ -89,6 +97,7 @@ def fit_classical(name, vectorizer, train_counts, test_counts, config: TopicConf
         extra = {"iterations": int(model.n_iter_),
              "heldout_perplexity": float(model.perplexity(test_counts[nonempty])) if nonempty.any() else None,
              "perplexity_note": "LDA held-out count likelihood; compare only under the same vocabulary/corpus"}
+    # Suy luận nhãn chủ đề trội nhất cho từng tài liệu và gán -1 cho tài liệu rỗng hoặc không có trọng số dương.
     def predict(matrix, counts):
         weights = model.transform(matrix)
         labels = weights.argmax(axis=1)
@@ -104,6 +113,7 @@ def fit_classical(name, vectorizer, train_counts, test_counts, config: TopicConf
                        time.perf_counter() - start, extra)
 
 
+# [P05-BERTOPIC-MODEL] Phân cụm chủ đề BERTopic (UMAP cosine -> HDBSCAN -> c-TF-IDF), giữ cụm nhiễu -1 & suy luận transform độc lập
 def fit_bertopic(train, test, vectorizer, train_embeddings, test_embeddings, config: TopicConfig) -> TopicResult:
     """Embedding → UMAP → HDBSCAN → c-TF-IDF; giữ nguyên số cụm tìm được.
 

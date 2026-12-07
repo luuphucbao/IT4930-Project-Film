@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/daily_omdb.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Tự động hóa thu thập bổ sung dữ liệu OMDb hằng ngày theo hạn mức API, ưu tiên các phim có lượt bình chọn IMDb cao nhất.
+# ==============================================================================
+
 """
 Module Ingestion Tu Dong Hang Ngay Cho OMDb (Daily OMDb Automation)
 Hoc phan: IT4930 - Movie Intelligence Lakehouse
@@ -24,6 +31,7 @@ from ingestion import MovieDataIngestionPipeline
 from config import BRONZE_DIR, GOLD_DIR, SILVER_DIR
 
 
+# Xây dựng hàng đợi phim ứng viên ưu tiên theo lượt bình chọn IMDb từ tầng Gold (hoặc fallback từ Bronze TMDB).
 def _build_popular_omdb_queue() -> tuple[pd.DataFrame, pd.DataFrame, str]:
     """Build candidate queue prioritizing most-voted IMDb films across the full Gold Lakehouse."""
     dim_movie_path = Path(GOLD_DIR) / "dim_movie.parquet"
@@ -90,6 +98,8 @@ def _build_popular_omdb_queue() -> tuple[pd.DataFrame, pd.DataFrame, str]:
     return movies_df, external_df, "Bronze TMDB"
 
 
+# [P01-DAILY-OMDB-SYNC] Tự động bổ sung OMDb hằng ngày theo hạn mức quota, ưu tiên phim có num_votes IMDb cao
+# Thực hiện một phiên gọi OMDb API theo giới hạn quota và lưu bổ sung vào tệp bronze_raw_omdb_movies.parquet.
 def run_daily_omdb(omdb_limit: int = 1000):
     """
     Thuc hien mot phien lay du lieu OMDb hang ngay (toi da 1,000 phim theo han muc Free Tier).
@@ -155,6 +165,7 @@ def run_daily_omdb(omdb_limit: int = 1000):
     return True
 
 
+# Chạy vòng lặp nền kích hoạt phiên thu thập OMDb tự động vào khung giờ HH:MM định sẵn mỗi ngày.
 def schedule_daemon(target_time: str, omdb_limit: int = 1000):
     """
     Chay che do daemon lap lich bang Python (neu khong dung Windows Task Scheduler).
@@ -175,6 +186,7 @@ def schedule_daemon(target_time: str, omdb_limit: int = 1000):
             time.sleep(20)
 
 
+# Phân tích tham số CLI để chạy thu thập OMDb ngay lập tức một lần hoặc bật chế độ lập lịch hằng ngày.
 def main():
     parser = argparse.ArgumentParser(description="Cong cu tu dong hoa lay OMDb hang ngay")
     parser.add_argument(

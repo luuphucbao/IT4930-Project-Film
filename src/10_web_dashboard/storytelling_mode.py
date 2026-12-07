@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/storytelling_mode.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Xây dựng chế độ trình chiếu thuyết trình bảo vệ đồ án 3 hồi (15 phút) kèm biểu đồ Lorenz Pareto và tổng hợp hiệu năng 10 phân hệ.
+# ==============================================================================
+
 """Storytelling Mode: 3-Act Presentation Walkthrough (15-Minute Defense Script).
 
 Structures the project defense according to classical narrative acts:
@@ -40,6 +47,7 @@ from .theme_config import (
 # ---------------------------------------------------------------------------
 # Visualizations for Storytelling Mode
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ đường cong Lorenz từ dữ liệu doanh thu thực tế P03 để minh họa mức độ tập trung Pareto và chỉ số Gini.
 def build_pareto_lorenz_curve() -> go.Figure:
     """Build Plotly Lorenz curve from empirical P03 revenue_real data and power-law findings."""
     p03_outputs = Path(_proj_root) / "src" / "03_eda_analytics" / "outputs"
@@ -212,6 +220,7 @@ def build_pareto_lorenz_curve() -> go.Figure:
     return fig
 
 
+# Dựng biểu đồ cột ngang tổng hợp chỉ số nghiệm thu và độ chính xác thực nghiệm của toàn bộ 10 phân hệ P01–P10 từ các tệp artifact.
 def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] = None) -> go.Figure:
     """Build horizontal bar chart summarizing empirical performance across all 10 modules from real artifacts."""
     root = Path(_proj_root)
@@ -312,6 +321,7 @@ def build_pipeline_dag_performance_chart(gateway: Optional[PlatformDataGateway] 
 # ---------------------------------------------------------------------------
 # Streamlit Render Function
 # ---------------------------------------------------------------------------
+# [P10-STORY-OFFLINE] Chế độ kể chuyện bảo vệ 3 hồi (đường Lorenz Pareto + hiệu năng DAG P01-P10) chạy 100% Offline
 def render_storytelling_view(gateway: PlatformDataGateway, on_select_scenario: Optional[Callable[[str], None]] = None) -> None:
     """Render the 3-Act Defense Storytelling Walkthrough."""
     st.markdown(

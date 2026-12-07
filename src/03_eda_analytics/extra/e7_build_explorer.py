@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e7_build_explorer.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Nhúng dữ liệu tham số mô hình từ explorer_model.json vào mẫu giao diện HTML/JS
+#            để xuất tệp ứng dụng offline p03_whatif_explorer.html phục vụ trình bày.
+# ==============================================================================
 """
 EXTRA 7 — Công cụ "What-if" tương tác cho buổi bảo vệ (1 file HTML, chạy offline)
 
@@ -259,6 +266,7 @@ render();
 """
 
 
+# Đọc JSON mô hình dự báo từ e4, nhúng vào mẫu HTML tĩnh và ghi ra tệp p03_whatif_explorer.html.
 def main():
     model = (EXTRA_OUT / "explorer_model.json").read_text(encoding="utf-8")
     out = EXTRA_DIR / "p03_whatif_explorer.html"

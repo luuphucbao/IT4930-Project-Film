@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/contracts.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Định nghĩa cấu trúc dữ liệu kết quả AwardsResult gồm bảng đặc trưng uy tín, bảng kiểm toán đối chiếu và chỉ số tổng hợp.
+# ==============================================================================
 """Prestige result contracts."""
 from dataclasses import dataclass
 from typing import TYPE_CHECKING

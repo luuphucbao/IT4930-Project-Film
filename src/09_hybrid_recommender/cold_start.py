@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/cold_start.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Cài đặt chiến lược định tuyến khởi động lạnh 3 tầng (WARM_HYBRID, COLD_USER_WITH_SEED, COLD_NEW_RELEASE_ITEM) và phân bổ trọng số động giữa các kênh tín hiệu.
+# ==============================================================================
+
 """3-Tier Cold-Start Routing Strategy for Module 9.
 """
 
@@ -28,12 +35,15 @@ class ColdStartDecision:
     is_new_release: bool
 
 
+# [P09-COLD-START] Bộ định tuyến Cold-Start 3 tầng (WARM_HYBRID, COLD_USER_WITH_SEED, COLD_NEW_RELEASE_ITEM) thích ứng trọng số
 class ColdStartRouter:
     """Classifies incoming recommendation requests and configures signal routing."""
 
+    # Khởi tạo bộ định tuyến cold-start sử dụng danh mục phim và mô hình SVD từ UnifiedMovieCatalog.
     def __init__(self, catalog: UnifiedMovieCatalog):
         self.catalog = catalog
 
+    # Phân loại yêu cầu gợi ý vào một trong 3 chế độ khởi động lạnh dựa trên độ quen thuộc của người dùng và năm phát hành phim mồi, rồi trả về bộ trọng số kênh tương ứng.
     def route(
         self,
         user_id: Optional[int] = None,

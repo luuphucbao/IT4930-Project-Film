@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/06_hypothesis.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm định giả thuyết sự khác biệt doanh thu giữa phim đoạt giải Oscar
+#            và không đoạt giải trước và sau khi kiểm soát các biến nhiễu bằng OLS HC3.
+# ==============================================================================
 """
 P03 - 06: Kiểm định giả thuyết Oscar (Q5)
 H0: doanh thu (log) của phim đoạt Oscar và phim không đoạt Oscar như nhau.
@@ -22,6 +29,7 @@ from stats_utils import compare_two, design_matrix, ols
 BASELINES = {"genre_grp": "Comedy", "season": "Other", "mpaa": "R"}
 
 
+# Thực hiện kiểm định Welch/Mann-Whitney thô và hồi quy OLS kiểm soát nhiễu cho hiệu ứng Oscar, vẽ biểu đồ và lưu JSON.
 def main():
     apply_style()
     fin = load_main()

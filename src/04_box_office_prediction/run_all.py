@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/run_all.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Điều phối toàn bộ pipeline P04 từ kiểm toán đặc trưng, huấn luyện/tối ưu mô hình
+#            có cache xác minh SHA-256, benchmark bootstrap, vẽ biểu đồ 300 DPI đến đóng gói
+#            ZIP bàn giao.
+# ==============================================================================
+
 """Pipeline P04: nguồn -> lịch sử -> CV/Optuna -> model -> báo cáo -> ZIP.
 
 Chạy lại dùng cache chỉ khi fingerprint dữ liệu, cấu hình, mã và thư viện
@@ -47,9 +56,12 @@ COLORS = ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#66
 TASK_FIELDS = dict(zip(models.ROI_TASKS, ("prob_breakeven", "prob_high_roi", "prob_blockbuster")))
 
 
+# Ghi đối tượng JSON chuẩn UTF-8 an toàn theo kiểu atomic (ghi tệp tạm rồi đổi tên), tự động chuyển
+# đổi kiểu NumPy và Path.
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Chuyển đổi các đối tượng ndarray, kiểu vô hướng NumPy và Path sang kiểu JSON chuẩn.
     def convert(item):
         if isinstance(item, np.ndarray):
             return item.tolist()
@@ -63,6 +75,8 @@ def write_json(path, value):
     temp.replace(path)
 
 
+# Tính mã băm SHA-256 cho toàn bộ tệp dữ liệu nguồn (P03, P02, CPI, suspects, bảng Gold/Silver) phục
+# vụ kiểm chứng tái lập.
 def input_fingerprints():
     paths = {"p03": config.P03_PATH, "p02": config.P02_RUN / "features/p04_candidate_features.parquet",
              "cpi_reference": config.INPUT_ROOT / "src/03_eda_analytics/config.py",
@@ -83,6 +97,8 @@ def input_fingerprints():
     return {name: delivery.sha256(path) for name, path in paths.items()}
 
 
+# Tổng hợp mã băm toàn bộ nguồn dữ liệu, mã nguồn Python, phiên bản thư viện và thiết lập chạy thành
+# dấu vân tay duy nhất của pipeline.
 def pipeline_fingerprint(inputs, settings):
     versions = {}
     import importlib.metadata
@@ -95,6 +111,8 @@ def pipeline_fingerprint(inputs, settings):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest(), value
 
 
+# Tính mã băm riêng cho phần huấn luyện (tách khỏi mã vẽ biểu đồ) để tái sử dụng cache khi chỉ chỉnh
+# sửa hình ảnh.
 def training_fingerprint(provenance):
     """Tách code huấn luyện khỏi code vẽ: sửa nhãn hình không chạy lại Optuna."""
     names = ("models.py", "experiments.py", "data.py", "data_checks.py", "preprocessing.py", "history_audit.py", "config.py")
@@ -104,6 +122,7 @@ def training_fingerprint(provenance):
     return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
+# Kiểm tra tệp cache huấn luyện tồn tại và khớp chính xác mã băm SHA-256 lưu kèm.
 def verified_training_cache(path):
     """Hash checkpoint cũng phải đúng, không chỉ tên thư mục fingerprint."""
     path = Path(path)
@@ -112,6 +131,7 @@ def verified_training_cache(path):
             and json.loads(proof.read_text(encoding="utf-8")).get("sha256") == delivery.sha256(path))
 
 
+# Lưu cặp kết quả huấn luyện (trained, report) theo kiểu atomic kèm tệp chứng thực SHA-256.
 def save_training_cache(path, trained, report):
     path.parent.mkdir(parents=True,exist_ok=True)
     temp=path.with_suffix(".tmp")
@@ -120,6 +140,8 @@ def save_training_cache(path, trained, report):
     write_json(path.with_suffix(".sha256.json"),{"sha256":delivery.sha256(path)})
 
 
+# Tạo từ điển nhãn nhị phân thực tế cho ba mức ROI (hòa vốn, ROI cao, bom tấn) từ doanh thu mục tiêu
+# và ngân sách.
 def roi_targets(target_log, features):
     """Nhãn thật từ doanh thu/ngân sách; không bao giờ từ output classifier."""
     budget = np.expm1(features.budget_log1p.to_numpy(dtype=float))
@@ -129,6 +151,8 @@ def roi_targets(target_log, features):
             for task, cutoff in models.ROI_TASKS.items()}
 
 
+# Đánh giá một predictor trên tập validation thô và điền đầy đủ chỉ số hồi quy, phân loại 3 mức ROI
+# và độ phủ khoảng tin cậy vào báo cáo.
 def evaluate_bundle(predictor, raw_valid, target, baseline_report):
     features = predictor.feature_builder.transform(raw_valid)
     predicted = predictor.predict(features)
@@ -149,6 +173,8 @@ def evaluate_bundle(predictor, raw_valid, target, baseline_report):
     return features, predicted, labels, report
 
 
+# Kiểm tra chốt bảo toàn hiệu năng giữa ứng viên mới và bản mốc hiện hành trên cả hồi quy, phân loại
+# và bộ tiêu chí nghiệm thu.
 def replacement_guard(candidate, reference):
     checks = models.classification_preservation(candidate, reference)
     c, r = candidate["regression"]["deployed_validation"], reference["regression"]["deployed_validation"]
@@ -163,6 +189,8 @@ def replacement_guard(candidate, reference):
             "scope": "Repeated validation release guard, not an independent confirmation or validation hyperparameter search."}
 
 
+# Nạp bản mô hình bàn giao mốc và báo cáo tham chiếu nếu checksum ZIP và vân tay dữ liệu đầu vào vẫn
+# khớp.
 def load_reference(document, inputs):
     """Chỉ dùng mốc cũ khi snapshot và các cutoff được xác minh còn khớp."""
     if not DEFAULT_DELIVERY.exists() or not document.get("selected_model"):
@@ -183,6 +211,8 @@ def load_reference(document, inputs):
     return predictor, report
 
 
+# Kiểm toán tập đặc trưng tiền phát hành: xác thực hợp lệ, kiểm chứng bất biến thời gian và thống kê
+# độ phủ theo nhóm.
 def audit_features(raw, y, meta, valid_raw, valid_meta, context):
     builder = PreReleaseFeatureBuilder(**context["parameters"]).fit(raw, y)
     train, valid = builder.transform(raw), builder.transform(valid_raw)
@@ -198,10 +228,12 @@ def audit_features(raw, y, meta, valid_raw, valid_meta, context):
             "pre_release_verified": False, "test_loaded": False}
 
 
+# Tạo dict tham số sample_weight theo thời gian khi bản ghi cấu hình có khai báo training_weights.
 def _fit_options(record, meta):
     return {} if not record.get("training_weights") else {"sample_weight": models.temporal_sample_weights(meta, **record["training_weights"])}
 
 
+# Tính dự đoán OOF cho XGBoost với base_score khởi tạo bằng trung vị của riêng từng fold train.
 def median_initialized_oof(estimator, folds):
     """Khởi tạo XGBoost bằng median của chính prefix, không median toàn train."""
     parts=[]
@@ -212,6 +244,8 @@ def median_initialized_oof(estimator, folds):
     return np.concatenate(parts)
 
 
+# Huấn luyện đối chiếu nhiều họ mô hình trong train và lưu dự đoán từng phim trên validation phục vụ
+# tính khoảng tin cậy bootstrap.
 def benchmark(raw, y, meta, raw_valid, y_valid, valid_meta, parameters, training_report, selected):
     """Refit các family trong train; lưu dự đoán từng phim cho CI, không số ghi sẵn."""
     from xgboost import XGBClassifier, XGBRegressor
@@ -281,6 +315,8 @@ def benchmark(raw, y, meta, raw_valid, y_valid, valid_meta, parameters, training
                   "OOF residuals precede smearing; tuning shares these folds and is exploratory."]}
 
 
+# Ước lượng khoảng tin cậy hiệu năng các mô hình benchmark bằng phương pháp year-block bootstrap
+# theo từng năm validation.
 def bootstrap_benchmark(bank, *, repeats=500, seed=42):
     if repeats < 20:
         raise ValueError("Bootstrap can >= 20 repeats.")
@@ -291,6 +327,7 @@ def bootstrap_benchmark(bank, *, repeats=500, seed=42):
     rng = np.random.default_rng(seed)
     samples = [np.concatenate([np.flatnonzero(years == year) for year in rng.choice(blocks, len(blocks), replace=True)]) for _ in range(repeats)]
     actual, labels = np.asarray(bank["actual_log"]), np.asarray(bank["blockbuster_labels"])
+    # Tính RMSE log, R² log, MdAPE và Average Precision trên một mẫu chỉ mục bootstrap.
     def metrics(index, record):
         p = np.asarray(record["log_revenue"])[index]
         a = actual[index]
@@ -314,17 +351,22 @@ def bootstrap_benchmark(bank, *, repeats=500, seed=42):
             "limitations": "Conditional on fixed fitted models and observed years; not uncertainty over training/tuning. Few temporal blocks and repeated validation limit inference.", "notes": bank["notes"]}
 
 
+# Thiết lập phong cách Matplotlib chuẩn báo cáo (font, kích thước chữ, bảng màu và độ phân giải xuất
+# 300 DPI).
 def configure_plot_style():
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "axes.titlesize": 11,
         "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 100,
         "savefig.dpi": 300, "axes.prop_cycle": plt.cycler(color=COLORS)})
 
 
+# Lưu hình Matplotlib ra tệp ảnh 300 DPI nền trắng và đóng figure để giải phóng bộ nhớ.
 def _save(fig, directory, name):
     fig.savefig(Path(directory)/name, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
+# Vẽ và xuất đầy đủ bộ biểu đồ báo cáo (doanh thu thực tế vs dự báo, khoảng P10–P90, phân loại ROI,
+# so sánh mô hình và độ quan trọng đặc trưng).
 def generate_extended_publication_figures(predictor, features, target, metadata, figures_dir,
                                          *, bank, comparison, importance):
     configure_plot_style()
@@ -442,6 +484,8 @@ def generate_extended_publication_figures(predictor, features, target, metadata,
             "classification_labels":"Computed from true nominal revenue and production budget", "no_validation_threshold_optimization":True}
 
 
+# Kiểm tra toàn bộ tệp hình xuất ra đạt chuẩn 300 DPI, kích thước tối thiểu và trả về danh sách kèm
+# mã băm SHA-256.
 def validate_figure_files(directory):
     from PIL import Image
     rows=[]
@@ -455,6 +499,8 @@ def validate_figure_files(directory):
     return rows
 
 
+# Thực thi toàn bộ pipeline P04 đầu cuối: kiểm toán đặc trưng, huấn luyện/nạp cache, đánh giá,
+# benchmark, vẽ biểu đồ, xuất báo cáo JSON và đóng gói ZIP.
 def run_all_pipeline(*, overwrite=True, trials=24, classifier_trials=12, bootstrap=500,
                      permutation_repeats=20, force_retrain=False):
     workspace=Path(__file__).resolve().parent
@@ -634,6 +680,7 @@ def run_all_pipeline(*, overwrite=True, trials=24, classifier_trials=12, bootstr
     return document
 
 
+# Điểm vào CLI phân tích tham số dòng lệnh và kích hoạt run_all_pipeline.
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     config.add_runtime_arguments(parser)

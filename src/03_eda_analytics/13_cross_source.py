@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/13_cross_source.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm tra tính tương đương giữa các nguồn dữ liệu (TMDB vs OMDb/IMDb)
+#            trên cohort 2026 bằng Bland-Altman và đối chiếu cohort archive với recent_2026.
+# ==============================================================================
 """
 P03 - 13: Tương đương giữa các nguồn & giữa 2 cohort (Q7 Cross-source equivalence)
 
@@ -18,6 +25,7 @@ from data_loader import load_all
 from stats_utils import compare_two
 
 
+# Đối chiếu doanh thu TMDB với OMDb, phân tích Bland-Altman điểm TMDB vs IMDb, đánh giá cohort 2026 và xuất biểu đồ/JSON.
 def main():
     apply_style()
     allf = load_all()

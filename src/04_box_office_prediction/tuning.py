@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/tuning.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Tối ưu siêu tham số cho HuberRegressor và so sánh các họ mô hình (Huber, Logistic,
+#            LightGBM, CatBoost) cùng các hàm mất mát robust trên các fold mở rộng theo thời
+#            gian.
+# ==============================================================================
+
 """Tối ưu Huber bằng nhiều mốc thời gian trong tập train."""
 
 import numpy as np
@@ -12,6 +21,8 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from .experiments import make_pipeline
 
 
+# Xây dựng danh sách mặt nạ fold mở rộng trong tập train dựa trên FOLD_PERIODS đã cấu hình và xác
+# thực thứ tự thời gian.
 def _configured_folds(years):
     """Build expanding train folds using only data within the configured train."""
     from . import config
@@ -36,6 +47,8 @@ def _configured_folds(years):
     return folds
 
 
+# Tối ưu tham số epsilon và alpha của HuberRegressor bằng Optuna trên các fold train theo thời gian
+# rồi đánh giá trên validation.
 def tune_huber(
     X_train,
     y_train,
@@ -97,6 +110,8 @@ def tune_huber(
         print(f"{period[1]}-{period[2]}: {score:.4f}")
     print("RMSE log trung binh:", round(float(np.mean(baseline_scores)), 4))
 
+    # Hàm mục tiêu Optuna tính RMSE trung bình qua các fold thời gian cho một bộ siêu tham số
+    # (epsilon, alpha) của HuberRegressor.
     def objective(trial):
         
         
@@ -165,6 +180,8 @@ def tune_huber(
     return study, best_model, metrics
 
 
+# Tinh chỉnh và so sánh hồi cứu các mô hình hồi quy và phân loại (Huber, Logistic, LightGBM,
+# CatBoost) trên các fold train rồi báo cáo validation.
 def compare_tuned_models(
     X_train, y_reg_train, y_class_train, metadata, X_valid,
     y_reg_valid, y_class_valid, *, n_trials=10, regression_choice=None,
@@ -212,6 +229,7 @@ def compare_tuned_models(
         if y_class_train.loc[train_mask].nunique() != 2 or y_class_train.loc[valid_mask].nunique() != 2:
             raise ValueError("Cac giai doan phan loai can du hai lop.")
 
+    # Khởi tạo pipeline tương ứng với tên mô hình và bộ siêu tham số truyền vào.
     def make_model(name, params):
         if name == "huber":
             return make_pipeline(HuberRegressor(epsilon=1.35, max_iter=30000), scale=True)
@@ -229,6 +247,7 @@ def compare_tuned_models(
             return make_pipeline(CatBoostClassifier(random_seed=42, thread_count=2, verbose=False, allow_writing_files=False, **params))
         raise ValueError(f"Mo hinh khong ho tro: {name}")
 
+    # Lấy mẫu không gian siêu tham số từ Optuna trial cho từng họ mô hình.
     def sample_params(trial, name):
         if name == "huber_tuned":
             return {
@@ -252,6 +271,8 @@ def compare_tuned_models(
             "l2_leaf_reg": trial.suggest_float("l2_leaf_reg", 0.1, 10.0, log=True),
         }
 
+    # Đánh giá một cấu hình mô hình qua tất cả các fold thời gian, trả về điểm fold (AP hoặc RMSE)
+    # cùng dự đoán ngoài mẫu.
     def fold_scores(name, params, is_classification):
         scores, predictions, labels = [], [], []
         target = y_class_train if is_classification else y_reg_train
@@ -275,6 +296,7 @@ def compare_tuned_models(
         if name == "huber":
             best_params = {}
         else:
+            # Hàm mục tiêu Optuna lấy mẫu siêu tham số và trả về điểm trung bình trên các fold.
             def objective(trial):
                 params = sample_params(trial, name)
                 scores, _, _ = fold_scores(name, params, is_classification)
@@ -374,6 +396,8 @@ def compare_tuned_models(
     return ranking, parameters, pd.DataFrame(validation_rows), metrics, test_metrics
 
 
+# So sánh các hàm mất mát robust (Huber/L1) của LightGBM, CatBoost và Huber tuyến tính trên các fold
+# thời gian rồi báo cáo trên validation.
 def compare_robust_tree_losses(
     X_train,
     y_train,
@@ -452,6 +476,7 @@ def compare_robust_tree_losses(
         folds.append((train_mask, valid_mask))
         last_valid_end = valid_end
 
+    # Tạo pipeline mô hình hồi quy với hàm mất mát robust theo loại mô hình và tham số.
     def make_model(kind, parameters):
         if kind == "huber_linear":
             return make_pipeline(
@@ -468,6 +493,8 @@ def compare_robust_tree_losses(
             LGBMRegressor(**parameters, random_state=random_seed, n_jobs=2, verbosity=-1)
         )
 
+    # Sinh ngẫu nhiên một cấu hình siêu tham số hợp lệ cho CatBoost hoặc LightGBM hàm mất mát
+    # robust.
     def sample_parameters(rng, kind):
         if kind == "catboost_huber":
             return {

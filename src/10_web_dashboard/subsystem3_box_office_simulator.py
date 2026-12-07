@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/subsystem3_box_office_simulator.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Triển khai Phân hệ 3 (Dự báo Phòng vé & Studio Simulator) kết nối mô hình P04, đồng hồ xác suất bom tấn, đường cong độ nhạy ngân sách-ROI và thác nước TreeSHAP.
+# ==============================================================================
+
 """Subsystem 3: Box Office Predictor & Studio Simulator (Live Demo 3).
 """
 
@@ -33,6 +40,7 @@ from .theme_config import (
 # ---------------------------------------------------------------------------
 # Visualizers
 # ---------------------------------------------------------------------------
+# Dựng biểu đồ đồng hồ đo (Gauge) hiển thị xác suất phim trở thành bom tấn toàn cầu theo thang phần trăm.
 def build_blockbuster_gauge(prob: float) -> go.Figure:
     """Build an interactive Plotly Gauge indicating Blockbuster Probability."""
     pct = prob * 100.0
@@ -94,6 +102,7 @@ _P04_FEATURE_LABELS_VI: Dict[str, str] = {
 }
 
 
+# Chuyển đổi tên đặc trưng kỹ thuật từ mô hình P04 (gồm tiền tố ColumnTransformer và cờ khuyết) sang nhãn tiếng Việt dễ hiểu.
 def _format_p04_feature_vi(raw_name: str) -> str:
     """Convert raw P04 model feature names into readable Vietnamese labels."""
     clean = str(raw_name or "").strip()
@@ -123,6 +132,7 @@ def _format_p04_feature_vi(raw_name: str) -> str:
     return short.replace("_", " ")
 
 
+# Vẽ biểu đồ thác nước TreeSHAP hiển thị giá trị nền, 6 đặc trưng tác động mạnh nhất và tổng đóng góp phần còn lại lên doanh thu log.
 def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: float, pred_log: float) -> go.Figure:
     """Show the baseline, top six SHAP effects and the sum of ALL remaining effects."""
     ranked = sorted(shap_breakdown, key=lambda item: abs(item["shap_value"]), reverse=True)
@@ -193,6 +203,7 @@ def build_box_office_waterfall(shap_breakdown: List[Dict[str, Any]], base_log: f
     return fig
 
 
+# Trả về cấu hình bố cục hai trục tung (Doanh thu & ROI) cho biểu đồ đường cong độ nhạy ngân sách với chú giải nằm dưới trục hoành.
 def _budget_curve_layout():
     """Keep the legend below the axes, clear of the title on narrow columns."""
     return get_soict_plotly_layout(
@@ -204,6 +215,7 @@ def _budget_curve_layout():
     )
 
 
+# Chạy suy luận theo lô trên mô hình P04 khi thay đổi ngân sách (giữ nguyên metadata) để vẽ đường cong doanh thu P10–P90 và ROI dự báo.
 def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie=None, input_profile="complete") -> go.Figure:
     """Batch inference with fixed metadata; never synthesize a financial response curve."""
     if movie is None or "year" not in movie:
@@ -237,6 +249,7 @@ def build_budget_roi_curve(budget_usd: float, genre: str, *, gateway=None, movie
     return fig
 
 
+# [P10-SUB3-SIMULATOR] Phân hệ 3 (Mô phỏng phòng vé tiền phát hành): chạy dự báo P04, thác nước TreeSHAP & đường nhạy cảm Ngân sách-ROI
 def render_subsystem3_view(gw: PlatformDataGateway, initial_scenario: Optional[str] = None) -> None:
     """Use the shipped P04 model with a compact prediction form."""
     st.subheader("Dự báo phòng vé & Studio Simulator — P04")

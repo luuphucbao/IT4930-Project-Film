@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/evaluate_baseline.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : So sánh sai số dự đoán (RMSE, MAE) của mô hình Funk-SVD đã huấn luyện với mô hình cơ sở dự đoán bằng trung bình toàn cục.
+# ==============================================================================
+
 """Compare a trained P07 model with a global-mean baseline on the same holdout."""
 from __future__ import annotations
 import argparse, json, math
@@ -8,6 +15,7 @@ from .model import SVDMovieRecommender
 from .paths import project_relative_path
 
 
+# Tải mô hình SVD và tính toán đối chiếu RMSE/MAE giữa Funk-SVD với baseline trung bình toàn cục trên cùng tập kiểm thử holdout.
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/run_pipeline.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Kịch bản chạy kiểm định tích hợp đầu-cuối cho cả 4 phân hệ tác nghiệp, đo độ trễ SLA và xuất báo cáo kiểm toán P10.
+# ==============================================================================
+
 """1-Click Pipeline Runner & Platform Audit Exporter.
 
 Executes end-to-end integration verification across all 4 subsystems and storytelling mode:
@@ -49,6 +56,7 @@ from .subsystem4_benchmarks_franchise import (
 from .visualizations import generate_all_academic_figures
 
 
+# Thực thi kiểm định tích hợp toàn hệ thống (Gateway, 4 phân hệ, Storytelling, xuất 5 biểu đồ) và ghi tệp audit JSON.
 def run_platform_audit() -> dict:
     """Run full platform audit and return detailed performance metrics."""
     audit_start = time.perf_counter()

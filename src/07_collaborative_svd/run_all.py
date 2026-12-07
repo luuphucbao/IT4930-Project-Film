@@ -1,4 +1,11 @@
-﻿"""Run the complete P07 collaborative filtering pipeline."""
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/run_all.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Điều phối chạy toàn bộ quy trình P07 từ kiểm toán dữ liệu, huấn luyện Funk-SVD, đối chiếu baseline, đánh giá xếp hạng đến sinh biểu đồ chẩn đoán.
+# ==============================================================================
+
+"""Run the complete P07 collaborative filtering pipeline."""
 
 from __future__ import annotations
 
@@ -14,6 +21,7 @@ ARTIFACTS = ROOT / "src" / "07_collaborative_svd" / "artifacts"
 FIGURES = ROOT / "outputs" / "figures"
 
 
+# Thực thi một bước con trong pipeline dưới dạng module Python và dừng ngay nếu tiến trình trả về lỗi.
 def run_step(name: str, module: str, args: list[str] | None = None) -> None:
     """Run one pipeline step; stop if it fails."""
     command = [sys.executable, "-m", module]
@@ -27,12 +35,14 @@ def run_step(name: str, module: str, args: list[str] | None = None) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+# Kiểm tra tệp đầu vào hoặc đầu ra bắt buộc đã tồn tại trên đĩa và có dung lượng khác 0.
 def require_file(path: Path) -> None:
     """Check that an input or output file exists and is non-empty."""
     if not path.is_file() or path.stat().st_size == 0:
         raise RuntimeError(f"File missing or empty: {path}")
 
 
+# Phân tích tham số CLI, kiểm tra dữ liệu nguồn và chạy tuần tự 5 bước của pipeline P07 kèm xác minh các tệp đầu ra.
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Run the complete P07 Funk-SVD pipeline."

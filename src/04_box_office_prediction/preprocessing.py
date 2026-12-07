@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/preprocessing.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Cung cấp các hàm chuẩn hóa thực thể, quy đổi CPI-U, tạo đặc trưng tĩnh và các lớp
+#            biến đổi/bọc mô hình sklearn (PreReleaseFeatureBuilder, CPIAdjustedRegressor,
+#            BudgetResidualRegressor, FinancialStackPreprocessor, TemporalPriorPreprocessor).
+# ==============================================================================
+
 """Tiền xử lý đặc trưng cho mô hình hồi quy P04."""
 
 import re
@@ -22,11 +31,15 @@ MAJOR_STUDIOS = frozenset({
 })
 
 
+# Chuẩn hóa chuỗi thực thể theo Unicode NFKC, chữ thường và bỏ dấu câu nhưng vẫn giữ dấu tiếng
+# Việt/diacritics để tránh gộp nhầm tên.
 def normalize_entity(value):
     """Chuẩn hóa dấu câu/khoảng trắng; giữ dấu để tránh nhập nhầm thực thể."""
     return " ".join(re.sub(r"[^\w\s]", " ", unicodedata.normalize("NFKC", str(value)).casefold()).split())
 
 
+# Tách giá trị chuỗi hoặc tập hợp thành danh sách token đã cắt khoảng trắng, bỏ qua phần tử rỗng
+# hoặc NaN.
 def text_tokens(value):
     if isinstance(value, (list, tuple, set, np.ndarray)):
         return [str(item).strip() for item in value if pd.notna(item) and str(item).strip()]
@@ -35,10 +48,13 @@ def text_tokens(value):
     return [part.strip() for part in re.split(r"[,|;]", str(value)) if part.strip()]
 
 
+# Chuyển cột chỉ định sang kiểu float hoặc trả về Series NaN cùng chỉ mục nếu cột không tồn tại.
 def numeric_column(frame, name):
     return pd.to_numeric(frame[name], errors="raise").astype(float) if name in frame else pd.Series(np.nan, index=frame.index)
 
 
+# Tính hệ số quy đổi lạm phát CPI về năm gốc theo năm phát hành, báo lỗi nếu thiếu CPI thay vì tự
+# ngoại suy.
 def cpi_multipliers(years, annual_cpi, base_year=2024):
     """Hệ số CPI snapshot hồi cứu; không nội suy cho năm chưa có CPI."""
     if base_year not in annual_cpi or annual_cpi[base_year] <= 0:
@@ -50,6 +66,7 @@ def cpi_multipliers(years, annual_cpi, base_year=2024):
     return annual_cpi[base_year] / values
 
 
+# Quy đổi doanh thu danh nghĩa sang giá trị thực tế bằng cách nhân với hệ số CPI.
 def revenue_to_real(revenue, multipliers):
     values, factors = np.asarray(revenue, dtype=float), np.asarray(multipliers, dtype=float)
     if values.shape != factors.shape or not np.isfinite(values).all() or (values < 0).any() or not np.isfinite(factors).all() or (factors <= 0).any():
@@ -57,6 +74,7 @@ def revenue_to_real(revenue, multipliers):
     return values * factors
 
 
+# Quy đổi ngược doanh thu thực tế về giá trị danh nghĩa bằng cách chia cho hệ số CPI.
 def revenue_to_nominal(real_revenue, multipliers):
     factors = np.asarray(multipliers, dtype=float)
     if not np.isfinite(factors).all() or (factors <= 0).any():
@@ -64,6 +82,8 @@ def revenue_to_nominal(real_revenue, multipliers):
     return revenue_to_real(real_revenue, 1.0 / factors)
 
 
+# Tính tập đặc trưng tĩnh tiền phát hành (ngân sách, thời lượng, tính mùa vụ sin/cos, thể loại,
+# MPAA, hãng phim lớn, CPI) mà không đọc nhãn doanh thu.
 def enrich_static_features(frame, *, annual_cpi=None, base_year=2024):
     """Đặc trưng Commit 2: không đọc/biến đổi nhãn doanh thu.
 
@@ -140,6 +160,7 @@ def enrich_static_features(frame, *, annual_cpi=None, base_year=2024):
     return result
 
 
+# [P04-PRERELEASE-FEAT] Tạo đặc trưng tiền phát hành quy đổi CPI-U không rò rỉ & hỗ trợ hồ sơ đầu vào thưa (sparse)
 class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
     """Biến đổi raw attributes và lịch sử; fit chỉ với log doanh thu train.
 
@@ -150,6 +171,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
     studio_context_encoder = None
     studio_aliases = None
 
+    # Khởi tạo bộ xây dựng đặc trưng tiền phát hành với bảng CPI, tham số làm mượt, bảng ánh xạ thực
+    # thể/hãng phim và lịch phát hành.
     def __init__(self, annual_cpi=None, base_year=2024, smoothing=5.0,
                  entity_aliases=None, ambiguous_names=None, release_calendar=None,
                  studio_context_encoder=None, studio_aliases=None):
@@ -162,6 +185,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
         self.studio_context_encoder = studio_context_encoder
         self.studio_aliases = studio_aliases
 
+    # Xây dựng bảng bản ghi khóa hãng phim đã phân giải phục vụ bộ mã hóa ngữ cảnh hiệu suất hãng
+    # phim.
     def studio_records(self, raw, static):
         aliases = self.studio_aliases or {}
         direct = raw.get("studio_context_entities", pd.Series([()] * len(raw), index=raw.index))
@@ -183,6 +208,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
             "studio_entities": entities, "genres": genres,
         }, index=raw.index)
 
+    # Chuẩn hóa bảng dữ liệu thô, ánh xạ tên nhân sự/hãng phim/franchise và lịch phát hành theo tham
+    # số snapshot đã lưu.
     def prepare_records(self, X):
         """Chuẩn hóa tên và lịch từ tham số snapshot lưu cùng bộ biến đổi."""
         if not isinstance(X, pd.DataFrame) or X.empty or not X.index.is_unique or not X.columns.is_unique:
@@ -214,6 +241,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
                 ]
         return raw
 
+    # Huấn luyện bộ mã hóa lịch sử thực thể và bộ mã hóa ngữ cảnh hãng phim (nếu có) trên tập train
+    # rồi chốt danh sách tên đặc trưng đầu ra.
     def fit(self, X, y):
         from .history_audit import HistoricalEntityEncoder
 
@@ -227,6 +256,8 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
         return self
 
+    # Sinh ma trận đặc trưng hoàn chỉnh gồm đặc trưng tĩnh, đặc trưng lịch sử thực thể và ngữ cảnh
+    # hãng phim cho tập dữ liệu đầu vào.
     def transform(self, X):
         check_is_fitted(self, "history_")
         raw = self.prepare_records(X)
@@ -242,11 +273,14 @@ class PreReleaseFeatureBuilder(TransformerMixin, BaseEstimator):
             result = pd.concat([result, extra], axis=1)
         return result.reindex(columns=self.feature_names_out_)
 
+    # Trả về bản sao mảng tên các cột đặc trưng đầu ra sau khi đã fit.
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "feature_names_out_")
         return self.feature_names_out_.copy()
 
 
+# Tạo SimpleImputer điền giá trị thiếu theo trung vị, mặc định tắt cột chỉ báo thiếu để tránh thiên
+# lệch theo lược đồ nguồn.
 def create_imputer(*, keep_empty=False, add_indicator=False):
     """Tạo bộ điền trung vị; mặc định tắt cờ missingindicator_* để tránh source-schema bias."""
     return SimpleImputer(
@@ -263,9 +297,11 @@ class CPIAdjustedRegressor(RegressorMixin, BaseEstimator):
     TreeSHAP phải dùng estimator_ và nêu rõ đang giải thích USD thực.
     """
 
+    # Khởi tạo bộ bọc hồi quy học trên doanh thu quy đổi CPI thực tế từ estimator gốc.
     def __init__(self, estimator):
         self.estimator = estimator
 
+    # Trích xuất và kiểm tra tính dương, hữu hạn của hệ số CPI từ cột cpi_deflator_log.
     @staticmethod
     def _factors(X):
         if not isinstance(X, pd.DataFrame) or "cpi_deflator_log" not in X:
@@ -275,6 +311,7 @@ class CPIAdjustedRegressor(RegressorMixin, BaseEstimator):
             raise ValueError("CPI factor khong hop le.")
         return factors
 
+    # Chuyển mục tiêu doanh thu sang thang thực tế theo CPI rồi huấn luyện bản sao estimator gốc.
     def fit(self, X, y, sample_weight=None):
         factors = self._factors(X)
         target = np.log1p(revenue_to_real(np.expm1(np.asarray(y)), factors))
@@ -283,6 +320,8 @@ class CPIAdjustedRegressor(RegressorMixin, BaseEstimator):
         self.n_features_in_ = X.shape[1]
         return self
 
+    # Dự đoán trên thang thực tế bằng estimator đã fit rồi quy đổi ngược về log1p doanh thu danh
+    # nghĩa.
     def predict(self, X):
         check_is_fitted(self, "estimator_")
         predicted = np.maximum(self.estimator_.predict(X), 0)
@@ -297,10 +336,12 @@ class BudgetResidualRegressor(RegressorMixin, BaseEstimator):
     Không dùng doanh thu khi transform/suy luận.
     """
 
+    # Khởi tạo bộ bọc hồi quy dự đoán phần dư log doanh thu sau khi trừ xu thế ngân sách.
     def __init__(self, estimator, budget_slope=1.0):
         self.estimator = estimator
         self.budget_slope = budget_slope
 
+    # Huấn luyện estimator gốc trên mục tiêu phần dư y - budget_slope * budget_log1p.
     def fit(self, X, y, sample_weight=None):
         if not np.isfinite(self.budget_slope) or self.budget_slope < 0:
             raise ValueError("He so ngan sach phai huu han, khong am.")
@@ -310,6 +351,7 @@ class BudgetResidualRegressor(RegressorMixin, BaseEstimator):
         self.n_features_in_ = X.shape[1]
         return self
 
+    # Dự đoán phần dư rồi cộng lại thành phần xu thế ngân sách và cắt dưới tại 0.
     def predict(self, X):
         check_is_fitted(self, "estimator_")
         return np.maximum(self.estimator_.predict(X) + self.budget_slope * X["budget_log1p"].to_numpy(), 0)
@@ -324,6 +366,8 @@ class FinancialStackPreprocessor(TransformerMixin, BaseEstimator):
 
     EXTRA = ("financial_classifier_logit", "financial_revenue_log_ratio")
 
+    # Khởi tạo bộ tiền xử lý tầng hai kết hợp đặc trưng số với dự báo tài chính/logit từ các mô hình
+    # tầng một.
     def __init__(self, preprocessor, revenue_model, classifier, numeric_features,
                  teacher_model=None, teacher_preprocessor=None):
         self.preprocessor = preprocessor
@@ -333,6 +377,7 @@ class FinancialStackPreprocessor(TransformerMixin, BaseEstimator):
         self.teacher_model = teacher_model
         self.teacher_preprocessor = teacher_preprocessor
 
+    # Kiểm tra danh sách đặc trưng số và mô hình teacher rồi xác định tên cột đầu ra cho tầng stack.
     def fit(self, X, y=None):
         known = set(self.preprocessor.get_feature_names_out())
         if not set(self.numeric_features).issubset(known):
@@ -344,6 +389,8 @@ class FinancialStackPreprocessor(TransformerMixin, BaseEstimator):
         self.feature_names_out_ = np.asarray(list(self.numeric_features) + list(self.EXTRA) + extra, dtype=object)
         return self
 
+    # Biến đổi đặc trưng qua preprocessor nền và ghép thêm logit phân loại cùng dự báo doanh thu từ
+    # mô hình tầng một.
     def transform(self, X):
         check_is_fitted(self, "feature_names_out_")
         matrix = pd.DataFrame(self.preprocessor.transform(X), index=X.index,
@@ -359,6 +406,7 @@ class FinancialStackPreprocessor(TransformerMixin, BaseEstimator):
             result["financial_logistic_logit"] = np.log(p / (1-p))
         return result
 
+    # Trả về mảng tên các cột đặc trưng đầu ra của FinancialStackPreprocessor.
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "feature_names_out_")
         return self.feature_names_out_.copy()
@@ -376,22 +424,29 @@ class TemporalPriorPreprocessor(TransformerMixin, BaseEstimator):
 
     TREE_EXTRA = ("tree_prior_log_revenue", "tree_prior_log_ratio", "tree_prior_available")
 
+    # Khởi tạo bộ tiền xử lý sinh đặc trưng tiền nghiệm tuyến tính/phân loại/cây theo thứ tự thời
+    # gian nghiêm ngặt.
     def __init__(self, alpha=10.0, class_priors=False, tree_priors=False, tree_parameters=None):
         self.alpha = alpha
         self.class_priors = class_priors
         self.tree_priors = tree_priors
         self.tree_parameters = tree_parameters
 
+    # Khôi phục mảng năm phát hành số nguyên từ cột release_decade_trend.
     @staticmethod
     def _years(X):
         if "release_decade_trend" not in X:
             raise ValueError("Temporal prior can release_decade_trend.")
         return np.rint(X.release_decade_trend.to_numpy() * 10 + 1920).astype(int)
 
+    # Điền thiếu ma trận đặc trưng bằng imputer đã fit và trả về DataFrame giữ nguyên chỉ mục và tên
+    # cột.
     def _numeric(self, X):
         return pd.DataFrame(self.imputer_.transform(X), index=X.index,
                             columns=self.imputer_.get_feature_names_out())
 
+    # Huấn luyện imputer và các mô hình tiền nghiệm theo từng mốc năm mở rộng trong train để tránh
+    # rò rỉ tương lai.
     def fit(self, X, y):
         from sklearn.linear_model import Ridge, LogisticRegression
         from sklearn.pipeline import make_pipeline
@@ -421,6 +476,8 @@ class TemporalPriorPreprocessor(TransformerMixin, BaseEstimator):
             tree = BudgetResidualRegressor(LGBMRegressor(**parameters), budget_slope=.75)
         labels = [(target >= np.log1p(multiplier * np.expm1(numeric.budget_log1p.to_numpy()))).astype(int)
                   for multiplier in (1.0, 2.0, 3.5)]
+        # Huấn luyện bộ ba LogisticRegression (hòa vốn, ROI cao, bom tấn) trên một lát cắt dữ liệu
+        # quá khứ.
         def fit_classifiers(mask):
             return [(make_pipeline(StandardScaler(), LogisticRegression(C=1.0, solver="liblinear", max_iter=2000,
                                                                          random_state=42)).fit(prior_input.loc[mask], lab[mask])
@@ -447,6 +504,8 @@ class TemporalPriorPreprocessor(TransformerMixin, BaseEstimator):
         self.feature_names_out_ = np.asarray(list(numeric) + extra, dtype=object)
         return self
 
+    # Tính các cột dự báo tiền nghiệm cho từng năm bằng mô hình chỉ học trên dữ liệu trước năm đó
+    # rồi ghép vào ma trận đặc trưng số.
     def transform(self, X):
         check_is_fitted(self, "final_model_")
         numeric = self._numeric(X)
@@ -489,6 +548,7 @@ class TemporalPriorPreprocessor(TransformerMixin, BaseEstimator):
             numeric[self.TREE_EXTRA[2]] = tree_available
         return numeric
 
+    # Trả về bản sao danh sách tên cột đầu ra của TemporalPriorPreprocessor.
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "feature_names_out_")
         return self.feature_names_out_.copy()

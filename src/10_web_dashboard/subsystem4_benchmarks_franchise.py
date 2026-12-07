@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/subsystem4_benchmarks_franchise.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Triển khai Phân hệ 4 hiển thị các bảng chuẩn ngành Wikipedia, quy luật Pareto P03, bản đồ bong bóng 20 vũ trụ điện ảnh và động học suy giảm hậu bản P08.
+# ==============================================================================
+
 """Subsystem 4: Cinematic Benchmarks, 20 Franchises Network & Sequel Decay Explorer.
 """
 
@@ -36,6 +43,7 @@ from .theme_config import (
 # ---------------------------------------------------------------------------
 # Visualizers
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ chấm Cleveland hiển thị danh sách các bộ phim có doanh thu phòng vé toàn cầu cao nhất từ bảng chuẩn Wikipedia.
 def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.Figure:
     """Build a Cleveland dot plot (endpoint markers) of the highest-grossing films from silver_wikipedia_benchmarks."""
     vals_b: List[float] = []
@@ -95,6 +103,7 @@ def build_top_grossing_bar(df_benchmarks: pd.DataFrame, limit: int = 10) -> go.F
     return fig
 
 
+# Vẽ biểu đồ bong bóng 20 vũ trụ điện ảnh theo số phim, doanh thu trung bình và tổng doanh thu thực, phân nhóm theo chế độ động học P08.
 def build_franchise_bubbles_figure(
     df_franchises: pd.DataFrame,
     show_all_labels: bool = False,
@@ -172,6 +181,7 @@ def build_franchise_bubbles_figure(
         show_legend = True
     elif has_slope:
         n_used_col = "n_films_used" if "n_films_used" in summary_plot.columns else "film_count"
+        # Phân loại xu hướng suy giảm thực của từng vũ trụ dựa trên số phần phim và độ dốc hồi quy log doanh thu.
         def _classify_decay(row: pd.Series) -> str:
             n_u = row.get(n_used_col, 0)
             slope = row.get("sequel_decay_slope_log_real")
@@ -314,6 +324,7 @@ def build_franchise_bubbles_figure(
     return fig
 
 
+# Vẽ biểu đồ đường so sánh doanh thu thực trung bình (Mean) và trung vị (Median) theo thứ tự phần phim để minh họa hiện tượng mệt mỏi thương hiệu.
 def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.Figure:
     """Plotly chart showing empirical Franchise Fatigue & Sequel Decay from P08 trajectories."""
     if df_sequels is None:
@@ -474,6 +485,7 @@ def build_sequel_decay_figure(df_sequels: Optional[pd.DataFrame] = None) -> go.F
 # ---------------------------------------------------------------------------
 # Streamlit View Renderer
 # ---------------------------------------------------------------------------
+# [P10-SUB4-BENCHMARKS] Phân hệ 4 (Chuẩn ngành & Vũ trụ điện ảnh): Pareto/ROI P03, bong bóng 20 franchise & suy giảm hậu bản P08
 def render_subsystem4_view(gw: PlatformDataGateway) -> None:
     """Render Subsystem 4: Cinematic Benchmarks & Franchise Explorer."""
     st.markdown("""

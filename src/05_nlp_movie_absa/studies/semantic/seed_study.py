@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/seed_study.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Tổng hợp độ ổn định đa seed của các mô hình chủ đề trên cùng một kho văn bản cố định, tính trung bình/độ lệch chuẩn, ARI từng cặp và xuất báo cáo SEED_STUDY.md.
+# ==============================================================================
 """Model-seed stability on one fixed movie corpus, split and reference corpus."""
 from itertools import combinations
 import hashlib
@@ -13,6 +19,7 @@ from .reporting import COMPARISON_COLUMNS
 from ...shared.artifacts import write_json
 
 
+# Xác thực tính đồng nhất đầu vào giữa các seed, tổng hợp bảng chỉ số, tính ARI gán cụm từng cặp, vẽ biểu đồ và ghi SEED_STUDY.md.
 def summarize_seeds(run_paths, output_dir, config, models, embedding_seconds):
     """Validate identical inputs before aggregating held-out scores and label ARI."""
     output_dir = Path(output_dir)

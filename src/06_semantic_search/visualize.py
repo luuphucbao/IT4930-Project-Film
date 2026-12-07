@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/visualize.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Trực quan hóa kết quả P06 chuẩn học thuật (bản đồ SVD 2D, biểu đồ
+#            so sánh mô hình, phân phối cosine và độ trễ) xuất PNG 300 DPI & PDF.
+# ==============================================================================
+
 """Publication-quality visualization module for P06 semantic movie retrieval.
 
 Adheres to academic styling standards (Wilke & Knaflic):
@@ -28,6 +36,7 @@ COLOR_PURPLE = "#8E44AD"     # Purple
 COLOR_BG_LIGHT = "#F8F9FA"   # Crisp background
 
 
+# Thiết lập kiểu dáng Matplotlib đồng bộ chuẩn học thuật (phông chữ, cỡ chữ, lưới và màu nền).
 def setup_matplotlib_style() -> None:
     plt.rcParams.update({
         "font.family": "DejaVu Sans",
@@ -50,6 +59,7 @@ def setup_matplotlib_style() -> None:
     })
 
 
+# Chiếu toàn bộ ma trận vector nhúng phim xuống 2D bằng TruncatedSVD, tô màu theo thể loại chủ đạo và chú thích cụm phim mẫu.
 def plot_embedding_space_2d(
     engine: Any,
     output_dir: Path | None = None,
@@ -68,7 +78,7 @@ def plot_embedding_space_2d(
 
     fig, ax = plt.subplots(figsize=(10, 6.5), dpi=300)
 
-    # Categorize dominant genres
+    # Phân loại chuỗi thể loại thành một nhóm thể loại chủ đạo phục vụ tô màu biểu đồ phân tán 2D.
     def assign_major_genre(g_str: str) -> str:
         s = str(g_str).lower()
         if "science fiction" in s or "sci-fi" in s:
@@ -177,6 +187,7 @@ def plot_embedding_space_2d(
     return png_path, pdf_path
 
 
+# Vẽ biểu đồ cột nhóm so sánh Sentence-BERT, TF-IDF và Random trên các thước đo Agreement, Jaccard, Collection HitRate và ILD.
 def plot_model_comparison(
     metrics_report: dict[str, Any],
     output_dir: Path | None = None,
@@ -207,7 +218,7 @@ def plot_model_comparison(
     rects2 = ax.bar(x, tfidf_vals, width, label="TF-IDF Baseline (Sparse Bag-of-Words)", color=COLOR_GOLD)
     rects3 = ax.bar(x + width, rand_vals, width, label="Random Candidate Selection", color="#95A5A6")
 
-    # Value labels
+    # Gắn nhãn giá trị số làm tròn 3 chữ số thập phân lên đỉnh từng cột của biểu đồ so sánh.
     def autolabel(rects):
         for rect in rects:
             h = rect.get_height()
@@ -247,6 +258,7 @@ def plot_model_comparison(
     return png_path, pdf_path
 
 
+# Vẽ biểu đồ hai khung thể hiện phân phối điểm tương đồng cosine (ngẫu nhiên vs Top-10 lân cận) và phân rã độ trễ truy vấn.
 def plot_cosine_distribution_and_latency(
     metrics_report: dict[str, Any],
     engine: Any,
@@ -325,6 +337,7 @@ def plot_cosine_distribution_and_latency(
     return png_path, pdf_path
 
 
+# Điều phối tạo và xuất toàn bộ bộ 3 biểu đồ chuẩn báo cáo (PNG 300 DPI và PDF) cho phân hệ P06.
 def generate_all_figures(
     engine: Any,
     metrics_report: dict[str, Any],

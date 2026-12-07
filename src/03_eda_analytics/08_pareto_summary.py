@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/08_pareto_summary.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích bất bình đẳng thị trường bằng đường cong Lorenz, hệ số Gini,
+#            mức độ tập trung lợi nhuận Pareto, bảng thống kê mô tả và dashboard tổng quan.
+# ==============================================================================
 """
 P03 - 08: Pareto, Gini & tập trung lợi nhuận (Q3 phân phối, Q12 outliers)
 - Đường Lorenz + hệ số Gini cho Budget (đầu vào) và Revenue (đầu ra), USD giá 2001.
@@ -14,11 +21,14 @@ from data_loader import load_main
 from stats_utils import gini, lorenz
 
 
+# Tính tỷ trọng tổng giá trị mà nhóm top phần trăm (frac) quan sát lớn nhất chiếm giữ.
 def top_share(x, frac):
     x = np.sort(np.asarray(x, float))[::-1]
     return x[:max(1, int(round(len(x) * frac)))].sum() / x.sum()
 
 
+# [P03-PARETO-GINI] Đo bất bình đẳng thị trường (Budget Gini -> Revenue Gini, Pareto Top 10%/20% & lợi nhuận tích lũy)
+# Vẽ biểu đồ Lorenz, đường tích lũy lợi nhuận, dashboard 6 chỉ số, xuất descriptive_statistics.csv và lưu kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/awards_regex.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Bộ phân tích regex thận trọng cho chuỗi giải thưởng OMDb, bảo toàn giá trị thiếu/mơ hồ và đánh giá độ khớp theo trường.
+# ==============================================================================
 """Conservative extraction baseline; does not perform Oscar entity resolution."""
 from __future__ import annotations
 import re
@@ -12,6 +18,7 @@ PATTERNS = {
 }
 
 
+# [P05-AWARDS-NULLSAFE] Bóc tách giải Oscar & giải thưởng chung bằng regex bảo toàn NULL != 0 và cách ly chuỗi mơ hồ (ambiguous)
 def parse_awards_text(value):
     """Parse một chuỗi OMDb; không biết số lượng thì giữ None, không điền 0."""
     result = {name: None for name in PATTERNS}
@@ -34,6 +41,7 @@ def parse_awards_text(value):
     return dict(result, parse_status=status)
 
 
+# Áp dụng parse_awards_text lên cột awards_raw của DataFrame và gắn các cột đếm kiểu Int64 cùng trạng thái parse_status.
 def parse_awards(frame):
     """Giữ cột nguồn, bổ sung counts nullable Int64 và parse_status."""
     if "awards_raw" not in frame:
@@ -46,6 +54,7 @@ def parse_awards(frame):
     return pd.concat([base, extracted], axis=1)
 
 
+# Đánh giá tỷ lệ khớp chính xác theo từng trường số lượng giải thưởng trên tập nhãn kiểm định thủ công.
 def evaluate_awards(annotations=None):
     """Exact-match theo từng field có nhãn thủ công, không dùng Wikipedia làm gold."""
     if annotations is None:

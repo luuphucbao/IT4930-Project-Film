@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/poster_renderer.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Tạo poster phim dạng SVG mã hóa Base64 hoạt động 100% ngoại tuyến và dựng thẻ HTML hiển thị ảnh poster trong giao diện web.
+# ==============================================================================
+
 """Offline-Safe Dynamic SVG Movie Poster Card Renderer.
 """
 
@@ -34,6 +41,7 @@ IMDB_GENRE_COLOR_FALLBACK = {
 }
 
 
+# Dựng poster điện ảnh dạng SVG theo tên phim, năm phát hành, thể loại, điểm số và đạo diễn rồi mã hóa thành chuỗi Data URI Base64.
 def generate_svg_poster_base64(
     title: str,
     release_year: Optional[int] = None,
@@ -127,6 +135,7 @@ def generate_svg_poster_base64(
     return f"data:image/svg+xml;base64,{b64}"
 
 
+# Trả về URI ảnh poster của phim; mặc định dựng SVG ngoại tuyến hoặc trả về URL ảnh TMDB khi tắt chế độ ngoại tuyến.
 def get_movie_poster_uri(
     title: str,
     release_year: Optional[int] = None,
@@ -154,6 +163,7 @@ def get_movie_poster_uri(
 render_offline_poster_svg_data_uri = generate_svg_poster_base64
 
 
+# Bọc chuỗi Data URI của poster SVG vào đoạn HTML căn giữa với kích thước và đổ bóng tùy chỉnh để nhúng vào giao diện.
 def render_poster_card_html(
     title: str,
     release_year: Optional[int] = None,

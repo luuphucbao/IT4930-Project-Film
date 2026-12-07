@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/config.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Quản lý cấu hình đường dẫn dữ liệu P01/P02/P03, các mốc năm chia tập
+#            train/validation/test, fold thời gian và tham số CLI cho toàn bộ phân hệ P04.
+# ==============================================================================
+
 """Cấu hình nguồn dữ liệu và các mốc thời gian của thực nghiệm P04.
 
 Mặc định giữ nguyên thí nghiệm lịch sử. Có thể gọi ``configure`` một lần ở
@@ -24,6 +32,8 @@ GOLD_TABLES = (
 )
 
 
+# Định vị thư mục run P02 chứa tệp đặc trưng ứng viên, hỗ trợ tìm tự động với cấu hình mặc định và
+# báo lỗi nếu đường dẫn tùy chỉnh không tồn tại.
 def ensure_p02_run(run_dir: Path | None = None) -> Path:
     """Tìm run mặc định; đường dẫn tùy chỉnh phải tồn tại, không đổi snapshot."""
     target = _path(P02_RUN if run_dir is None else run_dir, "p02_run")
@@ -34,6 +44,8 @@ def ensure_p02_run(run_dir: Path | None = None) -> Path:
     if run_dir is not None or target != default.resolve():
         raise FileNotFoundError(f"Khong tim thay du lieu P02 da chi dinh: {target / candidate}")
 
+    # Tìm duy nhất một thư mục run P02 hợp lệ trong thư mục chỉ định và báo lỗi nếu phát hiện nhiều
+    # hơn một run.
     def find_run(directory):
         if (directory / candidate).is_file():
             return directory.resolve()
@@ -65,6 +77,8 @@ def ensure_p02_run(run_dir: Path | None = None) -> Path:
     raise FileNotFoundError(f"Khong tim thay P02: {target}; can goi {zip_path} hoac --p02-run.")
 
 
+# Kiểm tra tồn tại của bảng phân tích P03 và tự động chuyển sang đường dẫn deliveries dự phòng khi
+# dùng cấu hình mặc định.
 def ensure_p03_path(p03_path: Path | None = None) -> Path:
     """Đảm bảo đường dẫn bảng phân tích P03 tồn tại, fallback tự động nếu cần."""
     target = _path(P03_PATH if p03_path is None else p03_path, "p03_path")
@@ -79,6 +93,8 @@ def ensure_p03_path(p03_path: Path | None = None) -> Path:
     raise FileNotFoundError(f"Khong tim thay bang P03: {target}; can --p03-path.")
 
 
+# Cập nhật đồng bộ đường dẫn P02_RUN và P03_PATH đã định vị vào cấu hình toàn cục và trả về ảnh chụp
+# RuntimeConfig.
 def resolve_inputs():
     """Dùng cùng đường dẫn đã tìm cho đọc dữ liệu, consumer và fingerprint."""
     global P02_RUN, P03_PATH
@@ -88,6 +104,7 @@ def resolve_inputs():
     return current_config()
 
 
+# Tìm tệp danh sách phim nghi vấn định danh (er_suspects.csv) của P03 trong cùng snapshot đầu vào.
 def ensure_p03_suspects(input_root=None, *, require_exists=True):
     """Tìm danh sách cách ly P03 trong cùng snapshot, không bỏ qua khi thiếu."""
     root = _path(INPUT_ROOT if input_root is None else input_root, "input_root")
@@ -103,6 +120,8 @@ def ensure_p03_suspects(input_root=None, *, require_exists=True):
     raise FileNotFoundError(f"Khong tim thay er_suspects.csv trong snapshot {root}.")
 
 
+# Trả về ánh xạ tên bảng sang đường dẫn Parquet của các bảng Gold P01 và kiểm tra sự tồn tại của
+# từng tệp.
 def gold_table_paths(input_root=None, *, tables=None):
     """Định vị các bảng Gold P01 để đọc trực tiếp Parquet ở bước đặc trưng."""
     root = _path(INPUT_ROOT if input_root is None else input_root, "input_root")
@@ -127,12 +146,15 @@ class RuntimeConfig:
     fold_periods: tuple[tuple[int, int, int], ...]
 
 
+# Trả về bản sao bất biến RuntimeConfig chứa toàn bộ cấu hình đường dẫn và mốc thời gian đang hoạt
+# động.
 def current_config() -> RuntimeConfig:
     """Lấy ảnh chụp cấu hình đang dùng, không sửa trạng thái."""
     return RuntimeConfig(INPUT_ROOT, P03_PATH, P02_RUN, TRAIN_END_YEAR, VALIDATION_END_YEAR,
                          TEST_END_YEAR, FOLD_PERIODS)
 
 
+# Xác thực chuỗi/Path không rỗng và chuẩn hóa thành đường dẫn tuyệt đối tính từ PROJECT_ROOT.
 def _path(value, name):
     if not isinstance(value, (str, Path)) or not str(value).strip():
         raise ValueError(f"{name} phai la duong dan khong rong.")
@@ -140,12 +162,15 @@ def _path(value, name):
     return (path if path.is_absolute() else PROJECT_ROOT / path).resolve()
 
 
+# Xác thực giá trị năm là số nguyên dương trong đoạn [1, 9999] và không phải kiểu bool.
 def _year(value, name):
     if isinstance(value, bool) or not isinstance(value, Integral) or not 0 < value <= 9999:
         raise ValueError(f"{name} phai la nam nguyen tu 1 den 9999.")
     return int(value)
 
 
+# Kiểm tra danh sách ít nhất hai fold thời gian dạng (fit_end, check_start, check_end) tăng dần và
+# nằm gọn trong train_end_year.
 def _periods(value, train_end_year):
     try:
         periods = tuple(tuple(period) for period in value)
@@ -166,6 +191,8 @@ def _periods(value, train_end_year):
     return tuple(checked)
 
 
+# Xác thực tính nhất quán của đường dẫn, mốc năm, fold thời gian rồi cập nhật trạng thái cấu hình
+# toàn cục.
 def configure(*, input_root=None, p03_path=None, p02_run=None, train_end_year=None,
               validation_end_year=None, test_end_year=None, fold_periods=None):
     """Xác thực rồi cập nhật cấu hình trong tiến trình hiện tại.
@@ -200,10 +227,12 @@ def configure(*, input_root=None, p03_path=None, p02_run=None, train_end_year=No
     return result
 
 
+# Bổ sung các cờ CLI chọn snapshot đầu vào, mốc năm và fold thời gian vào ArgumentParser.
 def add_runtime_arguments(parser):
     """Khai báo lựa chọn snapshot và thời gian cho các CLI tạo báo cáo."""
     import argparse
 
+    # Phân tích chuỗi định dạng FIT_END:CHECK_START:CHECK_END thành bộ ba số nguyên.
     def parse_fold(value):
         try:
             fields = value.split(":")
@@ -223,6 +252,7 @@ def add_runtime_arguments(parser):
                         help="Fold FIT_END:CHECK_START:CHECK_END; lap lai it nhat hai lan khi doi train.")
 
 
+# Kiểm tra tính đồng bộ giữa các nguồn đầu vào từ tham số CLI và áp dụng vào cấu hình P04.
 def configure_from_args(parser, args):
     """Xác thực các nguồn đồng bộ và áp dụng cấu hình CLI."""
     sources = (args.input_root, args.p03_path, args.p02_run)

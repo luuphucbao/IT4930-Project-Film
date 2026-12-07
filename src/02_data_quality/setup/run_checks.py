@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/setup/run_checks.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Chạy bộ kiểm thử hồi quy P02 và kiểm thử nền P01 trên catalog cục bộ
+#            kèm kiểm tra SQL metadata lớp Bronze, ghi bằng chứng test_results.json.
+# ==============================================================================
+
 """Run P02 regressions and P01 baseline without writing the supplied database.
 
 P01's metadata test loads every Bronze column, including 32M ratings, into
@@ -21,6 +29,7 @@ from prepare_data import ARTIFACT_DIR, DEFAULT_MANIFEST, REPO_ROOT, confined_pat
 
 
 class TestEvidence:
+    # Khởi tạo bộ đếm kết quả kiểm thử pytest (đạt, lỗi, bỏ qua, lỗi thu thập, loại trừ).
     def __init__(self):
         self.passed = 0
         self.failed = 0
@@ -28,6 +37,7 @@ class TestEvidence:
         self.errors = 0
         self.deselected = 0
 
+    # Hook pytest ghi nhận số ca kiểm thử đạt, thất bại, bỏ qua hoặc lỗi thiết lập.
     def pytest_runtest_logreport(self, report):
         if report.when == "call":
             self.passed += int(report.passed)
@@ -35,13 +45,17 @@ class TestEvidence:
         self.skipped += int(report.skipped)
         self.errors += int(report.failed and report.when != "call")
 
+    # Hook pytest cộng dồn số lỗi phát sinh trong giai đoạn thu thập ca kiểm thử.
     def pytest_collectreport(self, report):
         self.errors += int(report.failed)
 
+    # Hook pytest ghi nhận số ca kiểm thử bị loại trừ bởi bộ lọc -k.
     def pytest_deselected(self, items):
         self.deselected += len(items)
 
 
+# Xác minh nguồn bất biến, kiểm tra SQL metadata trên các tệp Bronze, thực thi
+# pytest P01/P02 với catalog cục bộ và xuất báo cáo tổng hợp test_results.json.
 def main() -> int:
     os.chdir(REPO_ROOT)
     sys.path.insert(0, str(REPO_ROOT))

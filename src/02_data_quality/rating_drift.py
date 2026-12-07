@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/rating_drift.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Đo lường trôi phân phối sự kiện đánh giá MovieLens theo thời gian
+#            UTC (2015–2019 so với 2020–2023) bằng biểu đồ tần suất cố định,
+#            KS/Wasserstein/PSI và báo cáo Evidently trên mẫu giới hạn.
+# ==============================================================================
+
 """Full MovieLens event histograms; bounded samples carry nominal inference only."""
 from __future__ import annotations
 import hashlib
@@ -13,6 +22,8 @@ VALUES = np.arange(.5, 5.01, .5)
 COHORTS = {"reference": (1420070400, 1577836800), "current": (1577836800, 1704067200)}
 VALID = "rating IS NOT NULL AND isfinite(rating) AND rating BETWEEN .5 AND 5 AND rating*2=floor(rating*2)"
 
+# Tính các chỉ số KS, Wasserstein và PSI trên hai biểu đồ tần suất 10 mức điểm
+# đánh giá (0.5 đến 5.0) có làm mượt giả đếm Jeffreys 0.5.
 def fixed_histogram_metrics(reference, current):
     a, b = np.asarray(reference, dtype=float), np.asarray(current, dtype=float)
     if a.shape != (10,) or b.shape != (10,) or (a < 0).any() or (b < 0).any() or not np.isfinite(a).all() or not np.isfinite(b).all() or min(a.sum(), b.sum()) <= 0:
@@ -22,7 +33,10 @@ def fixed_histogram_metrics(reference, current):
     ps, qs = (a+.5)/(a.sum()+5), (b+.5)/(b.sum()+5)
     return {"ks_D_full": float(np.max(np.abs(cdf))), "wasserstein_full_rating_units": float(np.sum(np.abs(cdf[:-1]))*.5), "psi_fixed_bins_full": float(np.sum((qs-ps)*np.log(qs/ps))), "pseudocount": .5, "bin_values": VALUES.tolist(), "psi_warning_threshold": .2}
 
+# [P02-RATING-DRIFT] Đo trôi phân phối toàn quần thể 32M đánh giá MovieLens (2015-2019 vs. 2020-2023) bằng KS/PSI
 class RatingEventDriftMonitor:
+    # Khởi tạo bộ theo dõi trôi sự kiện đánh giá với kết nối DuckDB, thư mục xuất
+    # và giới hạn kích thước mẫu kiểm định.
     def __init__(self, connection, output_dir: Path, snapshot_id: str, min_samples=100, sample_rows=10000):
         self.connection=connection
         self.output_dir=Path(output_dir)/"drift"/"ratings"
@@ -31,6 +45,8 @@ class RatingEventDriftMonitor:
         if not 1 <= sample_rows <= 10000: raise ValueError("sample_rows must be 1..10000")
         self.sample_rows=sample_rows
 
+    # Chạy báo cáo DataDriftPreset của Evidently trên hai mẫu điểm đánh giá giới
+    # hạn và xuất tệp HTML nếu thư viện khả dụng.
     def _evidently(self, reference, current):
         try:
             version=importlib.metadata.version("evidently")
@@ -48,6 +64,8 @@ class RatingEventDriftMonitor:
         result.save_html(str(self.output_dir/"evidently_report.html"))
         return {"status":"PASS","version":version,"scope":"Bounded rating-only samples; preset automatic method differs from explicit full-population metrics"}
 
+    # Tổng hợp histogram toàn quần thể và mẫu băm ổn định cho hai nhóm thời gian
+    # đánh giá, tính chỉ số trôi và xuất manifest JSON cùng báo cáo HTML.
     def run(self):
         self.output_dir.mkdir(parents=True,exist_ok=False)
         present=self.connection.execute("SELECT count(*) FROM information_schema.tables WHERE table_name='silver_ratings'").fetchone()[0]

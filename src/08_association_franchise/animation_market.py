@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/animation_market.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Phân tích thống kê và trực quan hóa thị trường phim hoạt hình 1995–2025 so với phim người đóng (theo thời kỳ, hãng, ROI/IMDb, hậu COVID và giả thuyết H1).
+# ==============================================================================
 """THỬ NGHIỆM: thị trường phim hoạt hình 1995-2025 so với phim người đóng (mẫu TMDB + điểm IMDb).
 
 Không thuộc bảng bàn giao cho P09/P10: p08_animated_benchmarks và p08_franchise_metrics vẫn dùng điểm
@@ -78,6 +84,7 @@ STUDIO_RULES = [
 JAPAN_OTHER = "Anime Nhật khác"
 
 
+# Gán tên hãng sản xuất chính cho phim hoạt hình theo bảng luật ưu tiên STUDIO_RULES hoặc phân loại Anime Nhật khác/Khác.
 def studio_of(companies, original_language=None):
     """Tên hãng của một phim hoạt hình từ chuỗi 'Hãng A|Hãng B'. Phim tiếng Nhật không khớp luật nào
     thì là 'Anime Nhật khác'; còn lại là 'Khác'."""
@@ -88,6 +95,7 @@ def studio_of(companies, original_language=None):
     return JAPAN_OTHER if original_language == "ja" else OTHER_STUDIO
 
 
+# Ánh xạ năm phát hành sang nhãn thời kỳ 5 năm (giai đoạn cuối 2020–2025 dài 6 năm).
 def period_of(year):
     """Nhãn thời kỳ 5 năm ('1995–1999', ...); 2020-2025 gộp thành một thời kỳ 6 năm. Ngoài khoảng -> None."""
     for start, end in PERIODS:
@@ -96,6 +104,7 @@ def period_of(year):
     return None
 
 
+# Ánh xạ năm phát hành sang nhãn giai đoạn phân tích COVID (1995–2014, 2015–2019, 2020–2021, 2022–2025).
 def era_of(year):
     """Giai đoạn cho phân tích COVID: '1995–2014', '2015–2019', '2020–2021', '2022–2025'; ngoài khoảng -> None."""
     for label, start, end in ERAS:
@@ -104,6 +113,7 @@ def era_of(year):
     return None
 
 
+# Chạy kiểm định phi tham số Kruskal-Wallis cho các nhóm và tính kích thước hiệu ứng epsilon bình phương.
 def kruskal_epsilon2(groups):
     """Kruskal-Wallis cho các nhóm (list các mảng). Trả về H, p, epsilon^2 = (H - k + 1) / (n - k)."""
     groups = [np.asarray(g, dtype=float) for g in groups if len(g) > 0]
@@ -112,6 +122,7 @@ def kruskal_epsilon2(groups):
     return {"H": float(h), "p": float(p), "epsilon2": float((h - k + 1) / (n - k)), "k": k, "n": n}
 
 
+# Ước lượng hồi quy tuyến tính bình phương tối thiểu (OLS) và trả về vector hệ số beta cùng hệ số xác định R^2.
 def ols(x, y):
     beta, *_ = np.linalg.lstsq(x, y, rcond=None)
     resid = y - x @ beta
@@ -119,6 +130,7 @@ def ols(x, y):
     return beta, r2
 
 
+# Ước lượng OLS kèm khoảng tin cậy 95% bằng bootstrap lấy mẫu lại các quan sát theo phương pháp phân vị.
 def ols_bootstrap(x, y, names, n_boot=N_BOOT, seed=SEED):
     """OLS kèm khoảng tin cậy 95% bootstrap (lấy lại các dòng, percentile). x đã có cột hằng số."""
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
@@ -134,6 +146,7 @@ def ols_bootstrap(x, y, names, n_boot=N_BOOT, seed=SEED):
     return {"n": int(len(y)), "r2": float(r2), "coefs": coefs}
 
 
+# Dựng ma trận thiết kế hồi quy gồm cột hằng số, các biến số liên tục và các biến giả hãng theo mốc reference.
 def design(df, numeric, studio_col=None, reference=OTHER_STUDIO):
     """Ma trận thiết kế: hằng số + các cột số + biến giả cho hãng (mốc so sánh: `reference`)."""
     parts = [pd.Series(1.0, index=df.index, name="const")] + [df[c].astype(float) for c in numeric]
@@ -144,6 +157,7 @@ def design(df, numeric, studio_col=None, reference=OTHER_STUDIO):
     return x.to_numpy(), list(x.columns)
 
 
+# Tính chênh lệch trung vị giữa hai mẫu a và b kèm khoảng tin cậy 95% bootstrap lấy mẫu lại độc lập trong từng nhóm.
 def bootstrap_median_diff(a, b, n_boot=N_BOOT, seed=SEED):
     """median(a) - median(b) kèm khoảng tin cậy 95% bootstrap (lấy lại trong từng nhóm)."""
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
@@ -153,6 +167,7 @@ def bootstrap_median_diff(a, b, n_boot=N_BOOT, seed=SEED):
     return float(np.median(a) - np.median(b)), [float(low), float(high)]
 
 
+# Tổng hợp số phim, doanh thu/kinh phí thực trung vị, tỷ số doanh thu/kinh phí và tỷ lệ lỗ theo từng cặp (nhóm, thời kỳ).
 def period_summary(films):
     """Mỗi (nhóm, thời kỳ): số phim, trung vị doanh thu/kinh phí thực, trung vị tỉ số, tỉ lệ lỗ.
     `films` cần cột group, period, revenue_real, budget_real, ratio."""
@@ -169,6 +184,7 @@ def period_summary(films):
 # Chuẩn bị dữ liệu
 # ---------------------------------------------------------------------------
 
+# Đánh dấu các phim phần tiếp theo là phim thuộc một collection TMDB và có ngày phát hành sau phim sớm nhất cùng collection.
 def mark_sequels(films):
     """Phần tiếp theo = thuộc một collection của TMDB và không phải phim ra sớm nhất của collection đó
     trong mẫu (mẫu bắt đầu từ 1995 nên phần tiếp theo của phim trước 1995 bị tính là phim đầu)."""
@@ -176,6 +192,7 @@ def mark_sequels(films):
     return films["collection_id"].notna() & (films["release_date"] > first)
 
 
+# Nạp dữ liệu phim TMDB, ghép thông tin phát hành và điểm IMDb, quy đổi USD thực CPI-U và gắn nhãn hãng/thời kỳ/sequel.
 def load_films(path=SAMPLES["votes"]["films"], release_info=None):
     films = pd.read_parquet(path)
     if release_info is not None and release_info.exists():
@@ -211,12 +228,14 @@ def load_films(path=SAMPLES["votes"]["films"], release_info=None):
 # Bốn phân tích
 # ---------------------------------------------------------------------------
 
+# Tính hệ số tương quan hạng Spearman và p-value sau khi loại bỏ các cặp quan sát thiếu dữ liệu.
 def spearman(x, y):
     mask = pd.notna(x) & pd.notna(y)
     rho, p = stats.spearmanr(np.asarray(x)[mask], np.asarray(y)[mask])
     return {"rho": float(rho), "p": float(p), "n": int(mask.sum())}
 
 
+# Phân tích A: so sánh tỷ số doanh thu/kinh phí giữa hoạt hình và người đóng theo thời kỳ 5 năm và kiểm định xu hướng theo năm.
 def analysis_periods(films):
     money = films[films["has_money"]]
     coverage = (films.groupby(["group", "year"])
@@ -247,6 +266,7 @@ def analysis_periods(films):
     }
 
 
+# Gộp các hãng hoạt hình có số phim nhỏ hơn MIN_STUDIO_FILMS vào nhóm 'Khác' để ổn định kiểm định và hồi quy.
 def studio_groups(anim):
     """Hãng có ít hơn MIN_STUDIO_FILMS phim (trong tập đang xét) gộp vào 'Khác'."""
     counts = anim["studio"].value_counts()
@@ -254,6 +274,7 @@ def studio_groups(anim):
     return anim["studio"].where(~anim["studio"].isin(small), OTHER_STUDIO)
 
 
+# Phân tích B: thống kê từng hãng hoạt hình, kiểm định Kruskal-Wallis và chạy hồi quy bootstrap doanh thu thực, điểm IMDb.
 def analysis_studios(films):
     anim = films[(films["group"] == "animation") & films["has_money"]].copy()
     anim["studio_g"] = studio_groups(anim)
@@ -270,6 +291,7 @@ def analysis_studios(films):
                   .reset_index().rename(columns={"studio_g": "studio"})
                   .sort_values("n_films", ascending=False))
 
+    # Thực hiện kiểm định Kruskal-Wallis cho một cột chỉ số theo từng nhóm hãng sản xuất.
     def kw(col, data):
         return kruskal_epsilon2([g[col].dropna() for _, g in data.groupby("studio_g")])
 
@@ -290,12 +312,14 @@ def analysis_studios(films):
     }
 
 
+# Phân tích C: tính tương quan hạng Spearman giữa log10 tỷ số doanh thu/kinh phí và điểm IMDb riêng cho từng nhóm phim.
 def analysis_roi_rating(films):
     money = films[films["has_money"]]
     return {g: spearman(money.loc[money["group"] == g, "log_ratio"], money.loc[money["group"] == g, "imdb_rating"])
             for g in ("animation", "live_action")}
 
 
+# Phân tích D: rút trích tác động của biến phần tiếp theo (sequel) lên doanh thu (%) và điểm IMDb từ các mô hình hồi quy hãng.
 def analysis_sequels(films, studios):
     anim = films[(films["group"] == "animation") & films["has_money"]]
     rev = studios["regression_log10_revenue_real"]["coefs"]["sequel"]
@@ -312,6 +336,7 @@ def analysis_sequels(films, studios):
     }
 
 
+# Tính trung vị và khoảng tin cậy 95% bootstrap cho một mảng giá trị số.
 def bootstrap_median_ci(values, n_boot=N_BOOT, seed=SEED):
     v = np.asarray(values, dtype=float)
     rng = np.random.default_rng(seed)
@@ -319,6 +344,7 @@ def bootstrap_median_ci(values, n_boot=N_BOOT, seed=SEED):
     return float(np.median(v)), [float(x) for x in np.percentile(boots, [2.5, 97.5])]
 
 
+# Tính tỷ số phục hồi median(post) / median(pre) kèm KTC 95% bootstrap và trả về phân phối mẫu log10 để so sánh hai nhóm.
 def recovery(post, pre, n_boot=N_BOOT, seed=SEED):
     """median(post) / median(pre) của tỉ số doanh thu/kinh phí, kèm khoảng tin cậy bootstrap.
     Trả thêm các mẫu bootstrap của log10 tỉ lệ để so sánh hai nhóm."""
@@ -331,6 +357,7 @@ def recovery(post, pre, n_boot=N_BOOT, seed=SEED):
     return {"recovery": point, "ci95": [float(low), float(high)]}, logs
 
 
+# Phân tích E: so sánh hiệu quả phòng vé trước/trong/sau COVID, tỷ lệ phục hồi và hồi quy tương tác nhóm × giai đoạn.
 def analysis_covid(films):
     """E. COVID và phục hồi. Mốc so sánh là 2015-2019."""
     money = films[films["has_money"]]
@@ -391,6 +418,7 @@ def analysis_covid(films):
 FAMILY = "G/PG"
 
 
+# Gộp chứng nhận độ tuổi MPA của Mỹ thành 3 nhóm G/PG (gia đình), PG-13 và R (gồm R và NC-17).
 def rating_group(cert):
     """Gộp chứng nhận MPA: G và PG -> 'G/PG' (dành cho gia đình), PG-13, R và NC-17 -> 'R'; khác -> None."""
     if cert in ("G", "PG"):
@@ -402,6 +430,7 @@ def rating_group(cert):
     return None
 
 
+# Tạo các cột biến giả giai đoạn (so với mốc ERA_REFERENCE) trực tiếp trên DataFrame và trả về danh sách tên cột.
 def add_era_dummies(d):
     """Thêm biến giả giai đoạn (mốc: ERA_REFERENCE); trả về tên các cột đã thêm."""
     cols = []
@@ -412,6 +441,7 @@ def add_era_dummies(d):
     return cols
 
 
+# Kiểm định giả thuyết H1 bằng chuỗi mô hình hồi quy lồng nhau M0–M3 bổ sung nhãn độ tuổi MPA và số nước chiếu rạp.
 def analysis_h1(films):
     """H1: phim hoạt hình sinh lời không kém phim người đóng nhờ khán giả gia đình và phát hành ra nhiều nước.
 
@@ -484,6 +514,7 @@ def analysis_h1(films):
     }
 
 
+# Kiểm tra độ vững của kết quả trên phân khúc phim kinh phí lớn (>= 20 triệu USD thực) và theo dõi tỷ lệ phim tiếng Anh.
 def analysis_robustness(films):
     """Kiểm tra độ vững: (1) lặp lại so sánh hai nhóm và phân tích COVID chỉ trên phim kinh phí lớn,
     (2) tỉ lệ phim tiếng Anh theo giai đoạn (thành phần mẫu thay đổi theo thời gian)."""
@@ -518,6 +549,7 @@ FIG_H1 = "exp_h1_animation_advantage.png"                  # hình dùng trong c
 FIG_YEARLY_PROFIT = "exp_yearly_profit_animation_vs_live_action.png"     # hình dùng trong chương (mẫu chiếu rạp)
 
 
+# Lưu biểu đồ PNG 300 DPI vào thư mục thử nghiệm và tùy chọn sao chép sang docs/08_p08/figures/ nếu docs=True.
 def save_figure(fig, out_dir, name, docs):
     """docs=True: lưu và chép sang docs/08_p08/figures/ (hàm save của visualizations); False: chỉ lưu ở out_dir."""
     import matplotlib.pyplot as plt
@@ -531,6 +563,7 @@ def save_figure(fig, out_dir, name, docs):
     return out
 
 
+# Vẽ biểu đồ phân tán doanh thu thực trung vị (thang log) và điểm IMDb trung vị theo từng hãng hoạt hình.
 def plot_studios(per_studio, out_dir, docs=True):
     import matplotlib.pyplot as plt
     from .visualizations import BLUE, INK2, NEUTRAL, setup_style, vn
@@ -560,6 +593,7 @@ def plot_studios(per_studio, out_dir, docs=True):
     return save_figure(fig, out_dir, FIG_STUDIO, docs)
 
 
+# Vẽ biểu đồ đường so sánh tỷ số doanh thu/kinh phí trung vị giữa hoạt hình và người đóng qua các thời kỳ 5 năm.
 def plot_periods(summary, out_dir, docs=True):
     import matplotlib.pyplot as plt
     from .visualizations import BLUE, ORANGE, setup_style, vn
@@ -585,6 +619,7 @@ def plot_periods(summary, out_dir, docs=True):
     return save_figure(fig, out_dir, FIG_PERIOD, docs)
 
 
+# Vẽ biểu đồ 2 khung theo từng năm về tỷ số doanh thu/kinh phí và doanh thu thực trung vị kèm dải KTC 95% bootstrap.
 def plot_yearly(films, out_dir, docs=False):
     """Hai khung theo từng năm: tỉ số doanh thu/kinh phí trung vị và doanh thu thực trung vị; dải màu là
     khoảng tin cậy 95% bootstrap của trung vị; vùng xám là 2020-2021."""
@@ -617,6 +652,7 @@ def plot_yearly(films, out_dir, docs=False):
     return save_figure(fig, out_dir, FIG_YEARLY, docs)
 
 
+# Vẽ biểu đồ rừng (forest plot) ước lượng chênh lệch doanh thu % của phim hoạt hình qua các mô hình M0–M3 của giả thuyết H1.
 def plot_h1(h1, out_dir, docs=True):
     """Doanh thu của phim hoạt hình so với phim người đóng (%) khi thêm dần biến vào hồi quy (M0-M3), kèm khoảng
     tin cậy 95%; xám là khoảng tin cậy chứa 0."""
@@ -646,6 +682,7 @@ def plot_h1(h1, out_dir, docs=True):
     return save_figure(fig, out_dir, FIG_H1, docs)
 
 
+# Vẽ biểu đồ đường tỷ số doanh thu/kinh phí trung vị hàng năm (cắt trần y_max) kèm dải KTC 95% và vùng xám COVID 2020–2021.
 def plot_yearly_profit(films, out_dir, docs=True, y_max=6.0):
     """Tỉ số doanh thu/kinh phí trung vị theo từng năm của hai nhóm; dải màu là khoảng tin cậy 95% bootstrap
     của trung vị (cắt ở y_max để các năm ít phim không lấn cả hình); vùng xám là 2020-2021."""
@@ -678,6 +715,7 @@ def plot_yearly_profit(films, out_dir, docs=True, y_max=6.0):
 
 # ---------------------------------------------------------------------------
 
+# Chuyển đệ quy các kiểu dữ liệu NumPy và giá trị NaN sang kiểu chuẩn Python để tuần tự hóa JSON an toàn.
 def to_jsonable(obj):
     if isinstance(obj, dict):
         return {str(k): to_jsonable(v) for k, v in obj.items()}
@@ -692,6 +730,7 @@ def to_jsonable(obj):
     return obj
 
 
+# Thực thi đầy đủ các phân tích A–E, độ vững, kiểm định H1 cho mẫu được chọn, lưu JSON/Parquet và sinh biểu đồ.
 def run(sample="votes", figures=True):
     cfg = SAMPLES[sample]
     out_dir = cfg["out"]
@@ -736,6 +775,7 @@ def run(sample="votes", figures=True):
     return result
 
 
+# In tóm tắt toàn bộ kết quả định lượng của các phân tích A–E, kiểm tra độ vững và giả thuyết H1 ra màn hình.
 def print_result(r):
     for g, n in r["n_films"].items():
         print(f"{g}: {n['sampled']} phim, {n['with_budget_revenue']} có kinh phí và doanh thu, "
@@ -814,6 +854,7 @@ def print_result(r):
         print(f"    {name:<26} {co['coef']:+.3f} [{co['ci95'][0]:+.3f}, {co['ci95'][1]:+.3f}]")
 
 
+# Điểm vào dòng lệnh chạy phân tích thị trường hoạt hình theo mẫu theatrical hoặc votes và in báo cáo tóm tắt.
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--sample", choices=list(SAMPLES), default="theatrical",

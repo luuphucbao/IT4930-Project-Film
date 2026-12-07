@@ -1,9 +1,16 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/fptree.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Tự cài đặt cấu trúc cây tiền tố FP-Tree tiết kiệm bộ nhớ, bảng header và các tiện ích xuất bảng node, thống kê tỷ số nén.
+# ==============================================================================
 import pandas as pd
 
 class FPNode:
     # __slots__ bỏ dict thuộc tính của mỗi object -> tiết kiệm RAM khi cây có hàng triệu node
     __slots__ = ("node_id", "item", "count", "parent", "children", "depth")
 
+    # Khởi tạo một nút trên cây FP-Tree với mã định danh, mục phim, nút cha và độ sâu.
     def __init__(self, node_id, item, parent, depth):
         self.node_id = node_id
         self.item = item
@@ -12,7 +19,9 @@ class FPNode:
         self.children = {}
         self.depth = depth
 
+# [P08-CUSTOM-FPTREE] Tự cài đặt cây tiền tố FP-Tree tiết kiệm RAM (__slots__), bảng header & đo tỷ số nén cây
 class FPTree:
+    # Quét tập giao dịch để lọc item đạt ngưỡng min_support, dựng cây FP-Tree và lập bảng header theo tần suất giảm dần.
     def __init__(self, transactions, min_support):
         n = len(transactions)
         min_count = min_support * n
@@ -51,6 +60,7 @@ class FPTree:
             "order_rank": range(1, len(self.order) + 1),
         })
 
+    # Xuất danh sách nút của cây thành DataFrame (có thể giới hạn theo max_depth để phục vụ trực quan hóa).
     def nodes_table(self, max_depth=None):
         """Bảng node của cây: node_id, parent_id (0 = gốc), item, count, depth.
 
@@ -65,6 +75,7 @@ class FPTree:
             "depth": [nd.depth for nd in nodes],
         })
 
+    # Trả về từ điển thống kê cấu trúc cây gồm số giao dịch, số item, số nút, độ sâu tối đa và tỷ số nén.
     def stats(self):
         return {
             "n_transactions": self.n_transactions,
@@ -75,6 +86,7 @@ class FPTree:
             "compression_ratio": round(len(self.nodes) / max(self.total_occurrences, 1), 3),
         }
 
+    # In đệ quy cấu trúc cây FP-Tree ra màn hình theo thứ tự số đếm giảm dần đến độ sâu max_depth.
     def print_tree(self, node=None, max_depth=3, indent=""):
         node = node or self.root
         for child in sorted(node.children.values(), key=lambda c: -c.count):
@@ -82,6 +94,7 @@ class FPTree:
             if child.depth < max_depth:
                 self.print_tree(child, max_depth, indent + "    ")
 
+# Kiểm thử nhanh cài đặt FPTree trên ví dụ 5 giao dịch tính tay và đối chiếu thứ tự header, số nút, tỷ số nén.
 def toy_check():
     """Ví dụ 5 giao dịch tính tay: 4 item phổ biến (B, E, A, C), 6 node, độ sâu 4, nén 6/15 = 0.4."""
     toy = [

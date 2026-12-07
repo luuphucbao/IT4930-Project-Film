@@ -1,14 +1,22 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/sentiment/figures.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Vẽ biểu đồ phân bố nhãn cảm xúc, so sánh điểm macro-F1 giữa các mô hình và ma trận nhầm lẫn trên tập cân bằng.
+# ==============================================================================
 """Sentiment label distributions, model comparison and confusion matrices."""
 import numpy as np
 from .models import LABELS, annotation_reference_status
 
 
+# Dựng và lưu các biểu đồ phân bố nhãn, so sánh macro-F1 theo seed và ma trận nhầm lẫn cho nghiên cứu cảm xúc.
 def make_figures(output_dir, results, datasets, confusion):
     import matplotlib
     matplotlib.use('Agg')
     from matplotlib import pyplot as plt
     figdir = output_dir/'figures'
     figdir.mkdir(exist_ok=True)
+    # Căn chỉnh bố cục, lưu biểu đồ dưới hai định dạng PNG/PDF rồi đóng figure.
     def save(fig, name):
         fig.tight_layout()
         for ext in ('png','pdf'):
@@ -46,6 +54,7 @@ def make_figures(output_dir, results, datasets, confusion):
     save(fig,'curated_balanced_confusion_seed42')
 
 
+# Đọc lại bảng kết quả, bản sao nhãn và báo cáo phân loại đã lưu để tái tạo toàn bộ biểu đồ cảm xúc.
 def build_from_saved(input_dir, output_dir):
     """Use saved annotation snapshots, not the potentially edited source CSVs."""
     import json

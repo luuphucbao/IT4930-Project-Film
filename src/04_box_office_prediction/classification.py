@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/classification.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Tạo nhãn phân loại phim có ROI cao từ ngân sách và doanh thu thực tế, đồng thời
+#            đánh giá các mô hình cơ sở (Dummy Prior, LogisticRegression).
+# ==============================================================================
+
 """Tạo nhãn và đánh giá baseline phân loại ROI cho P04."""
 
 import numpy as np
@@ -17,6 +25,8 @@ from sklearn.preprocessing import StandardScaler
 from .preprocessing import create_imputer
 
 
+# Kiểm tra tính hợp lệ của ngân sách/doanh thu và tạo nhãn nhị phân high_roi theo ngưỡng ROI chỉ
+# định.
 def create_high_roi_labels(frame, threshold=2.5):
     """Tạo nhãn từ tài chính thực tế của phim."""
     budget = frame["budget"]
@@ -32,6 +42,8 @@ def create_high_roi_labels(frame, threshold=2.5):
     return (roi >= threshold).astype(int).rename("high_roi")
 
 
+# Huấn luyện DummyClassifier và LogisticRegression trên tập train rồi đánh giá Precision, Recall, F1
+# và Average Precision trên validation.
 def evaluate_classification_baselines(
     X_train,
     y_train,

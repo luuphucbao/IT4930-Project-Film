@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/entity_resolution.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Cài đặt đối khớp thực thể phim 2 lớp (Exact Matching qua mã định danh và Fuzzy Matching Jaro-Winkler) để xuất bảng kiểm toán tầng Silver.
+# ==============================================================================
+
 """
 Module Entity Resolution cho Movie Intelligence Lakehouse (Bronze -> Silver)
 Phu trach boi Module Leader P01 - IT4930
@@ -28,9 +35,11 @@ except ImportError:
     )
 
 
+# [P01-ER-EXACT-FUZZY] Đối khớp thực thể 2 lớp: Exact ID (imdb_id/tmdb_id) + Fuzzy Jaro-Winkler >= 0.88 (|delta_year| <= 1)
 class MovieEntityResolver:
     """Lop quan ly va thuc thi toan bo quy trinh Entity Resolution da nguon."""
 
+    # Khởi tạo bộ đối khớp thực thể với kết nối DuckDB, đường dẫn tầng dữ liệu và ngưỡng Jaro-Winkler.
     def __init__(self, conn: Optional[duckdb.DuckDBPyConnection] = None):
         self.conn = conn or duckdb.connect()
         self.bronze_dir = Path(BRONZE_DIR)
@@ -38,6 +47,7 @@ class MovieEntityResolver:
         self.threshold = JARO_WINKLER_THRESHOLD
         self.max_year_diff = MAX_YEAR_DIFF
 
+    # Tạo bảng tạm tập ứng viên gốc từ TMDB và MovieLens cùng hai bảng tạm lưu kết quả khớp và chưa khớp.
     def init_master_pool(self):
         """
         Xay dung be chua ung vien goc (Master Candidate Pool) tu TMDB va MovieLens Links:
@@ -117,6 +127,7 @@ class MovieEntityResolver:
             );
         """)
 
+    # Đối khớp chính xác dữ liệu OMDb với tập ứng viên gốc qua mã imdb_id hoặc tmdb_id.
     def resolve_omdb(self):
         """
         Doi khop OMDb <-> TMDB bang Exact Matching:
@@ -142,6 +153,7 @@ class MovieEntityResolver:
             WHERE COALESCE(p.tmdb_id, o.tmdb_id) IS NOT NULL;
         """)
 
+    # Đối khớp chính xác dữ liệu MovieLens với TMDB dựa trên bảng ánh xạ bronze_raw_movielens_links.
     def resolve_movielens_links(self):
         """
         Doi khop MovieLens <-> TMDB bang Exact Matching tu links.parquet.
@@ -166,6 +178,7 @@ class MovieEntityResolver:
             WHERE l.tmdb_id IS NOT NULL;
         """)
 
+    # Đối khớp mờ một bảng Wikipedia với tập ứng viên gốc bằng Jaro-Winkler kết hợp ràng buộc chênh lệch năm.
     def resolve_wikipedia_table(
         self,
         table_filename: str,
@@ -253,6 +266,7 @@ class MovieEntityResolver:
         """
         self.conn.execute(query)
 
+    # Đối khớp mờ tập phim Kaggle với tập ứng viên gốc theo tên phim và năm phát hành.
     def resolve_kaggle(self):
         """
         Doi khop bo du lieu Kaggle (4,000 phim 1980-2001) vao Master Pool:
@@ -332,6 +346,7 @@ class MovieEntityResolver:
         """
         self.conn.execute(query)
 
+    # Điều phối toàn bộ quy trình đối khớp đa nguồn và xuất hai tệp kiểm toán silver_entity_match và silver_entity_unresolved.
     def run_all(self):
         """Thuc thi toan bo quy trinh doi khop tat ca 5 nguon du lieu."""
         print("[*] [Entity Resolution] Khoi tao Master Candidate Pool...")

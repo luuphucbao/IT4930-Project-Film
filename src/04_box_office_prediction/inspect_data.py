@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/inspect_data.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Kịch bản CLI kiểm tra toàn diện dữ liệu đầu vào P02/P03, định danh, ngân sách, độ
+#            phủ đặc trưng và chạy các bước khảo sát mô hình cơ sở cho P04.
+# ==============================================================================
+
 """Chạy các kiểm tra đầu vào cho thực nghiệm P04."""
 
 import importlib
@@ -9,8 +17,11 @@ from . import config
 from . import data as data_module
 
 
+# Phân tích tham số dòng lệnh để chọn snapshot đồng bộ, mốc thời gian và chế độ kiểm tra/chọn mô
+# hình.
 def parse_args(argv=None):
     """Select one synchronized snapshot and explicit retrospective cutoffs."""
+    # Phân tích chuỗi fold dạng FIT_END:CHECK_START:CHECK_END thành bộ ba số nguyên.
     def parse_fold(value):
         try:
             fields = value.split(":")
@@ -46,6 +57,8 @@ def parse_args(argv=None):
     return args
 
 
+# Điều phối toàn bộ quy trình kiểm tra dữ liệu P03/P02, đối chiếu định danh, ngân sách và chạy khảo
+# sát hồi cứu theo tham số CLI.
 def main(args=None):
     if args is None:
         args = parse_args()

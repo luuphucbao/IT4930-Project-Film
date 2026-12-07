@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/er_audit.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm toán chất lượng ánh xạ thực thể (Entity Resolution) giữa tên phim
+#            Kaggle và tiêu đề TMDB để phát hiện các cặp ghép nối đáng ngờ.
+# ==============================================================================
 """
 Kiểm tra ánh xạ thực thể Kaggle → TMDB của P01 (movie_key = tmdb_id).
 
@@ -20,6 +27,7 @@ SUSPECT_BELOW = 0.85
 ROMAN = {"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8"}
 
 
+# Chuẩn hóa tiêu đề phim: bỏ dấu, hạ chữ thường, xóa ngoặc phụ đề, bỏ mạo từ và quy đổi số La Mã.
 def _clean(text):
     text = str(text).replace("½", " 1/2")
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
@@ -31,10 +39,12 @@ def _clean(text):
                   lambda m: ROMAN[m.group(1)], text)
 
 
+# Giữ lại duy nhất các ký tự chữ cái tiếng Anh và chữ số trong chuỗi tiêu đề.
 def _alnum(text):
     return re.sub(r"[^a-z0-9]", "", text)
 
 
+# Tính độ tương đồng giữa hai tiêu đề đã chuẩn hóa, xét cả trường hợp tiêu đề kèm phụ đề sau dấu ':' hoặc ' - '.
 def _similarity(a, b):
     x, y = _alnum(a), _alnum(b)
     if not x or not y:
@@ -50,11 +60,13 @@ def _similarity(a, b):
     return SequenceMatcher(None, x, y).ratio()
 
 
+# Phát hiện xung đột chữ số phần phim giữa hai tiêu đề (ví dụ phần 2 ghép nhầm với phần 3).
 def _numbers_conflict(a, b):
     na, nb = set(re.findall(r"\d+", a)), set(re.findall(r"\d+", b))
     return bool(na and nb and not (na <= nb or nb <= na))
 
 
+# So khớp tên phim Kaggle với tiêu đề TMDB của bảng phân tích và gắn cờ các bản ghi nghi ngờ lỗi ánh xạ.
 def title_check(fin):
     k = pd.read_parquet(SILVER_DIR / "silver_kaggle_movie.parquet")
     k = k[k["tmdb_id"].notna()].sort_values("gross", ascending=False, na_position="last").drop_duplicates("tmdb_id")

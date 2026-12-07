@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/index.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Chỉ mục tìm kiếm tương đồng cosine chính xác trên ma trận vector
+#            nhúng float32, hỗ trợ lọc thể loại/năm/ngưỡng điểm và lưu/nạp đĩa.
+# ==============================================================================
+
 """Cosine-similarity index over the P06 corpus.
 
 The corpus is ~10,800 x 384 float32 (~16 MB), so an exhaustive matrix product
@@ -24,6 +32,7 @@ from .config import (
 RESULT_COLUMNS = ["rank", "movie_key", "title", "release_year", "genres", "score", "overview"]
 
 
+# [P06-EXACT-INDEX] Tìm kiếm Cosine chính xác (embeddings @ query_vector) + lọc trước & chọn Top-K O(N) bằng np.argpartition
 @dataclass
 class SemanticIndex:
     """Movie corpus plus its embedding matrix."""
@@ -33,19 +42,23 @@ class SemanticIndex:
     model_name: str = EMBEDDING_MODEL
     stats: dict = field(default_factory=dict)
 
+    # Kiểm tra tính nhất quán giữa số dòng kho phim và số vector trong ma trận nhúng sau khi khởi tạo.
     def __post_init__(self) -> None:
         if len(self.corpus) != len(self.embeddings):
             raise ValueError(
                 f"corpus has {len(self.corpus)} rows but {len(self.embeddings)} vectors"
             )
 
+    # Trả về tổng số phim đang được lập chỉ mục trong đối tượng SemanticIndex.
     def __len__(self) -> int:
         return len(self.corpus)
 
+    # Trả về số chiều của mỗi vector nhúng phim trong chỉ mục.
     @property
     def dimension(self) -> int:
         return int(self.embeddings.shape[1])
 
+    # Tìm Top-K phim gần nhất với vector truy vấn bằng tích vô hướng cosine, có lọc trước theo khóa loại trừ, ngưỡng điểm, thể loại và khoảng năm.
     def search(
         self,
         query_vector: np.ndarray,
@@ -101,6 +114,7 @@ class SemanticIndex:
         rows["overview"] = rows["overview"].str.slice(0, 160)
         return rows[RESULT_COLUMNS].reset_index(drop=True)
 
+    # Tính điểm tương đồng cosine cho một danh sách movie_key ứng viên chỉ định và sắp xếp giảm dần.
     def score_candidates(
         self,
         query_vector: np.ndarray,
@@ -130,6 +144,7 @@ class SemanticIndex:
         result = pd.DataFrame({"movie_key": valid_keys, "score": scores})
         return result.sort_values("score", ascending=False).reset_index(drop=True)
 
+    # Lưu kho phim (Parquet), ma trận vector nhúng (.npy) và tệp metadata (.json) vào thư mục tạo phẩm.
     def save(self, directory=None) -> dict:
         """Persist corpus, embeddings and metadata to the artifact directory."""
         directory = ensure_artifact_dir() if directory is None else directory
@@ -151,6 +166,7 @@ class SemanticIndex:
         meta_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
         return manifest
 
+    # Nạp lại đối tượng SemanticIndex từ các tệp tạo phẩm đã lưu trên đĩa, báo lệnh dựng nếu chưa tồn tại.
     @classmethod
     def load(cls, directory=None) -> "SemanticIndex":
         directory = ensure_artifact_dir() if directory is None else directory
@@ -171,6 +187,7 @@ class SemanticIndex:
             stats=manifest.get("stats", {}),
         )
 
+    # Kiểm tra xem tệp metadata của chỉ mục P06 đã tồn tại trong thư mục tạo phẩm hay chưa.
     @staticmethod
     def exists(directory=None) -> bool:
         directory = ensure_artifact_dir() if directory is None else directory

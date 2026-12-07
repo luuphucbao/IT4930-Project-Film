@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/__init__.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Khởi tạo gói P09 và xuất các hằng số cấu hình, danh mục phim hợp nhất cùng các cầu nối dữ liệu cốt lõi.
+# ==============================================================================
+
 """Module 9: Two-Stage Hybrid RecSys & Explainable AI.
 """
 

@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/models.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Huấn luyện, tối ưu Optuna, hiệu chuẩn xác suất 3 mức ROI (Platt + PAV), ước lượng
+#            khoảng tin cậy P10–P90 (CQR), tinh chỉnh các nhánh mô hình và xác minh bundle v2
+#            cho P04.
+# ==============================================================================
+
 """Huấn luyện ứng viên Commit 3; không ghi đè mô hình bàn giao hiện tại.
 
 Tất cả lựa chọn dùng các fold trong train. Validation chỉ để báo cáo;
@@ -33,6 +42,7 @@ ROI_TASKS = {"breakeven": 0.0, "high_roi": 1.0, "blockbuster": 2.5}
 DEFAULT_OUTPUT = Path(__file__).parent / "artifacts" / "commit3"
 
 
+# Tính các chỉ số đánh giá hồi quy doanh thu gồm RMSE log, R² log, MAE USD và MdAPE phần trăm.
 def regression_metrics(actual, predicted):
     actual, predicted = np.asarray(actual), np.maximum(np.asarray(predicted), 0)
     dollars, estimate = np.expm1(actual), np.expm1(predicted)
@@ -44,6 +54,8 @@ def regression_metrics(actual, predicted):
     }
 
 
+# Tính các chỉ số phân loại nhị phân gồm PR-AUC (AP), ROC-AUC, F1, Brier score và log loss tại
+# ngưỡng chỉ định.
 def classification_metrics(labels, probability, threshold):
     labels, probability = np.asarray(labels), np.asarray(probability)
     return {
@@ -57,6 +69,8 @@ def classification_metrics(labels, probability, threshold):
     }
 
 
+# Tổng hợp bảng đối chiếu số lượng tiêu chí nghiệm thu đạt/chưa đạt so với các baseline hồi quy và
+# phân loại.
 def acceptance_comparisons(report):
     """Đếm minh bạch các phép so sánh số; không thay gate bàn giao."""
     checks = [{"name": f"regression.{name}", "passed": bool(passed)}
@@ -74,6 +88,8 @@ def acceptance_comparisons(report):
             "does_not_override_release_gate": True, "checks": checks}
 
 
+# Kiểm tra điều kiện bảo toàn hiệu năng phân loại (PR-AUC, ROC-AUC, F1, Brier, log loss) của ứng
+# viên so với bản mốc tham chiếu.
 def classification_preservation(report, reference):
     """Bảo vệ cả ranking, F1 và calibration; qua baseline chưa đủ để thay bản mốc."""
     checks = []
@@ -91,6 +107,7 @@ def classification_preservation(report, reference):
             "scope": "Same repeatedly inspected validation only; not independent confirmation of future quality."}
 
 
+# Tìm ngưỡng xác suất tối ưu hóa điểm F1 trên đường cong Precision–Recall.
 def select_f1_threshold(labels, probability):
     precision, recall, thresholds = precision_recall_curve(labels, probability)
     if not len(thresholds):
@@ -100,6 +117,8 @@ def select_f1_threshold(labels, probability):
     return float(thresholds[np.argmax(values)])
 
 
+# Chọn ngưỡng quyết định trên tập train theo chính sách chỉ định (pooled_oof_F1, cohort_maximin,
+# macro_f1, balanced_accuracy, expected_f1).
 def select_decision_threshold(labels, probability, policy, prior_scenarios=None):
     """Chọn ngưỡng trên train; giữ nguyên score, không thay mô hình/xác suất."""
     labels, probability = np.asarray(labels), np.asarray(probability, dtype=float)
@@ -131,6 +150,8 @@ def select_decision_threshold(labels, probability, policy, prior_scenarios=None)
     return float(scores[ends[best[-1]]])
 
 
+# Áp dụng quy tắc ngưỡng quyết định cho từng phim (ngưỡng cố định, theo nhóm ngân sách hoặc nhánh
+# tinh chỉnh hãng phim) độc lập với batch.
 def apply_decision_rule(record, features):
     """Ngưỡng từng phim phụ thuộc metadata của chính phim, không phụ thuộc batch."""
     rule = record.get("threshold_rule")
@@ -153,6 +174,8 @@ def apply_decision_rule(record, features):
     return np.where(np.isfinite(values), result, float(record["threshold"]))
 
 
+# Học quy tắc ngưỡng quyết định phân theo 2–3 nhóm phân vị ngân sách bằng tìm kiếm coordinate
+# descent tối ưu F1 toàn tập train.
 def fit_budget_decision_rule(labels, probability, features, feature, bins):
     """Tối ưu F1 train bằng ngưỡng trong tối đa ba nhóm kinh phí.
 
@@ -198,6 +221,8 @@ def fit_budget_decision_rule(labels, probability, features, feature, bins):
                                                        "thresholds": thresholds.tolist(), "bins_requested": bins}}
 
 
+# Ước lượng các kịch bản tỷ lệ nhãn dương đã làm mượt từ các cohort đủ lớn trong tập train phục vụ
+# chọn ngưỡng bền vững.
 def cohort_prior_scenarios(labels, cohorts):
     """Các tỷ lệ dương đã thấy trong train, không ước lượng từ validation."""
     table = pd.DataFrame({"label": np.asarray(labels), "cohort": np.asarray(cohorts)})
@@ -207,6 +232,8 @@ def cohort_prior_scenarios(labels, cohorts):
     return sorted(set(float(value) for value in values))
 
 
+# Chọn ngưỡng theo nguyên lý maximin mức cải thiện F1 so với mốc toàn dương dưới các kịch bản dịch
+# chuyển tỷ lệ lớp.
 def select_robust_threshold(labels, probability, prior_scenarios):
     """Maximin mức cải thiện F1 so với toàn dương khi tỷ lệ lớp thay đổi.
 
@@ -231,6 +258,8 @@ def select_robust_threshold(labels, probability, prior_scenarios):
     return float(thresholds[best[0]])
 
 
+# Huấn luyện bộ hiệu chuẩn Platt (LogisticRegression trên logit xác suất) chỉ từ dự đoán ngoài mẫu
+# OOF.
 def fit_platt(probability, labels, sample_weight=None):
     """Chỉ fit trên dự đoán ngoài fold, không trên dự đoán lại train."""
     if len(np.unique(labels)) != 2:
@@ -239,6 +268,8 @@ def fit_platt(probability, labels, sample_weight=None):
     return calibrator.fit(logit(np.clip(probability, 1e-6, 1 - 1e-6)).reshape(-1, 1), labels, sample_weight=sample_weight)
 
 
+# Tính trọng số mẫu sao cho mỗi nhóm cohort/nguồn có tổng trọng số bằng nhau và trung bình toàn tập
+# bằng 1.
 def cohort_weights(cohorts):
     """Mỗi nguồn quan sát có tổng trọng số bằng nhau, trung bình weights=1."""
     values = pd.Series(np.asarray(cohorts))
@@ -246,6 +277,8 @@ def cohort_weights(cohorts):
     return (len(values) / (len(counts) * values.map(counts))).to_numpy(dtype=float)
 
 
+# Phân nhóm phim theo độ phủ nguồn TMDB đã xác minh khóa, tên chuẩn hóa và năm từ bảng Gold
+# dim_movie mà không đọc nhãn y.
 def catalog_support_groups(metadata, movies):
     """Đối chiếu coverage P01 độc lập với nhãn cohort P03, không đọc y.
 
@@ -264,6 +297,7 @@ def catalog_support_groups(metadata, movies):
     return pd.Series(np.where(matched, "tmdb_supported", "other_or_unverified"), index=metadata.index)
 
 
+# Tìm ngưỡng tối ưu F1 có trọng số cân bằng theo cohort trên đường cong Precision–Recall.
 def select_weighted_f1_threshold(labels, probability, cohorts):
     precision, recall, thresholds = precision_recall_curve(labels, probability, sample_weight=cohort_weights(cohorts))
     values = np.divide(2 * precision[:-1] * recall[:-1], precision[:-1] + recall[:-1],
@@ -271,6 +305,8 @@ def select_weighted_f1_threshold(labels, probability, cohorts):
     return float(thresholds[np.argmax(values)])
 
 
+# Mở rộng danh sách fold thời gian cho bộ phân loại về các giai đoạn lịch sử sớm hơn ngay khi tập
+# fit đạt đủ số mẫu tối thiểu.
 def classifier_periods_with_earlier_history(years, periods, minimum_fit=80):
     """Mở rộng CV trong train; cutoff đầu có đủ mẫu, mỗi query khoảng 10 năm."""
     counts = pd.Series(years).value_counts().sort_index().cumsum()
@@ -286,10 +322,14 @@ def classifier_periods_with_earlier_history(years, periods, minimum_fit=80):
     return early + list(periods)
 
 
+# Biến đổi xác suất thô qua bộ hiệu chuẩn Platt đã fit để thu về xác suất đã hiệu chỉnh.
 def calibrated_probability(model, probability):
     return model.predict_proba(logit(np.clip(probability, 1e-6, 1 - 1e-6)).reshape(-1, 1))[:, 1]
 
 
+# [P04-ROI-PAV-CALIB] Hiệu chuẩn xác suất 3 mức ROI (Platt xuôi thời gian + chiếu đơn điệu PAV) chống đảo chiều xác suất
+# Chiếu ma trận xác suất 3 mức ROI bằng thuật toán Pool-Adjacent-Violators để đảm bảo P(hòa vốn) >=
+# P(ROI cao) >= P(bom tấn).
 def ordered_probabilities(probabilities):
     """Chiếu ba xác suất lên P(hòa vốn) >= P(ROI cao) >= P(bom tấn).
 
@@ -311,6 +351,8 @@ def ordered_probabilities(probabilities):
     return result
 
 
+# Hiệu chuẩn Platt và chiếu đơn điệu PAV cho từng fold truy vấn chỉ bằng nhãn và dự đoán OOF của các
+# giai đoạn trước đó.
 def forward_decision_probabilities(raw_scores, labels, start, stop, calibration_weights=None):
     """Platt/PAV của query chỉ dùng nhãn OOF trước start."""
     if isinstance(calibration_weights, dict):
@@ -319,12 +361,15 @@ def forward_decision_probabilities(raw_scores, labels, start, stop, calibration_
                                                for policy in calibration_weights["policies"]])
     calibrators = [fit_platt(raw_scores[:start, j], labels[:start, j],
                    sample_weight=None if calibration_weights is None else calibration_weights[:start, j]) for j in range(3)]
+    # Áp dụng bộ ba calibrator Platt đã fit rồi chiếu đơn điệu PAV lên ma trận điểm thô.
     def project(scores):
         return ordered_probabilities(np.column_stack([
             calibrated_probability(c, scores[:, j]) for j, c in enumerate(calibrators)]))
     return project(raw_scores[:start]), project(raw_scores[start:stop])
 
 
+# Khởi tạo estimator hồi quy hoặc phân loại cho LightGBM/CatBoost với cấu hình mặc định (hàm mất mát
+# Huber cho hồi quy) và bọc CPI/residual nếu cần.
 def _estimator(family, parameters=None, *, classification=False):
     p = dict(parameters or {})
     real_target = p.pop("target_real", False)
@@ -351,10 +396,13 @@ def _estimator(family, parameters=None, *, classification=False):
     raise ValueError(f"Ho mo hinh khong hop le: {family}")
 
 
+# Biến đổi DataFrame qua imputer đã fit và giữ nguyên chỉ mục cùng tên cột đầu ra.
 def _numeric(imputer, X):
     return pd.DataFrame(imputer.transform(X), index=X.index, columns=imputer.get_feature_names_out())
 
 
+# Chuẩn bị các fold mở rộng theo thời gian trong train, fit lại độc lập feature builder và
+# preprocessor trong từng fold để chống rò rỉ.
 def _prepare_folds(raw, y, years, parameters, periods, *, linear_prior=False, class_priors=False, tree_priors=False):
     folds, used = [], set()
     previous_end = None
@@ -384,6 +432,8 @@ def _prepare_folds(raw, y, years, parameters, periods, *, linear_prior=False, cl
     return folds
 
 
+# Tính vector dự đoán log doanh thu ngoài mẫu (OOF) của estimator hồi quy trên toàn bộ các fold thời
+# gian.
 def _regression_oof(estimator, folds):
     predictions = []
     for fold in folds:
@@ -392,6 +442,8 @@ def _regression_oof(estimator, folds):
     return np.concatenate(predictions)
 
 
+# Tính vector xác suất ngoài mẫu (OOF) của bộ phân loại qua các fold thời gian, hỗ trợ trọng số mẫu
+# theo thời gian.
 def _classifier_oof(estimator, folds, labels, *, metadata=None, weight_spec=None):
     probabilities = []
     for fold in folds:
@@ -408,6 +460,7 @@ def _classifier_oof(estimator, folds, labels, *, metadata=None, weight_spec=None
     return np.concatenate(probabilities)
 
 
+# Tối ưu siêu tham số cho LightGBM hoặc CatBoost bằng Optuna chỉ trên dự đoán OOF của tập train.
 def _tune(family, folds, trials, *, labels=None, seed=42, robust=False):
     """Optuna chỉ xem train OOF, cùng số trial cho hai họ cây."""
     import optuna
@@ -415,6 +468,8 @@ def _tune(family, folds, trials, *, labels=None, seed=42, robust=False):
     is_class = labels is not None
     actual = (labels.loc[np.concatenate([f["check_index"] for f in folds])].to_numpy()
               if is_class else np.concatenate([f["ycheck"] for f in folds]))
+    # Hàm mục tiêu Optuna lấy mẫu siêu tham số của họ cây và trả về điểm OOF (PR-AUC cho phân loại
+    # hoặc RMSE/MAE tổng hợp cho hồi quy).
     def objective(trial):
         if family == "lightgbm":
             params = dict(n_estimators=trial.suggest_int("n_estimators", 150, 550, step=100),
@@ -451,6 +506,8 @@ def _tune(family, folds, trials, *, labels=None, seed=42, robust=False):
         {"number": t.number, "objective": t.value, "parameters": t.params} for t in study.trials]}
 
 
+# Đánh giá hiệu chuẩn Platt và chọn ngưỡng theo đúng thứ tự thời gian sao cho mỗi fold chỉ dùng lịch
+# sử của các fold trước.
 def _forward_calibration(raw_probability, labels, folds, *, robust=False, full_labels=None, cohorts=None):
     """Fold k hiệu chỉnh và chọn ngưỡng chỉ từ các fold < k."""
     offset, history_p, history_y, rows = 0, [], [], []
@@ -477,6 +534,7 @@ def _forward_calibration(raw_probability, labels, folds, *, robust=False, full_l
     return rows
 
 
+# So sánh chính sách chọn ngưỡng pooled_oof_F1 và cohort_maximin bằng F1 xuôi thời gian trong train.
 def choose_threshold_policy(probability, labels, folds, full_labels, cohorts):
     """So sánh cách chọn ngưỡng bằng forward F1 trong train, không xem val."""
     studies = {"pooled_oof_F1": _forward_calibration(probability, labels, folds),
@@ -487,6 +545,9 @@ def choose_threshold_policy(probability, labels, folds, full_labels, cohorts):
     return policy, studies, scores
 
 
+# [P04-GBDT-HUBER] Huấn luyện LightGBM/CatBoost hàm mất mát Huber theo chuỗi thời gian mở rộng & hiệu chỉnh Duan smearing
+# Thực thi toàn bộ quy trình huấn luyện ứng viên Commit 3: tối ưu hồi quy Huber, hiệu chỉnh Duan
+# smearing, ước lượng CQR P10–P90, huấn luyện 3 bộ phân loại ROI và lưu bundle cùng báo cáo.
 def train_models(output_dir=None, *, trials=24, classifier_trials=12, linear_prior=False,
                  class_priors=False, robust_selection=False, robust_thresholds=False):
     """Lưu report + bundle ứng viên; nghiệm thu hiệu năng độc lập với code pass."""
@@ -523,6 +584,8 @@ def train_models(output_dir=None, *, trials=24, classifier_trials=12, linear_pri
         print("OPTUNA REG", family, trials, "trials", flush=True)
         models[family], predictions[family], tuning[family] = _tune(family, folds, trials, robust=robust_selection)
         print("REG OOF", family, regression_metrics(actual, predictions[family]), flush=True)
+    # Tính tiêu chí chọn mô hình hồi quy trên OOF (RMSE hoặc MAE + 0.1*RMSE khi bật chế độ
+    # robust_selection).
     def selection_score(name):
         rmse = np.sqrt(mean_squared_error(actual, predictions[name]))
         return mean_absolute_error(actual, predictions[name]) + 0.1 * rmse if robust_selection else rmse
@@ -568,6 +631,7 @@ def train_models(output_dir=None, *, trials=24, classifier_trials=12, linear_pri
 
     # Quantile models, CQR correction từ train OOF. Không có bảo đảm coverage
     # phân phối độc lập vì dữ liệu theo thời gian; báo cáo coverage validation.
+    # [P04-CQR-P10-P90] Xây dựng khoảng tin cậy doanh thu P10-P90 bằng LightGBM Quantile + Conformalized Quantile Regression
     quantile_parameters = {"n_estimators": 300, "num_leaves": 15, "min_child_samples": 40,
                            "learning_rate": 0.035, "reg_lambda": 3.0}
     quantile_models, quantile_oof = {}, {}
@@ -715,6 +779,8 @@ def train_models(output_dir=None, *, trials=24, classifier_trials=12, linear_pri
     return bundle, report
 
 
+# Điểm vào CLI điều phối huấn luyện ứng viên, tinh chỉnh các nhánh (ngưỡng, trọng số, mục tiêu,
+# stack, sparse profile) và xác minh bundle.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
@@ -793,6 +859,8 @@ def main():
                      class_priors=args.class_priors, robust_selection=args.robust_selection, robust_thresholds=args.robust_thresholds)
 
 
+# Nghiệm thu toàn diện bundle đã lưu: đối chiếu validation, kiểm tra TreeSHAP, đóng gói thử ZIP và
+# ghi kết quả vào model_selection.json.
 def verify_model_bundle(bundle_path, *, reference_bundle=None):
     """Nghiệm thu artifact thật, đọc lại validation nhưng không fit mô hình.
 
@@ -941,6 +1009,8 @@ def verify_model_bundle(bundle_path, *, reference_bundle=None):
     return report
 
 
+# Replay các mô hình ROI đã chọn trên tập train để đánh giá và chọn lại chính sách ngưỡng quyết định
+# mà không chạy lại Optuna.
 def refine_roi_thresholds(bundle_path, output_dir):
     """Chỉ replay mô hình đã chọn trên train để chọn chính sách ngưỡng.
 
@@ -1013,6 +1083,8 @@ def refine_roi_thresholds(bundle_path, output_dir):
     return bundle, report
 
 
+# Tính trọng số huấn luyện theo năm phát hành (half_life) và nguồn dữ liệu TMDB trên lát cắt đang
+# fit, chuẩn hóa trung bình bằng 1.
 def temporal_sample_weights(metadata, *, half_life=None, tmdb_weight=1.0, catalog_support=False):
     """Trọng số chỉ phụ thuộc năm/nguồn của lát cắt đang fit, không dùng y.
 
@@ -1037,6 +1109,8 @@ def temporal_sample_weights(metadata, *, half_life=None, tmdb_weight=1.0, catalo
     return weights / weights.mean()
 
 
+# Khảo sát lưới cố định 9 cấu hình trọng số thời gian/nguồn trên train OOF và kiểm chứng một lượt
+# trên validation mà không thay đổi siêu tham số cây.
 def refine_training_weights(bundle_path, output_dir):
     """Thử cố định 9 cấu hình trên train OOF, đánh giá validation đúng một lượt.
 
@@ -1076,6 +1150,8 @@ def refine_training_weights(bundle_path, output_dir):
              for half in (None, 40.0, 20.0) for weight in (1.0, 2.0, 4.0)]
     studies, selected_predictions = {}, {}
 
+    # Đánh giá lần lượt 9 cấu hình trọng số mẫu qua các fold thời gian cho một tác vụ hồi quy hoặc
+    # phân loại.
     def search(task, estimator, labels=None):
         rows, probabilities = [], []
         for spec in specs:
@@ -1201,6 +1277,8 @@ def refine_training_weights(bundle_path, output_dir):
     return bundle, report
 
 
+# So sánh các biến thể mục tiêu hồi quy (danh nghĩa, quy đổi CPI, phần dư ngân sách) trên train OOF
+# trong khi giữ nguyên nhánh ROI và khoảng tin cậy.
 def refine_revenue_target(bundle_path, output_dir):
     """Giữ ROI/khoảng dự báo nguồn; chọn target hồi quy bằng train OOF."""
     from copy import deepcopy
@@ -1312,6 +1390,8 @@ def refine_revenue_target(bundle_path, output_dir):
     return bundle, report
 
 
+# Giữ cố định các mô hình và calibrator nguồn, thử nghiệm các chính sách ngưỡng quyết định xuôi thời
+# gian sau bước chiếu PAV.
 def refine_decision_rules(bundle_path, output_dir):
     """Đóng băng hồi quy/ROI models/calibrators; thử ngưỡng bằng forward train.
 
@@ -1444,6 +1524,8 @@ def refine_decision_rules(bundle_path, output_dir):
     return bundle, report
 
 
+# So sánh bốn quy tắc ngưỡng phân tầng theo ngân sách với ngưỡng nguồn dựa trên bảng bằng chứng OOF
+# đã lưu mà không fit lại mô hình.
 def refine_budget_rules(bundle_path, evidence_path, output_dir):
     """So sánh bốn quy tắc ngân sách với ngưỡng nguồn; không fit lại model."""
     from copy import deepcopy
@@ -1554,6 +1636,8 @@ def refine_budget_rules(bundle_path, evidence_path, output_dir):
     return bundle, report
 
 
+# So sánh năm chính sách chọn ngưỡng F1 trên các fold truy vấn sau khi hiệu chuẩn Platt và chiếu đơn
+# điệu PAV đồng bộ 3 tác vụ.
 def joint_forward_threshold_study(scores, truth, folds, full_labels, cohorts, task_index):
     """Chọn chính sách F1 trên các query fold sau calibration/PAV đúng luồng."""
     policies = ("pooled_oof_F1", "cohort_maximin", "macro_f1", "balanced_accuracy", "expected_f1")
@@ -1573,6 +1657,8 @@ def joint_forward_threshold_study(scores, truth, folds, full_labels, cohorts, ta
     return {"selected_policy": winner, "mean_forward_f1": averages, "rows": rows}
 
 
+# Tinh chỉnh lại các bộ phân loại ROI bằng Optuna hướng tới mục tiêu forward F1 trên train OOF kèm
+# ràng buộc vượt baseline AP/ROC.
 def refine_classifiers(bundle_path, evidence_path, output_dir, *, trials=12, previous_trials=None):
     """48 trial khi trials=12: hai họ cây x hai head, chỉ train OOF.
 
@@ -1651,6 +1737,8 @@ def refine_classifiers(bundle_path, evidence_path, output_dir, *, trials=12, pre
                     best_model = _estimator(family, winning_row["estimator_params"], classification=True)
                     best_oof = _classifier_oof(best_model, folds, labels[task], metadata=meta, weight_spec=weight_spec)
                 continue
+            # Hàm mục tiêu Optuna tối ưu siêu tham số LightGBM/CatBoost theo điểm forward F1 OOF có
+            # kiểm tra điều kiện vượt baseline.
             def objective(trial):
                 if family == "lightgbm":
                     params = {"n_estimators": trial.suggest_int("n_estimators", 100, 600, step=100),
@@ -1762,6 +1850,8 @@ def refine_classifiers(bundle_path, evidence_path, output_dir, *, trials=12, pre
     return bundle, report
 
 
+# Thực hiện thử nghiệm ablation bổ sung đặc trưng tiền nghiệm phi tuyến (year < t) cho hai bộ phân
+# loại ROI trong khi giữ nguyên nhánh hồi quy.
 def refine_revenue_priors(bundle_path, output_dir):
     """Ablation phi tuyến: prior year<t, chọn hai classifier bằng forward F1.
 
@@ -1909,6 +1999,8 @@ def refine_revenue_priors(bundle_path, output_dir):
     return bundle, report
 
 
+# So sánh năm giao thức kết hợp hiệu chuẩn Platt và chọn ngưỡng theo F1 OOF có trọng số cân bằng
+# giữa các nguồn dữ liệu.
 def cohort_protocol_selection(scores, truth, cohorts, folds, task_index, full_labels, metadata, source_policy):
     """Chọn calibration/ngưỡng bằng F1 OOF với tổng trọng số mỗi nguồn bằng nhau."""
     choices = [("source_policy", "pooled", source_policy),
@@ -1925,6 +2017,8 @@ def cohort_protocol_selection(scores, truth, cohorts, folds, task_index, full_la
                 calibrators = [fit_platt(scores[:start, j], truth[:start, j],
                                sample_weight=cohort_weights(cohorts[:start]) if calibration == "balanced" and j == task_index else None)
                                for j in range(3)]
+                # Hiệu chuẩn Platt ba tác vụ ROI rồi chiếu đơn điệu PAV lên ma trận điểm thô trong
+                # từng bước kiểm chứng giao thức.
                 def project(raw):
                     return ordered_probabilities(np.column_stack([calibrated_probability(c, raw[:, j]) for j, c in enumerate(calibrators)]))
                 past, query = project(scores[:start]), project(scores[start:stop])
@@ -1953,6 +2047,8 @@ def cohort_protocol_selection(scores, truth, cohorts, folds, task_index, full_la
     return selected, report
 
 
+# Mở rộng CV lịch sử và chạy ablation loại bỏ biến đếm đo lường để kiểm tra độ bền của giao thức
+# phân loại theo cohort.
 def refine_cohort_protocol(bundle_path, output_dir):
     """CV mở rộng và ablation measurement coverage; chỉ train, không đổi test/split."""
     from copy import deepcopy
@@ -1986,6 +2082,8 @@ def refine_cohort_protocol(bundle_path, output_dir):
     base_scores = np.column_stack([_classifier_oof(bundle["roi_models"][task]["model"], folds, labels[task], metadata=meta,
                                                   weight_spec=bundle["roi_models"][task].get("training_weights")) for task in tasks])
     measured_counts = ("cast_count", "director_count", "lead_cast_count")
+    # Lọc danh sách cột đặc trưng khi bật chế độ stable để loại bỏ các cột đếm nhạy cảm với nguồn đo
+    # lường.
     def columns(matrix, stable):
         return [name for name in matrix if not stable or not any(name == col or name.endswith("_" + col) for col in measured_counts)]
     studies, winners, final_scores = {}, {}, base_scores.copy()
@@ -2100,6 +2198,8 @@ def refine_cohort_protocol(bundle_path, output_dir):
     return bundle, report
 
 
+# Huấn luyện bộ phân loại cây tầng hai (stacking) trên dự báo tài chính OOF của tầng một trong khi
+# giữ nghiêm ngặt cutoff thời gian của từng outer fold.
 def refine_financial_stack(bundle_path, output_dir, *, native_teacher=False):
     """Stack cây trên dự báo tài chính OOF; mọi tầng giữ cutoff outer fold.
 
@@ -2283,6 +2383,8 @@ def refine_financial_stack(bundle_path, output_dir, *, native_teacher=False):
     return bundle, report
 
 
+# Chọn ngưỡng quyết định theo chính sách catalog (target_catalog_f1, catalog_balanced_f1,
+# catalog_maximin hoặc pooled_f1) dùng chung cho CV và ngưỡng cuối.
 def select_catalog_threshold(labels, probability, policy, groups, prior_scenarios=None):
     """Một chính sách dùng chung cho forward CV và ngưỡng cuối; không nhãn query."""
     if policy == "target_catalog_f1":
@@ -2296,6 +2398,8 @@ def select_catalog_threshold(labels, probability, policy, groups, prior_scenario
     return select_decision_threshold(labels, probability, equivalent.get(policy, policy), prior_scenarios)
 
 
+# So sánh các chính sách ngưỡng trên các phim thuộc catalog TMDB đã xác minh qua các fold truy vấn
+# chỉ bằng nhãn train.
 def catalog_threshold_study(scores, truth, folds, labels, metadata, groups, task_index, source_policy, calibration_weights=None):
     """So sánh ngưỡng trên query thuộc catalog đã xác minh; chỉ nhãn train."""
     index = np.concatenate([f["check_index"] for f in folds])
@@ -2325,6 +2429,8 @@ def catalog_threshold_study(scores, truth, folds, labels, metadata, groups, task
     return {"selected_policy": selected, "mean_forward_target_f1": averages, "forward_checks": rows}
 
 
+# Tạo vector trọng số hiệu chuẩn Platt theo nhóm hỗ trợ catalog (pooled, balanced, supported_x2/x4
+# hoặc supported_only).
 def catalog_calibration_weights(groups, policy):
     groups = np.asarray(groups)
     supported = groups == "tmdb_supported"
@@ -2339,6 +2445,8 @@ def catalog_calibration_weights(groups, policy):
     raise ValueError(f"Calibration policy khong ho tro: {policy}")
 
 
+# Chọn chiến lược trọng số hiệu chuẩn Platt tối ưu Brier score trên nhóm catalog truy vấn chỉ bằng
+# nhãn quá khứ.
 def catalog_calibration_study(scores, truth, folds, groups, task_index, current_weights=None):
     """Chọn Platt theo Brier trên catalog query; chỉ hiệu chỉnh bằng nhãn trước query."""
     target = np.asarray(groups) == "tmdb_supported"
@@ -2366,6 +2474,8 @@ def catalog_calibration_study(scores, truth, folds, groups, task_index, current_
     return catalog_calibration_weights(groups, selected), {"selected": selected, "strategies": results}
 
 
+# Tinh chỉnh ngưỡng quyết định và hiệu chuẩn Platt theo độ phủ catalog P01 đã xác minh trong khi giữ
+# hoặc tái huấn luyện có kiểm soát mô hình nguồn.
 def refine_catalog_decisions(bundle_path, output_dir, *, retrain=False, recalibrate=False):
     """Đóng băng models/calibrators; ngưỡng chọn bằng coverage đúng của P01."""
     from copy import deepcopy
@@ -2532,6 +2642,8 @@ def refine_catalog_decisions(bundle_path, output_dir, *, retrain=False, recalibr
 
 
 
+# Huấn luyện hồ sơ mô hình GBDT gọn nhẹ chuyên dụng cho đầu vào nhập tay thiếu metadata bằng ba góc
+# nhìn (complete, basic, minimal) trên tập train.
 def train_sparse_input_profile(output_dir, *, reference=None):
     """Select a small GBDT profile for manual inputs; no validation labels used for selection.
 
@@ -2555,6 +2667,8 @@ def train_sparse_input_profile(output_dir, *, reference=None):
     raw, y, _, meta, raw_v, y_v, _, meta_v, _, context = load_retrospective_study_data(enriched=True)
     builder = PreReleaseFeatureBuilder(**context["parameters"]).fit(raw, y)
 
+    # Tạo ba phiên bản đặc trưng (đầy đủ, cơ bản, tối giản) cho cùng một tập phim để mô phỏng kịch
+    # bản người dùng nhập thiếu thông tin.
     def views(records):
         basic = pd.DataFrame({"year": records.year, "budget_usd": records.budget,
                               "release_month": records.release_month, "runtime_minutes": records.runtime_minutes,
@@ -2570,6 +2684,7 @@ def train_sparse_input_profile(output_dir, *, reference=None):
         "release_decade_trend", "is_us_production", "is_english_primary", "is_major_studio"
     } or name.startswith(("genre_", "primary_genre_", "mpaa_"))]
 
+    # Tạo ColumnTransformer điền trung vị cho tập cột cốt lõi của hồ sơ đầu vào thưa.
     def preprocessing():
         return ColumnTransformer([("core", create_imputer(keep_empty=True), core)],
                                  verbose_feature_names_out=False).set_output(transform="pandas")
@@ -2708,6 +2823,7 @@ def train_sparse_input_profile(output_dir, *, reference=None):
 
 
 
+# Tính mã băm SHA-256 của toàn bộ tệp nguồn dữ liệu phục vụ khóa cache cho hồ sơ đầu vào thưa.
 def sparse_input_source_fingerprints():
     from . import config
     from .delivery import sha256
@@ -2720,6 +2836,8 @@ def sparse_input_source_fingerprints():
              else "external/" + path.name): sha256(path) for path in paths if path.is_file()}
 
 
+# Gắn hồ sơ đầu vào thưa đã qua kiểm định vào bản sao bundle đầy đủ mà không thay đổi trọng số mô
+# hình chính.
 def attach_sparse_input_profile(profile_path, output_path):
     """Keep full-model weights and add a separately validated manual-input bundle."""
     from copy import deepcopy
@@ -2747,6 +2865,8 @@ def attach_sparse_input_profile(profile_path, output_path):
 
 
 
+# Kiểm tra cổng chất lượng xác nhận hồ sơ đầu vào thưa cải thiện đồng thời RMSE log, MAE USD và
+# MdAPE trên cả kịch bản basic và minimal.
 def validate_sparse_profile_report(report):
     """Development gate for manual revenue; not a claim that every ROI metric improves."""
     for name in ("basic", "minimal"):
@@ -2757,6 +2877,8 @@ def validate_sparse_profile_report(report):
             raise ValueError("Sparse profile does not improve protected manual revenue metrics; no automatic release.")
 
 
+# Tái sử dụng hoặc huấn luyện mới hồ sơ đầu vào thưa có bộ nhớ đệm xác minh SHA-256 gắn với nguồn dữ
+# liệu, khóa train và mã nguồn.
 def ensure_sparse_input_profile(reference, cache_directory):
     """Checksum-verified cache tied to input files, training keys and profile code."""
     import hashlib

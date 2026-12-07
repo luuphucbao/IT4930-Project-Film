@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/cleaning.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Cung cấp các hàm làm sạch và chuẩn hóa dữ liệu phim tầng Silver như Unicode NFC, tiêu đề, tài chính, thời lượng, giải thưởng và mã IMDb.
+# ==============================================================================
+
 """
 Module Data Cleaning & Standardizing cho Movie Intelligence Lakehouse (Bronze -> Silver)
 Phu trach boi Module Leader P01 - IT4930
@@ -9,6 +16,7 @@ import unicodedata
 from typing import Any, Optional, Tuple
 
 
+# [P01-SILVER-CLEANING] Chuẩn hóa Unicode NFC, đảo mạo từ tiêu đề, trung thực tài chính (<= 0 -> NULL) & bóc tách giải thưởng
 class MovieDataCleaner:
     """Lop thuc hien cac quy tac lam sach, chuan hoa kieu du lieu va boc tach van ban."""
 
@@ -16,6 +24,7 @@ class MovieDataCleaner:
         "", "nan", "nan.", "null", "none", "n/a", "na", "\\n", "undefined"
     }
 
+    # Chuẩn hóa chuỗi văn bản về dạng Unicode NFC, loại bỏ giá trị rỗng đại diện và rút gọn khoảng trắng.
     @staticmethod
     def normalize_nfc(text: Optional[str]) -> Optional[str]:
         """Chuan hoa chuoi van ban ve bang ma Unicode NFC va xoa khoang trang du thua."""
@@ -30,6 +39,7 @@ class MovieDataCleaner:
         normalized = re.sub(r"\s+", " ", normalized).strip()
         return normalized if normalized else None
 
+    # Quy đổi các chuỗi biểu diễn giá trị thiếu (null, nan, N/A, chuỗi rỗng) về None.
     @staticmethod
     def clean_null(val: Any) -> Any:
         """Quy doi cac bieu dien gia tri thieu (null, nan, N/A, "") ve None."""
@@ -42,6 +52,7 @@ class MovieDataCleaner:
             return cleaned
         return val
 
+    # Chuẩn hóa tiêu đề phim (bỏ năm phát hành, đảo mạo từ cuối, bỏ dấu câu và chuyển chữ thường) cho đối khớp thực thể.
     @staticmethod
     def normalize_title_for_matching(title: Optional[str]) -> str:
         """
@@ -67,6 +78,7 @@ class MovieDataCleaner:
         t = re.sub(r"\s+", " ", t).strip()
         return t
 
+    # Làm sạch giá trị tiền tệ sang số thực dương và chuyển các giá trị <= 0 hoặc không hợp lệ về None.
     @staticmethod
     def clean_financial(val: Any) -> Optional[float]:
         """
@@ -92,6 +104,7 @@ class MovieDataCleaner:
         except ValueError:
             return None
 
+    # Trích xuất thời lượng phim dạng số nguyên dương (phút) từ chuỗi hoặc số đầu vào.
     @staticmethod
     def clean_runtime(val: Any) -> Optional[int]:
         """
@@ -114,6 +127,7 @@ class MovieDataCleaner:
             return minutes if minutes > 0 else None
         return None
 
+    # Phân tích chuỗi giải thưởng OMDb bằng biểu thức chính quy để tách tổng số giải thắng và đề cử.
     @staticmethod
     def parse_awards(awards_str: Optional[str]) -> Tuple[int, int]:
         """
@@ -155,6 +169,7 @@ class MovieDataCleaner:
 
         return wins, nominations
 
+    # Định dạng mã định danh IMDb về chuẩn quốc tế dạng ttXXXXXXX với ít nhất 7 chữ số.
     @staticmethod
     def format_imdb_id(val: Any) -> Optional[str]:
         """

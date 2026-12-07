@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/config.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Tập trung các đường dẫn dữ liệu, ngưỡng khai phá luật FP-Growth, chỉ số lạm phát CPI-U và cấu hình thử nghiệm thị trường hoạt hình.
+# ==============================================================================
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]

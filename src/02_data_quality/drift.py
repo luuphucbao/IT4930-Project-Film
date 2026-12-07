@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/drift.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : So sánh phân phối các biến số tài chính và thuộc tính phim giữa
+#            hai nhóm thập niên (1980–1989 và 1990–2001) bằng KS (hiệu chỉnh
+#            BH-FDR), Wasserstein, PSI và tích hợp báo cáo trôi đánh giá.
+# ==============================================================================
+
 """Reproducible release-cohort comparison; no claim of causal/concept drift.
 
 KS and Wasserstein use SciPy's public functions; PSI keeps reference-defined
@@ -22,11 +31,14 @@ from scipy.stats import ks_2samp, wasserstein_distance
 from .runtime import write_json
 
 
+# Chuyển chuỗi giá trị sang mảng số thực và lọc giữ lại các phần tử hữu hạn.
 def finite_values(values) -> np.ndarray:
     array = np.asarray(values, dtype=float)
     return array[np.isfinite(array)]
 
 
+# Tính chỉ số ổn định quần thể (PSI) theo các khoảng phân vị xác định từ tập
+# tham chiếu, giữ hai đuôi vô cực và làm mượt giả đếm Jeffreys 0.5.
 def population_stability_index(reference, current, max_bins: int = 10) -> dict:
     """Quantile bins, reference-only edges, outer tails, Jeffreys smoothing."""
     reference = finite_values(reference)
@@ -52,6 +64,7 @@ def population_stability_index(reference, current, max_bins: int = 10) -> dict:
     return {"status": "PASS", "value": psi, "edges": [None if not math.isfinite(float(edge)) else float(edge) for edge in edges], "outer_edges": "negative/positive infinity", "reference_counts": ref_counts.tolist(), "current_counts": cur_counts.tolist(), "pseudocount": 0.5, "threshold": 0.2, "threshold_is": "pilot diagnostic heuristic, not proof of a data error", "warning": psi >= 0.2}
 
 
+# Hiệu chỉnh giá trị p kiểm định bội theo phương pháp Benjamini-Hochberg (FDR).
 def bh_adjust(pvalues: list[float]) -> list[float]:
     """Benjamini-Hochberg adjusted p-values, only valid KS tests enter here."""
     if not pvalues:
@@ -66,6 +79,8 @@ def bh_adjust(pvalues: list[float]) -> list[float]:
     return result.tolist()
 
 
+# So sánh phân phối một biến số giữa hai nhóm phim bằng thống kê KS hai mẫu,
+# khoảng cách Wasserstein (thô và chuẩn hóa theo IQR) cùng chỉ số PSI.
 def compare_numeric(reference, current, min_samples: int = 100) -> dict:
     raw_ref, raw_cur = np.asarray(reference, dtype=float), np.asarray(current, dtype=float)
     ref, cur = finite_values(raw_ref), finite_values(raw_cur)
@@ -78,13 +93,18 @@ def compare_numeric(reference, current, min_samples: int = 100) -> dict:
     return {**result, "status": "PASS", "ks_D": float(ks.statistic), "ks_pvalue": float(ks.pvalue), "wasserstein_raw": distance, "wasserstein_reference_IQR": distance / iqr if iqr > 0 else None, "reference_IQR": iqr, "psi": population_stability_index(ref, cur), "limitations": ["Values are retrospective movie cohorts, not repeated measurements of one population.", "Ties and non-independent films limit interpretation of nominal KS p-values."]}
 
 
+# [P02-COHORT-DRIFT] Kiểm định trôi dữ liệu tài chính/thuộc tính giữa các thập niên (KS + BH-FDR, Wasserstein, PSI)
 class MovieDriftMonitor:
+    # Khởi tạo bộ theo dõi trôi phân phối nhóm phim với kết nối DuckDB, thư mục
+    # đích, mã ảnh chụp nguồn và ngưỡng cỡ mẫu tối thiểu.
     def __init__(self, connection, output_dir: Path, snapshot_id: str, min_samples: int = 100):
         self.connection = connection
         self.output_dir = Path(output_dir) / "drift"
         self.snapshot_id = snapshot_id
         self.min_samples = min_samples
 
+    # Trích xuất hai nhóm phim Kaggle tin cậy, tính bộ chỉ số trôi, chạy kiểm tra
+    # trôi đánh giá MovieLens và xuất các tệp manifest, JSON và HTML báo cáo.
     def run(self) -> dict:
         self.output_dir.mkdir(parents=True, exist_ok=False)
         # Coverage inspection found TMDB movies ONLY in 2026 and Kaggle ONLY

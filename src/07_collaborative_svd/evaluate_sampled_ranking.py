@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/evaluate_sampled_ranking.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Đánh giá chất lượng xếp hạng Top-K (Hit Rate@K, NDCG@K, Precision@K) theo giao thức lấy mẫu âm chưa xem cho tập người dùng holdout.
+# ==============================================================================
+
 """Evaluate Top-K ranking with held-out positives plus sampled unseen negatives."""
 from __future__ import annotations
 import argparse, json, math
@@ -9,6 +16,7 @@ from .model import SVDMovieRecommender
 from .paths import project_relative_path
 
 
+# [P07-SAMPLED-RANKING] Đánh giá xếp hạng Top-10 (HR@10, NDCG@10) với 1 phim dương cuối cùng + 100 phim âm chưa xem
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()

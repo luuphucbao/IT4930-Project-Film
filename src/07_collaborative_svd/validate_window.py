@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/validate_window.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Đánh giá mô hình tinh chỉnh siêu tham số trên cửa sổ kiểm định thời gian từ phân vị 80% đến 90%, bảo toàn 10% cuối cho tập test độc lập.
+# ==============================================================================
+
 """Score a tuning model on the chronological validation window (80th-90th percentile)."""
 from __future__ import annotations
 import argparse, json, math
@@ -8,6 +15,7 @@ from .model import SVDMovieRecommender
 from .paths import project_relative_path
 
 
+# [P07-VAL-WINDOW-8090] Chấm điểm tinh chỉnh siêu tham số trên cửa sổ thời gian 80-90%, giữ nguyên 10% tập test độc lập
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()

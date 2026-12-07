@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e4_prediction_uncertainty.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Định lượng độ bất định dự báo doanh thu tiền phát hành bằng phần dư 5-fold CV
+#            cục bộ theo kinh phí và xuất tham số mô hình cho công cụ What-if Explorer.
+# ==============================================================================
 """
 EXTRA 4 — Dự báo trước khi ra rạp rộng đến đâu? (biến "Nobody knows anything" thành con số)
 
@@ -34,6 +41,7 @@ SCENARIOS = [
 ]
 
 
+# Tính phần dư ngoài mẫu của mô hình hồi quy OLS bằng kiểm định chéo k-fold.
 def cv_residuals(y, X, log_budget, folds=5, seed=42):
     idx = np.random.default_rng(seed).permutation(len(y))
     res = np.empty(len(y))
@@ -44,6 +52,7 @@ def cv_residuals(y, X, log_budget, folds=5, seed=42):
     return res
 
 
+# Lọc tập phần dư cục bộ của các phim có log kinh phí lân cận kịch bản mục tiêu (đảm bảo tối thiểu MIN_LOCAL phim).
 def local(resid, lb_all, lb):
     d = np.abs(lb_all - lb)
     sel = d <= LOCAL_HALF_WIDTH
@@ -52,6 +61,7 @@ def local(resid, lb_all, lb):
     return resid[sel]
 
 
+# Ước lượng khoảng dự báo 80% và xác suất lỗ/lãi cho 6 kịch bản phim, vẽ biểu đồ và xuất explorer_model.json cùng kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

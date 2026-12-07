@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/setup/build_local_catalog.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Tạo và xác minh catalog DuckDB cục bộ chứa các view trỏ tới tệp
+#            Parquet Silver/Gold bất biến mà không chỉnh sửa cơ sở dữ liệu nguồn.
+# ==============================================================================
+
 """Create a machine-local catalog over the group's unchanged Silver/Gold files.
 
 The supplied DB contains views tied to the P01 author's D: drive. This helper
@@ -24,6 +32,8 @@ from prepare_data import ARTIFACT_DIR, CHECKSUM_FILE, DEFAULT_MANIFEST, REPO_ROO
 DEFAULT_OUTPUT = ARTIFACT_DIR / "movie_lakehouse_local.duckdb"
 
 
+# Đối chiếu manifest nguồn, sổ cái SHA-256 và danh sách view của DuckDB gốc để
+# tạo đặc tả ánh xạ tên bảng sang tệp Parquet cùng số dòng chuẩn.
 def catalog_spec(manifest_path: Path) -> tuple[dict, dict]:
     manifest = load_manifest(manifest_path)
     ledger = json.loads(CHECKSUM_FILE.read_text(encoding="utf-8"))
@@ -51,6 +61,8 @@ def catalog_spec(manifest_path: Path) -> tuple[dict, dict]:
     return spec, {"source_catalog_sha256": source_sha, "source_manifest_sha256": sha256_file(manifest_path)}
 
 
+# Mở catalog cục bộ ở chế độ chỉ đọc để xác minh đầy đủ định nghĩa view, đường
+# dẫn Parquet chính xác và tổng số dòng khớp với footer Parquet.
 def verify_catalog(path: Path, spec: dict) -> list[dict]:
     with duckdb.connect(str(path), read_only=True) as connection:
         relations = connection.execute("SELECT table_schema, table_name, table_type FROM information_schema.tables").fetchall()
@@ -71,6 +83,8 @@ def verify_catalog(path: Path, spec: dict) -> list[dict]:
         return results
 
 
+# Khởi tạo hoặc xác minh catalog DuckDB cục bộ thông qua tệp tạm rồi công bố
+# nguyên tử bằng hard-link, đồng thời xuất báo cáo local_catalog_report.json.
 def build(manifest_path: Path, output: Path) -> dict:
     output = output.resolve()
     if not output.is_relative_to(ARTIFACT_DIR.resolve()) or output.suffix != ".duckdb":
@@ -102,6 +116,7 @@ def build(manifest_path: Path, output: Path) -> dict:
     return report
 
 
+# Giao diện dòng lệnh xây dựng hoặc kiểm tra catalog DuckDB cục bộ cho bước setup.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)

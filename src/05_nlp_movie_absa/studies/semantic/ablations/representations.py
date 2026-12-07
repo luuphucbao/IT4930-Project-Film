@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/representations.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Xây dựng ma trận tần suất từ theo cụm và trích xuất từ khóa đại diện bằng 5 phương pháp tính trọng số (TF, TF-IDF, c-TF-IDF, c-TF-IDF sqrt, BM25) cho thí nghiệm A2.
+# ==============================================================================
 """A2: năm phương pháp keyword weighting, tuyệt đối không thay nhãn cụm."""
 import numpy as np
 from scipy.sparse import csr_matrix
@@ -8,6 +14,7 @@ from ....shared.normalization import TOKEN_PATTERN
 WEIGHTINGS = ("tf", "cluster_tfidf", "ctfidf", "ctfidf_sqrt", "ctfidf_bm25")
 
 
+# Tính ma trận tần suất từ mức cụm (class-level BOW) trên các tag không nhiễu với CountVectorizer chung.
 def class_counts(documents, labels, max_features):
     """Count trên assigned tags; bỏ noise khỏi fit vocabulary để tránh zero columns."""
     labels = np.asarray(labels)
@@ -32,6 +39,7 @@ def class_counts(documents, labels, max_features):
     return vectorizer, membership @ counts, topic_ids
 
 
+# Tính trọng số từ khóa cho các cụm cố định theo phương pháp chọn lọc và trích xuất top_words từ khóa có trọng số cao nhất.
 def keyword_representation(vectorizer, counts, topic_ids, method, top_words):
     """Trả từ khóa, weights và transformer; input labels đã được cố định bên ngoài."""
     if method not in WEIGHTINGS:

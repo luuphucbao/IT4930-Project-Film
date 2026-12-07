@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/history_audit.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Mã hóa đặc trưng lịch sử thực thể (đạo diễn, diễn viên, hãng phim, franchise) theo
+#            quy tắc chống rò rỉ tương lai (year < t), kiểm chứng bất biến thời gian và kiểm
+#            toán độ phủ lịch sử.
+# ==============================================================================
+
 """Kiểm tra độ phủ dữ liệu nhân sự cho đặc trưng lịch sử P04."""
 
 from pathlib import Path
@@ -8,6 +17,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
 
 
+# [P04-STRICT-HISTORY] Mã hóa tiền nghiệm lịch sử đạo diễn/diễn viên/hãng phim chỉ dùng năm trước (year < t) chống look-ahead
 class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
     """Thống kê các phim train có year < năm truy vấn, kể cả khi transform train.
 
@@ -20,9 +30,11 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
     ROLES = {"director": "director_entities", "star": "star_entities",
              "studio": "studio_entities", "franchise": "franchise_entities"}
 
+    # Khởi tạo bộ mã hóa lịch sử thực thể với hệ số làm mượt Bayesian (smoothing).
     def __init__(self, smoothing=5.0):
         self.smoothing = smoothing
 
+    # Trích xuất và xác thực cột năm phát hành là mảng số nguyên hữu hạn.
     @staticmethod
     def _years(X):
         years = pd.to_numeric(X["year"], errors="raise").to_numpy(dtype=float)
@@ -30,6 +42,7 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
             raise ValueError("Nam lich su phai la so nguyen huu han.")
         return years.astype(int)
 
+    # Chuẩn hóa cột danh sách khóa thực thể đã phân giải thành tuple chuỗi đã sắp xếp và loại trùng.
     @staticmethod
     def _entities(X, column):
         values = X[column] if column in X else [()] * len(X)
@@ -43,6 +56,8 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
                 raise ValueError(f"{column} phai la danh sach khoa da phan giai.")
         return result
 
+    # Tính tổng cộng dồn theo năm (doanh thu, số phim hit, số phim) để tra cứu lịch sử nhanh bằng
+    # tìm kiếm nhị phân.
     @staticmethod
     def _prefix(rows):
         grouped = {}
@@ -55,12 +70,15 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
         values = np.asarray([grouped[year] for year in years], dtype=float).reshape(-1, 3)
         return years, values.cumsum(axis=0)
 
+    # Tra cứu thống kê cộng dồn của các năm nghiêm ngặt nhỏ hơn năm truy vấn (year < t).
     @staticmethod
     def _prior(prefix, year):
         years, sums = prefix
         position = np.searchsorted(years, year, side="left") - 1
         return sums[position] if position >= 0 else np.zeros(3)
 
+    # Học bảng tổng cộng dồn toàn cục và từng thực thể (đạo diễn, diễn viên, hãng phim, franchise)
+    # từ dữ liệu huấn luyện.
     def fit(self, X, y):
         if not isinstance(X, pd.DataFrame) or X.empty or not X.index.is_unique:
             raise ValueError("Lich su can DataFrame khong rong, chi muc duy nhat.")
@@ -97,6 +115,8 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
         self.feature_names_in_ = np.asarray(X.columns, dtype=object)
         return self
 
+    # Tính các đặc trưng tiền nghiệm làm mượt (doanh thu trung bình, số phim, tỷ lệ hit) chỉ dùng dữ
+    # liệu năm trước.
     def transform(self, X):
         check_is_fitted(self, "entity_prefixes_")
         years = self._years(X)
@@ -127,6 +147,7 @@ class HistoricalEntityEncoder(TransformerMixin, BaseEstimator):
         result["is_franchise_film"] = np.asarray(linked, dtype=float)
         return result
 
+    # Trả về mảng tên các cột đặc trưng lịch sử đầu ra theo đúng thứ tự của transform.
     def get_feature_names_out(self, input_features=None):
         names = []
         for role in self.ROLES:
@@ -146,27 +167,33 @@ class StudioPerformanceEncoder(TransformerMixin, BaseEstimator):
         "studio_history_available", "studio_genre_history_available",
     )
 
+    # Khởi tạo bộ mã hóa hiệu suất lịch sử hãng phim theo hệ số làm mượt và cửa sổ năm gần nhất.
     def __init__(self, smoothing=15., recent_years=10):
         self.smoothing = smoothing
         self.recent_years = recent_years
 
+    # Tính tổng cộng dồn theo năm các chỉ số hiệu suất hãng phim (tỷ số, ngân sách, hòa vốn, ROI
+    # cao, bom tấn, số phim).
     @staticmethod
     def _prefix(rows):
         frame = pd.DataFrame(rows, columns=["year", "ratio", "budget", "breakeven", "high", "blockbuster", "count"])
         sums = frame.groupby("year", sort=True).sum()
         return sums.index.to_numpy(), sums.to_numpy().cumsum(axis=0)
 
+    # Truy xuất tổng cộng dồn hiệu suất của các năm nghiêm ngặt trước năm truy vấn.
     @staticmethod
     def _before(prefix, year):
         years, totals = prefix
         position = np.searchsorted(years, year, side="left") - 1
         return totals[position] if position >= 0 else np.zeros(6)
 
+    # Sinh danh sách khóa hãng phim hoặc cặp (hãng phim, thể loại) từ một dòng dữ liệu.
     @staticmethod
     def _keys(row, group):
         studios, genres = set(row.studio_entities), set(row.genres)
         return sorted(studios) if group == "studio" else sorted((studio, genre) for studio in studios for genre in genres)
 
+    # Học lịch sử hiệu suất cộng dồn theo hãng phim và cặp hãng phim–thể loại từ tập train.
     def fit(self, X, y):
         if isinstance(y, pd.Series) and not X.index.equals(y.index):
             raise ValueError("Chi muc hang phim va nhan khong khop.")
@@ -200,6 +227,8 @@ class StudioPerformanceEncoder(TransformerMixin, BaseEstimator):
                           for group, mapping in grouped.items()}
         return self
 
+    # Tính các đặc trưng hiệu suất hãng phim trước thời điểm phát hành, bảo vệ chống thay đổi năm
+    # của cùng mã phim.
     def transform(self, X):
         check_is_fitted(self, "prefixes_")
         years = HistoricalEntityEncoder._years(X)
@@ -238,10 +267,13 @@ class StudioPerformanceEncoder(TransformerMixin, BaseEstimator):
                 result.loc[row.Index, ["studio_genre_roi_prior", "studio_genre_log1p_support"]] = [pair[0], np.log1p(pair_count)]
         return result
 
+    # Trả về danh sách tên các cột đặc trưng hiệu suất hãng phim đầu ra.
     def get_feature_names_out(self, input_features=None):
         return np.asarray(self.COLUMNS, dtype=object)
 
 
+# Kiểm chứng bất biến thời gian của HistoricalEntityEncoder bằng cách sửa hoặc xóa nhãn các năm >= t
+# và xác nhận đầu ra tại năm t không đổi.
 def verify_temporal_invariance(X, y, *, smoothing=5.0):
     """Đối chiếu mọi phim/mọi năm t sau khi đổi hoặc xóa nhãn year >= t."""
     target = pd.Series(np.asarray(y, dtype=float), index=X.index)
@@ -263,6 +295,8 @@ def verify_temporal_invariance(X, y, *, smoothing=5.0):
             "statistics_checked": columns, "checks": ["changed_labels_year_ge_t", "removed_labels_year_ge_t"],
             "max_absolute_difference": 0.0}
 
+# Tính đặc trưng sức mạnh đạo diễn và ngôi sao bằng HistoricalEntityEncoder chống rò rỉ cùng năm và
+# tương lai.
 def compute_cross_cohort_star_power(df, project_root):
     """API khảo sát cũ, nay dùng encoder chặn cả nhãn cùng năm và tương lai."""
     from . import config, data
@@ -276,6 +310,7 @@ def compute_cross_cohort_star_power(df, project_root):
         columns={"director_prior_mean_rev_log1p": "director_prior_rev", "star_prior_mean_rev_log1p": "star_prior_rev"})
 
 
+# Thống kê độ phủ đạo diễn và tối đa ba diễn viên chính từ bảng bridge_movie_person Gold.
 def report_person_coverage(movie_keys, project_root):
     """Thống kê đạo diễn và tối đa ba diễn viên theo thứ tự credits."""
     project_root = Path(project_root)
@@ -315,6 +350,8 @@ def report_person_coverage(movie_keys, project_root):
 
     return summary
 
+# Kiểm tra độ phủ lịch sử doanh thu các năm trước của đạo diễn và diễn viên chính cho tập phim đầu
+# vào.
 def report_prior_revenue_coverage(
     train_metadata,
     project_root,
@@ -471,6 +508,8 @@ def report_prior_revenue_coverage(
 
     return summary, candidates
 
+# Thống kê các phim cùng franchise phát hành ở những năm trước dựa trên mapping franchise tin cậy
+# của P02.
 def report_franchise_history(
     train_metadata,
     run_dir,
@@ -535,6 +574,8 @@ def report_franchise_history(
     return summary, earlier
 
 
+# Đánh giá hồi cứu tác động của đặc trưng số phim franchise trước đó trên các fold train nội bộ và
+# tập validation.
 def compare_franchise_retrospective(
     X_train,
     y_train,
@@ -611,6 +652,7 @@ def compare_franchise_retrospective(
     )
     mapped_keys = set(membership["movie_key"])
 
+    # Tạo cột số lượng phim cùng franchise phát hành trước mốc cutoff cho một tập metadata.
     def history_feature(metadata, cutoff):
         summary, earlier = report_franchise_history(
             metadata,
@@ -678,6 +720,8 @@ def compare_franchise_retrospective(
     return pd.DataFrame(rows)
 
 
+# Khảo sát hồi cứu riêng nhóm đặc trưng Star Power lịch sử trên các fold thời gian trong train và
+# tập validation.
 def compare_prior_power_on_folds(
     X_train, y_train, metadata_train, X_valid, y_valid, metadata_valid,
     project_root, *, exclude_keys=(), train_end_year,
@@ -735,6 +779,7 @@ def compare_prior_power_on_folds(
     if set(power_columns).intersection(X_train.columns):
         raise ValueError("Cot ung vien power da co trong ma tran goc.")
 
+    # Ghép các cột đặc trưng Star Power tính đến mốc cutoff vào ma trận đặc trưng X.
     def add_power(X, metadata, cutoff):
         _, candidates = report_prior_revenue_coverage(
             metadata, project_root, exclude_keys=exclude_keys,
@@ -748,6 +793,7 @@ def compare_prior_power_on_folds(
         power.index = metadata.index
         return pd.concat([X, power], axis=1), power
 
+    # Huấn luyện pipeline chuẩn hóa trên tập fit và trả về RMSE log trên tập kiểm tra.
     def score(X_fit, y_fit, X_check, y_check, estimator):
         model = make_pipeline(estimator, scale=True)
         model.fit(X_fit, y_fit)

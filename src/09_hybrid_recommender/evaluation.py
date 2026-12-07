@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/evaluation.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Đánh giá ngoại tuyến (offline benchmark) so sánh 5 cấu hình gợi ý trên các chỉ số HR@K, NDCG@K, Precision@10, Recall@10, MRR@10, ILD@10 và độ phủ danh mục.
+# ==============================================================================
+
 """Multi-Baseline Offline Evaluation Benchmark for Module 9.
 """
 
@@ -25,6 +32,7 @@ from .candidate_retrieval import Stage1CandidateRetriever
 # ---------------------------------------------------------------------------
 # Metric Formulas
 # ---------------------------------------------------------------------------
+# Tính chỉ số Discounted Cumulative Gain tại vị trí k cho danh sách nhãn liên quan nhị phân.
 def compute_dcg(hits: List[int], k: int) -> float:
     """Compute Discounted Cumulative Gain at K for binary relevance."""
     dcg = 0.0
@@ -34,6 +42,7 @@ def compute_dcg(hits: List[int], k: int) -> float:
     return dcg
 
 
+# Tính chỉ số Normalized DCG tại vị trí k bằng cách chuẩn hóa DCG theo xếp hạng lý tưởng.
 def compute_ndcg(hits: List[int], k: int, ideal_len: int) -> float:
     """Compute Normalized DCG at K."""
     if ideal_len <= 0:
@@ -44,6 +53,7 @@ def compute_ndcg(hits: List[int], k: int, ideal_len: int) -> float:
     return compute_dcg(hits, k) / idcg
 
 
+# Tính chỉ số Mean Reciprocal Rank tại vị trí k dựa trên vị trí xuất hiện đầu tiên của phim đúng.
 def compute_mrr(hits: List[int], k: int) -> float:
     """Compute Mean Reciprocal Rank at K."""
     for i, rel in enumerate(hits[:k]):
@@ -52,6 +62,7 @@ def compute_mrr(hits: List[int], k: int) -> float:
     return 0.0
 
 
+# Tính độ đa dạng nội danh sách (ILD@k) bằng khoảng cách cosine trung bình giữa các cặp vector SBERT P06.
 def compute_intra_list_diversity(
     catalog: UnifiedMovieCatalog,
     rec_keys: List[int],
@@ -85,14 +96,17 @@ def compute_intra_list_diversity(
 # ---------------------------------------------------------------------------
 # 5 Evaluation Systems (Baselines & Proposed)
 # ---------------------------------------------------------------------------
+# [P09-OFFLINE-BENCH] Thực nghiệm so sánh 5 cấu hình gợi ý (Popularity, P06, P07, P08, P09 Hybrid+MMR) theo HR@10, NDCG@10, MRR@10, ILD@10
 class OfflineRecSysEvaluator:
     """Compare five recommender configurations on curated internal cases."""
 
+    # Khởi tạo bộ đánh giá ngoại tuyến với danh mục phim, bộ xếp hạng GBDT và bộ truy hồi ứng viên Giai đoạn 1.
     def __init__(self, catalog: UnifiedMovieCatalog, ranker: Stage2GBDTRanker):
         self.catalog = catalog
         self.ranker = ranker
         self.retriever = Stage1CandidateRetriever(catalog)
 
+    # Trả về tập ca kiểm thử chuẩn hóa gồm phim mồi và tập phim đúng tương ứng đã được lọc tồn tại trong danh mục.
     def _get_curated_benchmark_test_cases(self) -> List[Dict[str, Any]]:
         """Representative test cases with verified ground-truth positive sets."""
         cases = [
@@ -150,6 +164,7 @@ class OfflineRecSysEvaluator:
                     })
         return valid_cases
 
+    # Đánh giá một cấu hình gợi ý cụ thể trên toàn bộ ca kiểm thử và tổng hợp các thước đo xếp hạng, độ đa dạng cùng độ phủ danh mục.
     def evaluate_model(self, model_name: str, test_cases: List[Dict[str, Any]]) -> Dict[str, Any]:
         hr5_list, hr10_list = [], []
         ndcg5_list, ndcg10_list = [], []
@@ -274,6 +289,7 @@ class OfflineRecSysEvaluator:
             "catalog_coverage_pct": round(coverage_pct, 2) if scored else None,
         }
 
+    # Chạy đối sánh toàn diện 5 cấu hình gợi ý, gắn kèm thông số SLA hiệu năng và xuất báo cáo JSON ra thư mục artifacts.
     def run_full_benchmark(self) -> Dict[str, Any]:
         """Run all 5 models and return structured metrics dictionary."""
         test_cases = self._get_curated_benchmark_test_cases()

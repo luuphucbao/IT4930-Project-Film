@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/audit_source.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Kiểm toán tính nhất quán giữa tập đánh giá Bronze và cầu nối ánh xạ MovieLens ID sang movie_key chuẩn ở tầng Gold.
+# ==============================================================================
+
 """Audit Bronze ratings against Gold's canonical MovieLens-ID -> movie_key bridge."""
 from __future__ import annotations
 
@@ -9,6 +16,7 @@ import duckdb
 from .paths import project_relative_path
 
 
+# Thực hiện kiểm toán đối chiếu số dòng hợp lệ, xung đột khóa movie_key giữa Bronze, dim_movie và fact_movie_ratings rồi xuất báo cáo JSON.
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     bronze = root / "data/01_bronze/bronze_raw_movielens_ratings.parquet"

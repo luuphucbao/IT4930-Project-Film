@@ -1,13 +1,21 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/figures.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Vẽ biểu đồ phân bố CPI, top 20 phim uy tín, tương quan với điểm đánh giá và phân tích độ nhạy trọng số.
+# ==============================================================================
 """Prestige evidence, ranking, rating and sensitivity figures."""
 import numpy as np
 import pandas as pd
 
 
+# Dựng và xuất bộ 4 biểu đồ PNG/PDF cho nghiên cứu uy tín CPI (phân bố, top 20, tương quan điểm số và độ nhạy trọng số).
 def plots(features, correlation, sensitivity, output):
     import matplotlib
     matplotlib.use('Agg')
     from matplotlib import pyplot as plt
     directory=output/'figures';directory.mkdir(exist_ok=True)
+    # Căn chỉnh bố cục, lưu hình ở cả hai định dạng PNG và PDF rồi đóng figure để giải phóng bộ nhớ.
     def save(fig,name):
         fig.tight_layout()
         for extension in ('png','pdf'): fig.savefig(directory/f'{name}.{extension}',dpi=170)
@@ -55,6 +63,7 @@ def plots(features, correlation, sensitivity, output):
     save(fig,'prestige_sensitivity')
 
 
+# Tái tạo toàn bộ biểu đồ uy tín từ các tệp parquet/csv đã lưu mà không tính toán lại chỉ số CPI.
 def build_from_saved(input_dir, output_dir):
     """Draw from saved scores/correlations/sensitivity without recomputing CPI."""
     from pathlib import Path

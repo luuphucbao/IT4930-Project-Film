@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/export.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Ghi kết quả từng lần chạy P08 ra Parquet, DuckDB, manifest.json kèm SHA-256 và xuất bản các bảng công bố sang thư mục outputs/.
+# ==============================================================================
 """Bước 5: ghi kết quả của một lần chạy ra thư mục artifacts/<run_id>/.
 
 Cấu trúc thư mục run:
@@ -31,11 +37,13 @@ from .data_loader import movie_titles
 DUCKDB_NAME = "p08_outputs.duckdb"
 
 
+# Sinh mã định danh lần chạy theo chuẩn p08-YYYYMMDDTHHMMSSZ tính theo giờ UTC.
 def make_run_id():
     """Tạo run_id dạng  p08-YYYYMMDDTHHMMSSZ  theo giờ UTC, ví dụ  p08-20261107T093015Z."""
     return "p08-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
+# Tính chuỗi băm SHA-256 (64 ký tự hex) của tệp theo từng khối 1MB để kiểm tra toàn vẹn dữ liệu.
 def sha256_of(path):
     """Mã SHA-256 (chuỗi 64 ký tự hex) của một file, dùng để kiểm tra file không bị sửa sau khi ghi."""
     h = hashlib.sha256()
@@ -45,6 +53,7 @@ def sha256_of(path):
     return h.hexdigest()
 
 
+# Tạo thư mục lưu trữ cho run mới cùng thư mục con fp_tree; báo lỗi nếu run_id đã tồn tại để tránh ghi đè.
 def create_run_dir(run_id):
     """Tạo thư mục run mới. Nếu đã tồn tại thì dừng, không ghi đè kết quả cũ."""
     run_dir = ARTIFACTS_DIR / run_id
@@ -54,6 +63,7 @@ def create_run_dir(run_id):
     return run_dir
 
 
+# Ghi từng DataFrame trong từ điển tables thành tệp Parquet tương ứng trong thư mục run và trả về ánh xạ đường dẫn.
 def write_tables(run_dir, tables):
     """Ghi mỗi DataFrame trong `tables` ra Parquet. Khóa là đường dẫn tương đối không có đuôi,
     ví dụ "frequent_itemsets" hoặc "fp_tree/header_table". Trả về {khóa: Path}.
@@ -66,6 +76,7 @@ def write_tables(run_dir, tables):
     return paths
 
 
+# Nạp toàn bộ các tệp Parquet của run vào cơ sở dữ liệu DuckDB p08_outputs.duckdb dưới dạng bảng vật lý.
 def write_duckdb(run_dir, paths):
     """Gom các Parquet thành bảng thật trong p08_outputs.duckdb (không phụ thuộc đường dẫn file)."""
     db_path = run_dir / DUCKDB_NAME
@@ -77,6 +88,7 @@ def write_duckdb(run_dir, paths):
     return db_path
 
 
+# Tổng hợp tham số, tóm tắt kết quả, thời gian chạy, số dòng và mã SHA-256 từng tệp rồi ghi ra manifest.json.
 def write_manifest(run_dir, run_id, params, summary, timings, paths, db_path):
     """Ghi manifest.json: tham số, số liệu tóm tắt, số dòng và SHA-256 của từng file, thời gian từng bước."""
     files = {}
@@ -117,10 +129,12 @@ PUBLISHED_TABLES = {
 }
 
 
+# Đọc và giải mã tệp JSON UTF-8 nếu tồn tại, ngược lại trả về None.
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
+# Biến đổi dữ liệu benchmark_grid thành danh sách bản ghi theo mức support gồm thời gian trung vị và tỷ số tăng tốc.
 def benchmark_records(grid):
     """Mỗi mức support một dòng: thời gian trung vị của 4 cấu hình và tỉ số Apriori / FP-Growth ĐO ĐƯỢC.
 
@@ -145,6 +159,7 @@ def benchmark_records(grid):
     return records
 
 
+# Tổng hợp toàn bộ số liệu phát hiện chính của P08 từ manifest, bảng luật, benchmark và đánh giá RecSys vào một từ điển.
 def build_key_findings(run_dir, rules):
     """Gom số liệu chính của P08 vào một dict, lấy từ manifest của run, benchmark_grid.json và recsys_eval.json.
 
@@ -207,6 +222,7 @@ def build_key_findings(run_dir, rules):
     }
 
 
+# Tra cứu dim_movie và gắn thêm cột tiêu đề phim tương ứng bên cạnh các cột khóa movie_key trong bảng luật.
 def with_titles(rules, key_columns):
     """Thêm cột tên phim cạnh mỗi cột khóa: cột list khóa -> list tên, cột một khóa -> một tên."""
     is_list = {col: col.endswith("_keys") for col in key_columns}
@@ -223,6 +239,7 @@ def with_titles(rules, key_columns):
     return rules
 
 
+# Công bố toàn bộ bảng Parquet/CSV chuẩn hóa, p08_key_findings.json, đồ thị HTML và biểu đồ PNG từ run_dir sang outputs/.
 def publish_outputs(run_dir, output_dir=OUTPUT_DIR):
     """Chép kết quả của `run_dir` sang outputs/ theo tên tệp chung của nhóm. Ghi đè bản cũ.
 
@@ -270,6 +287,7 @@ def publish_outputs(run_dir, output_dir=OUTPUT_DIR):
     return written
 
 
+# Điểm vào dòng lệnh cho phép công bố lại kết quả sang outputs/ từ một run_id có sẵn trong artifacts/.
 def main():
     parser = argparse.ArgumentParser(description="Xuất kết quả của một run P08 sang outputs/")
     parser.add_argument("--run", required=True, help="run_id trong artifacts/, ví dụ p08-20261114T144948Z")

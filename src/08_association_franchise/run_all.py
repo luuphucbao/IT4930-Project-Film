@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/run_all.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Điều phối toàn bộ quy trình P08 từ dựng giỏ giao dịch, khai phá FP-Growth, phân tích franchise, phim hoạt hình đến vẽ hình và công bố outputs.
+# ==============================================================================
 """Chạy toàn bộ P08: khai phá, franchise, phim hoạt hình, hình vẽ, rồi xuất bản công bố.
 
 Chạy từ thư mục gốc repo:
@@ -32,6 +38,7 @@ RECSYS_COLUMNS = ["rule_id", "antecedent_key", "consequent_key", "rank_within_x"
                   "lift", "leverage", "conviction", "same_franchise"]
 
 
+# Chuẩn hóa tên cột hỗ trợ và loại bỏ cột frozenset không tương thích Parquet trước khi ghi bảng luật.
 def tidy_rules(rules, columns=RULE_COLUMNS):
     """Bỏ cột frozenset (Parquet không lưu được), đổi tên cột có dấu cách, giữ các cột cần dùng."""
     out = rules.rename(columns={"antecedent support": "antecedent_support",
@@ -39,6 +46,7 @@ def tidy_rules(rules, columns=RULE_COLUMNS):
     return out[[c for c in columns if c in out.columns]]
 
 
+# Tính thống kê mô tả của ma trận giỏ giao dịch (số giao dịch, số phim, số cặp và độ dài trung bình/trung vị).
 def basket_stats(basket):
     """Số liệu về tập giao dịch (đi thẳng vào manifest)."""
     csr = basket.sparse.to_coo().tocsr()
@@ -48,6 +56,7 @@ def basket_stats(basket):
             "median_transaction_length": float(np.median(lengths))}
 
 
+# Điểm vào chính điều phối đầy đủ 6 bước của phân hệ P08 theo cờ dòng lệnh (--quick, --publish, --no-figures).
 def main():
     parser = argparse.ArgumentParser(description="Chạy toàn bộ P08")
     parser.add_argument("--quick", action="store_true", help=f"dùng min_support={QUICK_MIN_SUPPORT}")
@@ -61,6 +70,7 @@ def main():
 
     timings = {}
 
+    # Bọc lời gọi hàm để đo thời gian thực thi từng bước và lưu vào từ điển timings.
     def step(name, func, *args, **kwargs):
         t0 = time.perf_counter()
         result = func(*args, **kwargs)

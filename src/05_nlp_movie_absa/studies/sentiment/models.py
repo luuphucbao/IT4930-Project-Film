@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/sentiment/models.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Cài đặt các mô hình cơ sở và có giám sát cho phân loại cảm xúc tag phim (VADER, Most-Frequent, TF-IDF LogReg, MiniLM LogReg) kèm kiểm tra tách tập chống rò rỉ.
+# ==============================================================================
 """VADER, most-frequent and supervised sentiment models."""
 from __future__ import annotations
 import numpy as np
@@ -13,6 +19,7 @@ from ...shared.normalization import soft_normalize as normalize_tag, hard_normal
 LABELS = ["negative", "neutral", "positive"]
 
 
+# Xác định trạng thái kiểm duyệt của tập nhãn (chỉ trả USER_REVIEWED khi mọi dòng đều đã được người dùng duyệt).
 def annotation_reference_status(frame):
     """Only explicit review of every row marks a reference set as reviewed."""
     reviewed = (len(frame) > 0 and "review_status" in frame
@@ -20,6 +27,7 @@ def annotation_reference_status(frame):
     return "USER_REVIEWED" if reviewed else "PROVISIONAL_PENDING_USER_REVIEW"
 
 
+# Chuyển điểm tổng hợp compound của VADER sang nhãn 3 lớp (positive/negative/neutral) theo ngưỡng ±0.05.
 def _polarity_label(compound):
     """Ngưỡng VADER chuẩn; score trong (-0.05, 0.05) được xem là neutral."""
     if compound >= 0.05:
@@ -29,6 +37,7 @@ def _polarity_label(compound):
     return "neutral"
 
 
+# Chạy VADER trên danh sách chuỗi tag và trả về mảng nhãn dự đoán kèm danh sách điểm compound.
 def vader_predictions(strings):
     """Trả (nhãn dự đoán, compound scores); chưa phải đánh giá accuracy."""
     from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
@@ -39,6 +48,7 @@ def vader_predictions(strings):
     return labels, scores
 
 
+# Kiểm tra cột bắt buộc, chuẩn hóa tag mềm/cứng và phát hiện mâu thuẫn nhãn cùng hard key trước khi đánh giá.
 def _validate_annotations(annotations):
     """Chuẩn hóa nhãn đầu vào và phát hiện nhãn mâu thuẫn cùng hard key."""
     if not {"tag", "label"}.issubset(annotations.columns):
@@ -57,6 +67,7 @@ def _validate_annotations(annotations):
     return frame
 
 
+# Tách tập train/test theo hard key duy nhất (hoặc kiểm tra cột split sẵn có) để chống rò rỉ dữ liệu giữa các biến thể tag.
 def _split_annotations(frame, seed):
     """Mỗi hard key chỉ xuất hiện ở một phần, dù cách viết tag khác nhau."""
     if "split" in frame:
@@ -82,6 +93,7 @@ def _split_annotations(frame, seed):
     return train, test
 
 
+# Tính accuracy, macro-F1 và ma trận nhầm lẫn trên cùng thứ tự 3 lớp nhãn cho mọi mô hình.
 def _score_predictions(expected, predicted):
     """Dùng cùng ba lớp và thứ tự confusion matrix cho mọi baseline."""
     return {
@@ -93,6 +105,7 @@ def _score_predictions(expected, predicted):
     }
 
 
+# Đánh giá nhanh so sánh VADER với mô hình đa số (most_frequent) trên tập nhãn kiểm định độc lập.
 def evaluate_sentiment(annotations=None, seed=42):
     """So VADER với most-frequent trên cùng nhãn test độc lập."""
     if annotations is None:
@@ -123,6 +136,7 @@ def evaluate_sentiment(annotations=None, seed=42):
 
 
 
+# Huấn luyện các mô hình cảm xúc trên tập train (Dummy, TF-IDF LogReg, MiniLM LogReg), dự đoán cùng VADER trên tập test và trả về đối tượng đã khớp.
 def fit_predict(train, test, seed, embeddings=None):
     """Fit only train labels/features; retain fitted objects for reproducibility."""
     predictions = {'vader': vader_predictions(test.tag.tolist())[0]}

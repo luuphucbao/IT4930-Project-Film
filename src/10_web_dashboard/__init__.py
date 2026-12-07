@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/__init__.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Khởi tạo gói P10 và công bố giao diện công khai cho cổng dữ liệu, trình dựng poster và cấu hình giao diện.
+# ==============================================================================
+
 """Module 10: Streamlit Movie Platform & Storytelling.
 """
 

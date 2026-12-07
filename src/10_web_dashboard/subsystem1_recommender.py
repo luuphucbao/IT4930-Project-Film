@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/subsystem1_recommender.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Triển khai Phân hệ 1 (Khám phá & Gợi ý Phim thông minh) tích hợp P09 Hybrid GBDT, chế độ dự phòng hai giai đoạn và trực quan hóa giải thích TreeSHAP.
+# ==============================================================================
+
 """Subsystem 1: Smart Movie Discovery & TreeSHAP Explainable Recommender.
 """
 
@@ -35,6 +42,7 @@ from .theme_config import (
 # ---------------------------------------------------------------------------
 # Plotly XAI Visualizers
 # ---------------------------------------------------------------------------
+# Dựng biểu đồ thác nước TreeSHAP nằm ngang giải thích từng đặc trưng kéo tăng/giảm điểm gợi ý của một phim ứng viên.
 def build_recsys_waterfall_figure(
     candidate_title: str,
     base_val: float,
@@ -111,6 +119,7 @@ def build_recsys_waterfall_figure(
     return fig
 
 
+# Dựng biểu đồ cột ngang hiển thị tỷ trọng phần trăm đóng góp của 6 nhóm lý do gợi ý phim.
 def build_group_contribution_figure(group_percentages: Dict[str, float]) -> go.Figure:
     """Build a horizontal bar chart showing the percentage contribution of the 6 reasons."""
     group_labels = {
@@ -178,6 +187,7 @@ def build_group_contribution_figure(group_percentages: Dict[str, float]) -> go.F
 # ---------------------------------------------------------------------------
 # Self-Contained Recommender Engine (Fallback when P09 branch not merged)
 # ---------------------------------------------------------------------------
+# Thực thi bộ gợi ý dự phòng hai giai đoạn (truy hồi cosine SBERT + xếp hạng tổng hợp) kèm ước lượng giải thích TreeSHAP khi chưa nạp đủ mô hình P09.
 def compute_fallback_recommendations(
     gw: PlatformDataGateway,
     seed_movie_key: Optional[int | str],
@@ -337,6 +347,7 @@ def compute_fallback_recommendations(
 # ---------------------------------------------------------------------------
 # Streamlit View Renderer
 # ---------------------------------------------------------------------------
+# Chuẩn hóa chuỗi giải thích ngôn ngữ tự nhiên chứa ký tự đầu dòng (•) thành danh sách gạch đầu dòng Markdown dễ đọc.
 def _format_nl_summary(summary: str) -> str:
     """Tach cac y bullet thanh danh sach Markdown that.
 
@@ -359,6 +370,7 @@ def _format_nl_summary(summary: str) -> str:
     return "\n".join(out)
 
 
+# [P10-SUB1-RECOMMENDER] Phân hệ 1 (Khám phá phim thông minh): gọi P09 + biểu đồ thác nước TreeSHAP & đóng góp 6 nhóm
 def render_subsystem1_view(gw: PlatformDataGateway, default_movie: Optional[str] = None) -> None:
     """Render Subsystem 1: Smart Movie Discovery & TreeSHAP Recommender."""
     st.markdown("""

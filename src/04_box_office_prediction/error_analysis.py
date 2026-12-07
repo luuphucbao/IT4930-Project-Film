@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/error_analysis.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Phân tích sai số hồi quy doanh thu trên tập validation (Lasso, Huber và bundle bàn
+#            giao), kiểm tra đường cong đáp ứng ngân sách và xuất báo cáo kèm biểu đồ.
+# ==============================================================================
+
 """Phân tích sai số hồi quy trên tập validation."""
 
 import numpy as np
@@ -9,6 +17,8 @@ from sklearn.preprocessing import StandardScaler
 from .preprocessing import create_imputer
 
 
+# Huấn luyện pipeline Lasso trên tập train và trả về bảng sai số dự đoán doanh thu trên từng phim
+# validation.
 def analyze_lasso_errors(X_train, y_train, X_valid, y_valid, metadata):
     """Huấn luyện Lasso trên train và trả về sai số của validation."""
     if len(X_valid) != len(y_valid) or len(X_valid) != len(metadata):
@@ -35,6 +45,8 @@ def analyze_lasso_errors(X_train, y_train, X_valid, y_valid, metadata):
 
     return result.sort_values("absolute_error_log", ascending=False)
 
+# So sánh sai số MAE/RMSE theo từng năm validation giữa Huber mặc định và mô hình Huber đã tinh
+# chỉnh.
 def compare_huber_by_year(
     X_train,
     y_train,
@@ -103,6 +115,8 @@ def compare_huber_by_year(
 
     return pd.DataFrame(results)
 
+# Đối chiếu các phim có sai số dự đoán lớn nhất của Huber với dữ liệu P03, danh sách nghi vấn và
+# bảng Gold để rà soát nguyên nhân.
 def audit_huber_errors(
     X_train,
     y_train,
@@ -239,6 +253,8 @@ def audit_huber_errors(
     )
 
 
+# Tính bảng chi tiết sai số log, USD và phần trăm giữa doanh thu dự đoán của predictor và doanh thu
+# thực tế trên tập đã chia.
 def revenue_error_table(predictor, features, target_log, metadata):
     """So sánh doanh thu dự đoán và thực tế cho các dòng đã được chia sẵn.
 
@@ -289,6 +305,8 @@ def revenue_error_table(predictor, features, target_log, metadata):
     return result
 
 
+# Tổng hợp các chỉ số sai số hồi quy (MAE/MedAE USD, MAPE/MdAPE, RMSE/R² log và tỷ lệ dự đoán trong
+# biên 50%).
 def summarize_revenue_errors(table):
     """Tóm tắt sai số USD, phần trăm và log; phần trăm tính theo doanh thu thực."""
     from sklearn.metrics import r2_score
@@ -312,6 +330,8 @@ def summarize_revenue_errors(table):
     }
 
 
+# Đánh giá đường cong doanh thu dự đoán của predictor khi thay đổi ngân sách trên một kịch bản phim
+# giả định cố định.
 def budget_response_example(predictor):
     """Dự đoán trên kịch bản giả định; không sử dụng phim hay nhãn validation.
 
@@ -342,6 +362,8 @@ def budget_response_example(predictor):
     }), profile
 
 
+# Nạp đặc trưng tập validation tương thích với phiên bản bundle (dùng đúng feature_builder đã lưu
+# nếu là bundle v2).
 def load_validation_features(predictor):
     """Dùng đúng feature builder đã lưu; không huấn luyện lại khi xuất báo cáo."""
     from .experiments import load_retrospective_study_data
@@ -352,6 +374,8 @@ def load_validation_features(predictor):
     return features, target, labels, metadata
 
 
+# Xuất báo cáo JSON, bảng sai số CSV và biểu đồ đánh giá hồi quy doanh thu trên validation kèm xác
+# minh vân tay dữ liệu.
 def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwrite=False):
     """Lưu bảng, tổng hợp và biểu đồ validation; không đọc test hoặc ghi đè trừ khi overwrite=True.
 
@@ -462,6 +486,7 @@ def write_revenue_validation_report(output_dir=None, bundle_path=None, *, overwr
     return table, summary
 
 
+# Phân tích tham số dòng lệnh và áp dụng cấu hình runtime cho CLI phân tích sai số doanh thu.
 def parse_args(argv=None):
     import argparse
     from . import config

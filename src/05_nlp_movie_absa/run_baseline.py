@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/run_baseline.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điểm chạy chính điều phối độc lập ba nghiên cứu ngữ nghĩa tag, phân tích cảm xúc và uy tín văn hóa (CPI) với manifest riêng.
+# ==============================================================================
 """One runner for three independent studies, each with its own output/manifest.
 
 Default: semantic + sentiment + prestige. Select any subset with --studies.
@@ -19,6 +25,7 @@ if not __package__:
 STUDIES = ('semantic', 'sentiment', 'prestige')
 
 
+# Khởi tạo bộ phân tích tham số dòng lệnh cho cả ba nghiên cứu semantic, sentiment và prestige.
 def _build_parser():
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -55,6 +62,7 @@ def _build_parser():
     return parser
 
 
+# Trả về danh sách đường dẫn tệp dữ liệu đầu vào tương ứng với từng nghiên cứu được chọn.
 def _inputs(args, study):
     if study == 'semantic':
         return [args.tag_parquet or args.bronze_dir/'bronze_raw_movielens_tags.parquet']
@@ -63,6 +71,7 @@ def _inputs(args, study):
     return [args.bronze_dir/f'bronze_raw_{name}.parquet' for name in ('omdb_movies','wikipedia_oscars','tmdb_movies')]
 
 
+# Nạp lười và thực thi đường ống của một nghiên cứu cụ thể với cấu hình tham số tương ứng.
 def _execute_study(study, args, directory):
     """Lazy imports: running prestige does not import or train semantic/sentiment."""
     module = importlib.import_module(f'{__package__}.studies.{study}')
@@ -83,6 +92,7 @@ def _execute_study(study, args, directory):
     return module.run(args.bronze_dir,directory)
 
 
+# Chạy tuần tự các nghiên cứu được chọn, cô lập lỗi từng nhánh và cập nhật tệp studies_manifest.json tổng hợp.
 def run_selected(args):
     """Study failures are recorded individually; other selected studies still run."""
     if (not args.studies or set(args.studies)-set(STUDIES)
@@ -122,6 +132,7 @@ def run_selected(args):
     return 1 if failed else 0
 
 
+# Phân tích tham số dòng lệnh, hỗ trợ chế độ kiểm tra đầu vào (--check-inputs) hoặc chạy các nghiên cứu đã chọn.
 def main(argv=None):
     parser=_build_parser()
     args=parser.parse_args(argv)

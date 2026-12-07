@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/profile_api.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Công cụ dòng lệnh đo đạc độ trễ p50/p95 cục bộ cho từng chặng của HybridMovieRecommenderAPI trên tập phim mồi cố định.
+# ==============================================================================
+
 """Measure the local P09 API on a fixed set of movie queries."""
 
 from __future__ import annotations
@@ -22,6 +29,7 @@ TIMINGS = {
 }
 
 
+# Phân tích tham số dòng lệnh, chạy khởi động nóng và thống kê độ trễ p50/p95 theo từng chặng của API gợi ý.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repeat", type=int, default=10, help="Measured calls per seed (default: 10).")

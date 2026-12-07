@@ -1,9 +1,16 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/reporting.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Tổng hợp bảng độ ổn định đa seed, dựng biểu đồ và xuất báo cáo Markdown REPORT.md kèm giới hạn diễn giải cho thí nghiệm A1–A3.
+# ==============================================================================
 """Bảng tổng hợp nhiều seed, hình Matplotlib và giới hạn diễn giải."""
 from pathlib import Path
 import pandas as pd
 from .figures import GROUP_LABELS, make_figures
 
 
+# Đọc summary.csv và stability.csv để xuất stability_summary.csv, vẽ biểu đồ các nhóm ablation và tạo tệp REPORT.md.
 def save_report(output_dir):
     output_dir = Path(output_dir)
     summary = pd.read_csv(output_dir / "summary.csv")
@@ -41,6 +48,7 @@ def save_report(output_dir):
         "- Mỗi run lưu topics, labels; summary.csv có mean/std/count; stability.csv lưu từng cặp seed.",
         "", "| Group | Variant | c_v_movie mean | c_v_tag mean | Coverage mean |", "| --- | --- | ---: | ---: | ---: |",
     ]
+    # Định dạng giá trị số thực đến 4 chữ số thập phân hoặc trả về chuỗi NA nếu bị thiếu.
     def number(value):
         return f"{value:.4f}" if pd.notna(value) else "NA"
     for _, row in summary.iterrows():

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e3_movielens_longtail.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích phân phối đuôi dài trên 32 triệu lượt đánh giá MovieLens, đối chiếu
+#            điểm IMDb với MovieLens và nhận diện nhóm phim "cult" cùng "hit bị lãng quên".
+# ==============================================================================
 """
 EXTRA 3 — Đuôi dài trong 32 triệu lượt đánh giá MovieLens + phim "cult"
 
@@ -24,6 +31,7 @@ N_BOOT = 200
 XMIN_FLOOR = 10
 
 
+# Ước lượng luật lũy thừa (có ngưỡng dưới xmin_floor), tính bootstrap GoF và kiểm định Vuong cho dữ liệu đếm lượt đánh giá.
 def fit_counts(x, name):
     f = fit_powerlaw(x, xmin_floor=XMIN_FLOOR)
     f["gof_p"] = powerlaw_gof_pvalue(x, f, n_boot=N_BOOT, xmin_floor=XMIN_FLOOR)
@@ -34,6 +42,7 @@ def fit_counts(x, name):
     return f
 
 
+# Vẽ đường CCDF thực nghiệm (lấy mẫu thưa nếu mảng lớn) cùng đường khớp luật lũy thừa trên đồ thị log-log.
 def ccdf(ax, x, f, color, label):
     xs = np.sort(x)
     p = 1 - np.arange(len(xs)) / len(xs)
@@ -44,6 +53,7 @@ def ccdf(ax, x, f, color, label):
               label=f"Power-law α = {f['alpha']:.2f} (xmin = {f['xmin']:.0f})")
 
 
+# Tổng hợp 32M lượt đánh giá MovieLens bằng DuckDB, phân tích đuôi dài, đối chiếu điểm IMDb, tìm phim cult/lãng quên và lưu biểu đồ/JSON.
 def main():
     apply_style()
     con = duckdb.connect()
@@ -132,6 +142,7 @@ def main():
                  fontsize=15, y=1.03)
     save(fig, "e3_movielens_longtail.png")
 
+    # Chuẩn hóa các giá trị số lồng trong từ điển kết quả power-law sang kiểu float chuẩn để xuất JSON.
     def clean(f):
         return {k: (v if not isinstance(v, dict) else {kk: float(vv) for kk, vv in v.items()}) for k, v in f.items()}
 

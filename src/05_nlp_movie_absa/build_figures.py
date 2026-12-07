@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/build_figures.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Tái tạo toàn bộ biểu đồ PNG/PDF từ các kết quả nghiên cứu đã lưu, kiểm tra trạng thái COMPLETE và cập nhật mã băm manifest.
+# ==============================================================================
 """Build figures for saved semantic, ablation, sentiment and prestige results.
 
 Each figures module supplies build_from_saved(input_dir, output_dir). This entry
@@ -30,12 +36,14 @@ RENDERERS = {
 RUNS = tuple(RENDERERS)
 
 
+# Nạp động module vẽ biểu đồ tương ứng với loại nghiên cứu và xuất ảnh vào thư mục tạm.
 def _render_saved(directory, stage, kind):
     """Import only the selected figure module; it owns domain-specific input I/O."""
     module = importlib.import_module(RENDERERS[kind], package=__package__)
     module.build_from_saved(directory, stage)
 
 
+# Kiểm tra manifest COMPLETE, dựng biểu đồ trong thư mục tạm rồi thay thế an toàn và cập nhật hash.
 def build_run(directory, kind):
     """Render one COMPLETE run in staging before replacing its PNG/PDF files."""
     if kind not in RENDERERS:
@@ -68,6 +76,7 @@ def build_run(directory, kind):
     return len(rendered)
 
 
+# Dựng biểu đồ cho toàn bộ hoặc tập con các nghiên cứu được chọn mà không huấn luyện lại mô hình.
 def build_all(outputs_root, runs=RUNS):
     """Build all current runs, or an explicitly selected subset, without training."""
     runs = tuple(runs)
@@ -77,6 +86,7 @@ def build_all(outputs_root, runs=RUNS):
     return {kind: build_run(root / kind, kind) for kind in runs}
 
 
+# Phân tích tham số dòng lệnh và điều phối dựng biểu đồ cho các nghiên cứu đã chọn.
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--outputs-root', type=Path, default=Path(__file__).resolve().parent / 'outputs')

@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/finetune.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Thực nghiệm tinh chỉnh tự giám sát (fine-tuning) mô hình MiniLM
+#            trên cặp (OMDb plot, văn bản phim) có kiểm soát rò rỉ dữ liệu kiểm thử.
+# ==============================================================================
+
 """Fine-tuning experiment for P06: does adapting MiniLM to the film corpus help?
 
 Training signal (self-supervised, no labels needed): for a film whose OMDb plot
@@ -70,6 +78,7 @@ class FineTuneConfig:
     max_seq_length: int = 256
     seed: int = SEED
 
+    # Tạo định danh duy nhất cho phiên tinh chỉnh theo mô hình gốc, biến thể văn bản và số epoch.
     @property
     def name(self) -> str:
         return f"ft_{self.base}_{self.variant}_e{self.epochs}"
@@ -82,6 +91,7 @@ class TrainingPairs:
     positives: list[str]
 
 
+# Tạo các cặp huấn luyện (OMDb plot, văn bản không chứa OMDb plot) sau khi loại bỏ toàn bộ phim thuộc tập benchmark.
 def training_pairs(corpus: pd.DataFrame, bench: Benchmarks, variant_name: str) -> TrainingPairs:
     """(OMDb plot, document without OMDb plot) for every eligible film outside the benchmarks."""
     excluded = set(int(r) for r in bench.paraphrase_rows) | set(int(r) for r in bench.freetext_rows)
@@ -95,11 +105,13 @@ def training_pairs(corpus: pd.DataFrame, bench: Benchmarks, variant_name: str) -
     return TrainingPairs(rows=rows, anchors=anchors, positives=positives)
 
 
+# Xác định đường dẫn nguồn mô hình gốc (ưu tiên bản sao cục bộ trong artifacts nếu đã tồn tại).
 def _base_source(spec: ModelSpec) -> str:
     local_copy = LOCAL_MODEL_DIR / spec.hf_id.split("/")[-1]
     return str(local_copy) if (local_copy / "config.json").exists() else spec.hf_id
 
 
+# [P06-MNRL-FINETUNE] Tinh chỉnh tự giám sát MiniLM bằng MultipleNegativesRankingLoss trên cặp (OMDb plot, doc), loại sạch tập benchmark
 def fine_tune(cfg: FineTuneConfig, pairs: TrainingPairs, out_dir: Path, log_every: int = 20) -> dict:
     """Plain PyTorch loop on CPU; returns the training log."""
     import torch
@@ -155,10 +167,12 @@ def fine_tune(cfg: FineTuneConfig, pairs: TrainingPairs, out_dir: Path, log_ever
     }
 
 
+# Nạp tệp JSON kết quả tinh chỉnh hiện có hoặc khởi tạo cấu trúc lưu trữ rỗng.
 def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"runs": {}}
 
 
+# Xuất bảng Markdown so sánh trực tiếp hiệu năng giữa mô hình gốc và các phiên bản đã tinh chỉnh.
 def write_finetune_summary(results: dict, baseline_cells: dict) -> str:
     k = TOP_K
     cols = [
@@ -197,6 +211,7 @@ def write_finetune_summary(results: dict, baseline_cells: dict) -> str:
     return text
 
 
+# Điều phối toàn bộ quy trình tinh chỉnh, kiểm tra chống rò rỉ dữ liệu và đánh giá lại trên các benchmark P06.
 def run_finetune(variant_names: list[str], epochs: int, base: str = "minilm", batch_size: int = 32) -> dict:
     EXPERIMENT_DIR.mkdir(parents=True, exist_ok=True)
     corpus = pd.read_parquet(CORPUS_FILE).reset_index(drop=True)
@@ -240,6 +255,7 @@ def run_finetune(variant_names: list[str], epochs: int, base: str = "minilm", ba
     return results
 
 
+# Điểm vào dòng lệnh (CLI) để chạy thực nghiệm tinh chỉnh mô hình Sentence-BERT trên CPU.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="P06 fine-tuning experiment (CPU).")
     parser.add_argument("--variants", default="full,no_title", help=f"comma list: {list(VARIANTS)}")

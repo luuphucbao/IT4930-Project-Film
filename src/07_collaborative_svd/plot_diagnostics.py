@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/plot_diagnostics.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Sinh các biểu đồ chẩn đoán mô hình P07 gồm đường cong online training RMSE, phân bố bias người dùng/phim và bản đồ nhiệt nhân tố ẩn.
+# ==============================================================================
+
 """Create P07 training, bias and latent-factor diagnostic plots from saved artifacts."""
 from __future__ import annotations
 import argparse, json
@@ -5,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 
+# Đọc tệp mô hình NPZ và metrics JSON để vẽ, lưu các biểu đồ chẩn đoán RMSE, phân bố bias và ma trận nhân tố ẩn của phim.
 def main() -> int:
     root = Path(__file__).resolve().parents[2]
     ap = argparse.ArgumentParser()

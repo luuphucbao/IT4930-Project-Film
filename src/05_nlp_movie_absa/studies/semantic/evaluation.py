@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/evaluation.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Tính các chỉ số đánh giá mô hình chủ đề trên tập test tham chiếu chung gồm độ mạch lạc c_v, độ phủ từ khóa, độ đa dạng và tỷ lệ nhiễu.
+# ==============================================================================
 """Đánh giá topic trên reference test chung, không giả định có nhãn chủ đề."""
 from __future__ import annotations
 
@@ -5,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 
+# Tính điểm mạch lạc c_v cho từng chủ đề chỉ dựa trên các từ khóa có xuất hiện trong kho tham chiếu, kèm tỷ lệ bao phủ và số chủ đề bị loại.
 def _reference_coherence(topics, tokens, top_words, window):
     """Ước lượng c_v khi từ khóa có xuất hiện trong reference corpus.
 
@@ -54,6 +61,7 @@ def _reference_coherence(topics, tokens, top_words, window):
     return metric, per_topic
 
 
+# Tổng hợp đầy đủ chỉ số đánh giá mô hình chủ đề (tỷ lệ nhiễu, độ đa dạng từ khóa, phân bố gán cụm và coherence c_v) trên tập test chung.
 def topic_metrics(topics, labels, reference_texts, analyzer, top_words=10, window=110):
     """Trả (metrics tổng hợp, c_v từng topic); topic -1 chỉ tính trong noise.
 

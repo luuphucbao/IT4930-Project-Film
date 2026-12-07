@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/api.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Cung cấp Facade API hoàn chỉnh cho P10, điều phối toàn bộ luồng gợi ý 2 giai đoạn (truy hồi, định tuyến cold-start, xếp hạng GBDT+MMR), giải thích TreeSHAP kép và giám sát độ trễ SLA.
+# ==============================================================================
+
 """Production-Ready Recommendation & XAI Service API for Module 10 (Streamlit Platform).
 """
 
@@ -20,11 +27,13 @@ from .hybrid_ranker import Stage2GBDTRanker
 from .shap_explainer import DualTreeSHAPExplainer
 
 
+# [P09-HYBRID-API] Facade production nối trọn luồng Stage-1 -> Stage-2 -> TreeSHAP kèm đo độ trễ từng chặng & SLA cho P10
 class HybridMovieRecommenderAPI:
     """Unified Facade API for P10 discovered recommendations and TreeSHAP XAI."""
 
     _instance: Optional[HybridMovieRecommenderAPI] = None
 
+    # Khởi tạo toàn bộ thành phần của hệ gợi ý gồm danh mục phim, bộ truy hồi, bộ định tuyến cold-start, bộ xếp hạng GBDT và bộ giải thích TreeSHAP.
     def __init__(self):
         self.catalog = UnifiedMovieCatalog.load()
         self.retriever = Stage1CandidateRetriever(self.catalog)
@@ -32,12 +41,14 @@ class HybridMovieRecommenderAPI:
         self.ranker = Stage2GBDTRanker.train_or_load(self.catalog)
         self.explainer = DualTreeSHAPExplainer(self.ranker, self.catalog)
 
+    # Trả về thực thể singleton duy nhất của HybridMovieRecommenderAPI để tái sử dụng mô hình và dữ liệu trong bộ nhớ.
     @classmethod
     def get_instance(cls) -> HybridMovieRecommenderAPI:
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
 
+    # Thực thi trọn vẹn luồng gợi ý 2 giai đoạn (chuẩn hóa phim mồi, định tuyến cold-start, truy hồi ứng viên, chấm điểm GBDT, đa dạng hóa MMR và giải thích TreeSHAP) kèm đo độ trễ SLA.
     def recommend(
         self,
         seed_title_or_key: Any = None,
@@ -179,6 +190,7 @@ class HybridMovieRecommenderAPI:
             },
         }
 
+    # Giải thích trực tiếp mức độ phù hợp của một cặp phim (phim mồi, phim ứng viên) bằng TreeSHAP cục bộ.
     def explain_single_pair(
         self,
         seed_movie_key: int,
@@ -192,6 +204,7 @@ class HybridMovieRecommenderAPI:
             user_id=user_id,
         )
 
+    # Giải thích dự báo doanh thu phòng vé từ bộ đặc trưng đầu vào thông qua nhánh Box Office của DualTreeSHAPExplainer.
     def explain_box_office(self, features_payload: Dict[str, float]) -> Dict[str, Any]:
         """Direct endpoint for explaining box office prediction."""
         return self.explainer.explain_box_office(features_payload)

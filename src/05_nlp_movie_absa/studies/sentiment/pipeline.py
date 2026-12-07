@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/sentiment/pipeline.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điều phối trọn quy trình nghiên cứu phân tích cảm xúc 3 lớp trên các tập nhãn ngẫu nhiên, cân bằng và hợp nhất qua nhiều seed, lưu checkpoint và báo cáo.
+# ==============================================================================
 """Sentiment study on reviewed/provisional tags; no predictions used as labels.
 
 Random sample, curated balanced sample, merged samples; fixed tag-key splits.
@@ -21,6 +27,7 @@ from ...shared.embeddings import embed_documents, EmbeddingConfig
 from ...shared.artifacts import write_json, artifact_inventory
 
 
+# [P05-SENTIMENT-BENCH] Đánh giá cảm xúc 3 lớp trên nhãn phim (VADER, TF-IDF LogReg, MiniLM LogReg) dùng tập nhãn USER_REVIEWED
 def run_study(annotation_dir, output_dir, embedding_model, seeds=(11,42,73), device="cpu"):
     annotation_dir = Path(annotation_dir)
     if len(set(seeds)) < 2 or len(set(seeds)) != len(seeds):

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/shared/artifacts.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Cung cấp hàm ghi tệp JSON chuẩn UTF-8, thống kê kiểm kê SHA-256 artifact và đồng bộ manifest tổng của các nghiên cứu.
+# ==============================================================================
 """UTF-8 JSON, SHA-256 inventory and aggregate study manifest updates."""
 from datetime import datetime, timezone
 import hashlib
@@ -5,6 +11,7 @@ import json
 from pathlib import Path
 
 
+# Ghi đối tượng Python ra tệp JSON mã hóa UTF-8 và cấm giá trị NaN/Infinity để đảm bảo hợp lệ.
 def write_json(path: Path, value) -> None:
     """Ghi UTF-8 và từ chối NaN/Infinity để JSON luôn hợp lệ."""
     Path(path).write_text(
@@ -13,6 +20,7 @@ def write_json(path: Path, value) -> None:
     )
 
 
+# Lập danh mục toàn bộ tệp artifact (trừ manifest.json) kèm kích thước byte và mã băm SHA-256.
 def artifact_inventory(output_dir: Path) -> dict:
     """Manifest không tự hash chính nó; các artifact còn lại có size và SHA-256."""
     return {
@@ -25,6 +33,7 @@ def artifact_inventory(output_dir: Path) -> dict:
     }
 
 
+# Cập nhật mã băm SHA-256 và trạng thái của nghiên cứu con trong tệp studies_manifest.json sau khi dựng lại biểu đồ.
 def refresh_studies_manifest(output_dir: Path) -> None:
     """Keep the runner's child-manifest hash valid after figure building."""
     output_dir = Path(output_dir)

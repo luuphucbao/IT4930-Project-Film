@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/02_roi_analysis.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích phân phối ROI, phân nhóm theo ngưỡng hòa vốn trên giấy
+#            và hòa vốn thực (ROI = 1.5), đồng thời nhận diện top phim ngoại lai ROI cao.
+# ==============================================================================
 """
 P03 - 02: ROI Analysis (Q1, Q12 Outliers)
 ROI = (revenue - budget) / budget, revenue = doanh thu phòng vé (gross).
@@ -15,6 +22,7 @@ from data_loader import load_main
 REAL_BREAKEVEN_ROI = 1.5
 
 
+# Phân loại phim theo 4 vùng ROI, vẽ biểu đồ tròn, histogram, violin/boxplot kèm top 15 outlier và ghi kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

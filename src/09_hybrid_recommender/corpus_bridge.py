@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/corpus_bridge.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Xây dựng danh mục phim hợp nhất trong bộ nhớ (UnifiedMovieCatalog) kết nối dữ liệu và mô hình từ P01–P08, kèm cơ chế tự phục hồi SVD/P05/P08 và chuẩn hóa tên phim.
+# ==============================================================================
+
 """Unified cross-module corpus bridge, catalog resolver, and self-healing artifact loader.
 """
 
@@ -66,6 +73,7 @@ class MovieMetadata:
 # ---------------------------------------------------------------------------
 # Self-Healing Artifact Loaders
 # ---------------------------------------------------------------------------
+# Kiểm tra và giải nén gói dữ liệu P05 vào thư mục bộ nhớ đệm cục bộ nếu chưa có sẵn.
 def ensure_p05_extracted() -> Path:
     """Ensure P05 delivery zip is cleanly extracted into the local cache directory."""
     target_dir = P05_CACHE_DIR / "p05-release-01"
@@ -87,6 +95,7 @@ def ensure_p05_extracted() -> Path:
 class SVDFallbackRecommender:
     """Lightweight self-healing SVD recommender implementing P07 inference interface."""
 
+    # Khởi tạo mô hình SVD dự phòng từ các mảng độ lệch và ma trận nhân tử ẩn người dùng/phim, đồng thời lập chỉ mục tra cứu nhanh.
     def __init__(
         self,
         user_ids: np.ndarray,
@@ -109,6 +118,7 @@ class SVDFallbackRecommender:
         self._user_index: Dict[int, int] = {uid: idx for idx, uid in enumerate(self.user_ids)}
         self._movie_index: Dict[int, int] = {mid: idx for idx, mid in enumerate(self.movie_ids)}
 
+    # Dự báo điểm đánh giá của một người dùng cho một bộ phim dựa trên trung bình toàn cục, độ lệch và tích vô hướng nhân tử ẩn.
     def predict(self, user_id: int, movie_id: int) -> float:
         score = self.global_mean
         u_idx = self._user_index.get(int(user_id))
@@ -122,15 +132,18 @@ class SVDFallbackRecommender:
             score += float(np.dot(self.user_factors[u_idx], self.movie_factors[m_idx]))
         return float(np.clip(score, 0.5, 5.0))
 
+    # Dự báo hàng loạt điểm đánh giá SVD cho một người dùng trên danh sách mã phim.
     def predict_many(self, user_id: int, movie_ids: List[int]) -> np.ndarray:
         return np.array([self.predict(user_id, mid) for mid in movie_ids], dtype=np.float32)
 
+    # Trả về vector nhân tử ẩn của một bộ phim theo movie_id hoặc None nếu phim chưa có trong mô hình.
     def get_movie_factor(self, movie_id: int) -> Optional[np.ndarray]:
         m_idx = self._movie_index.get(int(movie_id))
         if m_idx is not None:
             return self.movie_factors[m_idx]
         return None
 
+    # Lưu toàn bộ tham số và ma trận nhân tử ẩn của mô hình SVD dự phòng ra tệp nén .npz.
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(
@@ -144,6 +157,7 @@ class SVDFallbackRecommender:
             movie_factors=self.movie_factors,
         )
 
+    # Nạp lại mô hình SVD dự phòng từ tệp nén .npz đã lưu trước đó.
     @classmethod
     def load(cls, path: Path) -> SVDFallbackRecommender:
         data = np.load(path, allow_pickle=False)
@@ -158,6 +172,7 @@ class SVDFallbackRecommender:
         )
 
 
+# Ưu tiên nạp mô hình SVD chính thức từ P07; nếu thiếu sẽ nạp hoặc tự huấn luyện mô hình SVD dự phòng từ bảng đánh giá tầng Gold.
 def build_or_load_svd_model(gold_dir: Path, artifacts_dir: Path) -> Any:
     """Load P07 SVD model, or self-heal by training and caching a fast SVD model."""
     # 1. Try loading official P07 artifact if available
@@ -246,6 +261,7 @@ def build_or_load_svd_model(gold_dir: Path, artifacts_dir: Path) -> Any:
 class CoWatchFranchiseBridge:
     """Bridge for P08 co-watching rules and movie franchise membership."""
 
+    # Khởi tạo cầu nối đồng thưởng thức và thương hiệu từ bảng franchise và từ điển cặp phim xem cùng.
     def __init__(self, franchise_df: pd.DataFrame, cowatch_pairs: Dict[Tuple[int, int], Tuple[float, float]]):
         self.franchise_df = franchise_df
         self.cowatch_pairs = cowatch_pairs
@@ -254,14 +270,17 @@ class CoWatchFranchiseBridge:
             for _, row in franchise_df.iterrows():
                 self._movie_to_franchise[int(row["movie_key"])] = str(row["franchise_name"])
 
+    # Tra cứu tên chuỗi thương hiệu (franchise) của một bộ phim theo movie_key.
     def get_franchise(self, movie_key: int) -> str:
         return self._movie_to_franchise.get(int(movie_key), "")
 
+    # Kiểm tra hai bộ phim có thuộc cùng một chuỗi thương hiệu hay không.
     def is_same_franchise(self, movie_s: int, movie_i: int) -> bool:
         f_s = self.get_franchise(movie_s)
         f_i = self.get_franchise(movie_i)
         return bool(f_s and f_i and f_s == f_i)
 
+    # Trả về cặp chỉ số (cowatch_score, cowatch_lift) cho cặp phim mồi và ứng viên, có xét cả chiều ngược với hệ số giảm 0.9.
     def get_cowatch_metrics(self, seed_key: int, candidate_key: int) -> Tuple[float, float]:
         """Return (cowatch_score, cowatch_lift) for a pair (seed, candidate)."""
         pair = (int(seed_key), int(candidate_key))
@@ -274,6 +293,7 @@ class CoWatchFranchiseBridge:
         return 0.0, 1.0
 
 
+# Nạp luật đồng thưởng thức và thương hiệu từ engine P08; nếu không khả dụng sẽ chuyển sang bảng Silver và tập cặp mẫu dự phòng.
 def build_cowatch_bridge(gold_dir: Path, silver_dir: Path) -> CoWatchFranchiseBridge:
     """Build or load co-watching and franchise relationships."""
     # 1. Load live P08 CowatchFranchiseEngine (22,215 FP-Growth rules + 20 franchises)
@@ -357,6 +377,7 @@ class UnifiedMovieCatalog:
 
     _instance: Optional[UnifiedMovieCatalog] = None
 
+    # Khởi tạo các cấu trúc lưu trữ siêu dữ liệu phim, chỉ mục embedding P05/P06, mô hình SVD P07 và cầu nối P08.
     def __init__(self):
         self.movies: Dict[int, MovieMetadata] = {}
         self.title_to_keys: Dict[str, List[int]] = {}
@@ -379,6 +400,7 @@ class UnifiedMovieCatalog:
         # P08 Co-watching bridge
         self.cowatch_bridge: Optional[CoWatchFranchiseBridge] = None
 
+    # Nạp và lưu trữ thực thể singleton của UnifiedMovieCatalog, hỗ trợ ép nạp lại khi force_reload=True.
     @classmethod
     def load(cls, force_reload: bool = False) -> UnifiedMovieCatalog:
         if cls._instance is not None and not force_reload:
@@ -389,6 +411,7 @@ class UnifiedMovieCatalog:
         cls._instance = catalog
         return catalog
 
+    # Tạo chữ ký kiểm tra nhanh (kích thước và thời gian sửa đổi) của toàn bộ tệp Parquet đầu vào để xác thực bộ nhớ đệm danh mục.
     @staticmethod
     def _catalog_source_signature(p05_dir: Path) -> Tuple[Any, ...]:
         """Build a fast fingerprint of all Parquet sources feeding UnifiedMovieCatalog."""
@@ -411,6 +434,7 @@ class UnifiedMovieCatalog:
                 sig.append((p.name, None, None))
         return tuple(sig)
 
+    # Đọc bộ nhớ đệm hoặc hợp nhất toàn bộ siêu dữ liệu, thể loại, đánh giá Bayesian, embedding P05/P06, SVD P07 và cầu nối P08 vào danh mục.
     def _initialize(self) -> None:
         dim_movie_file = GOLD_DIR / "dim_movie.parquet"
         if not dim_movie_file.exists():
@@ -634,6 +658,7 @@ class UnifiedMovieCatalog:
         for mk, meta in self.movies.items():
             meta.franchise_name = self.cowatch_bridge.get_franchise(mk)
 
+    # Chuẩn hóa đầu vào dạng mã số, tiêu đề có năm phát hành hoặc tên gần đúng thành movie_key chuẩn trong danh mục.
     def resolve_movie(self, title_or_key: Any, release_year: Optional[int] = None) -> Optional[int]:
         """Resolve a title, string ID, or integer key to a canonical movie_key."""
         if title_or_key is None:

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/fetch_tmdb.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Thu thập mẫu thử nghiệm phim hoạt hình và người đóng (1995–2025) cùng thông tin phát hành MPA/quốc gia từ TMDB API có checkpoint.
+# ==============================================================================
 """THỬ NGHIỆM: lấy mẫu phim hoạt hình và phim người đóng 1995-2025 từ TMDB API.
 
 Không thuộc bảng bàn giao cho P09/P10 và không ghi vào dữ liệu của P01 (data/01_bronze).
@@ -50,6 +56,7 @@ FILMS_FILE = "tmdb_films.parquet"
 META_FILE = "fetch_meta.json"
 
 
+# Đọc khóa TMDB_API_TOKEN từ biến môi trường hoặc tệp .env ở gốc repo và dừng chương trình nếu thiếu.
 def read_token(env_path=REPO_ROOT / ".env"):
     """Đọc TMDB_API_TOKEN từ biến môi trường hoặc tệp .env. Không in token ra màn hình."""
     if env_path.exists():
@@ -61,6 +68,7 @@ def read_token(env_path=REPO_ROOT / ".env"):
     return token
 
 
+# Tạo đối tượng requests.Session gắn sẵn tiêu đề xác thực Bearer token và định dạng JSON cho TMDB API.
 def make_session(token):
     import requests
     session = requests.Session()
@@ -68,6 +76,7 @@ def make_session(token):
     return session
 
 
+# Gửi yêu cầu GET tới TMDB API với cơ chế tự thử lại theo backoff khi gặp lỗi mạng hoặc giới hạn tần suất 429.
 def tmdb_get(session, endpoint, params=None, retries=5):
     """GET TMDB, thử lại khi gặp 429 hoặc lỗi mạng (theo cách P01 làm). 404 trả về {}."""
     import requests
@@ -96,6 +105,7 @@ def tmdb_get(session, endpoint, params=None, retries=5):
     raise RuntimeError(f"TMDB request failed: {endpoint}")
 
 
+# Tạo bộ tham số truy vấn /discover/movie sắp xếp theo vote_count giảm dần cho một nhóm và năm cụ thể.
 def discover_params(group, year, page):
     params = {"primary_release_year": year, "sort_by": "vote_count.desc", "include_adult": "false",
               "include_video": "false", "language": "en-US", "page": page}
@@ -103,6 +113,7 @@ def discover_params(group, year, page):
     return params
 
 
+# Chuẩn hóa phản hồi JSON của endpoint /movie/{id} thành một bản ghi phẳng kèm danh sách hãng và thể loại nối bằng '|'.
 def detail_record(detail, group, year, rank):
     """Rút các trường cần dùng từ /movie/{id}. Danh sách (hãng, thể loại) nối bằng '|'."""
     collection = detail.get("belongs_to_collection") or {}
@@ -131,6 +142,7 @@ def detail_record(detail, group, year, rank):
     }
 
 
+# Nạp lại dữ liệu checkpoint discover và details đã lưu từ các lần chạy trước để tiếp tục thu thập không trùng lặp.
 def load_checkpoints(out_dir):
     discover_path = out_dir / DISCOVER_CHECKPOINT
     discovered = json.loads(discover_path.read_text(encoding="utf-8")) if discover_path.exists() else {}
@@ -144,6 +156,7 @@ def load_checkpoints(out_dir):
     return discovered, details
 
 
+# Thống kê số phim và tỷ lệ có đủ cả budget > 0 lẫn revenue > 0 theo từng nhóm và năm phát hành.
 def coverage_by_year(films):
     """Số phim và tỉ lệ có cả budget > 0 và revenue > 0, theo nhóm và năm."""
     has_money = (films["budget"] > 0) & (films["revenue"] > 0)
@@ -155,6 +168,7 @@ def coverage_by_year(films):
     return table
 
 
+# Thu thập mẫu top N_PER_YEAR phim nhiều vote nhất mỗi năm cho cả hai nhóm, lưu tmdb_films.parquet và fetch_meta.json.
 def fetch(out_dir=TMDB_MARKET_DIR, years=None, n_per_year=N_PER_YEAR, fresh=False):
     out_dir.mkdir(parents=True, exist_ok=True)
     if fresh:
@@ -219,6 +233,7 @@ THEATRICAL_CANDIDATES = "candidates_checkpoint.json"
 THEATRICAL_DETAILS = "details_cache.jsonl"
 
 
+# Tạo bộ tham số /discover/movie lọc phim chiếu rạp (type 2|3) sắp xếp theo doanh thu giảm dần.
 def theatrical_params(group, year, page):
     params = {"primary_release_year": year, "sort_by": "revenue.desc", "with_release_type": "2|3",
               "include_adult": "false", "include_video": "false", "language": "en-US", "page": page}
@@ -226,6 +241,7 @@ def theatrical_params(group, year, page):
     return params
 
 
+# Chọn ngẫu nhiên cố định theo seed + year tối đa n phim người đóng từ danh sách ứng viên mà vẫn giữ thứ tự doanh thu.
 def select_live_action(candidates, year, n=N_LIVE_ACTION_THEATRICAL, seed=SEED):
     """Chọn ngẫu nhiên n phim (giữ thứ tự doanh thu) trong danh sách ứng viên; ít hơn n thì lấy hết."""
     if len(candidates) <= n:
@@ -234,6 +250,7 @@ def select_live_action(candidates, year, n=N_LIVE_ACTION_THEATRICAL, seed=SEED):
     return [candidates[i] for i in idx]
 
 
+# Thu thập mẫu chiếu rạp doanh thu >= min_revenue (lấy hết hoạt hình, lấy mẫu ngẫu nhiên người đóng) và ghi Parquet/JSON.
 def fetch_theatrical(out_dir=TMDB_THEATRICAL_DIR, years=None, min_revenue=MIN_REVENUE_THEATRICAL):
     """Ứng viên = mọi phim trên các trang /discover (sắp theo doanh thu) cho tới trang có phim cuối dưới
     `min_revenue`. Sau khi lấy chi tiết, chỉ giữ phim có doanh thu >= min_revenue."""
@@ -251,6 +268,7 @@ def fetch_theatrical(out_dir=TMDB_THEATRICAL_DIR, years=None, min_revenue=MIN_RE
     started, n_calls = time.time(), 0
     cache_file = open(cache_path, "a", encoding="utf-8")
 
+    # Lấy chi tiết một phim theo tmdb_id từ cache cục bộ hoặc gọi TMDB API rồi ghi bổ sung vào tệp cache JSONL.
     def detail(mid):
         nonlocal n_calls
         if mid not in cache:
@@ -325,6 +343,7 @@ RELEASE_INFO_CACHE = "release_info_cache.jsonl"
 RELEASE_INFO_META = "release_info_meta.json"
 
 
+# Trích xuất chứng nhận độ tuổi MPA của Mỹ từ danh sách /release_dates, ưu tiên bản ghi chiếu rạp (type 2|3).
 def us_certification(results):
     """Chứng nhận MPA của Mỹ từ kết quả /release_dates; ưu tiên bản ghi chiếu rạp; None nếu không có."""
     for country in results:
@@ -340,12 +359,14 @@ def us_certification(results):
     return None
 
 
+# Lọc danh sách mã quốc gia có ít nhất một ngày phát hành chiếu rạp (type 2 hoặc 3) từ kết quả /release_dates.
 def theatrical_countries(results):
     """Các nước có ít nhất một ngày chiếu rạp (type 2 hoặc 3)."""
     return sorted({c["iso_3166_1"] for c in results
                    if any(d.get("type") in THEATRICAL_TYPES for d in c.get("release_dates", []))})
 
 
+# Gọi endpoint /release_dates cho các phim đủ dữ liệu tài chính trong mẫu chiếu rạp để phục vụ kiểm định giả thuyết H1.
 def fetch_release_info(out_dir=TMDB_THEATRICAL_DIR):
     films = pd.read_parquet(out_dir / FILMS_FILE)
     money = (films["budget"] >= MIN_MONEY_USD) & (films["revenue"] >= MIN_MONEY_USD)
@@ -385,6 +406,7 @@ def fetch_release_info(out_dir=TMDB_THEATRICAL_DIR):
     return info, meta
 
 
+# In bảng đối chiếu số phim và tỷ lệ có đủ kinh phí/doanh thu giữa hai nhóm hoạt hình và người đóng theo từng năm.
 def print_coverage(coverage):
     wide = coverage.pivot(index="discover_year", columns="group", values=["n", "share_budget_revenue"])
     print("\nSố phim và tỉ lệ có cả kinh phí và doanh thu, theo năm:")
@@ -394,6 +416,7 @@ def print_coverage(coverage):
         print(f"{year:>5} | {cells[0]:>16} | {cells[1]:>16}")
 
 
+# Điểm vào dòng lệnh điều phối thu thập mẫu vote, mẫu chiếu rạp hoặc thông tin phát hành tùy theo cờ đầu vào.
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fresh", action="store_true", help="bỏ checkpoint, lấy lại từ đầu")

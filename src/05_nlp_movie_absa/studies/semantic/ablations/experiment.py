@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/experiment.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điều phối chạy thí nghiệm ablation A1 (giảm chiều), A2 (trọng số từ khóa) và A3 (so sánh mô hình cùng K) trên không gian tag chung.
+# ==============================================================================
 """Điều phối ba nhóm ablation, giữ nguyên universe và lưu provenance từng run."""
 from __future__ import annotations
 import time
@@ -16,6 +22,7 @@ from .representations import WEIGHTINGS, class_counts, keyword_representation
 from .metrics import evaluate_run, label_digest, seed_stability
 
 
+# Lấy mẫu cố định tập phim và tập tag chuẩn hóa duy nhất để tạo không gian dữ liệu chung giữa mọi seed.
 def prepare_universe(events, config):
     """Sampling cố định giữa mọi seed; movie corpus chỉ dùng các tag được chọn."""
     movies = build_corpus(events, config.max_movies, config.corpus_seed)
@@ -30,6 +37,7 @@ def prepare_universe(events, config):
     return tags.reset_index(drop=True), movies
 
 
+# Huấn luyện LDA với cùng bộ từ vựng và số chủ đề K trên tài liệu đầu vào, sau đó gán nhãn trên không gian tag chung.
 def _lda(documents, tag_documents, vocabulary, k, config, seed):
     """Hai LDA dùng cùng vocabulary và K; chỉ đổi đơn vị training document."""
     vectorizer = CountVectorizer(vocabulary=vocabulary, stop_words="english", token_pattern=TOKEN_PATTERN)
@@ -49,6 +57,7 @@ def _lda(documents, tag_documents, vocabulary, k, config, seed):
     return topics, labels, {"vectorizer": vectorizer, "model": model}
 
 
+# Chạy đầy đủ ba nhóm thí nghiệm A1–A3 qua các seed, lưu checkpoint từng lần chạy, tổng hợp bảng kết quả và độ ổn định ARI.
 def run_experiments(tags, movies, embeddings, output_dir, config):
     """Fit reducers/clusters on the full universe, then evaluate on that universe.
 
@@ -84,6 +93,7 @@ def run_experiments(tags, movies, embeddings, output_dir, config):
         lda_vocabulary = None
     records, assignments = [], {}
 
+    # Đánh giá và lưu nhãn gán cụm, danh sách từ khóa cùng chỉ số metrics.json cho một biến thể trong một seed cụ thể.
     def save_run(group, variant, seed, topics, labels, reduced, fit_seconds,
                  representation_seconds=0., extra=None, reusable_metrics=None):
         path = output_dir / "runs" / group / variant / f"seed_{seed}"

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/config.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Cấu hình đường dẫn các tầng Medallion, đường dẫn cơ sở dữ liệu DuckDB và tham số chuẩn hóa/Entity Resolution.
+# ==============================================================================
+
 """
 Cau hinh he thong duong dan va tham so DuckDB Lakehouse cho Nen tang Du lieu Dien anh (Movie Intelligence)
 Phu trach boi Module Leader P01 - IT4930
@@ -27,6 +34,7 @@ DUCKDB_PRESERVE_INSERTION_ORDER = False
 JARO_WINKLER_THRESHOLD = 0.88
 MAX_YEAR_DIFF = 1
 
+# Tạo tự động các thư mục lưu trữ dữ liệu Bronze, Silver, Gold nếu chưa tồn tại.
 def ensure_directories():
     """Dam bao tat ca cac thu muc luu tru can thiet deu ton tai."""
     for folder in [DATA_DIR, BRONZE_DIR, SILVER_DIR, GOLD_DIR]:

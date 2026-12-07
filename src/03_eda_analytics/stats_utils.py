@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/stats_utils.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Thư viện hàm thống kê dùng chung cho P03 gồm kiểm định 2 nhóm/đa nhóm,
+#            hồi quy OLS HC3, hiệu chỉnh FDR, chỉ số Gini/Lorenz và kiểm định luật lũy thừa.
+# ==============================================================================
 """
 P03 - Hàm thống kê dùng chung (chỉ cần numpy + scipy).
 """
@@ -6,7 +13,7 @@ import pandas as pd
 from scipy import optimize, stats
 
 
-# So sánh 2 nhóm
+# So sánh hai nhóm bằng Welch t-test, Mann-Whitney U, khoảng tin cậy 95% và kích thước hiệu ứng (Cohen's d, rank-biserial).
 def compare_two(a, b):
     """Welch t-test + Mann-Whitney U + effect sizes. a, b: 1-D arrays (đã log nếu cần)."""
     a, b = np.asarray(a, float), np.asarray(b, float)
@@ -26,11 +33,12 @@ def compare_two(a, b):
     }
 
 
+# Quy đổi giá trị p-value sang ký hiệu mức ý nghĩa thống kê (***, **, *, ns).
 def stars(p):
     return "***" if p < 0.001 else "**" if p < 0.01 else "*" if p < 0.05 else "ns"
 
 
-# Nhiều nhóm
+# So sánh nhiều nhóm bằng ANOVA một chiều, Alexander-Govern, Kruskal-Wallis, Levene và kích thước hiệu ứng (eta^2, epsilon^2).
 def compare_groups(groups):
     """groups: dict name -> array. One-way ANOVA, Alexander-Govern, Kruskal, Levene + effect sizes."""
     arrays = [np.asarray(v, float) for v in groups.values()]
@@ -50,7 +58,7 @@ def compare_groups(groups):
     }
 
 
-# Hồi quy OLS với sai số chuẩn bền vững HC3
+# Tạo ma trận thiết kế hồi quy gồm hằng số, các biến số và biến giả (one-hot) theo nhóm cơ sở.
 def design_matrix(df, numeric, categorical=None, baselines=None):
     X = df[numeric].astype(float).copy()
     for col in categorical or []:
@@ -62,6 +70,7 @@ def design_matrix(df, numeric, categorical=None, baselines=None):
     return X
 
 
+# Ước lượng hồi quy OLS kèm sai số chuẩn bền vững phương sai thay đổi HC3, khoảng tin cậy 95% và R^2.
 def ols(y, X):
     y = np.asarray(y, float)
     Xv = X.to_numpy(float)
@@ -81,6 +90,7 @@ def ols(y, X):
     return {"table": table, "r2": r2, "adj_r2": 1 - (1 - r2) * (n - 1) / (n - k), "n": n, "k": k}
 
 
+# Tính R^2 kiểm định chéo k-fold cho mô hình hồi quy tuyến tính OLS.
 def cv_r2(y, X, folds=5, seed=42):
     y = np.asarray(y, float)
     Xv = X.to_numpy(float)
@@ -93,7 +103,7 @@ def cv_r2(y, X, folds=5, seed=42):
     return 1 - sse / ((y - y.mean()) ** 2).sum()
 
 
-# Benjamini-Hochberg FDR correction
+# Hiệu chỉnh p-value kiểm định bội theo phương pháp Benjamini-Hochberg (kiểm soát tỷ lệ phát hiện sai FDR).
 def bh_adjust(pvals):
     """Trả về adjusted p-values (Benjamini-Hochberg). Input: list/array of raw p-values."""
     p = np.asarray(pvals, float)
@@ -104,7 +114,7 @@ def bh_adjust(pvals):
     return adj
 
 
-# Post-hoc pairwise Welch t-tests (robust to unequal variances)
+# Thực hiện kiểm định hậu nghiệm Welch t-test từng cặp có hiệu chỉnh Benjamini-Hochberg, trả về ma trận p-value.
 def pairwise_welch(groups):
     """groups: dict name -> array. Pairwise Welch t-tests with BH correction."""
     names = list(groups.keys())
@@ -123,7 +133,7 @@ def pairwise_welch(groups):
     return matrix
 
 
-# Bất bình đẳng
+# Tính hệ số bất bình đẳng Gini cho mảng giá trị không âm.
 def gini(x):
     x = np.asarray(x, float)
     if (x < 0).any():
@@ -133,12 +143,13 @@ def gini(x):
     return 2 * np.sum(np.arange(1, n + 1) * x) / (n * x.sum()) - (n + 1) / n
 
 
+# Tính tọa độ đường cong Lorenz (tỷ lệ tích lũy số lượng và tỷ lệ tích lũy giá trị).
 def lorenz(x):
     x = np.sort(np.asarray(x, float))
     return np.insert(np.arange(1, len(x) + 1) / len(x), 0, 0), np.insert(np.cumsum(x) / x.sum(), 0, 0)
 
 
-# Power-law (Clauset, Shalizi & Newman 2009, SIAM Review 51:661-703)
+# Quét các ứng viên xmin để tìm cặp (alpha MLE, xmin) tối thiểu hóa khoảng cách Kolmogorov-Smirnov (Clauset et al., 2009).
 def _scan_xmin(x_sorted, candidates_idx):
     """Với mỗi ứng viên xmin: alpha MLE + khoảng cách KS. Trả về best (D, alpha, xmin, n_tail)."""
     n = len(x_sorted)
@@ -157,11 +168,14 @@ def _scan_xmin(x_sorted, candidates_idx):
     return best
 
 
+# Sinh lưới chỉ số ứng viên xmin đảm bảo kích thước đuôi tối thiểu và ngưỡng dưới xmin_floor.
 def _candidate_idx(x_sorted, min_tail, grid, xmin_floor=None):
     start = 0 if xmin_floor is None else int(np.searchsorted(x_sorted, xmin_floor))
     return np.unique(np.linspace(start, len(x_sorted) - min_tail, grid).astype(int))
 
 
+# [P03-POWERLAW-CSN] Kiểm định luật lũy thừa Clauset-Shalizi-Newman (KS-min xmin, MLE alpha, bootstrap GoF, Vuong LR)
+# Ước lượng phân phối luật lũy thừa (alpha, sai số chuẩn, xmin, tỷ lệ đuôi và thống kê KS) cho dữ liệu đầu vào.
 def fit_powerlaw(x, min_tail=50, grid=400, xmin_floor=None):
     """xmin_floor: ngưỡng dưới cho xmin (dữ liệu đếm cần xmin đủ lớn để xấp xỉ liên tục hợp lệ)."""
     x_sorted = np.sort(np.asarray(x, float))
@@ -170,6 +184,7 @@ def fit_powerlaw(x, min_tail=50, grid=400, xmin_floor=None):
             "n_tail": n_tail, "tail_share": n_tail / len(x_sorted), "ks_D": d}
 
 
+# Tính p-value độ phù hợp (goodness-of-fit) của phân phối luật lũy thừa bằng bootstrap bán tham số Clauset.
 def powerlaw_gof_pvalue(x, fit, n_boot=500, min_tail=50, grid=150, seed=7, xmin_floor=None):
     """Bootstrap bán tham số của Clauset: p > 0.1 thì power-law là giả thuyết chấp nhận được."""
     rng = np.random.default_rng(seed)
@@ -185,13 +200,16 @@ def powerlaw_gof_pvalue(x, fit, n_boot=500, min_tail=50, grid=150, seed=7, xmin_
     return hits / n_boot
 
 
+# Tính log-likelihood từng điểm của phân phối luật lũy thừa liên tục với tham số alpha và xmin.
 def _loglik_powerlaw(t, alpha, xmin):
     return np.log(alpha - 1) - np.log(xmin) - alpha * np.log(t / xmin)
 
 
+# Ước lượng MLE phân phối log-normal cắt cụt trái tại xmin bằng tối ưu hóa Nelder-Mead.
 def fit_truncated_lognormal(t, xmin):
     lt = np.log(t)
 
+    # Hàm đối log-likelihood âm của phân phối log-normal cắt cụt trái dùng cho tối ưu Nelder-Mead.
     def nll(params):
         mu, log_sigma = params
         sigma = np.exp(log_sigma)
@@ -204,6 +222,7 @@ def fit_truncated_lognormal(t, xmin):
     return mu, sigma, ll
 
 
+# Thực hiện kiểm định tỷ số hợp lý Vuong so sánh hai mô hình không lồng nhau dựa trên chênh lệch log-likelihood.
 def vuong_test(ll_a, ll_b):
     """R > 0 nghiêng về mô hình a. p nhỏ (<0.1) thì dấu của R đáng tin."""
     diff = ll_a - ll_b
@@ -213,6 +232,7 @@ def vuong_test(ll_a, ll_b):
     return {"R": R, "z": z, "p": 2 * stats.norm.sf(abs(z))}
 
 
+# So sánh độ phù hợp phần đuôi giữa mô hình luật lũy thừa với log-normal cắt cụt và phân phối mũ bằng kiểm định Vuong.
 def compare_tail_models(x, fit):
     t = np.asarray(x, float)
     t = t[t >= fit["xmin"]]

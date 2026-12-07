@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/governance.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Thực thi quản trị chất lượng dữ liệu chỉ đọc trên 20 bảng Silver và
+#            các bảng Gold bằng kiểm tra toàn bảng DuckDB SQL kết hợp kiểm định
+#            mẫu giới hạn Pandera, xuất báo cáo tổng hợp, quarantine và HTML.
+# ==============================================================================
+
 """Read-only Silver quality governance: full SQL checks plus bounded Pandera.
 
 WARN means observed source/coverage limitations remain visible to consumers.
@@ -103,6 +112,8 @@ for _table in ("silver_movie_person", "silver_movie_genre", "silver_movie_compan
     FKS.append((_table, "tmdb_id", "dim_movie", "movie_key", "WARN"))
 
 
+# Chuyển đổi giá trị chẩn đoán sang dạng tuần tự hóa JSON an toàn, thay thế
+# số thực không hữu hạn bằng None và cắt gọn chuỗi quá 500 ký tự.
 def json_safe(value):
     if isinstance(value, (date, datetime)):
         return value.isoformat()
@@ -114,7 +125,10 @@ def json_safe(value):
     return value
 
 
+# [P02-SQL-GOVERNANCE] Kiểm định toàn bảng DuckDB SQL (PK/FK/miền giá trị) kết hợp mẫu Pandera trên Silver & Gold
 class MovieDataQualityGovernance:
+    # Khởi tạo bộ quản trị chất lượng dữ liệu với kết nối DuckDB, thư mục xuất
+    # báo cáo và giới hạn số dòng mẫu Pandera hợp lệ trong [1, 10000].
     def __init__(self, connection, output_dir: Path, sample_rows: int = 2000):
         if not isinstance(sample_rows, int) or isinstance(sample_rows, bool) or not 1 <= sample_rows <= 10000:
             raise ValueError("sample_rows must be an integer in [1, 10000]")
@@ -125,6 +139,8 @@ class MovieDataQualityGovernance:
         self.checks = []
         self.counts = {}
 
+    # Ghi nhận kết quả một mục kiểm định (PASS/WARN/FAIL) kèm số dòng vi phạm,
+    # mẫu minh họa giới hạn và chiều chất lượng vào danh sách kiểm tra.
     def _add(self, table, check_id, severity, violations, rows, scope="full_table_sql", examples=None, detail=None, dimension="consistency"):
         check = {"table": table, "check_id": check_id, "severity": severity,
                  "status": severity if violations else "PASS", "rows_checked": rows,
@@ -135,11 +151,15 @@ class MovieDataQualityGovernance:
         self.checks.append(check)
         return check
 
+    # Thực thi truy vấn SQL và chuyển các bản ghi kết quả thành danh sách từ điển
+    # đã làm sạch để xuất JSON an toàn.
     def _records(self, sql):
         cursor = self.connection.execute(sql)
         names = [column[0] for column in cursor.description]
         return [{name: json_safe(value) for name, value in zip(names, row)} for row in cursor.fetchall()]
 
+    # Chạy một truy vấn kiểm tra vi phạm toàn bảng trên DuckDB, đếm số lỗi, lấy
+    # tối đa examples_limit dòng minh họa và lưu kết quả kiểm định.
     def _sql_check(self, table, check_id, query, severity="FAIL", dimension="consistency", detail=None):
         try:
             violations = self.connection.execute(f"SELECT count(*) FROM ({query}) AS violations").fetchone()[0]
@@ -148,6 +168,8 @@ class MovieDataQualityGovernance:
         except duckdb.Error as error:
             return self._add(table, check_id, "FAIL", 1, 0, scope="query_error", detail=str(error), dimension=dimension)
 
+    # Đối chiếu lược đồ vật lý thực tế của bảng trong DuckDB với hợp đồng cột và
+    # kiểu dữ liệu kỳ vọng, đồng thời lưu tổng số dòng của bảng.
     def _structure(self, table, expected):
         try:
             actual = {row[0]: row[1] for row in self.connection.execute(f'DESCRIBE SELECT * FROM "{table}"').fetchall()}
@@ -160,6 +182,8 @@ class MovieDataQualityGovernance:
             self._add(table, "physical_schema", "FAIL", 1, 0, "full_relation_schema", detail=str(error))
             return False
 
+    # Lấy mẫu có thứ tự giới hạn từ bảng và kiểm định bằng mô hình Pandera tương
+    # ứng sau khi ép kiểu chuẩn hóa hỗ trợ NULL.
     def _sample(self, table, contract):
         order = ", ".join(f'"{column}" NULLS LAST' for column in contract.physical_types)
         frame = self.connection.execute(f'SELECT * FROM "{table}" ORDER BY {order} LIMIT {self.sample_rows}').df()
@@ -172,6 +196,8 @@ class MovieDataQualityGovernance:
         except (ValueError, TypeError, pa.errors.SchemaError) as error:
             self._add(table, "pandera_sample", "FAIL", 1, len(frame), "bounded_ordered_sample", detail=str(error))
 
+    # Chạy toàn bộ quy trình kiểm định chất lượng trên Silver và Gold (lược đồ,
+    # khóa, miền giá trị, khóa ngoại, độ phủ) rồi xuất summary.json, quarantine.json và report.html.
     def run(self) -> dict:
         self.checks = []
         self.counts = {}

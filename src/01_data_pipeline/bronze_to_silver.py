@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/bronze_to_silver.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Điều phối đường ống ETL chuyển đổi 20 tệp tầng Bronze sang 20 bảng quan hệ tầng Silver, chạy Entity Resolution và đăng ký View DuckDB.
+# ==============================================================================
+
 """
 Pipeline Chuyen Doi Du Lieu Phim tu Tang Bronze sang Tang Silver (Bronze -> Silver ETL)
 He thong Ho Du lieu Dien anh (Movie Intelligence Medallion Lakehouse)
@@ -101,6 +108,7 @@ class BronzeToSilverPipeline:
         "silver_imdb_title_ratings",
     ]
 
+    # Khởi tạo đường ống Bronze -> Silver với các đường dẫn lưu trữ và cờ rút gọn dữ liệu đánh giá.
     def __init__(self, skip_large_ratings: bool = False):
         ensure_directories()
         self.bronze_dir = Path(BRONZE_DIR)
@@ -109,6 +117,7 @@ class BronzeToSilverPipeline:
         self.skip_large_ratings = skip_large_ratings
         self.stats: Dict[str, Any] = {}
 
+    # Kiểm tra sự tồn tại và dung lượng của đủ 20 tệp Parquet tầng Bronze trước khi chạy ETL.
     def pre_flight_checks(self) -> bool:
         """Kiem tra truoc khi chay: 20 tep Bronze da ton tai va san sang."""
         print("=" * 70)
@@ -133,6 +142,7 @@ class BronzeToSilverPipeline:
         print(f"\n[OK] Tat ca 20/20 tep Bronze deu san sang trong '{self.bronze_dir}'.")
         return True
 
+    # Chạy bước đối khớp thực thể đa nguồn (Exact + Fuzzy Jaro-Winkler) để hợp nhất khóa phim.
     def run_entity_resolution(self):
         """Thuc thi buoc 2: Entity Resolution (Exact + Jaro-Winkler Fuzzy Matching)."""
         print("\n" + "=" * 70)
@@ -146,6 +156,7 @@ class BronzeToSilverPipeline:
         elapsed = time.time() - start_time
         print(f"[OK] Entity Resolution hoan tat trong {elapsed:.2f} giay.")
 
+    # Khởi chạy SilverLayerBuilder để chuẩn hóa và xuất các bảng Parquet tầng Silver.
     def run_silver_builder(self):
         """Thuc thi buoc 3: Xay dung 20 bang Parquet tang Silver."""
         print("\n" + "=" * 70)
@@ -159,6 +170,7 @@ class BronzeToSilverPipeline:
         elapsed = time.time() - start_time
         print(f"[OK] Silver Layer Builder hoan tat trong {elapsed:.2f} giay.")
 
+    # Đăng ký toàn bộ các bảng Silver Parquet hiện có thành View trong cơ sở dữ liệu DuckDB.
     def register_duckdb_views(self):
         """
         Thuc thi buoc 4: Dang ky toan bo 20 bang Silver vao file DuckDB.
@@ -185,6 +197,7 @@ class BronzeToSilverPipeline:
 
         print(f"[OK] Hoan tat dang ky 18 bang Silver vao '{self.duckdb_path}'.")
 
+    # In bảng thống kê số bản ghi, dung lượng tầng Silver và kết quả kiểm toán Entity Resolution theo nguồn.
     def print_transformation_audit_summary(self):
         """Thuc thi buoc 5: Xuat bao cao kiem toan bien doi du lieu (Audit Summary)."""
         print("\n" + "=" * 70)
@@ -234,6 +247,7 @@ class BronzeToSilverPipeline:
         print("Bao cao va hop dong du lieu tiep theo se do Module P02 thuc hien.")
         print("=" * 70)
 
+    # Điều phối thực thi tuần tự cả 5 bước của đường ống ETL từ tầng Bronze sang tầng Silver.
     def run(self):
         """Chay toan bo pipeline theo trinh tu chuan hoa."""
         total_start = time.time()
@@ -249,6 +263,7 @@ class BronzeToSilverPipeline:
         print(f"\n[TIME] Tong thoi gian thuc thi pipeline: {total_elapsed:.2f} giay.")
 
 
+# Phân tích tham số dòng lệnh CLI và khởi chạy toàn bộ đường ống hoặc chế độ chỉ đăng ký View DuckDB.
 def main():
     parser = argparse.ArgumentParser(
         description="Movie Lakehouse Bronze -> Silver ETL Pipeline (Module P01)"

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/tag_policy.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Áp dụng các ngoại lệ chuẩn hóa tag đã được kiểm duyệt từ tag_policy.csv và quy tắc chuẩn hóa điểm FilmAffinity trên nền quy tắc mềm/cứng.
+# ==============================================================================
 """Reviewed exceptions layered over fixed soft/hard normalization.
 
 Raw soft variants stay intact for support counts and audit. Only their grouping
@@ -18,6 +24,7 @@ FILMAFFINITY = re.compile(r'^(\d+(?:[.,]\d+)?)\s*[- ]\s*filmaffinity$')
 VERSION = 'p05_reviewed_tag_policy_v1'
 
 
+# Đọc và lưu đệm từ điển quy tắc ngoại lệ (split_group, normalize_spelling, repair_encoding) từ tệp tag_policy.csv.
 @lru_cache(maxsize=1)
 def reviewed_rules():
     rows = pd.read_csv(POLICY_FILE, keep_default_na=False)
@@ -43,6 +50,7 @@ def reviewed_rules():
     return rules
 
 
+# Phân giải một tag chuẩn hóa mềm thành bộ (khóa gom nhóm, nhãn hiển thị bắt buộc nếu có, lý do áp dụng quy tắc).
 def resolve_tag(soft):
     """Return (key, optional forced display, reason) for one original soft tag."""
     match = FILMAFFINITY.fullmatch(soft)
@@ -60,6 +68,7 @@ def resolve_tag(soft):
     return reviewed_rules().get(soft, (hard_normalize(soft), None, 'default'))
 
 
+# Trả về siêu dữ liệu phiên bản, mã băm SHA-256 của tag_policy.csv và mô tả các chính sách chuẩn hóa đang áp dụng.
 def policy_metadata():
     return {'version': VERSION, 'file': POLICY_FILE.name,
             'sha256': hashlib.sha256(POLICY_FILE.read_bytes()).hexdigest(),

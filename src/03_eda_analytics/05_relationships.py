@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/05_relationships.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích mối quan hệ giữa các biến tài chính và đánh giá gồm hồi quy
+#            log-log kinh phí - doanh thu, mật độ hexbin, điểm IMDb và ma trận tương quan Pearson/Spearman.
+# ==============================================================================
 """
 P03 - 05: Mối quan hệ giữa các biến (Q4 tác động, Q8 hàm phù hợp nhất, Q11 cấu trúc đa biến)
 - Budget vs Revenue trên thang log-log: revenue ≈ A * budget^b (b = độ co giãn).
@@ -14,12 +21,14 @@ from data_loader import load_main
 from stats_utils import design_matrix, ols
 
 
+# Quy đổi nhãn trục tọa độ từ lũy thừa log10 về giá trị tiền tệ thực bằng hàm money_tick.
 def log_axis_labels(ax, axis):
     ticks = (ax.get_xticks if axis == "x" else ax.get_yticks)()
     (ax.set_xticks if axis == "x" else ax.set_yticks)(ticks)
     (ax.set_xticklabels if axis == "x" else ax.set_yticklabels)([money_tick(10 ** t) for t in ticks])
 
 
+# Ước lượng độ co giãn kinh phí - doanh thu, vẽ 4 biểu đồ tương quan/mật độ và ghi nhận kết quả vào JSON.
 def main():
     apply_style()
     fin = load_main()

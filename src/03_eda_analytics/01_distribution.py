@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/01_distribution.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích và trực quan hóa phân phối kinh phí (budget), doanh thu
+#            (revenue) và lợi nhuận (profit) của cohort archive 1980-2001.
+# ==============================================================================
 """
 P03 - 01: Phân phối Budget, Revenue, Profit (Q1 giá trị điển hình, Q2 độ bất định)
 Tập chính: 2,461 phim 1980-2001, USD danh nghĩa (đúng như ghi nhận).
@@ -9,6 +16,7 @@ from config import COLORS, apply_style, record_findings, save_fig
 from data_loader import load_main
 
 
+# Vẽ biểu đồ histogram phân phối tài chính kèm trung vị, trung bình, dải ±1 độ lệch chuẩn và trả về thống kê mô tả.
 def plot_distribution(data, col, title, filename, xlim=None):
     values = data[col] / 1e6
     median_val, mean_val, std_val = values.median(), values.mean(), values.std()
@@ -42,6 +50,7 @@ def plot_distribution(data, col, title, filename, xlim=None):
             "mean_over_median": mean_val / median_val}
 
 
+# Chạy phân tích phân phối budget, revenue, profit, xuất 3 biểu đồ PNG và lưu kết quả vào p03_key_findings.json.
 def main():
     apply_style()
     fin = load_main()

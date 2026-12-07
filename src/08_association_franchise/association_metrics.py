@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/association_metrics.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Tính bổ sung chỉ số Zhang bị chặn trong [-1, 1] và gán nhãn phân loại luật cùng/khác franchise cho bảng luật kết hợp.
+# ==============================================================================
 """Độ đo bổ sung cho luật kết hợp X => Y: Zhang's metric và nhãn loại luật.
 
 Năm độ đo support, confidence, lift, leverage, conviction do mlxtend tính trong miner.build_rules().
@@ -7,6 +13,7 @@ chạy lại FP-Growth.
 import numpy as np
 
 
+# [P08-ZHANG-METRICS] Tính độ đo Zhang bị chặn [-1, 1] khắc phục thiên lệch độ phổ biến của Lift & phân loại cùng/khác vũ trụ
 def zhang_metric(support, antecedent_support, consequent_support):
     """Zhang's metric của luật X => Y, nằm trong [-1, 1].
 
@@ -30,6 +37,7 @@ def zhang_metric(support, antecedent_support, consequent_support):
     return zhang if zhang.ndim else float(zhang)
 
 
+# Chuyển mảng cờ same_franchise thành nhãn "intra_franchise" hoặc "cross_franchise".
 def rule_category(same_franchise):
     """Nhãn loại luật theo cột same_franchise (mapping tin cậy của P02):
 
@@ -39,6 +47,7 @@ def rule_category(same_franchise):
     return np.where(np.asarray(same_franchise, dtype=bool), "intra_franchise", "cross_franchise")
 
 
+# Trả về bản sao bảng luật được bổ sung hai cột zhang_metric và rule_category.
 def add_rule_metrics(rules):
     """Trả về bản sao của bảng luật có thêm cột zhang_metric và rule_category.
 

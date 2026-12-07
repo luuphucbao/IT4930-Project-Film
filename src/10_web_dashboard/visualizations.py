@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/visualizations.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Tạo và xuất bộ 5 biểu đồ học thuật chất lượng xuất bản (300 DPI PNG & PDF vector) cho báo cáo phân hệ P10.
+# ==============================================================================
+
 """Publication-Quality Visualizations Generator (05 Figures, 300 DPI PNG & Vector PDF).
 
 Generates the 5 academic figures adhering to Wilke & Knaflic data-ink design principles:
@@ -47,6 +54,7 @@ plt.rcParams.update({
 })
 
 
+# Tạo và trả về đường dẫn thư mục đích lưu trữ các biểu đồ học thuật của phân hệ P10.
 def get_output_dir() -> Path:
     """Ensure and return the output directory for academic figures."""
     proj_root = Path(__file__).resolve().parent.parent.parent
@@ -55,6 +63,7 @@ def get_output_dir() -> Path:
     return figures_dir
 
 
+# Lưu biểu đồ Matplotlib đồng thời dưới hai định dạng PNG 300 DPI và PDF vector rồi đóng đối tượng hình để giải phóng bộ nhớ.
 def export_figure(fig: plt.Figure, base_name: str, out_dir: Path) -> Tuple[Path, Path]:
     """Save figure as both 300 DPI PNG and vector PDF."""
     png_path = out_dir / f"{base_name}.png"
@@ -68,6 +77,7 @@ def export_figure(fig: plt.Figure, base_name: str, out_dir: Path) -> Tuple[Path,
 # ---------------------------------------------------------------------------
 # Figure 1: Architecture DAG & Subsystems
 # ---------------------------------------------------------------------------
+# Vẽ Hình 1 minh họa kiến trúc tích hợp 10 phân hệ P01–P10, 4 phân hệ điều hành DSS và các cam kết độ trễ SLA.
 def generate_fig01_architecture(out_dir: Path) -> Tuple[Path, Path]:
     """Fig 1: Platform 4 Subsystems Architecture & 10-Module Pipeline Integration."""
     fig, ax = plt.subplots(figsize=(14, 8), dpi=300)
@@ -171,6 +181,7 @@ def generate_fig01_architecture(out_dir: Path) -> Tuple[Path, Path]:
 # ---------------------------------------------------------------------------
 # Figure 2: Storytelling 3 Acts Insights Synthesis
 # ---------------------------------------------------------------------------
+# Vẽ Hình 2 dạng lưới 2x2 tổng hợp 4 phát hiện nghiệp vụ cốt lõi từ P03 (Pareto, điểm uốn ngân sách, suy giảm phần tiếp theo, mùa vụ).
 def generate_fig02_insights_synthesis(out_dir: Path) -> Tuple[Path, Path]:
     """Fig 2: 4 Core Business Insights synthesis (2x2 grid) according to Wilke & Knaflic."""
     fig, axes = plt.subplots(2, 2, figsize=(14, 10), dpi=300)
@@ -248,6 +259,7 @@ def generate_fig02_insights_synthesis(out_dir: Path) -> Tuple[Path, Path]:
 # ---------------------------------------------------------------------------
 # Figure 3: Tag Sentiment Radar & Prestige Paradox
 # ---------------------------------------------------------------------------
+# Vẽ Hình 3 gồm biểu đồ Radar 5 trục cảm xúc phim Avatar và biểu đồ phân tán minh họa Nghịch lý Danh giá (IMDb vs Metascore).
 def generate_fig03_radar_prestige_paradox(out_dir: Path) -> Tuple[Path, Path]:
     """Fig 3: 5-Axis Sentiment Polar Radar (Avatar) & Prestige Paradox Triangle."""
     fig = plt.figure(figsize=(14, 6.5), dpi=300)
@@ -316,6 +328,7 @@ def generate_fig03_radar_prestige_paradox(out_dir: Path) -> Tuple[Path, Path]:
 # ---------------------------------------------------------------------------
 # Figure 4: Studio Simulator Response Surface
 # ---------------------------------------------------------------------------
+# Vẽ Hình 4 gồm đường cong doanh thu theo ngân sách/hạng sao và bản đồ nhiệt xác suất bom tấn theo kinh phí và tháng phát hành.
 def generate_fig04_simulator_response_surface(out_dir: Path) -> Tuple[Path, Path]:
     """Fig 4: Studio Decision Simulator response surface (Budget, Stars, Seasonality)."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), dpi=300)
@@ -367,6 +380,7 @@ def generate_fig04_simulator_response_surface(out_dir: Path) -> Tuple[Path, Path
 # ---------------------------------------------------------------------------
 # Figure 5: Franchise Network & Benchmarks
 # ---------------------------------------------------------------------------
+# Vẽ Hình 5 gồm bản đồ bong bóng 10 vũ trụ điện ảnh lớn nhất và biểu đồ cột ngang Top 10 phim doanh thu cao nhất mọi thời đại.
 def generate_fig05_franchise_benchmarks(out_dir: Path) -> Tuple[Path, Path]:
     """Fig 5: 20 Major Franchises bubble map & Sequel Decay comparison."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6.5), dpi=300)
@@ -441,6 +455,7 @@ def generate_fig05_franchise_benchmarks(out_dir: Path) -> Tuple[Path, Path]:
 # ---------------------------------------------------------------------------
 # Master Figure Export Function
 # ---------------------------------------------------------------------------
+# Điều phối sinh và xuất toàn bộ 5 biểu đồ học thuật (PNG & PDF) vào thư mục đích và trả về bảng ánh xạ đường dẫn tệp.
 def generate_all_academic_figures() -> Dict[str, Dict[str, str]]:
     """Generate all 5 figures in both 300 DPI PNG and vector PDF."""
     out_dir = get_output_dir()

@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/run.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Điểm vào thực thi toàn bộ pipeline P02 gồm kiểm định chất lượng dữ
+#            liệu, xây dựng kho đặc trưng, theo dõi trôi phân phối và công bố
+#            manifest kiểm chứng.
+# ==============================================================================
+
 """Run P02 from the repository root: python -m src.02_data_quality.run."""
 
 from __future__ import annotations
@@ -13,6 +22,8 @@ os.environ.setdefault("DO_NOT_TRACK", "1")
 from .runtime import RuntimeConfig, SourceSnapshot, RunPublication, code_provenance, load_completed_run
 
 
+# Thực thi tuần tự 4 bước của pipeline P02 (chất lượng, đặc trưng, trôi dữ liệu,
+# công bố) trên ảnh chụp nguồn đã xác minh và ghi nhật ký kết quả chạy.
 def execute(config: RuntimeConfig, run_id: str | None = None) -> Path:
     from .governance import MovieDataQualityGovernance
     from .features import CinematicFeatureStore
@@ -60,6 +71,7 @@ def execute(config: RuntimeConfig, run_id: str | None = None) -> Path:
         raise
 
 
+# Phân tích tham số dòng lệnh và kích hoạt phiên chạy pipeline P02, trả về mã thoát.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-id", help="New run ID; existing runs are never overwritten.")

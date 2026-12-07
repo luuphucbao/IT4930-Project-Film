@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/predictor.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Cung cấp lớp BoxOfficePredictor nạp bundle P04 (v1/v2 và gói ZIP bàn giao kiểm
+#            chứng SHA-256), chuyển đổi đặc trưng thô, dự báo doanh thu/khoảng tin cậy/ROI và
+#            xuất TreeSHAP.
+# ==============================================================================
+
 """Dự đoán hồi cứu từ các đặc trưng P02 và bundle P04 đã huấn luyện."""
 
 from collections.abc import Mapping
@@ -19,6 +28,7 @@ RAW_INPUT_COLUMNS = (
 )
 
 
+# [P04-BUNDLE-SHAP] Nạp bundle dự báo kiểm chứng SHA-256 kép, chuyển đổi complete/sparse & xuất TreeSHAP cộng tính chính xác
 class BoxOfficePredictor:
     """Nạp bundle tin cậy và dự đoán trên các đặc trưng P02 đã tính sẵn.
 
@@ -27,6 +37,8 @@ class BoxOfficePredictor:
     dự đoán hồi cứu, không phải dự báo trước công chiếu đã được xác minh.
     """
 
+    # Khởi tạo predictor từ đường dẫn bundle hoặc gói ZIP bàn giao mặc định (ưu tiên bản phát hành
+    # kiểm chứng SHA-256) và xác thực cấu trúc bundle.
     def __init__(self, bundle_path=None):
         self.bundle_path = Path(DEFAULT_BUNDLE if bundle_path is None else bundle_path)
         # Khi không truyền đường dẫn, bản nhóm đã bàn giao có quyền ưu tiên
@@ -59,6 +71,7 @@ class BoxOfficePredictor:
         self.bundle = joblib.load(self.bundle_path)
         self._validate_bundle()
 
+    # Kiểm tra định dạng, phiên bản (v1 hoặc v2) và các thành phần bắt buộc của bundle đã nạp.
     def _validate_bundle(self):
         bundle = self.bundle
         self.feature_builder = bundle.get("feature_builder") if isinstance(bundle, dict) else None
@@ -111,6 +124,8 @@ class BoxOfficePredictor:
 
         self.feature_columns = list(dict.fromkeys(self.revenue_features + self.roi_features))
 
+    # Trả về mô hình cây thực, ma trận đặc trưng đã tiền xử lý và danh sách tên cột phục vụ giải
+    # thích TreeSHAP cho từng tác vụ.
     def get_tree_explainer_bundle(self, task="revenue", features=None):
         """Trả cây thực, X đã tiền xử lý và tên cột. Mặc định X là mẫu train.
 
@@ -146,6 +161,8 @@ class BoxOfficePredictor:
             transformed = self._transform_v2(frame) if task == "revenue" else self._transform_classifier_v2(roi_task, frame)
         return model, transformed, list(transformed.columns)
 
+    # Chuyển đổi sang hồ sơ suy luận đầy đủ (complete) hoặc đầu vào thưa (sparse) đã huấn luyện sẵn
+    # trong cùng bundle.
     def for_input_profile(self, profile="complete"):
         """Explicitly choose a fitted input profile; never invent missing credits."""
         if profile == "complete":
@@ -158,6 +175,8 @@ class BoxOfficePredictor:
         result._validate_bundle()
         return result
 
+    # Xác thực toàn bộ hợp đồng thành phần của bundle v2 (feature_builder, preprocessor, mô hình
+    # doanh thu, khoảng P10–P90 và 3 mô hình ROI).
     def _validate_v2(self):
         bundle = self.bundle
         if bundle.get("mode") != "retrospective":
@@ -203,6 +222,7 @@ class BoxOfficePredictor:
                         or not callable(getattr(refinement["calibration"][task]["calibrator"], "predict_proba", None))):
                     raise ValueError("Thieu mo hinh/ham hieu chinh hang phim.")
 
+    # Áp dụng bộ tiền xử lý v2 lên bảng đặc trưng và kiểm tra toàn bộ đầu ra đều hữu hạn.
     def _transform_v2(self, frame):
         base_columns = self.bundle.get("base_feature_columns", self.feature_columns)
         result = pd.DataFrame(self.bundle["preprocessor"].transform(frame.reindex(columns=base_columns)), index=frame.index,
@@ -211,6 +231,8 @@ class BoxOfficePredictor:
             raise ValueError("Tien xu ly tra gia tri khong huu han.")
         return result
 
+    # Bổ sung các cột ngữ cảnh hãng phim đã điền trung vị kèm cờ thiếu dữ liệu cho nhánh tinh chỉnh
+    # bom tấn.
     def _transform_studio_refinement(self, frame, base=None):
         refinement = self.bundle["blockbuster_refinement"]
         extra = frame.reindex(columns=refinement["context_columns"])
@@ -218,6 +240,8 @@ class BoxOfficePredictor:
         return pd.concat([numeric, extra.fillna(refinement["medians"]),
                           extra.isna().astype(float).add_prefix("studio_missing_")], axis=1)
 
+    # Biến đổi đặc trưng theo đúng bộ tiền xử lý và danh sách cột riêng của từng bộ phân loại ROI
+    # trong bundle v2.
     def _transform_classifier_v2(self, task, frame, base=None):
         record = self.bundle["roi_models"][task]
         if "preprocessor" not in record:
@@ -230,6 +254,8 @@ class BoxOfficePredictor:
             raise ValueError("Tien xu ly classifier tra gia tri khong huu han.")
         return result
 
+    # Thực hiện dự báo đầy đủ cho bundle v2: doanh thu hiệu chỉnh Duan smearing, khoảng tin cậy
+    # P10–P90 conformal và xác suất 3 mức ROI đã chiếu đơn điệu.
     def _predict_v2(self, frame):
         import importlib
         runtime = importlib.import_module("src.04_box_office_prediction.models")
@@ -283,6 +309,8 @@ class BoxOfficePredictor:
             "is_blockbuster_pred": blockbuster,
         }, index=frame.index)
 
+    # Chuẩn hóa đầu vào (mapping hoặc DataFrame), kiểm tra cột hợp lệ/không trùng và loại bỏ trường
+    # hợp dòng thiếu toàn bộ đặc trưng.
     def _prepare_features(self, features):
         if isinstance(features, Mapping):
             frame = pd.DataFrame([features])
@@ -332,6 +360,8 @@ class BoxOfficePredictor:
             raise ValueError("is_summer_release phai bang 0 hoac 1.")
         return frame
 
+    # Chuyển thông tin phim thô thành bảng đặc trưng đầu vào tương thích với bundle hiện tại mà
+    # không thay thế giá trị thiếu bằng 0.
     def prepare_raw_features(self, movies):
         """Chuyển thông tin phim thành đặc trưng P02 cho bundle hiện tại.
 
@@ -431,10 +461,13 @@ class BoxOfficePredictor:
         features = features.reindex(columns=self.feature_columns)
         return self._prepare_features(features)
 
+    # Tiền xử lý dữ liệu phim thô rồi gọi predict để trả về DataFrame dự báo hoàn chỉnh.
     def predict_raw(self, movies):
         """Dự đoán hồi cứu từ thông tin phim chưa biến đổi; trả cùng cột với predict."""
         return self.predict(self.prepare_raw_features(movies))
 
+    # Dự báo cho một phim duy nhất từ mapping thô và trả về dict sẵn sàng xuất JSON kèm danh sách
+    # đặc trưng bị thiếu.
     def predict_one_raw(self, movie):
         """Trả dict có thể chuyển thành JSON cho một phim, từ thông tin thô.
 
@@ -463,6 +496,8 @@ class BoxOfficePredictor:
             "roi_definition": "(revenue - budget) / budget >= 1.0" if self.bundle.get("bundle_format_version") == 2 else "(revenue - budget) / budget >= 2.5",
         }
 
+    # Dự báo doanh thu và phân loại ROI cho DataFrame đặc trưng (hỗ trợ cả bundle v1 và v2), giữ
+    # nguyên chỉ mục phim đầu vào.
     def predict(self, features):
         """Trả DataFrame dự đoán, giữ chỉ mục phim của DataFrame đầu vào.
 

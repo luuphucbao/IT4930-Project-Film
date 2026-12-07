@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/shared/embeddings.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Mã hóa văn bản bằng mô hình SentenceTransformer đóng băng theo cơ chế chia đoạn (chunking) và gộp trung bình có trọng số token.
+# ==============================================================================
 """Frozen Transformer encoding shared by semantic, sentiment and ablation."""
 from __future__ import annotations
 from dataclasses import dataclass
@@ -10,6 +16,7 @@ class EmbeddingConfig:
     device: str = "cpu"
 
 
+# Chia văn bản dài thành các đoạn token, mã hóa qua SentenceTransformer, gộp trung bình theo trọng số độ dài và chuẩn hóa L2.
 def embed_documents(documents: list[str], model_path: str, config: EmbeddingConfig):
     """Encode mọi đoạn token, rồi gom về một embedding cho mỗi document.
 

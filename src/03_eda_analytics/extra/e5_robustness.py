@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e5_robustness.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm tra độ bền vững của các kết luận chính P03 qua 6 biến thể giả định
+#            dữ liệu, khoảng tin cậy bootstrap 95% và phân tích độ nhạy ngưỡng hòa vốn thực.
+# ==============================================================================
 """
 EXTRA 5 — Kết luận có đứng vững khi đổi giả định? (phân tích độ nhạy + bootstrap CI)
 
@@ -21,6 +28,7 @@ BASELINES = {"genre_grp": "Comedy", "season": "Other", "mpaa": "R"}
 N_BOOT = 1000
 
 
+# Tính trọn bộ 9 chỉ số thống kê tiêu đề của P03 (tỷ lệ lỗ, ROI, Spearman, OR, ANOVA, Hè, Oscar, alpha, Gini) trên một biến thể dữ liệu.
 def headline(df, summer=(5, 6, 7)):
     df = df.copy()
     m = df["release_month"]
@@ -47,6 +55,7 @@ def headline(df, summer=(5, 6, 7)):
     }
 
 
+# Chạy kiểm tra độ nhạy trên 6 biến thể dữ liệu, tính bootstrap 95% CI (1.000 lần), vẽ bảng tổng hợp và lưu JSON.
 def main():
     apply_style()
     base = load_main()

@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/search.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Giao diện truy vấn chính (Facade) cho phân hệ P09 và P10, cung cấp
+#            tìm kiếm bằng văn bản tự do, tìm phim tương tự và phân giải tên phim.
+# ==============================================================================
+
 """Query facade for P06 — the entry point P09 and P10 consume.
 
 Stage 1 of the two-stage hybrid recommender: given a free-text description or a
@@ -16,20 +24,25 @@ from .embedder import Embedder
 from .index import SemanticIndex
 
 
+# [P06-SEARCH-FACADE] Giao diện truy vấn Stage-1 cho P09/P10: tìm tự do, tìm phim tương tự & phân giải tiêu đề theo năm
 class SemanticSearchEngine:
     """Pairs a :class:`SemanticIndex` with the encoder that produced it."""
 
+    # Khởi tạo bộ máy tìm kiếm bằng cách ghép đối tượng chỉ mục SemanticIndex với bộ mã hóa Embedder (tùy chọn).
     def __init__(self, index: SemanticIndex, embedder: Embedder | None = None):
         self.index = index
         self._embedder = embedder
 
+    # Trả về số lượng phim hiện có trong chỉ mục của bộ máy tìm kiếm.
     def __len__(self) -> int:
         return len(self.index)
 
+    # Trả về số chiều vector nhúng của chỉ mục đang nạp.
     @property
     def dimension(self) -> int:
         return self.index.dimension
 
+    # Khởi tạo lười và trả về bộ mã hóa Embedder khớp với tên mô hình lưu trong chỉ mục.
     @property
     def embedder(self) -> Embedder:
         if self._embedder is None:
@@ -38,6 +51,7 @@ class SemanticSearchEngine:
 
     # ---------------------------------------------------------------- builders
 
+    # Nạp kho phim, mã hóa toàn bộ bằng Sentence-BERT, dựng chỉ mục SemanticIndex (có tùy chọn lưu đĩa) và trả về engine sẵn sàng.
     @classmethod
     def build(
         cls,
@@ -59,6 +73,7 @@ class SemanticSearchEngine:
             index.save()
         return cls(index, embedder)
 
+    # Nạp lại bộ máy tìm kiếm từ chỉ mục đã lưu trên đĩa mà không cần mã hóa lại kho phim.
     @classmethod
     def load(cls, embedder: Embedder | None = None) -> "SemanticSearchEngine":
         """Reopen a previously saved index without re-encoding the corpus."""
@@ -66,6 +81,7 @@ class SemanticSearchEngine:
 
     # ----------------------------------------------------------------- queries
 
+    # Mã hóa câu truy vấn văn bản tự do và truy xuất Top-K phim gần nhất về ngữ nghĩa (hỗ trợ lọc thể loại, khoảng năm).
     def search_text(
         self,
         query: str,
@@ -81,6 +97,7 @@ class SemanticSearchEngine:
             year_range=year_range,
         )
 
+    # Tìm Top-K phim tương tự nhất với một phim gốc (theo tên hoặc movie_key), tự động loại trừ chính phim gốc.
     def search_similar_to_movie(
         self,
         title: str | None = None,
@@ -104,6 +121,7 @@ class SemanticSearchEngine:
             year_range=year_range,
         )
 
+    # Phân giải phim gốc từ tên hoặc movie_key và trả về cặp (movie_key, vector nhúng) tương ứng trong chỉ mục.
     def seed_vector(
         self,
         title: str | None = None,
@@ -120,6 +138,7 @@ class SemanticSearchEngine:
             raise KeyError(f"movie_key {movie_key} is not in the corpus")
         return movie_key, self.index.embeddings[position]
 
+    # Phân giải tiêu đề phim sang dòng dữ liệu trong kho (khớp chính xác rồi đến chuỗi con, hỗ trợ phân biệt theo năm và cú pháp "Title (YYYY)").
     def resolve_title(self, title: str, release_year: int | None = None) -> pd.Series:
         """Find a corpus movie by exact, then case-insensitive substring title match.
 
@@ -156,6 +175,7 @@ class SemanticSearchEngine:
 
         return candidates.iloc[0]
 
+    # Tra cứu vị trí chỉ số hàng (0-based) của một movie_key trong DataFrame kho phim, trả về None nếu không tìm thấy.
     def _position_of(self, movie_key: int) -> int | None:
         matches = np.flatnonzero(self.index.corpus["movie_key"].to_numpy() == movie_key)
         return int(matches[0]) if matches.size else None

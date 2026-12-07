@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/export_delivery.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Xuất gói bàn giao ZIP đã biên tập loại bỏ dữ liệu thô nhạy cảm từ
+#            một phiên chạy P02 đã xác minh kèm tệp kiểm chứng SHA-256 độc lập.
+# ==============================================================================
+
 """Export a verified P02 run as a redacted, independently readable team ZIP.
 
 Only named publication artifacts cross this boundary. Source datasets, bounded
@@ -39,6 +47,8 @@ CHECK_FIELDS = frozenset({"name", "table", "check_id", "status", "severity", "co
                          "denominator", "rows_checked", "violation_count", "scope", "dimension"})
 
 
+# Sao chép, kiểm tra CRC/SHA-256 và công bố đồng thời cặp tệp ZIP cùng sidecar
+# checksum bằng hard-link độc quyền, tự động hoàn tác nếu xảy ra lỗi.
 def _publish_pair(archive: Path, output: Path, checksum_path: Path, checksum: dict) -> None:
     """Prepare and validate both files before exclusive publication on one volume.
 
@@ -74,6 +84,8 @@ def _publish_pair(archive: Path, output: Path, checksum_path: Path, checksum: di
             raise
 
 
+# Lọc đệ quy từ điển chỉ số, chỉ giữ lại giá trị số hữu hạn/boolean và loại bỏ
+# mọi trường chứa mẫu dòng, văn bản thô hoặc đường dẫn nhạy cảm.
 def _numeric_metrics(value):
     """Keep aggregate numbers only; never pass text, lists or row-shaped samples."""
     if isinstance(value, bool) or value is None:
@@ -87,6 +99,8 @@ def _numeric_metrics(value):
     return None
 
 
+# Biên tập báo cáo chất lượng dữ liệu gốc, chỉ giữ lại kết quả kiểm tra tổng hợp
+# và chỉ số số học đã lọc để phù hợp bàn giao cho nhóm.
 def sanitize_quality(original: dict) -> dict:
     checks = []
     for check in original.get("checks", []):
@@ -104,6 +118,8 @@ def sanitize_quality(original: dict) -> dict:
     return summary
 
 
+# Trích xuất phần tóm tắt an toàn của kết quả đặc trưng hoặc trôi dữ liệu, chỉ
+# giữ lại số liệu tổng hợp và đường dẫn nằm trong danh sách cho phép.
 def _result_summary(original: dict, allowed_paths: set[str]) -> dict:
     safe = {key: original[key] for key in (
         "status", "actual_feature_count", "implemented_feature_count", "row_count",
@@ -119,6 +135,7 @@ def _result_summary(original: dict, allowed_paths: set[str]) -> dict:
     return safe
 
 
+# [P02-DELIVERY-EXPORT] Đóng gói ZIP bàn giao kiểm chứng SHA-256, loại bỏ dòng thô nhạy cảm & chống giả mạo
 def export_delivery(run_dir: Path, output: Path, staging_root: Path | None = None) -> dict:
     """Return archive/checksum paths; refuse tampered runs and existing outputs."""
     run_dir, output = Path(run_dir).resolve(), Path(output).resolve()
@@ -217,6 +234,7 @@ def export_delivery(run_dir: Path, output: Path, staging_root: Path | None = Non
             "size_bytes": checksum["size_bytes"], "sha256": checksum["sha256"], "rows": handoff["rows"], "status": "PASS"}
 
 
+# Giao diện dòng lệnh đóng gói tệp ZIP bàn giao P02 và in thông tin kiểm chứng.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create a verified, redacted P02 team delivery ZIP")
     parser.add_argument("--run-dir", type=Path, required=True)

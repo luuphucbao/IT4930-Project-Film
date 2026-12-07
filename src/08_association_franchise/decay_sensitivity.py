@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/decay_sensitivity.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Phân tích độ nhạy của chỉ số suy giảm doanh thu phần tiếp theo (Sequel Decay) khi loại bỏ ba phim Batman chiếu giới hạn.
+# ==============================================================================
 """Kiểm tra phụ của Sequel Decay: kết quả chính nhạy thế nào với ba phim Batman chỉ chiếu giới hạn.
 
 Kết quả chính (run_all) giữ đủ mọi phim. Ở đây chỉ tính lại khi không tính ba phim trong LIMITED_RELEASE_FILMS
@@ -24,6 +30,7 @@ LIMITED_RELEASE_FRANCHISE = "Batman"
 LIMITED_RELEASE_FILMS = ("Return of the Caped Crusaders", "The Killing Joke", "Batman and Harley Quinn")
 
 
+# Loại bỏ các phim có tiêu đề nằm trong danh sách chỉ định của một franchise và báo lỗi nếu thiếu tên.
 def drop_films(movies, franchise_name, titles):
     """Bảng phim không có các tên trong `titles` của một franchise. Báo lỗi nếu thiếu tên nào."""
     mask = (movies["franchise_name"] == franchise_name) & movies["title_source"].isin(titles)
@@ -33,6 +40,7 @@ def drop_films(movies, franchise_name, titles):
     return movies[~mask]
 
 
+# Tổng hợp trung bình hệ số góc thực, khoảng tin cậy 95%, tỷ lệ %/phần và giá trị riêng của Batman trên các franchise đủ lớn.
 def summarize(decay):
     """Trung bình hệ số góc thực (kèm khoảng tin cậy) của các franchise có hơn MIN_FILMS phim."""
     used = decay.loc[decay["n_films_used"] > MIN_FILMS].set_index("franchise_name")[SLOPE]
@@ -44,6 +52,7 @@ def summarize(decay):
             LIMITED_RELEASE_FRANCHISE: float(used[LIMITED_RELEASE_FRANCHISE])}
 
 
+# Tìm bước nhảy doanh thu danh nghĩa lớn nhất giữa hai phần liên tiếp của một franchise và mức đóng góp vào trung bình.
 def largest_step(movies, franchise_name):
     """Bước nhảy danh nghĩa lớn nhất giữa hai phần liền nhau: phim trước, phim sau, đóng góp vào trung bình %."""
     g = movies[(movies["franchise_name"] == franchise_name) & movies["is_final"]
@@ -57,6 +66,7 @@ def largest_step(movies, franchise_name):
             "contribution_to_mean": float(change[i] / len(change))}
 
 
+# Chạy phân tích độ nhạy giữa tập đầy đủ và tập loại phim chiếu giới hạn, sau đó xuất kết quả JSON.
 def run(out_dir=OUT_DIR):
     trusted, _ = load_trusted()
     movies = build_movie_table(trusted)
@@ -74,6 +84,7 @@ def run(out_dir=OUT_DIR):
     return result
 
 
+# Điểm vào dòng lệnh thực thi kiểm tra độ nhạy Sequel Decay và in tóm tắt so sánh ra màn hình.
 def main():
     result = run()
     for key in ("all_films", "without_limited_release"):

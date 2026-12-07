@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/14_plotly_interactive.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Tạo và xuất 3 biểu đồ tương tác đa chiều dạng HTML bằng Plotly
+#            (scatter kinh phí - doanh thu, sunburst thể loại - mùa, boxplot hệ số thu hồi).
+# ==============================================================================
 """
 P03 - Script 14: Biểu đồ tương tác đa chiều bằng Plotly
 Xuất 3 file HTML tương tác vào outputs/figures/
@@ -18,6 +25,7 @@ import plotly.graph_objects as go
 ARCHIVE_ONLY = True
 
 
+# Nạp bảng phân tích Parquet và lọc riêng cohort archive nếu bật cờ ARCHIVE_ONLY.
 def load_data():
     df = pd.read_parquet(ANALYSIS_TABLE_PATH)
     if ARCHIVE_ONLY:
@@ -25,6 +33,7 @@ def load_data():
     return df
 
 
+# Xuất biểu đồ Plotly ra tệp HTML dùng Plotly.js qua CDN trong thư mục figures.
 def save_html(fig, filename):
     path = FIGURES_DIR / filename
     fig.write_html(str(path), include_plotlyjs="cdn")
@@ -32,7 +41,7 @@ def save_html(fig, filename):
     return path
 
 
-# ── 1. Scatter tương tác: Budget vs Revenue (log-log, màu theo thể loại) ────
+# Vẽ biểu đồ phân tán tương tác log-log giữa kinh phí và doanh thu theo top 8 thể loại kèm đường hòa vốn và Blockbuster.
 def plot_budget_revenue_scatter(df):
     top_genres = df["genre"].value_counts().nlargest(8).index
     dff = df[df["genre"].isin(top_genres)].copy()
@@ -99,7 +108,7 @@ def plot_budget_revenue_scatter(df):
     return save_html(fig, "14_plotly_budget_revenue.html")
 
 
-# ── 2. Sunburst: Doanh thu theo Thể loại → Mùa phát hành ───────────────────
+# Vẽ biểu đồ sunburst tương tác tổng doanh thu thực theo cấu trúc phân cấp thể loại -> mùa phát hành, tô màu theo ROI trung vị.
 def plot_genre_season_sunburst(df):
     top_genres = df["genre"].value_counts().nlargest(8).index
     dff = df[df["genre"].isin(top_genres)].copy()
@@ -134,7 +143,7 @@ def plot_genre_season_sunburst(df):
     return save_html(fig, "14_plotly_genre_season_sunburst.html")
 
 
-# ── 3. Box plot tương tác: Hệ số thu hồi vốn (Revenue Multiple) theo thể loại ─
+# Vẽ biểu đồ hộp tương tác log10 hệ số thu hồi vốn theo top 8 thể loại kèm các đường ngưỡng hòa vốn và Blockbuster.
 def plot_genre_roi_box(df):
     top_genres = df["genre"].value_counts().nlargest(8).index
     dff = df[df["genre"].isin(top_genres)].copy()
@@ -199,6 +208,7 @@ def plot_genre_roi_box(df):
     return save_html(fig, "14_plotly_genre_roi_box.html")
 
 
+# Nạp dữ liệu archive, xuất toàn bộ 3 biểu đồ HTML Plotly và ghi danh sách tệp vào p03_key_findings.json.
 def main():
     df = load_data()
     print(f"Loaded {len(df)} archive movies for Plotly interactive charts")

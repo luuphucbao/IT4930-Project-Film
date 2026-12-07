@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/setup/profile_inputs.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Thực hiện khảo sát chỉ đọc nhanh trên catalog cục bộ đối với khóa,
+#            miền giá trị, khóa ngoại chính và mẫu giới hạn, xuất input_profile.json.
+# ==============================================================================
+
 """Small, read-only input reconnaissance; not the future 18-table quality gate."""
 
 from __future__ import annotations
@@ -21,6 +29,8 @@ QUERIES = {
 }
 
 
+# Xác minh catalog cục bộ, chạy các truy vấn khảo sát khóa/miền/FK cùng mẫu giới
+# hạn, đối chiếu hash DB nguồn và ghi báo cáo input_profile.json.
 def main() -> int:
     spec, evidence = catalog_spec(DEFAULT_MANIFEST)
     verify_catalog(DEFAULT_OUTPUT, spec)

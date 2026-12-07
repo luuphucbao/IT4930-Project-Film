@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/franchise_dynamics.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Tính chỉ số suy giảm doanh thu phần tiếp theo (Sequel Decay) theo USD thực CPI-U, điểm MovieLens và mật độ luật nội bộ cho 20 franchise.
+# ==============================================================================
 import duckdb
 import numpy as np
 import pandas as pd
@@ -7,6 +13,7 @@ from .config import (CPI_BASE_YEAR, CPI_U, DIM_MOVIE_PATH, ER_SUSPECTS_PATH, FAC
                     TRUSTED_MAPPING_PATH)
 
 
+# Quy đổi doanh thu danh nghĩa của một năm về USD thực năm CPI_BASE_YEAR dựa trên bảng chỉ số CPI-U.
 def to_real_usd(gross, year):
     """Quy doanh thu danh nghĩa của năm `year` về USD thực năm CPI_BASE_YEAR theo CPI-U.
 
@@ -18,6 +25,7 @@ def to_real_usd(gross, year):
     return gross * CPI_U[CPI_BASE_YEAR] / CPI_U.get(int(year), np.nan)
 
 
+# Đọc ánh xạ phim-franchise tin cậy của P02 và loại bỏ các phim nghi ghép nhầm theo danh sách er_suspects.csv.
 def load_trusted():
     """Mapping tin cậy của P02 (126 cặp phim-franchise), đã loại các phim nghi ghép nhầm trong er_suspects.csv.
 
@@ -30,6 +38,7 @@ def load_trusted():
     return trusted, n_before - len(trusted)
 
 
+# Dựng bảng 217 phim franchise gắn khóa tin cậy, thứ tự phần phim, cờ đã chiếu xong và doanh thu quy đổi USD thực.
 def build_movie_table(trusted):
     """217 phim nguồn, mỗi phim một dòng.
 
@@ -63,11 +72,13 @@ def build_movie_table(trusted):
     return movies.reset_index(drop=True)
 
 
+# Chuyển chuỗi tiền tệ dạng '$920,204,650' trong silver_franchise sang số thực float.
 def parse_money(text):
     """'$920,204,650' -> 920204650.0 (dùng cho cột average_film_gross của silver_franchise)."""
     return float(text.replace("$", "").replace(",", ""))
 
 
+# Tính tỷ lệ thay đổi doanh thu trung bình giữa hai phần phim liên tiếp trong cùng franchise.
 def sequel_decay_pct(gross):
     """Mức giảm doanh thu trung bình giữa hai phần liên tiếp.
 
@@ -85,6 +96,7 @@ def sequel_decay_pct(gross):
     return sum_decay/(n-1)
 
 
+# Hồi quy tuyến tính log(doanh thu) theo thứ tự phần phim và trả về hệ số góc đo tốc độ suy giảm ổn định hơn %.
 def sequel_decay_slope_log(gross):
     """Hệ số góc của đường thẳng khớp log(doanh thu) theo thứ tự phần phim.
 
@@ -99,6 +111,7 @@ def sequel_decay_slope_log(gross):
     return line[0]
 
 
+# Tính bảng chỉ số Sequel Decay (danh nghĩa và thực) cho từng franchise trên các phim đã chiếu xong và đủ doanh thu.
 def movie_decay_table(movies):
     """Tính Sequel Decay cho từng franchise, chỉ dùng phim đã chiếu xong (is_final) và có doanh thu.
 
@@ -128,6 +141,7 @@ def movie_decay_table(movies):
     return pd.DataFrame(rows)
 
 
+# Tính tổng lượt đánh giá, điểm trung bình và tỷ lệ điểm >= 4.0 trên MovieLens cho từng franchise từ các phim tin cậy.
 def ratings_metrics(trusted):
     """Chỉ số ratings MovieLens cho mỗi franchise (chỉ tính trên các phim trong mapping tin cậy).
 
@@ -155,6 +169,7 @@ def ratings_metrics(trusted):
     """, [str(FACT_MOVIE_RATINGS_PATH), str(SILVER_FRANCHISE_PATH)]).df()
 
 
+# [P08-SEQUEL-DECAY] Quy đổi doanh thu thực CPI-U, hồi quy độ dốc log-gross theo thứ tự phần & bootstrap 95% CI cho 20 vũ trụ điện ảnh
 def decay_insight(decay_table, column="sequel_decay_slope_log_real", n_boot=2000):
     """Insight 2: trung bình `column` của các franchise có hơn 5 phim, kèm khoảng tin cậy bootstrap 95%.
 
@@ -179,18 +194,21 @@ def decay_insight(decay_table, column="sequel_decay_slope_log_real", n_boot=2000
     }
 
 
+# Tạo từ điển ánh xạ mỗi movie_key sang tập frozenset các tên franchise mà phim đó thuộc về.
 def franchise_sets(trusted):
     """movie_key -> frozenset tên franchise (một phim có thể thuộc nhiều franchise)."""
     return (trusted.groupby(trusted["movie_key"].astype(int))["franchise_name"]
                    .agg(frozenset).to_dict())
 
 
+# Tìm giao các franchise chung mà tất cả phim trong danh sách keys cùng thuộc về.
 def common_franchises(keys, franchises_of):
     """Các franchise mà MỌI phim trong `keys` cùng thuộc; rỗng nếu có phim ngoài mapping."""
     sets = [franchises_of.get(int(k), frozenset()) for k in keys]
     return frozenset.intersection(*sets) if sets else frozenset()
 
 
+# Đếm số luật kết hợp nội bộ và tìm giá trị Lift nội bộ lớn nhất cho từng franchise dựa trên mapping tin cậy.
 def rule_metrics(rules, trusted):
     """Chỉ số luật kết hợp nội bộ từng franchise (chỉ nhìn các phim trong mapping tin cậy).
 
@@ -216,6 +234,7 @@ def rule_metrics(rules, trusted):
     return out.reset_index()
 
 
+# Ghép số liệu gốc silver_franchise với bảng Sequel Decay, điểm MovieLens và chỉ số luật nội bộ cho đủ 20 franchise.
 def build_franchise_metrics(movies, trusted, rules=None):
     """Ghép mọi chỉ số thành bảng franchise_metrics: mỗi franchise một dòng (đủ 20).
 

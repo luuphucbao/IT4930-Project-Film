@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/scoring.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Triển khai công thức tính chỉ số uy tín văn hóa CPI (phiên bản cpi_v2), đối khớp chính xác Oscar OMDb-Wikipedia và chống đếm trùng giải thưởng.
+# ==============================================================================
 """Versioned heuristic CPI: exact entity reconciliation and no double counting."""
 import re
 import unicodedata
@@ -16,16 +22,19 @@ AWARDS = {'oscar': (10.,r'Oscars?|Academy Awards?'),
           'emmy': (4.,r'(?:Primetime )?Emm(?:y|ies)')}
 
 
+# Chuẩn hóa tiêu đề phim bằng NFKC, chuyển chữ thường và thay ký tự không phải chữ-số bằng khoảng trắng đơn.
 def title_key(value):
     text=unicodedata.normalize('NFKC',str(value)).casefold()
     return ' '.join(''.join(c if c.isalnum() else ' ' for c in text).split())
 
 
+# Trích xuất năm 4 chữ số đứng đầu chuỗi ngày/năm phát hành, trả về None nếu không hợp lệ.
 def year_value(value):
     match=re.match(r'^(\d{4})(?:\D|$)',str(value).strip())
     return int(match[1]) if match else None
 
 
+# Tách số lần thắng và đề cử cho từng hệ thống giải danh giá và giải chung từ chuỗi OMDb, xác định phạm vi tổng hay bổ sung.
 def parse_named(value):
     """OMDb nominated-for counts are non-winning nominations; unknown stays None."""
     missing=pd.isna(value) or str(value).strip().lower() in {'','n/a','none'}
@@ -48,6 +57,7 @@ def parse_named(value):
     return counts
 
 
+# Đối khớp chính xác phim OMDb với bảng Oscar Wikipedia theo (tiêu đề chuẩn hóa/bí danh TMDB, năm) và cô lập các bản ghi mơ hồ hoặc xung đột.
 def resolve_oscars(omdb, wiki, movies=None):
     """No fuzzy/title-only joins; conflicting Wikipedia duplicates are quarantined."""
     require_columns(omdb,{'omdb_title','year','tmdb_id','imdb_id'})
@@ -89,6 +99,7 @@ def resolve_oscars(omdb, wiki, movies=None):
     return result
 
 
+# [P05-CPI-PRESTIGE] Đối khớp Oscar OMDb-Wikipedia theo (title_key, year) & tính chỉ số uy tín nghệ thuật CPI giảm chấn log1p
 def score_movies(omdb, wiki, config, movies=None):
     """Score observed evidence; missing evidence gets NaN, never a numeric base-only score."""
     if min(config.base_score,config.nomination_weight,config.oscar_weight,config.other_weight)<0:
@@ -103,6 +114,7 @@ def score_movies(omdb, wiki, config, movies=None):
     features=pd.concat([raw,parsed,matches.drop(columns=['imdb_id','tmdb_id'])],axis=1)
     scores=[];components=[];audits=[]
     for row in features.to_dict('records'):
+        # Kiểm tra giá trị số liệu giải thưởng đã được quan sát (khác None và không phải NaN).
         def observed(value): return value is not None and pd.notna(value)
         used={name:(row[f'{name}_wins'],row[f'{name}_nominations']) for name in AWARDS}
         state=row['match_status'];source='omdb_named_only';conflict=False

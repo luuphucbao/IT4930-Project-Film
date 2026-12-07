@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/source_audit.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Kiểm toán chế độ chỉ đọc độ phủ nguồn dữ liệu OMDb/Wikipedia/TMDB và phân loại nguyên nhân không khớp hoặc xung đột Oscar.
+# ==============================================================================
 """Read-only R04 audit of source coverage and frozen-snapshot reconciliation.
 
 Writes audit artifacts only; never edits Bronze or changes CPI scoring rules.
@@ -12,6 +18,7 @@ from .scoring import title_key, year_value, score_movies
 from .awards_knowledge import AwardsConfig
 
 
+# Phân tích độ phủ đối khớp từng phim OMDb với Wikipedia Oscars, xuất bảng nguyên nhân, bản ghi lỗi/xung đột và tệp summary.json.
 def audit_sources(bronze_dir, output_dir):
     bronze_dir, output_dir = Path(bronze_dir), Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

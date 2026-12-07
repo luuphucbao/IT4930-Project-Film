@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/09_season_analysis.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích tính mùa vụ phòng vé theo 12 tháng và 3 mùa (Hè, Lễ, Thường),
+#            tách hiệu ứng mùa khỏi hiệu ứng chọn lọc kinh phí bằng kiểm định t-test và OLS.
+# ==============================================================================
 """
 P03 - 09: Mùa phát hành (Q5 factor effect, Q10 time signal) — t-test mùa vụ
 
@@ -20,11 +27,14 @@ from stats_utils import compare_groups, compare_two, design_matrix, ols
 MONTHS = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"]
 
 
+# Tính trung bình hình học và khoảng tin cậy 95% từ chuỗi giá trị đã lấy log tự nhiên.
 def geo_mean_ci(v):
     m, se = v.mean(), v.std(ddof=1) / np.sqrt(len(v))
     return np.exp(m), np.exp(m - 1.96 * se), np.exp(m + 1.96 * se)
 
 
+# [P03-SEASONALITY-OLS] Tách hiệu ứng mùa phát hành Hè/Lễ khỏi thiên lệch chọn lọc ngân sách bằng OLS kiểm soát & Welch test
+# Lập hồ sơ doanh thu/ngân sách/tỷ lệ lỗ theo 12 tháng, kiểm định mùa vụ thô và có kiểm soát OLS, vẽ biểu đồ và lưu JSON.
 def main():
     apply_style()
     fin = load_main().dropna(subset=["season"])

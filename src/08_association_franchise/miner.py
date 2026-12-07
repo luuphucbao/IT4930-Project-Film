@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/miner.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Khai phá tập phổ biến và luật kết hợp bằng FP-Growth trên ma trận thưa, gán nhãn cùng franchise và đo tốc độ đối chiếu với Apriori.
+# ==============================================================================
 import argparse
 import json
 import platform
@@ -14,6 +20,7 @@ from .franchise_dynamics import common_franchises, franchise_sets
 from .data_loader import build_basket
 
 
+# [P08-FPGROWTH-MINER] Khai phá luật kết hợp FP-Growth trên ma trận thưa, lọc Confidence/Lift & benchmark tốc độ với Apriori
 def mine_itemsets(basket, min_support, max_len=MAX_LEN):
     """FP-Growth trên ma trận thưa. Itemset là chỉ số cột; đổi sang movie_key bằng basket.columns."""
     t0 = time.perf_counter()
@@ -23,10 +30,12 @@ def mine_itemsets(basket, min_support, max_len=MAX_LEN):
     return itemsets, seconds
 
 
+# Chuyển một tập chỉ số cột itemset của mlxtend sang danh sách movie_key kiểu nguyên đã sắp xếp.
 def to_movie_keys(basket, itemset):
     return sorted(int(basket.columns[i]) for i in itemset)
 
 
+# Sinh bảng luật kết hợp từ các tập phổ biến, lọc theo ngưỡng confidence và lift, rồi sắp xếp và đánh rule_id.
 def build_rules(basket, itemsets, min_confidence=MIN_CONFIDENCE, min_lift=MIN_LIFT):
     rules = association_rules(itemsets, num_itemsets=len(basket), metric="confidence",
                               min_threshold=min_confidence)
@@ -39,6 +48,7 @@ def build_rules(basket, itemsets, min_confidence=MIN_CONFIDENCE, min_lift=MIN_LI
     return rules
 
 
+# Bổ sung cột boolean same_franchise cho biết toàn bộ phim ở hai vế luật có chung ít nhất một franchise tin cậy hay không.
 def add_same_franchise(rules, mapping_path=TRUSTED_MAPPING_PATH):
     """same_franchise = mọi phim ở X và Y cùng thuộc ít nhất một franchise chung trong mapping tin cậy P02."""
     if not mapping_path.exists():
@@ -47,6 +57,7 @@ def add_same_franchise(rules, mapping_path=TRUSTED_MAPPING_PATH):
         return rules
     franchises_of = franchise_sets(pd.read_parquet(mapping_path))
 
+    # Kiểm tra một dòng luật có tất cả phim ở vế trái và vế phải thuộc cùng ít nhất một franchise hay không.
     def same(row):
         keys = list(row["antecedent_keys"]) + list(row["consequent_keys"])
         return bool(common_franchises(keys, franchises_of))
@@ -55,6 +66,7 @@ def add_same_franchise(rules, mapping_path=TRUSTED_MAPPING_PATH):
     return rules
 
 
+# Lọc các luật 1 phim => 1 phim cho hệ gợi ý, sắp xếp theo Lift/Confidence và đánh thứ hạng trong từng phim vế trái.
 def rules_for_recsys(rules):
     """Chỉ giữ luật 1 phim => 1 phim, xếp theo Lift rồi Confidence, đánh rank trong từng X."""
     one = rules[(rules["antecedent_keys"].apply(len) == 1) & (rules["consequent_keys"].apply(len) == 1)].copy()
@@ -65,6 +77,7 @@ def rules_for_recsys(rules):
     return one.reset_index(drop=True)
 
 
+# Kiểm tra ràng buộc hợp lệ của bảng luật: vế trái và vế phải rời nhau, đồng thời mọi luật đều có Lift > MIN_LIFT.
 def check_rules(rules):
     """Kiểm tra không luật nào có X giao Y và mọi luật có Lift > MIN_LIFT."""
     overlap = rules.apply(lambda r: bool(set(r["antecedent_keys"]) & set(r["consequent_keys"])), axis=1).sum()
@@ -72,6 +85,7 @@ def check_rules(rules):
     assert (rules["lift"] > MIN_LIFT).all(), "có luật Lift <= MIN_LIFT"
 
 
+# Chạy lặp lại một hàm callable `repeats` lần và trả về kết quả lần cuối cùng danh sách thời gian đo theo giây.
 def timed(run, repeats):
     """Chạy `run` `repeats` lần; trả về (kết quả lần cuối, list thời gian giây)."""
     times = []
@@ -82,6 +96,7 @@ def timed(run, repeats):
     return result, times
 
 
+# Tạo một dòng tóm tắt kết quả benchmark gồm trung vị và danh sách thời gian đo, đồng thời in ra màn hình.
 def timing_row(name, n_itemsets, times):
     row = {"cấu hình": name, "số tập phổ biến": n_itemsets,
            "trung vị (giây)": round(statistics.median(times), 2),
@@ -90,6 +105,7 @@ def timing_row(name, n_itemsets, times):
     return row
 
 
+# So sánh thời gian chạy giữa FP-Growth và Apriori trên cả dữ liệu thưa lẫn đặc và lưu kết quả sau từng cấu hình.
 def benchmark(basket, min_support=QUICK_MIN_SUPPORT, repeats=BENCHMARK_REPEATS, save=True, dense=None):
     """FP-Growth vs Apriori trên ma trận thưa và bảng bool đặc; báo trung vị của `repeats` lần đo."""
     dense = basket.sparse.to_dense() if dense is None else dense
@@ -111,6 +127,7 @@ def benchmark(basket, min_support=QUICK_MIN_SUPPORT, repeats=BENCHMARK_REPEATS, 
 GRID_SUPPORTS = (0.20, 0.15, 0.10, 0.075)
 
 
+# Chạy lưới benchmark ở nhiều mức min_support, đo tách biệt thêm bước dựng FP-Tree của mlxtend và FPTree tự cài.
 def benchmark_grid(basket, supports=GRID_SUPPORTS, repeats=BENCHMARK_REPEATS):
     """Benchmark ở nhiều mức support, kèm thời gian riêng của bước dựng cây.
 
@@ -140,6 +157,7 @@ def benchmark_grid(basket, supports=GRID_SUPPORTS, repeats=BENCHMARK_REPEATS):
     return pd.DataFrame(rows)
 
 
+# Ghi bảng kết quả lưới benchmark ra tệp CSV và JSON kèm thông số môi trường vào thư mục artifacts/benchmark.
 def save_benchmark_grid(rows, basket, supports, repeats):
     BENCHMARK_OUT_DIR.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(BENCHMARK_OUT_DIR / "benchmark_grid.csv", index=False, encoding="utf-8-sig")
@@ -154,6 +172,7 @@ def save_benchmark_grid(rows, basket, supports, repeats):
                                                                       default=str), encoding="utf-8")
 
 
+# Ghi bảng kết quả benchmark đơn lẻ ra tệp CSV và JSON kèm cấu hình chạy vào thư mục artifacts/benchmark.
 def save_benchmark(rows, basket, min_support, repeats):
     """Ghi kết quả benchmark ra artifacts/benchmark/ (CSV để xem nhanh, JSON kèm tham số và môi trường)."""
     BENCHMARK_OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -167,6 +186,7 @@ def save_benchmark(rows, basket, min_support, repeats):
     (BENCHMARK_OUT_DIR / "benchmark.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+# Điểm vào dòng lệnh chạy khai phá FP-Growth hoặc thực hiện benchmark tốc độ theo các cờ đầu vào.
 def main():
     parser = argparse.ArgumentParser(description="P08: FP-Growth và luật kết hợp")
     parser.add_argument("--quick", action="store_true", help=f"dùng min_support={QUICK_MIN_SUPPORT} để kiểm tra nhanh")

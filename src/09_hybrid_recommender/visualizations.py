@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/visualizations.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Tạo và xuất 5 biểu đồ chất lượng công bố khoa học (PNG 300 DPI và PDF vector) cho đối sánh mô hình, tầm quan trọng TreeSHAP, thác nước cục bộ, định tuyến cold-start và giải thích doanh thu.
+# ==============================================================================
+
 """Publication-Quality 300-DPI Academic Visualizations for Module 9.
 """
 
@@ -32,6 +39,7 @@ plt.rcParams["legend.fontsize"] = 10
 plt.rcParams["figure.titlesize"] = 14
 
 
+# Xuất một đối tượng biểu đồ Matplotlib đồng thời ra tệp PNG 300 DPI và PDF vector rồi đóng cửa sổ đồ thị.
 def export_figure(fig: plt.Figure, base_filename: str) -> None:
     """Export a Matplotlib figure in both high-res PNG (300 DPI) and vector PDF."""
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,6 +54,7 @@ def export_figure(fig: plt.Figure, base_filename: str) -> None:
 # ---------------------------------------------------------------------------
 # Figure 1: 5-Model Ablation Benchmark Metrics
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ cột nhóm so sánh 5 cấu hình gợi ý trên 4 chỉ số HitRate@10, NDCG@10, MRR@10 và ILD@10.
 def plot_model_ablation_metrics(benchmark_data: Dict[str, Any]) -> None:
     models_dict = benchmark_data.get("models_comparison", {})
     if not models_dict:
@@ -109,6 +118,7 @@ def plot_model_ablation_metrics(benchmark_data: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 # Figure 2: Global TreeSHAP Summary (Feature Importance)
 # ---------------------------------------------------------------------------
+# Tính giá trị tuyệt đối SHAP trung bình trên tập phim mỏ neo và vẽ biểu đồ xếp hạng tầm quan trọng toàn cục của 14 đặc trưng lai ghép.
 def plot_global_shap_summary(explainer: DualTreeSHAPExplainer, catalog: UnifiedMovieCatalog) -> None:
     # Sample 50 pairs to compute mean absolute SHAP values
     anchors = [27205, 157336, 155, 238, 862, 11]
@@ -161,6 +171,7 @@ def plot_global_shap_summary(explainer: DualTreeSHAPExplainer, catalog: UnifiedM
 # ---------------------------------------------------------------------------
 # Figure 3: Local TreeSHAP Waterfall Case Study
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ thác nước TreeSHAP cục bộ minh họa đóng góp của 8 đặc trưng nổi bật nhất khi gợi ý Interstellar từ phim mồi Inception.
 def plot_local_shap_waterfall(explainer: DualTreeSHAPExplainer, catalog: UnifiedMovieCatalog) -> None:
     # Case study: Inception (27205) -> Interstellar (157336)
     seed_k, cand_k = 27205, 157336
@@ -213,6 +224,7 @@ def plot_local_shap_waterfall(explainer: DualTreeSHAPExplainer, catalog: Unified
 # ---------------------------------------------------------------------------
 # Figure 4: 3-Tier Cold-Start Performance & Signal Weights
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ thanh xếp chồng thể hiện tỷ trọng phân bổ 5 kênh tín hiệu cho 3 chế độ định tuyến khởi động lạnh của P09.
 def plot_cold_start_performance() -> None:
     modes = ["WARM_HYBRID\n(Người dùng quen)", "COLD_USER_WITH_SEED\n(Khách mới + Phim mồi)", "COLD_NEW_RELEASE\n(Phim mới 2024-2026)"]
 
@@ -264,6 +276,7 @@ def plot_cold_start_performance() -> None:
 # ---------------------------------------------------------------------------
 # Figure 5: Box Office TreeSHAP Attribution (P04 Integration)
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ đóng góp TreeSHAP cho từng yếu tố dự báo doanh thu phòng vé trên một hồ sơ phim bom tấn mẫu.
 def plot_box_office_shap_attribution(explainer: DualTreeSHAPExplainer) -> None:
     sample_movie_payload = {
         "log_budget": 8.2,                    # $160M blockbuster budget
@@ -318,6 +331,7 @@ def plot_box_office_shap_attribution(explainer: DualTreeSHAPExplainer) -> None:
 # ---------------------------------------------------------------------------
 # Master Visualization Runner
 # ---------------------------------------------------------------------------
+# Điều phối vẽ và xuất toàn bộ 5 biểu đồ đánh giá và giải thích XAI của phân hệ P09.
 def generate_all_p09_figures(
     catalog: UnifiedMovieCatalog,
     ranker: Stage2GBDTRanker,

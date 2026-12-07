@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/figures.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Vẽ các biểu đồ Matplotlib cho nghiên cứu ngữ nghĩa tag gồm mặt phẳng chiếu UMAP của BERTopic, so sánh mô hình và độ ổn định qua nhiều seed.
+# ==============================================================================
 """Các biểu đồ Matplotlib của thí nghiệm; không huấn luyện hoặc sửa dữ liệu."""
 from pathlib import Path
 
@@ -8,6 +14,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 
+# Vẽ biểu đồ phân tán 2 chiều đầu của phép chiếu UMAP cho BERTopic tô màu theo mã chủ đề huấn luyện và lưu PNG/PDF.
 def plot_bertopic_projection(projection, path: Path) -> None:
     """Vẽ hai chiều đầu của projection dùng cho clustering, tô màu theo topic train."""
     figure, axes = plt.subplots(figsize=(9, 6))
@@ -28,6 +35,7 @@ def plot_bertopic_projection(projection, path: Path) -> None:
     plt.close(figure)
 
 
+# Đọc các bảng kết quả và tọa độ chiếu đã lưu của nghiên cứu ngữ nghĩa để dựng lại toàn bộ biểu đồ PNG/PDF.
 def build_from_saved(input_dir, output_dir):
     """Load saved semantic artifacts and draw through the same plotting functions."""
     import json
@@ -46,6 +54,7 @@ def build_from_saved(input_dir, output_dir):
         plot_bertopic_projection(pd.read_parquet(projection), figures / "bertopic_projection.png")
 
 
+# Vẽ biểu đồ cột song song so sánh coherence c_v và tỷ lệ nhiễu trên tập test giữa các mô hình chủ đề.
 def plot_model_comparison(comparison, path: Path) -> None:
     """Đặt coherence và noise cạnh nhau; không diễn giải chúng như accuracy."""
     figure, axes = plt.subplots(1, 2, figsize=(10, 4))
@@ -61,6 +70,7 @@ def plot_model_comparison(comparison, path: Path) -> None:
     plt.close(figure)
 
 
+# Vẽ biểu đồ trung bình kèm độ lệch chuẩn qua các seed cho coherence c_v, tỷ lệ nhiễu và số chủ đề không nhiễu.
 def plot_seed_comparison(summary, path):
     """Mean/sample SD on the fixed held-out split; support remains in the CSV."""
     figure, axes = plt.subplots(1, 3, figsize=(15, 4.5))

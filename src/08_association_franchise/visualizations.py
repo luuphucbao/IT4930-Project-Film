@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/visualizations.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Vẽ đồ thị mạng đồng xem tương tác (PyVis HTML) và bộ biểu đồ tĩnh 300 DPI cho benchmark, luật kết hợp, franchise và phim hoạt hình.
+# ==============================================================================
 """Hình của P08 từ kết quả của một run: đồ thị mạng tương tác (HTML) và các biểu đồ tĩnh (PNG, 300 DPI).
 
 Chạy từ thư mục gốc repo (sau run_all):
@@ -49,6 +55,7 @@ INK, INK2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, AXIS, SURFACE, NEUTRAL = "#E5E7EB", "#9CA3AF", "white", "#b8b6ae"
 
 
+# Thiết lập cấu hình giao diện matplotlib thống nhất toàn nhóm (font DejaVu Sans, nền trắng, lưới nét đứt nhạt).
 def setup_style():
     """Cùng style với P03/P06: DejaVu Sans, nền trắng, bỏ khung trên/phải, lưới nét đứt nhạt."""
     plt.rcParams.update({
@@ -63,15 +70,18 @@ def setup_style():
     })
 
 
+# Định dạng số thực theo chuẩn tiếng Việt với dấu phẩy thập phân và ký tự dấu trừ chuẩn (−).
 def vn(x, digits=2):
     """Số kiểu Việt Nam: dấu phẩy thập phân, dấu trừ thật."""
     return f"{x:.{digits}f}".replace(".", ",").replace("-", "−")
 
 
+# Rút gọn chuỗi vượt quá n ký tự bằng cách cắt cuối và thêm dấu ba chấm (…).
 def short(text, n=34):
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+# Lưu biểu đồ matplotlib ra PNG 300 DPI trong thư mục figures của run và sao chép sang docs/08_p08/figures/.
 def save(fig, run_dir, name):
     out = run_dir / "figures" / name
     out.parent.mkdir(exist_ok=True)
@@ -95,6 +105,7 @@ PALETTE = ["#1F77B4", "#FF7F0E", "#2CA02C", "#9467BD", "#8C564B", "#E377C2", "#1
            "#756BB1", "#636363", "#FD8D3C", "#74C476"]
 
 
+# Tìm thư mục run P08 mới nhất có chứa manifest.json trong artifacts/.
 def latest_run():
     runs = sorted(p for p in ARTIFACTS_DIR.glob("p08-*") if (p / "manifest.json").exists())
     if not runs:
@@ -102,6 +113,7 @@ def latest_run():
     return runs[-1]
 
 
+# Lọc tối đa max_edges luật 1-1 có Lift > min_lift, khử trùng hai chiều bằng chiều có Confidence cao hơn.
 def pick_edges(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     """Các cạnh mạnh nhất: luật 1 => 1 có Lift > min_lift, mỗi cặp phim một cạnh."""
     rules = pd.read_parquet(run_dir / "rules_for_recsys.parquet")
@@ -112,6 +124,7 @@ def pick_edges(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     return rules.sort_values("lift", ascending=False).head(max_edges).reset_index(drop=True)
 
 
+# Gom siêu dữ liệu cho từng nút phim gồm tiêu đề, năm phát hành, support đơn lẻ và franchise tin cậy P02.
 def node_info(run_dir, movie_keys):
     """Tên phim, support (tập 1 phim) và franchise (nếu nằm trong mapping tin cậy P02) của từng node."""
     con = duckdb.connect()
@@ -142,12 +155,14 @@ def node_info(run_dir, movie_keys):
     return info
 
 
+# Gán bảng màu cố định cho 20 franchise theo thứ tự franchise_rank để màu sắc ổn định giữa các lần vẽ.
 def franchise_colors():
     """Mỗi franchise một màu cố định (theo thứ tự hạng) để đồ thị lần nào cũng giống nhau."""
     names = pd.read_parquet(SILVER_FRANCHISE_PATH).sort_values("franchise_rank")["franchise_name"].tolist()
     return {name: PALETTE[i % len(PALETTE)] for i, name in enumerate(names)}
 
 
+# Dựng đối tượng đồ thị mạng tương tác PyVis với nút phim (màu theo franchise, cỡ theo support) và cạnh luật đồng xem.
 def build_network(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     edges = pick_edges(run_dir, min_lift, max_edges)
     keys = set(edges["antecedent_key"]) | set(edges["consequent_key"])
@@ -175,6 +190,7 @@ def build_network(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     return net, edges, info
 
 
+# Xuất đồ thị mạng đồng xem tương tác ra tệp HTML UTF-8 và trả về thống kê số nút, tổng số cạnh, số cạnh nội bộ.
 def write_network_html(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     """Ghi <run>/figures/franchise_network.html; trả về (đường dẫn, số phim, số cạnh, số cạnh cùng franchise)."""
     net, edges, info = build_network(run_dir, min_lift, max_edges)
@@ -190,12 +206,14 @@ def write_network_html(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
 # Luật kết hợp, benchmark, đồ thị mạng
 # ---------------------------------------------------------------------------
 
+# Tra cứu cột collection_id của TMDB trong dim_movie tương ứng với danh sách movie_keys.
 def tmdb_collections(movie_keys):
     """collection_id của TMDB (trong dim_movie) cho từng movie_key; NaN nếu phim không thuộc collection nào."""
     dim = pd.read_parquet(DIM_MOVIE_PATH, columns=["movie_key", "collection_id"]).set_index("movie_key")
     return dim["collection_id"].reindex(list(movie_keys))
 
 
+# Kiểm tra từng cặp phim (a_keys, b_keys) có thuộc cùng một collection TMDB hay không.
 def same_collection(a_keys, b_keys):
     """True khi hai phim cùng một collection của TMDB (cùng loạt phim); phim không có collection -> False."""
     a = tmdb_collections(a_keys).to_numpy()
@@ -203,12 +221,14 @@ def same_collection(a_keys, b_keys):
     return np.array([pd.notna(x) and pd.notna(y) and x == y for x, y in zip(a, b)], dtype=bool)
 
 
+# Rút gọn tiêu đề phim dài (ví dụ rút gọn cụm "Harry Potter and the") để hiển thị gọn trên trục biểu đồ.
 def short_title(title, n=40):
     """Rút gọn tên phim cho nhãn: 'Harry Potter and the X (năm)' -> 'Harry Potter: X (năm)'."""
     title = title.replace("Harry Potter and the ", "Harry Potter: ")
     return short(title, n)
 
 
+# Vẽ biểu đồ cột ngang top cặp phim 1-1 có Lift cao nhất, phân màu theo cùng loạt phim hay khác loạt phim TMDB.
 def plot_top_rules(run_dir, top=12):
     """Các cặp phim có Lift cao nhất (mỗi cặp một thanh, giữ chiều có Confidence cao hơn).
 
@@ -239,6 +259,7 @@ def plot_top_rules(run_dir, top=12):
     return save(fig, run_dir, FIG_TOP_RULES)
 
 
+# Vẽ biểu đồ cột ngang so sánh thời gian chạy trung vị giữa FP-Growth và Apriori trên ma trận thưa và đặc.
 def plot_benchmark(run_dir):
     bench = pd.read_csv(BENCHMARK_OUT_DIR / "benchmark.csv", encoding="utf-8-sig")
     bench[["algo", "input"]] = bench["cấu hình"].str.split(" / ", expand=True)
@@ -267,6 +288,7 @@ def plot_benchmark(run_dir):
     return save(fig, run_dir, "p08_benchmark.png")
 
 
+# Vẽ biểu đồ đường thang log so sánh thời gian khai phá và bước dựng cây theo các mức min_support.
 def plot_benchmark_grid(run_dir):
     """Thời gian theo min_support (thang log): thuật toán theo màu, thưa/đặc theo kiểu nét."""
     grid = pd.read_csv(BENCHMARK_OUT_DIR / "benchmark_grid.csv", encoding="utf-8-sig")
@@ -302,6 +324,7 @@ def plot_benchmark_grid(run_dir):
     return save(fig, run_dir, FIG_BENCHMARK)
 
 
+# Vẽ bản tĩnh rút gọn của đồ thị mạng đồng xem bằng NetworkX (bố cục Kamada-Kawai) cho báo cáo in ấn.
 def plot_network(run_dir, max_edges=90, n_labels=4):
     """Bản tĩnh, rút gọn của đồ thị mạng: chỉ các cạnh Lift cao nhất để in được.
 
@@ -349,6 +372,7 @@ def plot_network(run_dir, max_edges=90, n_labels=4):
 # Franchise
 # ---------------------------------------------------------------------------
 
+# Vẽ biểu đồ phân bố tốc độ thay đổi doanh thu thực mỗi phần (Sequel Decay) của từng franchise kèm KTC 95% bootstrap.
 def plot_sequel_decay(run_dir):
     """Mức thay đổi doanh thu thực mỗi phần (từ hệ số góc log) của từng franchise."""
     fm = pd.read_parquet(run_dir / "franchise_metrics.parquet")
@@ -383,6 +407,7 @@ def plot_sequel_decay(run_dir):
     return save(fig, run_dir, FIG_SEQUEL_DECAY)
 
 
+# Chuẩn bị dữ liệu quỹ đạo doanh thu thực (% so với phần đỉnh cao) cho các franchise có nhiều hơn min_films phim.
 def trajectory_panels(movies, metrics, min_films=MIN_FILMS):
     """Doanh thu thực từng phần, tính theo % so với phần cao nhất, của các franchise có hơn `min_films` phim.
 
@@ -403,6 +428,7 @@ def trajectory_panels(movies, metrics, min_films=MIN_FILMS):
     return panels
 
 
+# Vẽ lưới tiểu đồ thị quỹ đạo doanh thu thực qua từng phần phim của các franchise lớn, đánh dấu phần đạt đỉnh.
 def plot_trajectories(run_dir):
     """Mỗi franchise một ô nhỏ: quỹ đạo doanh thu thực qua các phần, chấm cam là phần cao nhất."""
     panels = trajectory_panels(pd.read_parquet(run_dir / "franchise_movie_metrics.parquet"),
@@ -436,6 +462,7 @@ def plot_trajectories(run_dir):
 # Phim hoạt hình
 # ---------------------------------------------------------------------------
 
+# Vẽ biểu đồ phân tán doanh thu toàn cầu (thang log) và điểm MovieLens của top 50 phim hoạt hình, phân biệt franchise và độc lập.
 def plot_animated_scatter(run_dir, n_label=4):
     trends = pd.read_parquet(run_dir / "animated_trends.parquet")
     rated = trends[trends["ml_avg_rating"].notna()].copy()
@@ -470,6 +497,7 @@ def plot_animated_scatter(run_dir, n_label=4):
     return save(fig, run_dir, FIG_ANIMATED)
 
 
+# Vẽ biểu đồ tạ so sánh điểm MovieLens và doanh thu giữa phần sớm nhất và muộn nhất của các loạt phim hoạt hình top 50.
 def plot_animated_sequels(run_dir):
     """Phần sớm nhất và muộn nhất (trong top 50, có rating) của mỗi collection: điểm và doanh thu."""
     con = duckdb.connect()
@@ -514,6 +542,7 @@ def plot_animated_sequels(run_dir):
 # Hai hình theo cấu trúc chung của nhóm: toàn bộ luật, và 20 franchise
 # ---------------------------------------------------------------------------
 
+# Vẽ biểu đồ phân tán toàn bộ luật kết hợp trên mặt phẳng Support–Confidence tô màu theo Lift và khoanh vùng luật nội bộ franchise.
 def plot_rules_scatter(run_dir):
     """Toàn bộ luật trên mặt phẳng Support - Confidence, màu theo Lift; khoanh các luật cùng franchise."""
     rules = pd.read_parquet(run_dir / "association_rules.parquet").sort_values("lift")
@@ -540,6 +569,7 @@ def plot_rules_scatter(run_dir):
     return save(fig, run_dir, FIG_RULES)
 
 
+# Đặt nhãn văn bản cạnh các điểm scatter bằng cách thử 4 hướng trên/dưới/phải/trái để tránh đè điểm và đè nhãn khác.
 def label_points(ax, xs, ys, names, sizes, fontsize=6.5):
     """Ghi nhãn cạnh từng điểm; thử lần lượt trên, dưới, phải, trái và lấy vị trí đầu tiên không đè
     điểm nào và không đè nhãn đã đặt. `sizes` là cỡ điểm (tham số s của scatter, đơn vị point^2)."""
@@ -570,6 +600,7 @@ def label_points(ax, xs, ys, names, sizes, fontsize=6.5):
         placed.append(box)
 
 
+# Vẽ ma trận hiệu quả 20 franchise theo số phim, doanh thu trung bình/phim, tổng doanh thu (cỡ điểm) và dấu Sequel Decay.
 def plot_franchise_matrix(run_dir):
     """20 franchise: số phim và doanh thu trung bình mỗi phim; cỡ điểm theo tổng doanh thu,
     màu theo dấu của hệ số góc log doanh thu thực (Sequel Decay)."""
@@ -611,6 +642,7 @@ PLOTS = (plot_benchmark_grid, plot_rules_scatter, plot_network, plot_sequel_deca
          plot_animated_scatter, plot_top_rules, plot_animated_sequels, plot_trajectories)
 
 
+# Sinh đồng loạt đồ thị mạng HTML và toàn bộ danh sách biểu đồ PNG cho một run_dir cụ thể.
 def render_all(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     """Ghi đồ thị mạng HTML và mọi hình PNG của một run. Trả về danh sách file đã ghi."""
     setup_style()
@@ -628,6 +660,7 @@ def render_all(run_dir, min_lift=MIN_EDGE_LIFT, max_edges=MAX_EDGES):
     return written
 
 
+# Điểm vào dòng lệnh vẽ lại toàn bộ đồ thị mạng và biểu đồ tĩnh cho run được chọn (hoặc run mới nhất).
 def main():
     parser = argparse.ArgumentParser(description="Đồ thị mạng và biểu đồ tĩnh của P08")
     parser.add_argument("--run", help="run_id (mặc định: run mới nhất)")

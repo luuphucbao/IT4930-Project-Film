@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/experiments.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Khung thực nghiệm có kiểm soát cho P06: khảo sát khuyết thành phần
+#            văn bản (ablation) và so sánh nhiều mô hình nhúng trên 3 bộ benchmark.
+# ==============================================================================
+
 """Controlled experiments for P06: evaluation suite, text ablation, model comparison.
 
 Three benchmarks with a known answer, on top of the genre proxies in ``evaluation``:
@@ -79,17 +87,20 @@ VARIANTS: dict[str, TextVariant] = {
 }
 
 
+# Chuẩn hóa giá trị ô dữ liệu thành chuỗi đã cắt khoảng trắng, trả về chuỗi rỗng nếu None/NaN.
 def _clean(value: object) -> str:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return ""
     return str(value).strip()
 
 
+# Định dạng tiêu đề phim kèm năm phát hành (nếu có) dùng cho đầu hoặc cuối văn bản tài liệu.
 def _title_head(title: object, release_year: object) -> str:
     year = None if release_year is None or pd.isna(release_year) else release_year
     return f"{_clean(title)} ({year})" if year is not None else _clean(title)
 
 
+# Ghép văn bản tài liệu của một phim theo cấu hình biến thể văn bản (có thể ẩn OMDb plot khi tách kiểm thử).
 def compose_variant_text(row: Any, variant: TextVariant, include_plot: bool = True) -> str:
     """Build one document; ``full`` reproduces ``corpus.compose_text`` exactly."""
     head = _title_head(row.title, row.release_year)
@@ -122,6 +133,7 @@ def compose_variant_text(row: Any, variant: TextVariant, include_plot: bool = Tr
     return " ".join(p for p in parts if p)
 
 
+# Tạo danh sách văn bản cho toàn bộ kho phim theo biến thể chỉ định, ẩn OMDb plot tại các dòng tách kiểm thử.
 def build_documents(corpus: pd.DataFrame, variant: TextVariant, held_out_rows: set[int]) -> list[str]:
     """Documents for every corpus row; held-out rows lose their OMDb plot."""
     return [
@@ -135,10 +147,12 @@ def build_documents(corpus: pd.DataFrame, variant: TextVariant, held_out_rows: s
 # ---------------------------------------------------------------------------
 
 
+# Tách văn bản thành tập hợp các từ (chữ thường) phục vụ tính độ trùng lặp từ vựng.
 def _words(text: str) -> set[str]:
     return set(re.findall(r"\w+", text.casefold()))
 
 
+# Tính độ tương đồng Jaccard theo tập từ giữa hai chuỗi văn bản.
 def word_jaccard(a: str, b: str) -> float:
     wa, wb = _words(a), _words(b)
     if not wa or not wb:
@@ -146,6 +160,7 @@ def word_jaccard(a: str, b: str) -> float:
     return len(wa & wb) / len(wa | wb)
 
 
+# Lọc chỉ số các phim có cả TMDB overview và OMDb plot độc lập (đủ dài và không gần trùng lặp).
 def paraphrase_candidates(corpus: pd.DataFrame, max_jaccard: float = NEAR_DUPLICATE_JACCARD) -> np.ndarray:
     """Rows whose TMDB overview and OMDb plot are both present and not near-copies."""
     keep = []
@@ -160,6 +175,7 @@ def paraphrase_candidates(corpus: pd.DataFrame, max_jaccard: float = NEAR_DUPLIC
     return np.asarray(keep, dtype=int)
 
 
+# Trả về chỉ số các phim thuộc một bộ sưu tập (collection) có ít nhất 2 phim trong kho dữ liệu.
 def collection_seeds(corpus: pd.DataFrame) -> np.ndarray:
     """Rows belonging to a collection with at least two films in the corpus."""
     names = corpus["collection_name"].map(_clean)
@@ -167,6 +183,7 @@ def collection_seeds(corpus: pd.DataFrame) -> np.ndarray:
     return np.flatnonzero(names.map(lambda n: n != "" and counts.get(n, 0) >= 2).to_numpy())
 
 
+# Lấy mẫu ngẫu nhiên cố định hạt giống các phim có nhãn thể loại để đánh giá độ đồng thuận thể loại.
 def genre_seeds(corpus: pd.DataFrame, n: int = N_GENRE_SEEDS, seed: int = SEED) -> np.ndarray:
     """Same seed draw as ``evaluation.evaluate_retrievers``."""
     rng = np.random.default_rng(seed)
@@ -174,6 +191,7 @@ def genre_seeds(corpus: pd.DataFrame, n: int = N_GENRE_SEEDS, seed: int = SEED) 
     return rng.choice(valid, size=n, replace=False) if len(valid) > n else valid
 
 
+# Ánh xạ danh sách truy vấn tự do (tiêu đề, năm, câu EN/VI) sang chỉ số dòng phim đích trong kho dữ liệu.
 def resolve_freetext_targets(corpus: pd.DataFrame, queries: list[tuple[str, int, str, str]]):
     titles = corpus["title"].map(_clean).str.casefold().to_numpy()
     years = pd.to_numeric(corpus["release_year"], errors="coerce").to_numpy()
@@ -202,6 +220,7 @@ class Benchmarks:
     freetext_missing: list[str]
 
 
+# Xây dựng đồng bộ các tập kiểm thử paraphrase, collection, thể loại và truy vấn tự do EN/VI.
 def build_benchmarks(corpus: pd.DataFrame, n_paraphrase: int = N_PARAPHRASE_QUERIES, seed: int = SEED) -> Benchmarks:
     from .freetext_queries import FREETEXT_QUERIES
 
@@ -228,6 +247,7 @@ def build_benchmarks(corpus: pd.DataFrame, n_paraphrase: int = N_PARAPHRASE_QUER
 # ---------------------------------------------------------------------------
 
 
+# Tính thứ hạng (bắt đầu từ 1, theo quy tắc bi quan khi hòa điểm) của phim đích trong ma trận điểm số.
 def target_ranks(scores: np.ndarray, targets: np.ndarray) -> np.ndarray:
     """1-based rank of each row's target column.
 
@@ -239,20 +259,24 @@ def target_ranks(scores: np.ndarray, targets: np.ndarray) -> np.ndarray:
     return (scores >= target_scores[:, None]).sum(axis=1)
 
 
+# Tính chỉ số Recall@K từ mảng thứ hạng các phim đích.
 def recall_at_k(ranks: np.ndarray, k: int = TOP_K) -> float:
     return float(np.mean(ranks <= k)) if len(ranks) else 0.0
 
 
+# Tính chỉ số Mean Reciprocal Rank (MRR) từ mảng thứ hạng các phim đích.
 def mean_reciprocal_rank(ranks: np.ndarray) -> float:
     return float(np.mean(1.0 / ranks)) if len(ranks) else 0.0
 
 
+# Trích xuất chỉ số Top-K cột có điểm số cao nhất theo thứ tự giảm dần cho từng hàng truy vấn.
 def top_k_indices(scores: np.ndarray, k: int = TOP_K) -> np.ndarray:
     part = np.argpartition(-scores, k - 1, axis=1)[:, :k]
     order = np.argsort(-np.take_along_axis(scores, part, axis=1), axis=1)
     return np.take_along_axis(part, order, axis=1)
 
 
+# Tính tỷ lệ phim gốc có ít nhất một phim khác cùng bộ sưu tập xuất hiện trong Top-K kết quả.
 def collection_hitrate(top_idx: np.ndarray, seed_rows: np.ndarray, collections: np.ndarray) -> float:
     if len(seed_rows) == 0:
         return 0.0
@@ -263,6 +287,7 @@ def collection_hitrate(top_idx: np.ndarray, seed_rows: np.ndarray, collections: 
     return float(np.mean(hits))
 
 
+# Tính tỷ lệ phim trả về có tiêu đề trùng ít nhất một từ nội dung với câu truy vấn để đo thiên lệch tên phim.
 def title_overlap_rate(queries: list[str], top_idx: np.ndarray, titles: np.ndarray) -> float:
     """Share of returned films whose title contains a content word of the query."""
     from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
@@ -307,6 +332,7 @@ MODELS: dict[str, ModelSpec] = {
 
 
 class DenseRetriever:
+    # Khởi tạo bộ truy xuất vector dày đặc từ bản sao mô hình cục bộ (nếu có) hoặc kho HuggingFace trên CPU.
     def __init__(self, spec: ModelSpec, batch_size: int = 32):
         from sentence_transformers import SentenceTransformer
 
@@ -318,6 +344,7 @@ class DenseRetriever:
         source = str(local_copy) if (local_copy / "config.json").exists() else spec.hf_id
         self.model = SentenceTransformer(source, device="cpu")
 
+    # Trả về thông tin kích thước vector nhúng và độ dài chuỗi tối đa của mô hình hiện tại.
     @property
     def info(self) -> dict[str, Any]:
         return {
@@ -325,6 +352,7 @@ class DenseRetriever:
             "max_seq_length": int(self.model.max_seq_length),
         }
 
+    # Mã hóa danh sách văn bản có gắn tiền tố truy vấn/tài liệu thành mảng float32 chuẩn hóa L2.
     def _encode(self, texts: list[str], prefix: str, progress: bool = False) -> np.ndarray:
         vectors = self.model.encode(
             [prefix + t for t in texts],
@@ -335,6 +363,7 @@ class DenseRetriever:
         )
         return np.asarray(vectors, dtype=np.float32)
 
+    # Mã hóa kho văn bản (hoặc nạp lại từ bộ đệm đĩa theo mã băm SHA-1) và trả về thời gian mã hóa.
     def fit_documents(self, documents: list[str], cache_key: str) -> float:
         """Encode (or load cached) documents; returns encoding seconds (0 on cache hit)."""
         digest = hashlib.sha1((self.spec.hf_id + "\x00" + "\x00".join(documents)).encode("utf-8")).hexdigest()
@@ -352,12 +381,15 @@ class DenseRetriever:
         meta_path.write_text(json.dumps({"digest": digest, "encode_seconds": round(seconds, 1)}), encoding="utf-8")
         return seconds
 
+    # Tính ma trận điểm tương đồng cosine giữa danh sách truy vấn văn bản và toàn bộ kho tài liệu.
     def query_scores(self, queries: list[str]) -> np.ndarray:
         return self._encode(queries, self.spec.query_prefix) @ self.doc_vectors.T
 
+    # Tính ma trận điểm tương đồng cosine giữa các phim gốc và toàn bộ kho tài liệu.
     def seed_scores(self, rows: np.ndarray) -> np.ndarray:
         return self.doc_vectors[rows] @ self.doc_vectors.T
 
+    # Đo độ trễ trung bình (mã hóa, tìm kiếm, tổng, phân vị P95) tính bằng mili giây trên tập truy vấn.
     def latency_ms(self, queries: list[str], repeats: int = 3) -> dict[str, float]:
         self._encode([queries[0]], self.spec.query_prefix)  # warm-up
         encode, search = [], []
@@ -380,6 +412,7 @@ class DenseRetriever:
             "p95_ms": round(float(np.percentile(total, 95)), 2),
         }
 
+    # Trả về dung lượng bộ nhớ (MB) của ma trận vector nhúng tài liệu.
     @property
     def index_mb(self) -> float:
         return round(self.doc_vectors.nbytes / 1e6, 2)
@@ -388,6 +421,7 @@ class DenseRetriever:
 class TfidfRetriever:
     """Same configuration as ``evaluation.TfidfBaselineRetriever``."""
 
+    # Khởi tạo bộ truy xuất baseline TF-IDF (1-2 gram, sublinear TF) để so sánh trực tiếp với mô hình dày đặc.
     def __init__(self, spec: ModelSpec, batch_size: int = 0):
         from sklearn.feature_extraction.text import TfidfVectorizer
 
@@ -396,17 +430,21 @@ class TfidfRetriever:
 
     info = {"dimension": 25000, "max_seq_length": 0}
 
+    # Xây dựng ma trận thưa TF-IDF trên tập tài liệu và trả về thời gian thực thi.
     def fit_documents(self, documents: list[str], cache_key: str) -> float:
         start = time.perf_counter()
         self.matrix = self.vectorizer.fit_transform(documents)
         return time.perf_counter() - start
 
+    # Tính ma trận điểm cosine giữa danh sách câu truy vấn và ma trận TF-IDF của kho phim.
     def query_scores(self, queries: list[str]) -> np.ndarray:
         return (self.vectorizer.transform(queries) @ self.matrix.T).toarray()
 
+    # Tính ma trận điểm cosine giữa các phim gốc và toàn bộ kho phim trong không gian TF-IDF.
     def seed_scores(self, rows: np.ndarray) -> np.ndarray:
         return (self.matrix[rows] @ self.matrix.T).toarray()
 
+    # Đo độ trễ tổng trung bình và phân vị P95 (mili giây) khi truy vấn trên chỉ mục TF-IDF.
     def latency_ms(self, queries: list[str], repeats: int = 3) -> dict[str, float]:
         times = []
         for _ in range(repeats):
@@ -418,12 +456,14 @@ class TfidfRetriever:
         return {"encode_ms": None, "search_ms": None, "total_ms": round(float(np.mean(times)), 2),
                 "p95_ms": round(float(np.percentile(times, 95)), 2)}
 
+    # Tính dung lượng bộ nhớ (MB) của ma trận thưa CSR lưu chỉ mục TF-IDF.
     @property
     def index_mb(self) -> float:
         m = self.matrix
         return round((m.data.nbytes + m.indices.nbytes + m.indptr.nbytes) / 1e6, 2)
 
 
+# Khởi tạo đối tượng truy xuất tương ứng (TfidfRetriever hoặc DenseRetriever) theo đặc tả mô hình.
 def make_retriever(spec: ModelSpec, batch_size: int):
     return TfidfRetriever(spec) if spec.key == "tfidf" else DenseRetriever(spec, batch_size)
 
@@ -433,12 +473,14 @@ def make_retriever(spec: ModelSpec, batch_size: int):
 # ---------------------------------------------------------------------------
 
 
+# Tìm Top-K phim tương tự cho từng phim gốc sau khi loại trừ chính phim gốc khỏi kết quả.
 def _seed_top_k(retriever, rows: np.ndarray) -> np.ndarray:
     scores = retriever.seed_scores(rows)
     scores[np.arange(len(rows)), rows] = -np.inf
     return top_k_indices(scores)
 
 
+# Đánh giá đầy đủ một cặp (mô hình, biến thể văn bản) trên tất cả các benchmark và đo độ trễ/dung lượng.
 def evaluate_cell(retriever, corpus: pd.DataFrame, bench: Benchmarks, documents: list[str], cache_key: str) -> dict:
     encode_seconds = retriever.fit_documents(documents, cache_key)
     titles = corpus["title"].to_numpy()
@@ -484,12 +526,14 @@ def evaluate_cell(retriever, corpus: pd.DataFrame, bench: Benchmarks, documents:
 # ---------------------------------------------------------------------------
 
 
+# Nạp kết quả thực nghiệm đã lưu trước đó từ tệp JSON (hoặc khởi tạo từ điển rỗng nếu chưa có).
 def _load_results() -> dict:
     if RESULTS_FILE.exists():
         return json.loads(RESULTS_FILE.read_text(encoding="utf-8"))
     return {"cells": {}}
 
 
+# Xuất bảng tổng hợp kết quả tất cả các tổ hợp thực nghiệm ra tệp Markdown.
 def write_summary(results: dict) -> str:
     """Render every evaluated cell as one markdown table."""
     k = TOP_K
@@ -522,6 +566,7 @@ def write_summary(results: dict) -> str:
     return text
 
 
+# Điều phối chạy lưới thực nghiệm cho danh sách mô hình và biến thể văn bản, lưu kết quả JSON và Markdown.
 def run_experiments(model_keys: list[str], variant_names: list[str], batch_size: int = 32) -> dict:
     EXPERIMENT_DIR.mkdir(parents=True, exist_ok=True)
     corpus = pd.read_parquet(CORPUS_FILE).reset_index(drop=True)
@@ -571,6 +616,7 @@ def run_experiments(model_keys: list[str], variant_names: list[str], batch_size:
     return results
 
 
+# Phân tích đối số danh sách phân cách bằng dấu phẩy (hoặc 'all') và kiểm tra tính hợp lệ của lựa chọn.
 def _parse_list(value: str, choices: dict) -> list[str]:
     names = list(choices) if value == "all" else [v.strip() for v in value.split(",") if v.strip()]
     unknown = [n for n in names if n not in choices]
@@ -579,6 +625,7 @@ def _parse_list(value: str, choices: dict) -> list[str]:
     return names
 
 
+# Điểm vào dòng lệnh (CLI) phân tích tham số và kích hoạt thực nghiệm kiểm soát cho P06.
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="P06 controlled experiments (ablation + model comparison).")
     parser.add_argument("--models", default="minilm,tfidf", help=f"comma list or 'all': {list(MODELS)}")

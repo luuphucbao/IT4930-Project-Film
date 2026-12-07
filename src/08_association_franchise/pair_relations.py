@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/pair_relations.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Phân loại các cặp phim trong luật kết hợp 1-1 thành cùng loạt phim, cùng đạo diễn hoặc liên kết ẩn để đánh giá tính khám phá.
+# ==============================================================================
 """Các cặp phim trong luật 1 phim => 1 phim có quan hệ gì với nhau: cùng loạt phim, cùng đạo diễn, hay "ẩn".
 
 Mỗi cặp phim lấy một lần (chiều có confidence cao hơn, giống Hình 9.1). Phân loại theo thứ tự:
@@ -25,6 +31,7 @@ CLASSES = ("same_series", "same_director", "hidden")
 TOP_N = (12, 50, 100)
 
 
+# Khử trùng hai chiều của mỗi cặp phim (giữ chiều có confidence cao hơn) và sắp xếp theo lift giảm dần.
 def unique_pairs(rules):
     """Mỗi cặp phim một dòng (chiều có confidence cao hơn), xếp theo lift giảm dần."""
     rules = rules.assign(pair=[tuple(sorted(p)) for p in zip(rules["antecedent_key"], rules["consequent_key"])])
@@ -32,6 +39,7 @@ def unique_pairs(rules):
                  .sort_values("lift", ascending=False).reset_index(drop=True))
 
 
+# Gán nhãn quan hệ same_series, same_director hoặc hidden cho từng cặp phim dựa trên collection và đạo diễn.
 def classify_pairs(pairs, collection_of, directors_of):
     """Gán nhãn same_series / same_director / hidden cho từng cặp.
 
@@ -50,10 +58,12 @@ def classify_pairs(pairs, collection_of, directors_of):
     return pairs.assign(relation=labels)
 
 
+# Đếm số lượng cặp phim thuộc từng nhóm quan hệ trong bảng đã phân loại.
 def counts(frame):
     return {c: int((frame["relation"] == c).sum()) for c in CLASSES}
 
 
+# Tải luật 1-1, ghép thông tin collection và đạo diễn từ dim_movie/silver_movie_person, thống kê phân bố và lưu JSON.
 def run(out_dir=OUT_DIR):
     pairs = unique_pairs(pd.read_parquet(RULES_PATH))
     keys = sorted(set(pairs["antecedent_key"]) | set(pairs["consequent_key"]))
@@ -88,6 +98,7 @@ def run(out_dir=OUT_DIR):
     return result
 
 
+# Điểm vào dòng lệnh chạy phân tích quan hệ cặp phim và in thống kê tổng hợp ra màn hình.
 def main():
     r = run()
     print(f"{r['n_pairs']} cặp phim, {r['n_movies']} phim "

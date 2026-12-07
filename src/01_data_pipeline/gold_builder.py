@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/gold_builder.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Xây dựng 10 bảng Star Schema tầng Gold (6 Dimension, 2 Fact, 2 Bridge) dạng Parquet từ dữ liệu tầng Silver và Bronze trên DuckDB.
+# ==============================================================================
+
 """
 Module Xay dung Cac Bang Tang Gold (Star Schema OLAP Marts) tren DuckDB
 He thong Ho Du lieu Dien anh (Movie Intelligence Medallion Lakehouse)
@@ -31,9 +38,11 @@ except ImportError:
     from config import BRONZE_DIR, SILVER_DIR, GOLD_DIR, ensure_directories
 
 
+# [P01-GOLD-STAR-SCHEMA] Xây dựng 10 bảng Gold Star Schema (dim_*, bridge_*, fact_box_office_financials, fact_movie_ratings)
 class GoldLayerBuilder:
     """Lop xay dung toan bo cac bang Star Schema tang Gold vao data/03_gold/."""
 
+    # Khởi tạo trình xây dựng tầng Gold với kết nối DuckDB và các đường dẫn thư mục Medallion.
     def __init__(self, conn: Optional[duckdb.DuckDBPyConnection] = None):
         ensure_directories()
         self.conn = conn or duckdb.connect()
@@ -41,6 +50,7 @@ class GoldLayerBuilder:
         self.silver_dir = Path(SILVER_DIR)
         self.gold_dir = Path(GOLD_DIR)
 
+    # Tạo bảng chiều thời gian dim_date từ 1900 đến 2030 kèm cờ cuối tuần, mùa phim hè và mùa lễ cuối năm.
     def build_dim_date(self):
         """
         1. dim_date.parquet:
@@ -69,6 +79,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_date: {count:,} ngay")
 
+    # Tạo bảng chiều phim dim_movie hợp nhất danh mục TMDB với kho lịch sử MovieLens và IMDb basics.
     def build_dim_movie(self):
         """
         2. dim_movie.parquet:
@@ -147,6 +158,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_movie: {count:,} ban ghi (TMDB + MovieLens historical archive)")
 
+    # Tạo bảng chiều nhân sự dim_person xác định vai trò chính (Director/Actor/Producer/Writer/Crew) và tổng số credits.
     def build_dim_person(self):
         """
         3. dim_person.parquet:
@@ -182,6 +194,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_person: {count:,} ban ghi")
 
+    # Tạo bảng chiều thể loại dim_genre ánh xạ từ danh mục 19 thể loại chuẩn tầng Silver.
     def build_dim_genre(self):
         """
         4. dim_genre.parquet:
@@ -200,6 +213,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_genre: {count:,} ban ghi")
 
+    # Tạo bảng chiều thương hiệu điện ảnh dim_franchise kèm khóa thay thế xếp hạng doanh thu toàn cầu.
     def build_dim_franchise(self):
         """
         5. dim_franchise.parquet:
@@ -223,6 +237,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_franchise: {count:,} ban ghi")
 
+    # Tạo bảng chiều người dùng dim_user tổng hợp số lượt, điểm trung bình và mốc thời gian đánh giá từ MovieLens.
     def build_dim_user(self):
         """
         6. dim_user.parquet:
@@ -247,6 +262,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] dim_user: {count:,} nguoi dung")
 
+    # Xây dựng bảng sự kiện tài chính fact_box_office_financials hợp nhất TMDB, Kaggle, OMDb, IMDb, Wikipedia và tính profit, ROI, blockbuster.
     def build_fact_box_office_financials(self):
         """
         7. fact_box_office_financials.parquet:
@@ -407,6 +423,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] fact_box_office_financials: {count:,} ban ghi (TMDB + Kaggle Historical Box Office)")
 
+    # Streaming bảng sự kiện fact_movie_ratings ở mức hạt chi tiết từng lượt đánh giá kèm khóa user_key, movie_key và date_key.
     def build_fact_movie_ratings(self, limit_rows: Optional[int] = None):
         """
         8. fact_movie_ratings.parquet:
@@ -432,6 +449,7 @@ class GoldLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] fact_movie_ratings: {count:,} ban ghi")
 
+    # Tạo hai bảng cầu nối quan hệ nhiều-nhiều bridge_movie_genre và bridge_movie_person cho Star Schema.
     def build_bridge_tables(self):
         """
         9. bridge_movie_genre.parquet & 10. bridge_movie_person.parquet:
@@ -469,6 +487,7 @@ class GoldLayerBuilder:
         """)
         print(f"  [OK] bridge_movie_person: {self.conn.execute(f'SELECT count(*) FROM \"{b_person_out.as_posix()}\"').fetchone()[0]:,} ban ghi")
 
+    # Điều phối xây dựng toàn bộ 10 bảng Star Schema tầng Gold (hỗ trợ giới hạn 50.000 ratings khi chạy nhanh).
     def build_all(self, skip_large_ratings: bool = False):
         """Thuc thi toan bo qua trinh xay dung Star Schema tang Gold."""
         print("[*] Bat dau xay dung cac bang Star Schema tang Gold (data/03_gold/)...")

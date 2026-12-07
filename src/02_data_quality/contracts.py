@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/contracts.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Khai báo hợp đồng kiểm toán tĩnh Pandera, kiểu dữ liệu vật lý
+#            DuckDB và khóa chính cho toàn bộ 20 bảng lớp Silver (phiên bản 2).
+# ==============================================================================
+
 """Explicit contracts for the 20 Silver schemas (snapshot version 2 with IMDb master spine).
 
 Physical DuckDB types are checked separately from canonical bounded samples.
@@ -230,6 +238,7 @@ class SilverImdbTitleRatings(SilverModel):
     source_file: Series[pd.StringDtype] = pa.Field(alias="_source_file", nullable=True)
 
 
+# [P02-PANDERA-CONTRACTS] Hợp đồng kiểm toán tĩnh Pandera & schema vật lý cho 20 bảng Silver, cấm điền 0 cho NULL
 @dataclass(frozen=True)
 class TableContract:
     model: type[SilverModel]
@@ -237,6 +246,8 @@ class TableContract:
     key: tuple[str, ...]
 
 
+# Phân giải chuỗi đặc tả kiểu dữ liệu viết tắt (V/B/I/D/T/A) và danh sách cột
+# khóa thành đối tượng TableContract tường minh cho từng bảng Silver.
 def contract(model, specification, key):
     # Short explicit physical schema: V=VARCHAR, B=BIGINT, I=INTEGER,
     # D=DOUBLE, T=BOOLEAN, A=DATE. No inferred contract from the live dataset.
@@ -268,6 +279,8 @@ CONTRACTS = {
 }
 
 
+# Ép kiểu mẫu dữ liệu giới hạn theo đúng kiểu vật lý đã khai báo trong hợp đồng
+# bằng kiểu mở rộng hỗ trợ NULL nhằm tránh biến giá trị thiếu thành 0.
 def canonical_sample(frame: pd.DataFrame, table: str) -> pd.DataFrame:
     """Convert bounded samples only; never fill missing numeric values with zero."""
     frame = frame.copy()

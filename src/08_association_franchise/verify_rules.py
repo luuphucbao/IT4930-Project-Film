@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/verify_rules.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Kiểm toán độc lập chỉ số support, confidence và lift của các luật FP-Growth bằng truy vấn SQL trực tiếp trên DuckDB.
+# ==============================================================================
 """Đối chiếu 5 luật ngẫu nhiên: tính lại support/confidence/lift bằng SQL trên DuckDB, so với mlxtend.
 
 Chạy từ thư mục gốc repo:
@@ -19,6 +25,7 @@ N_RULES = 5
 TOLERANCE = 1e-9    # sai số cho phép khi so hai số thực
 
 
+# Khởi tạo kết nối DuckDB và tạo bảng pairs(user_key, movie_key) khớp hoàn toàn với bộ lọc giao dịch của data_loader.
 def load_pairs():
     """Mở DuckDB và tạo bảng `pairs(user_key, movie_key)`: mỗi dòng là một user đã chấm phim >= 4.0.
 
@@ -31,11 +38,13 @@ def load_pairs():
     return con
 
 
+# Lấy mẫu ngẫu nhiên n luật kết hợp với SEED cố định để kiểm chứng lặp lại được.
 def sample_rules(rules, n=N_RULES):
     """Chọn n luật ngẫu nhiên (SEED cố định để lần nào chạy cũng chọn đúng các luật đó)."""
     return rules.sample(n=n, random_state=SEED)
 
 
+# Đếm số người dùng đã chấm >= 4.0 đồng thời tất cả các phim trong danh sách movie_keys bằng SQL.
 def count_users_with_all(con, movie_keys):
     """Số user đã chấm >= 4.0 TẤT CẢ các phim trong `movie_keys` (một list int, ví dụ [85, 1891])."""
     keys_str = ", ".join(str(k) for k in movie_keys)
@@ -52,6 +61,7 @@ def count_users_with_all(con, movie_keys):
     return con.execute(sql).fetchone()[0]
 
 
+# Tính trực tiếp bộ ba chỉ số support, confidence và lift của luật X => Y từ các số đếm giao dịch.
 def metrics_from_counts(n_xy, n_x, n_y, n_users):
     """Tính (support, confidence, lift) của luật X => Y từ các số đếm.
 
@@ -71,6 +81,7 @@ def metrics_from_counts(n_xy, n_x, n_y, n_users):
     return support, confidence, lift
 
 
+# [P08-SQL-RULE-VERIFY] Kiểm toán độc lập Support/Confidence/Lift bằng DuckDB SQL thuần đối chiếu mlxtend sai số < 1e-9
 def check_rule(con, n_users, rule):
     x, y = list(rule["antecedent_keys"]), list(rule["consequent_keys"])
     n_x = count_users_with_all(con, x)
@@ -85,6 +96,7 @@ def check_rule(con, n_users, rule):
     return ok
 
 
+# Chạy kiểm toán đối chiếu 5 luật mẫu giữa kết quả mlxtend và SQL DuckDB, trả về mã thoát 0 nếu khớp toàn bộ.
 def main():
     print("Đang dựng bảng giao dịch trong DuckDB...", flush=True)
     con = load_pairs()

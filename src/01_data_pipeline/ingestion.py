@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/ingestion.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Thu nạp dữ liệu phim đa nguồn (TMDB, OMDb, MovieLens 32M, Wikipedia, Kaggle) vào tầng Bronze dạng Parquet kèm cơ chế kiểm tra trước, resume và checkpoint.
+# ==============================================================================
+
 """
 Movie Lakehouse - Bronze Ingestion
 
@@ -56,6 +63,7 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 
+# Tự động tìm và nạp các biến môi trường từ tệp .env ở thư mục gốc dự án (có cơ chế đọc thủ công dự phòng).
 def load_env_file():
     """Tu dong tim va doc file .env tai thu muc goc cua du an."""
     root_dir = Path(__file__).resolve().parents[2]
@@ -121,6 +129,7 @@ class MovieDataIngestionPipeline:
     )
     KAGGLE_DATASET_HANDLE = "ashishkumarjayswal/movies-updated-data"
     KAGGLE_BRONZE_TABLE = "bronze_raw_kaggle_movies_dataset"
+    # Khởi tạo đường ống thu nạp Bronze với khóa API TMDB/OMDb, phiên HTTP và cấu hình resume/checkpoint.
     def __init__(
         self,
         bronze_dir: Path = BRONZE_DIR,
@@ -155,6 +164,7 @@ class MovieDataIngestionPipeline:
     # Pre-flight Checks (Kiem tra dieu kien truoc khi chay)
     # ------------------------------------------------------------------
 
+    # Kiểm tra quyền ghi thư mục Bronze, dung lượng đĩa, khóa API TMDB/OMDb, cache MovieLens, Wikipedia và kagglehub trước khi chạy.
     def preflight_check(
         self,
         use_omdb: bool = True,
@@ -300,6 +310,7 @@ class MovieDataIngestionPipeline:
     # HTTP Helper
     # ------------------------------------------------------------------
 
+    # Gửi yêu cầu GET tới TMDB API có xử lý 404, tự động chờ khi gặp giới hạn tốc độ 429 và thử lại khi lỗi mạng.
     def _tmdb_get(
         self,
         endpoint: str,
@@ -346,6 +357,7 @@ class MovieDataIngestionPipeline:
     # TMDB - genres
     # ------------------------------------------------------------------
 
+    # Lấy danh mục thể loại phim chính thức từ TMDB API dưới dạng DataFrame.
     def fetch_tmdb_genres(self) -> pd.DataFrame:
         data = self._tmdb_get(
             "/genre/movie/list",
@@ -366,6 +378,7 @@ class MovieDataIngestionPipeline:
     # TMDB - discover
     # ------------------------------------------------------------------
 
+    # Thu thập danh sách phim từ TMDB Discover phân đoạn theo từng năm phát hành và hợp nhất với dữ liệu Bronze cũ khi resume.
     def fetch_tmdb_movies(
         self,
         max_pages: int = 500,
@@ -515,6 +528,7 @@ class MovieDataIngestionPipeline:
     # TMDB - details / credits / external IDs (TOI UU append_to_response + CHECKPOINT)
     # ------------------------------------------------------------------
 
+    # Làm giàu chi tiết phim, credits và external IDs qua append_to_response của TMDB có hỗ trợ resume và lưu checkpoint định kỳ.
     def enrich_tmdb_details(
         self,
         movies: pd.DataFrame,
@@ -568,6 +582,7 @@ class MovieDataIngestionPipeline:
                 "bronze_raw_tmdb_external_ids": pd.DataFrame(external_rows),
             }
 
+        # Lưu dữ liệu details, credits và external_ids tích lũy hiện tại xuống các tệp Parquet tầng Bronze.
         def _save_checkpoint():
             """Luu checkpoint trung gian vao tang Bronze."""
             try:
@@ -705,6 +720,7 @@ class MovieDataIngestionPipeline:
     # Gói 1: Thu thập metadata TMDB cho MovieLens Cohort (Lấp hố đen 1995-2023)
     # ------------------------------------------------------------------
 
+    # Thu thập metadata TMDB cho nhóm phim MovieLens có nhiều lượt đánh giá nhằm lấp khoảng trống dữ liệu giai đoạn lịch sử.
     def crawl_tmdb_for_movielens_cohort(
         self,
         top_n: int = 5000,
@@ -803,6 +819,7 @@ class MovieDataIngestionPipeline:
 
         now_iso = datetime.now(timezone.utc).isoformat()
 
+        # Hợp nhất và ghi tích lũy 4 bảng TMDB (movies, details, credits, external_ids) vào tầng Bronze theo từng checkpoint.
         def _flush_checkpoint():
             """Ghi tich luy du lieu cao duoc vao Bronze Parquet."""
             if not detail_rows:
@@ -1003,6 +1020,7 @@ class MovieDataIngestionPipeline:
     # OMDb - optional (QUOTA SAFEGUARD)
     # ------------------------------------------------------------------
 
+    # Gọi OMDb API bổ sung thông tin theo mã IMDb ưu tiên phim phổ biến, lưu cache phim không tồn tại và tự dừng khi hết quota.
     def fetch_omdb_data(
         self,
         movies: pd.DataFrame,
@@ -1093,6 +1111,7 @@ class MovieDataIngestionPipeline:
             print("[OMDb] Khong con phim nao can goi OMDb.")
             return pd.DataFrame(rows)
 
+        # Ghi danh sách các mã IMDb không tìm thấy trên OMDb ra tệp JSON cache để bỏ qua ở các lần chạy sau.
         def _save_unfound_cache():
             try:
                 with open(unfound_cache_path, "w", encoding="utf-8") as f:
@@ -1189,6 +1208,7 @@ class MovieDataIngestionPipeline:
     # MovieLens 32M (CACHE + STREAM + MEMORY EFFICIENT)
     # ------------------------------------------------------------------
 
+    # Tải và cache gói nén MovieLens 32M rồi đọc 4 tệp CSV (movies, ratings, tags, links) với kiểu dữ liệu tiết kiệm RAM.
     def fetch_movielens_32m(
         self,
         ratings_limit: Optional[int] = None,
@@ -1333,6 +1353,7 @@ class MovieDataIngestionPipeline:
     # Wikipedia - Benchmarks, Curated Lists & Franchises
     # ------------------------------------------------------------------
 
+    # Loại bỏ chú thích chân trang dạng ngoặc vuông, ký hiệu đặc biệt và khoảng trắng thừa trong văn bản Wikipedia.
     @staticmethod
     def _clean_wiki_text(text) -> str:
         """Lam sach ky tu footnote, chu thich va ky hieu dac biet tu Wikipedia."""
@@ -1342,6 +1363,7 @@ class MovieDataIngestionPipeline:
         t = re.sub(r"[\$§\*†‡]", "", t)
         return re.sub(r"\s+", " ", t).strip()
 
+    # Trích xuất và chuyển đổi chuỗi tiền tệ USD từ bảng Wikipedia thành giá trị số thực float.
     @staticmethod
     def _parse_currency(val) -> Optional[float]:
         """Chuyen doi chuoi tien te ($2,923,710,708 hoac F8$1,238,764,765) thanh so thuc float."""
@@ -1358,6 +1380,7 @@ class MovieDataIngestionPipeline:
         except ValueError:
             return None
 
+    # Thu thập bảng danh sách phim có doanh thu toàn cầu cao nhất mọi thời đại từ Wikipedia.
     def fetch_wikipedia_highest_grossing(self) -> pd.DataFrame:
         """
         1. Danh sach phim co doanh thu cao nhat moi thoi dai (Top 50 Highest-grossing films).
@@ -1390,6 +1413,7 @@ class MovieDataIngestionPipeline:
         print(f"[Wikipedia] Da thu thap {len(df):,} phim doanh thu cao nhat moi thoi dai.")
         return df
 
+    # Thu thập bảng danh sách các bộ phim có kinh phí sản xuất đắt đỏ nhất từ Wikipedia.
     def fetch_wikipedia_most_expensive(self) -> pd.DataFrame:
         """
         2. Danh sach phim co kinh phi san xuat dat do nhat (Most expensive films).
@@ -1421,6 +1445,7 @@ class MovieDataIngestionPipeline:
         print(f"[Wikipedia] Da thu thap {len(df):,} phim kinh phi dat do nhat.")
         return df
 
+    # Thu thập bảng xếp hạng 100 phim vĩ đại nhất của Viện Phim Mỹ (AFI 100) từ Wikipedia.
     def fetch_wikipedia_afi_100(self) -> pd.DataFrame:
         """
         3. Danh sach 100 phim vi dai nhat cua Vien Phim My (AFI's 100 Years...100 Movies).
@@ -1454,6 +1479,7 @@ class MovieDataIngestionPipeline:
         print(f"[Wikipedia] Da thu thap {len(df):,} phim vi dai nhat AFI.")
         return df
 
+    # Phân tích cấu trúc HTML bảng lồng nhau trên Wikipedia để trích xuất danh sách thương hiệu điện ảnh và từng phim trực thuộc.
     def fetch_wikipedia_franchises(self) -> Dict[str, pd.DataFrame]:
         """
         4. Danh sach cac thuong hieu phim lon va danh sach phim theo tung thuong hieu.
@@ -1534,6 +1560,7 @@ class MovieDataIngestionPipeline:
             "bronze_raw_wikipedia_franchise_movies": df_fm,
         }
 
+    # Thu thập danh sách các bộ phim đoạt giải Oscar cùng số giải thắng và đề cử từ Wikipedia.
     def fetch_wikipedia_oscars(self) -> pd.DataFrame:
         """
         5. Danh sach phim doat giai Oscar (List of Academy Award-winning films).
@@ -1571,6 +1598,7 @@ class MovieDataIngestionPipeline:
         print(f"[Wikipedia] Da thu thap {len(df):,} phim doat giai Oscar.")
         return df
 
+    # Thu thập bảng xếp hạng các phim hoạt hình có doanh thu cao nhất mọi thời đại từ Wikipedia.
     def fetch_wikipedia_animated(self) -> pd.DataFrame:
         """
         6. Danh sach phim hoat hinh co doanh thu cao nhat moi thoi dai (Top Highest-grossing animated films).
@@ -1613,6 +1641,7 @@ class MovieDataIngestionPipeline:
         print(f"[Wikipedia] Da thu thap {len(df):,} phim hoat hinh doanh thu cao nhat.")
         return df
 
+    # Gom kết quả thu thập từ tất cả 6 nguồn Wikipedia (7 bảng Bronze) với cơ chế bắt lỗi độc lập từng nguồn.
     def fetch_all_wikipedia_data(self) -> Dict[str, pd.DataFrame]:
         """Gom toan bo 6 danh muc (7 bang) Wikipedia thanh cac bang Bronze."""
         tables: Dict[str, pd.DataFrame] = {}
@@ -1660,6 +1689,7 @@ class MovieDataIngestionPipeline:
     # 5. Kaggle Movies Dataset Ingestion (ashishkumarjayswal/movies-updated-data)
     # ------------------------------------------------------------------
 
+    # Tải bộ dữ liệu phim Kaggle qua kagglehub (tự cài đặt nếu thiếu) và đọc tệp CSV sang DataFrame.
     def fetch_kaggle_movies_dataset(
         self,
         skip_if_exists: bool = False,
@@ -1730,6 +1760,7 @@ class MovieDataIngestionPipeline:
     # Save
     # ------------------------------------------------------------------
 
+    # Gắn siêu dữ liệu _ingested_at, _source_file và ghi từng DataFrame xuống tầng Bronze dạng Parquet nén Snappy.
     def save_to_bronze(
         self,
         tables: Dict[str, pd.DataFrame],
@@ -1763,6 +1794,8 @@ class MovieDataIngestionPipeline:
     # Full pipeline
     # ------------------------------------------------------------------
 
+    # [P01-INGESTION-BRONZE] Điều phối thu nạp 6 nguồn thực tế (TMDB, OMDb, MovieLens 32M, Wikipedia, Kaggle) vào 20 bảng Bronze Parquet
+    # Chạy kiểm tra điều kiện tiên quyết và thực thi lần lượt toàn bộ 7 bước thu nạp dữ liệu vào tầng Bronze.
     def run_full_bronze_ingestion(
         self,
         max_pages: int = 500,
@@ -1883,6 +1916,7 @@ class MovieDataIngestionPipeline:
 # CLI
 # ----------------------------------------------------------------------
 
+# Khai báo và phân tích các tham số dòng lệnh CLI điều khiển đường ống thu nạp tầng Bronze.
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Movie Lakehouse Bronze Ingestion with Pre-flight Safeguards"
@@ -2041,6 +2075,7 @@ def parse_args():
     return parser.parse_args()
 
 
+# Điểm vào chương trình CLI để chạy kiểm tra dry-run, thu nạp từng nguồn riêng lẻ hoặc chạy toàn bộ đường ống Bronze.
 def main():
     args = parse_args()
 

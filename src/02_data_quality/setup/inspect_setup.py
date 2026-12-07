@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/setup/inspect_setup.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Kiểm kê môi trường Python, phiên bản thư viện, toàn vẹn tệp nguồn
+#            Parquet/DuckDB và xuất báo cáo setup_inventory.json/.md chỉ đọc.
+# ==============================================================================
+
 """Inspect the actual group snapshot without changing any source data.
 
 Outputs are local setup evidence, not completed P02 contracts or feature marts.
@@ -32,11 +40,14 @@ from prepare_data import ARTIFACT_DIR, CHECKSUM_FILE, DEFAULT_MANIFEST, REPO_ROO
 from build_local_catalog import catalog_spec, verify_catalog
 
 
+# Thực thi lệnh git tại thư mục gốc kho mã và trả về chuỗi kết quả đầu ra.
 def git_value(*args: str) -> str:
     result = subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, text=True, check=True)
     return result.stdout.strip()
 
 
+# Chạy kiểm tra nhanh tương thích API của Pandera và Evidently trên dữ liệu
+# giả lập để xác nhận môi trường hoạt động và tắt telemetry.
 def smoke_libraries() -> dict:
     # Explicitly synthetic samples: verify API compatibility, not project quality.
     class EnvironmentProbe(pa.DataFrameModel):
@@ -66,6 +77,8 @@ def smoke_libraries() -> dict:
     }
 
 
+# Mở tệp DuckDB nguồn ở chế độ chỉ đọc, kiểm tra khả năng truy vấn từng bảng/view
+# và đối chiếu SHA-256 trước-sau để đảm bảo tệp không bị thay đổi.
 def inspect_database(path: Path) -> dict:
     report = {"path": path.relative_to(REPO_ROOT).as_posix(), "read_only": True, "catalog_opened": False, "relations": []}
     before = sha256_file(path)
@@ -92,6 +105,8 @@ def inspect_database(path: Path) -> dict:
     return report
 
 
+# Kiểm kê toàn bộ tệp nguồn theo manifest, cơ sở dữ liệu gốc, catalog cục bộ và
+# phiên bản thư viện rồi ghi báo cáo setup_inventory.json và setup_inventory.md.
 def inspect(manifest_path: Path, local_catalog: Path | None = None) -> dict:
     manifest = load_manifest(manifest_path)
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
@@ -197,6 +212,7 @@ def inspect(manifest_path: Path, local_catalog: Path | None = None) -> dict:
     return report
 
 
+# Giao diện dòng lệnh chạy kiểm kê môi trường setup và trả về mã thoát theo cờ strict.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)

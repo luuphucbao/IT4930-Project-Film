@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/review_run.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Kiểm thử nghiệm thu toàn vẹn manifest, mã băm SHA-256, độ khớp dự đoán từ checkpoint cảm xúc và quy tắc thiếu CPI.
+# ==============================================================================
 """Verify saved P05 run inventories and sentiment predictions/checkpoints.
 
 This acceptance check describes one run; it does not validate future inputs or
@@ -13,6 +19,7 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 
 
+# Kiểm tra chéo toàn bộ manifest, dung lượng/SHA-256 tệp, dự đoán từ checkpoint cảm xúc và điều kiện thiếu điểm uy tín CPI.
 def verify(root):
     root = Path(root)
     checked = 0

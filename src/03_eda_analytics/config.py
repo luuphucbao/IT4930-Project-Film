@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/config.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Cấu hình đường dẫn dữ liệu, bảng màu thân thiện mù màu, chỉ số CPI-U
+#            và các hàm tiện ích định dạng biểu đồ, lưu kết quả cho phân hệ P03.
+# ==============================================================================
 """
 P03 - EDA Analytics Configuration
 """
@@ -70,6 +77,7 @@ CPI_U = {
 }
 
 
+# Áp dụng cấu hình kiểu hiển thị chuẩn (DPI, cỡ chữ, bỏ viền trên/phải) cho Matplotlib.
 def apply_style():
     plt.rcParams.update({
         "figure.dpi": 300,
@@ -85,18 +93,21 @@ def apply_style():
     })
 
 
+# Định dạng nhãn trục tiền tệ ngắn gọn theo độ lớn giá trị (số nguyên, thập phân hoặc khoa học).
 def money_tick(v):
     if v >= 1:
         return f"{v:,.0f}"
     return f"{v:.2g}" if v >= 0.01 else f"{v:.0e}"
 
 
+# Lưu biểu đồ ra tệp ảnh độ phân giải 300 DPI, đóng figure để giải phóng bộ nhớ và in thông báo.
 def save_fig(fig, filename, folder=FIGURES_DIR):
     fig.savefig(folder / filename, dpi=300, bbox_inches="tight")
     plt.close(fig)
     print(f"[saved] {filename}")
 
 
+# Ghi hoặc cập nhật kết quả thống kê của từng kịch bản vào tệp JSON tổng hợp.
 def record_findings(section, values, path=FINDINGS_PATH):
     """Store the numbers each script reports, so the write-up cites code output."""
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}

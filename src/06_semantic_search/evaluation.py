@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/evaluation.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Đánh giá định lượng chất lượng tìm kiếm ngữ nghĩa của Sentence-BERT
+#            so với baseline TF-IDF và Ngẫu nhiên, đồng thời đo độ trễ suy luận.
+# ==============================================================================
+
 """Experimental evaluation and baseline benchmarking for P06 semantic retrieval.
 
 Compares Sentence-BERT dense embeddings with:
@@ -26,6 +34,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from .config import EVAL_METRICS_FILE, ensure_artifact_dir
 
 
+# Tách chuỗi thể loại phân cách bởi dấu phẩy thành tập hợp tên thể loại viết thường đã chuẩn hóa.
 def parse_genres(genres_str: str | None) -> set[str]:
     """Parse comma-separated genres string into a normalized set of strings."""
     if not genres_str or pd.isna(genres_str):
@@ -33,6 +42,7 @@ def parse_genres(genres_str: str | None) -> set[str]:
     return {g.strip().lower() for g in str(genres_str).split(",") if g.strip()}
 
 
+# Tính tỷ lệ phim gợi ý có ít nhất một thể loại trùng khớp với phim gốc (Genre Agreement@K).
 def genre_agreement(seed_genres_str: str, candidate_genres_list: list[str]) -> float:
     """Fraction of candidate movies sharing at least one genre with the seed movie."""
     seed_set = parse_genres(seed_genres_str)
@@ -46,6 +56,7 @@ def genre_agreement(seed_genres_str: str, candidate_genres_list: list[str]) -> f
     return matches / len(candidate_genres_list)
 
 
+# Tính độ tương đồng Jaccard trung bình về tập thể loại giữa phim gốc và danh sách phim gợi ý.
 def genre_jaccard(seed_genres_str: str, candidate_genres_list: list[str]) -> float:
     """Mean Jaccard similarity between seed movie genres and candidate movies genres."""
     seed_set = parse_genres(seed_genres_str)
@@ -62,6 +73,7 @@ def genre_jaccard(seed_genres_str: str, candidate_genres_list: list[str]) -> flo
     return float(np.mean(jaccards))
 
 
+# Tính độ đa dạng nội danh sách (ILD@K) dựa trên khoảng cách Jaccard trung bình giữa từng cặp phim gợi ý.
 def intra_list_diversity(candidate_genres_list: list[str]) -> float:
     """Mean pairwise Jaccard distance (1 - Jaccard) among Top-K recommendations.
 
@@ -85,6 +97,7 @@ def intra_list_diversity(candidate_genres_list: list[str]) -> float:
 class TfidfBaselineRetriever:
     """TF-IDF sparse Cosine Similarity baseline for semantic search benchmarking."""
 
+    # Khởi tạo bộ truy xuất baseline TF-IDF (1-2 gram) trên cột văn bản kho phim và ánh xạ khóa phim.
     def __init__(self, corpus: pd.DataFrame, max_features: int = 25000):
         self.corpus = corpus
         self.vectorizer = TfidfVectorizer(
@@ -96,6 +109,7 @@ class TfidfBaselineRetriever:
         self.matrix = self.vectorizer.fit_transform(corpus["text"].fillna(""))
         self.key_to_pos = {int(k): i for i, k in enumerate(corpus["movie_key"].to_numpy())}
 
+    # Tìm Top-K phim tương tự nhất với một phim gốc dựa trên tích vô hướng cosine của ma trận TF-IDF.
     def search_similar_to_movie(self, movie_key: int, top_k: int = 10) -> pd.DataFrame:
         pos = self.key_to_pos.get(int(movie_key))
         if pos is None:
@@ -116,6 +130,7 @@ class TfidfBaselineRetriever:
         return res[["rank", "movie_key", "title", "release_year", "genres", "score", "overview"]]
 
 
+# [P06-BENCHMARK-EVAL] So sánh SBERT vs. TF-IDF & Random trên Genre Agreement, ILD@10, Collection HitRate@10 & truy vấn paraphrase
 def evaluate_retrievers(
     engine: Any,
     sample_size: int = 500,
@@ -205,6 +220,7 @@ def evaluate_retrievers(
     return summary
 
 
+# Đo phân rã độ trễ truy vấn trên CPU (mã hóa truy vấn, nhân ma trận cosine, chọn Top-K) và thông lượng QPS.
 def benchmark_latency(engine: Any, n_runs: int = 100) -> dict[str, float]:
     """Measure inference latency components on CPU (warm cache)."""
     test_query = "a complex psychological thriller with memory loss and mind games"
@@ -242,6 +258,7 @@ def benchmark_latency(engine: Any, n_runs: int = 100) -> dict[str, float]:
     }
 
 
+# Chạy toàn bộ bộ kiểm thử đánh giá (độ trễ, so sánh mô hình, phân phối điểm cosine) và lưu kết quả ra tệp JSON.
 def run_full_evaluation(engine: Any, save_path: Path | None = None) -> dict[str, Any]:
     """Execute complete benchmarking suite and persist results to JSON."""
     save_path = save_path or EVAL_METRICS_FILE

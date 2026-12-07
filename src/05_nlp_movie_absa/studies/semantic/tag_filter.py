@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/tag_filter.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Lọc và chuẩn hóa kho tag MovieLens tầng Bronze bằng quy tắc mềm/cứng kết hợp chính sách ngoại lệ đã duyệt, chọn nhãn đại diện theo số người dùng duy nhất.
+# ==============================================================================
 """Canonicalize delivered Bronze tags by distinct-user support, without editing sources."""
 from __future__ import annotations
 import argparse
@@ -24,6 +30,7 @@ class FilterResult:
     metrics: dict
     policy_audit: pd.DataFrame | None = None
 
+    # Xuất các bảng tổng hợp biến thể, nhãn chuẩn, nhãn bị loại, tần suất phim-tag (ẩn user ID) và chỉ số lọc.
     def save(self, directory: Path):
         """Export aggregates; never export individual user IDs."""
         directory = Path(directory)
@@ -41,6 +48,7 @@ class FilterResult:
             json.dumps(self.metrics, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
 
 
+# [P05-TAG-CANONICAL] Chuẩn hóa 2M nhãn MovieLens (NFKC + tag_policy.csv), chọn đại diện theo hợp số người dùng duy nhất
 def filter_tags(events: pd.DataFrame) -> FilterResult:
     """One representative per hard key; retain event multiplicity and original text.
 
@@ -119,6 +127,7 @@ def filter_tags(events: pd.DataFrame) -> FilterResult:
     return FilterResult(kept, variants.reset_index(drop=True), canonical, rejected, metrics, audit)
 
 
+# Đọc tệp Parquet tag Bronze, chạy chuẩn hóa filter_tags và bổ sung siêu dữ liệu dung lượng cùng mã băm SHA-256 nguồn.
 def filter_bronze_tags(path: Path) -> FilterResult:
     path = Path(path)
     if not path.is_file():
@@ -129,6 +138,7 @@ def filter_bronze_tags(path: Path) -> FilterResult:
     return result
 
 
+# Phân tích tham số dòng lệnh, chạy bộ lọc tag Bronze và lưu toàn bộ artifact chuẩn hóa ra thư mục đích.
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     root = Path(__file__).resolve().parents[4]

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/run_pipeline.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Kịch bản chạy trọn gói toàn bộ quy trình P09 từ nạp danh mục hợp nhất, huấn luyện GBDT, khởi tạo TreeSHAP, chạy benchmark, xuất 5 biểu đồ 300 DPI đến trình diễn truy vấn mẫu.
+# ==============================================================================
+
 """Master 1-Click Execution Pipeline for Module 9 (P09).
 """
 
@@ -15,6 +22,7 @@ from .shap_explainer import DualTreeSHAPExplainer
 from .visualizations import generate_all_p09_figures
 
 
+# Thực thi đầy đủ 5 bước của quy trình P09 (nạp danh mục, huấn luyện/nạp GBDT, khởi tạo TreeSHAP, chạy đối sánh ngoại tuyến, vẽ biểu đồ) và chạy demo trực tiếp.
 def run_full_p09_pipeline(force_retrain: bool = False) -> None:
     print("=" * 75)
     print("🎬 MODULE 9: TWO-STAGE HYBRID RECSYS & EXPLAINABLE AI PIPELINE")

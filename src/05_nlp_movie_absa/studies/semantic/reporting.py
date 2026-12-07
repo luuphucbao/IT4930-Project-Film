@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/reporting.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Xuất các bảng kết quả từ khóa chủ đề, gán cụm phim, tọa độ chiếu UMAP, bảng so sánh mô hình và manifest nghiên cứu ngữ nghĩa.
+# ==============================================================================
 """Xuất artifacts và manifest; tách khỏi thuật toán và luồng điều phối."""
 from __future__ import annotations
 
@@ -24,6 +30,7 @@ COMPARISON_COLUMNS = (
 )
 
 
+# Lưu tọa độ 2 chiều UMAP của tập huấn luyện BERTopic ra Parquet và dựng biểu đồ phân tán tương ứng.
 def save_bertopic_projection(result, corpus, train_mask, output_dir: Path) -> None:
     """Tọa độ phải cùng thứ tự với document train đã đưa vào UMAP."""
     from .figures import plot_bertopic_projection
@@ -39,6 +46,7 @@ def save_bertopic_projection(result, corpus, train_mask, output_dir: Path) -> No
     plot_bertopic_projection(projection, output_dir / "figures/bertopic_projection.png")
 
 
+# Xuất bảng từ khóa kèm điểm coherence từng chủ đề ra CSV và bảng gán cụm theo thứ tự corpus ra Parquet.
 def save_topic_outputs(name, result, per_topic, corpus, train_mask, output_dir: Path) -> None:
     """Xuất từ khóa/topic và nhãn từng document mà không chứa user IDs."""
     rows = [
@@ -62,6 +70,7 @@ def save_topic_outputs(name, result, per_topic, corpus, train_mask, output_dir: 
     assignments.to_parquet(output_dir / f"{name}_assignments.parquet", index=False)
 
 
+# Tổng hợp bảng chỉ số so sánh giữa các mô hình chủ đề ra comparison.csv và vẽ biểu đồ so sánh.
 def save_comparison(metrics, output_dir: Path) -> pd.DataFrame:
     """Dùng cùng một DataFrame để xuất bảng số liệu và biểu đồ."""
     from .figures import plot_model_comparison
@@ -76,6 +85,7 @@ def save_comparison(metrics, output_dir: Path) -> pd.DataFrame:
     return comparison
 
 
+# Ghi tệp manifest.json trạng thái COMPLETE chứa cấu hình, mã băm corpus, phiên bản thư viện và danh mục SHA-256 artifact.
 def save_manifest(
     output_dir: Path, *, config, models, corpus_hash, max_documents,
     test_fraction, coherence_documents, train_documents, test_documents,

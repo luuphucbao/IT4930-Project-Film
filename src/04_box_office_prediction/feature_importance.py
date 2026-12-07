@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/feature_importance.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Tính toán độ quan trọng đặc trưng (Tree split gain, permutation importance theo
+#            cột và theo nhóm) cũng như ablation từng nhóm đặc trưng trên tập validation.
+# ==============================================================================
+
 """Phân tích permutation importance trên validation."""
 
 import pandas as pd
@@ -10,6 +18,8 @@ from sklearn.utils.validation import check_is_fitted
 from .experiments import make_pipeline
 
 
+# Ánh xạ tên cột đặc trưng đã biến đổi sang nhóm ngữ nghĩa phục vụ tổng hợp và trình bày biểu đồ
+# diễn giải.
 def publication_feature_group(name):
     """Nhóm cột để diễn giải, không biến importance thành tác động nhân quả."""
     name = name.removeprefix("missingindicator_")
@@ -36,6 +46,8 @@ def publication_feature_group(name):
     return "Other metadata"
 
 
+# Tính độ quan trọng theo split gain của cây và permutation importance theo nhóm đầu vào trên toàn
+# pipeline dự báo doanh thu.
 def publication_importance(predictor, features, target, *, n_repeats=20, seed=42):
     """Gain cây thật và permutation theo nhóm đầu vào của toàn dự báo doanh thu.
 
@@ -56,6 +68,8 @@ def publication_importance(predictor, features, target, *, n_repeats=20, seed=42
     gain_table["group"] = gain_table.feature.map(publication_feature_group)
     total = gain_table.importance.sum()
     gain_table["share"] = gain_table.importance / total if total > 0 else 0.
+    # Tính RMSE thang log doanh thu (đã cộng hiệu chỉnh smearing) cho một DataFrame đặc trưng đầu
+    # vào.
     def rmse(frame):
         X = predictor._transform_v2(frame)
         log_prediction = np.maximum(predictor.revenue_pipeline.predict(X)
@@ -79,6 +93,8 @@ def publication_importance(predictor, features, target, *, n_repeats=20, seed=42
             "limitation": "Correlated inputs and derived history limit interpretation; no causal claim. Budget includes its fixed trend; gain describes only the residual tree."}
 
 
+# Đo mức tăng RMSE trên tập validation khi hoán vị từng cột đặc trưng với pipeline đã huấn luyện
+# sẵn.
 def regression_permutation_importance(
     fitted_pipeline, X_valid, y_valid, *, n_repeats=30, random_state=42
 ):
@@ -114,6 +130,8 @@ def regression_permutation_importance(
     return table.sort_values("importance_mean", ascending=False, ignore_index=True)
 
 
+# Huấn luyện mô hình Huber và Logistic trên train rồi tính permutation importance cho cả bài toán
+# hồi quy và phân loại trên validation.
 def calculate_feature_importance(
     X_train,
     y_reg_train,
@@ -174,6 +192,8 @@ def calculate_feature_importance(
 
     return pd.concat(tables, ignore_index=True)
 
+# Thực hiện thử nghiệm loại bỏ từng nhóm đặc trưng (ablation) để so sánh mức thay đổi RMSE hồi quy
+# và AP phân loại trên validation.
 def compare_feature_groups(
     X_train,
     y_reg_train,

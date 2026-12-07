@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/shared/data_loader.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Trình đọc dữ liệu chỉ đọc từ tầng Bronze Parquet (qua DuckDB bộ nhớ) hoặc cơ sở dữ liệu lakehouse P01.
+# ==============================================================================
 """Read delivered Bronze Parquet directly, or existing P01 views read-only.
 
 Bronze mode uses an ephemeral in-memory DuckDB; source files are never modified.
@@ -25,6 +31,7 @@ LAKEHOUSE_QUERIES = {
 }
 
 
+# Chọn bộ truy vấn SQL tương ứng với kết nối DuckDB đang mở (chế độ Bronze tạm hay lakehouse P01).
 def _queries(connection):
     tables = {row[0] for row in connection.execute("SHOW TABLES").fetchall()}
     if "p05_bronze_tags" in tables:
@@ -33,6 +40,7 @@ def _queries(connection):
     return LAKEHOUSE_QUERIES
 
 
+# Kiểm tra danh sách cột khả dụng của từng bảng đầu vào bằng DESCRIBE mà không nạp dữ liệu vào bộ nhớ.
 def inspect_inputs(connection) -> dict:
     """Check view/schema availability without materializing millions of tags."""
     return {
@@ -41,11 +49,13 @@ def inspect_inputs(connection) -> dict:
     }
 
 
+# Nạp toàn bộ các bảng đầu vào từ kết nối DuckDB thành từ điển DataFrame theo tên nguồn.
 def load_inputs(connection) -> dict:
     """Convenience loader; TODO: replace full tag load with batched processing."""
     return {name: connection.execute(sql).df() for name, sql in _queries(connection).items()}
 
 
+# Mở kết nối DuckDB chỉ đọc tới kho P01 và tự động ánh xạ TEMP VIEW tới tệp Parquet cục bộ nếu đường dẫn gốc bị lệch.
 @contextmanager
 def connect_read_only(path: Path):
     """Read P01; repair relocated P05 file references only in this session.
@@ -97,6 +107,7 @@ BRONZE_SCHEMAS = {
 }
 
 
+# Tạo kết nối DuckDB bộ nhớ phơi bày các view chuẩn hóa từ tệp Bronze Parquet mà không sửa tệp gốc hay nội suy ánh xạ mơ hồ.
 @contextmanager
 def connect_bronze(bronze_dir: Path):
     """Expose lazy normalized views from four required files and optional links.
@@ -168,6 +179,7 @@ def connect_bronze(bronze_dir: Path):
         yield connection
 
 
+# Thống kê số dòng, lược đồ cột, số bản ghi chưa ánh xạ và phân bố trạng thái ánh xạ của từng nguồn đầu vào.
 def input_summary(connection) -> dict:
     """Dynamic counts and mapping status; does not materialize tag DataFrames."""
     summary = {}

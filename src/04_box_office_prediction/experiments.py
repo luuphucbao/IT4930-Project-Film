@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/experiments.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Triển khai các thử nghiệm hồi cứu, benchmark mô hình hồi quy và phân loại ROI,
+#            nghiên cứu đặc trưng ứng viên P02 và quy trình huấn luyện/lưu bundle cơ sở cho
+#            P04.
+# ==============================================================================
+
 """So sánh mô hình hồi quy và phân loại trên validation."""
 
 import importlib.util
@@ -20,6 +29,8 @@ from sklearn.preprocessing import StandardScaler
 from .preprocessing import create_imputer
 
 
+# Tạo pipeline sklearn gồm bộ điền thiếu trung vị, chuẩn hóa tùy chọn (StandardScaler) và mô hình
+# truyền vào.
 def make_pipeline(model, *, scale=False):
     """Tạo pipeline học xử lý thiếu chỉ trên dữ liệu train."""
     steps = [("imputer", create_imputer())]
@@ -31,6 +42,8 @@ def make_pipeline(model, *, scale=False):
     return Pipeline(steps)
 
 
+# Tạo pipeline hồi quy Commit 2 gắn PreReleaseFeatureBuilder, imputer và scaler tùy chọn để fit lại
+# trọn vẹn trong từng fold.
 def make_enriched_pipeline(model, *, feature_parameters, scale=False):
     """Pipeline hồi quy Commit 2: fit encoder và imputer lại trong mỗi fold.
 
@@ -50,6 +63,8 @@ def make_enriched_pipeline(model, *, feature_parameters, scale=False):
     return Pipeline(steps + [("model", model)])
 
 
+# Khởi tạo từ điển các mô hình hồi quy và phân loại khả dụng (tuyến tính và GBDT) đồng thời liệt kê
+# các thư viện còn thiếu.
 def build_models():
     """Tạo các mô hình sẵn có và báo thư viện chưa được cài."""
     regression = {
@@ -144,6 +159,8 @@ def build_models():
     return regression, classification, missing_packages
 
 
+# Huấn luyện từng mô hình hồi quy trên tập train và tổng hợp MAE, RMSE, R² trên thang log doanh thu
+# validation.
 def compare_regression(models, X_train, y_train, X_valid, y_valid):
     """Đánh giá hồi quy trên thang log doanh thu."""
     results = []
@@ -166,6 +183,8 @@ def compare_regression(models, X_train, y_train, X_valid, y_valid):
     return pd.DataFrame(results).sort_values("rmse_log")
 
 
+# Huấn luyện từng mô hình phân loại trên tập train và đánh giá Precision, Recall, F1 và Average
+# Precision trên validation.
 def compare_classification(models, X_train, y_train, X_valid, y_valid):
     """Đánh giá phân loại ROI trên validation."""
     if y_train.nunique() != 2 or y_valid.nunique() != 2:
@@ -203,6 +222,8 @@ def compare_classification(models, X_train, y_train, X_valid, y_valid):
     )
 
 
+# Xây dựng pipeline hồi quy hoặc phân loại (Huber, Ridge, tương tác bậc hai, Logistic) với tập cột
+# đặc trưng và mức regularization chỉ định.
 def build_feature_study_pipeline(feature_columns, *, task, kind, strength=None):
     """Tạo pipeline hồi cứu để có thể tái sử dụng cấu hình đã khảo sát."""
     from sklearn.compose import ColumnTransformer
@@ -238,6 +259,8 @@ def build_feature_study_pipeline(feature_columns, *, task, kind, strength=None):
     return Pipeline(steps)
 
 
+# Khảo sát hồi cứu các cấu hình đặc trưng, trọng số thời gian và mô hình trên các fold train rồi báo
+# cáo kết quả trên validation.
 def study_candidate_features(
     X_train, y_reg_train, y_class_train, train_metadata,
     X_valid, y_reg_valid, y_class_valid, validation_metadata,
@@ -329,6 +352,8 @@ def study_candidate_features(
                 ("phan_loai", variant, "logistic", 1.0, half_life, "tat_ca"),
             ])
 
+    # Tính trọng số suy giảm lũy thừa theo tuổi năm phát hành với chu kỳ bán rã half_life và chuẩn
+    # hóa trung bình bằng 1.
     def training_weights(train_years, half_life):
         if half_life is None or pd.isna(half_life):
             return None
@@ -417,6 +442,8 @@ def study_candidate_features(
     return results, pd.DataFrame(evaluations), fitted_models
 
 
+# Tải dữ liệu P02/P03 trong mốc cutoff train/validation (không đọc tập test), hỗ trợ chế độ enriched
+# trả về raw records và context.
 def load_retrospective_study_data(*, train_only=False, enriched=False):
     """Tải P02/P03 trong cutoff; enriched thêm raw X và context ở cuối tuple.
 
@@ -479,6 +506,8 @@ def load_retrospective_study_data(*, train_only=False, enriched=False):
     return result + (feature_context,) if enriched else result
 
 
+# Tạo báo cáo nghiệm thu Commit 2 về độ phủ đặc trưng, kiểm tra rò rỉ theo fold và lưu artifact
+# chuẩn bị đặc trưng cho Commit 3.
 def prepare_feature_report(output_dir=None):
     """Nghiệm thu Commit 2, không huấn luyện/chọn mô hình hay đánh giá test.
 
@@ -577,6 +606,8 @@ def prepare_feature_report(output_dir=None):
     return report
 
 
+# Nạp dữ liệu hồi cứu và chạy nghiên cứu tương tác trong 11 đặc trưng ứng viên P02 trên tập train và
+# validation.
 def run_retrospective_feature_study():
     """Chạy nghiên cứu tương tác trong 11 cột P02 trên train/validation."""
     X_train, y_reg_train, y_class_train, train_metadata, X_valid, y_reg_valid, y_class_valid, validation_metadata, _ = (
@@ -602,6 +633,7 @@ def run_retrospective_feature_study():
     return cv_results, validation_results, fitted_models
 
 
+# Chạy khảo sát hồi cứu riêng nhóm đặc trưng Star Power lịch sử mà không thay đổi đầu vào chuẩn P02.
 def run_retrospective_history_study():
     """Chạy phép thử Star Power hồi cứu riêng, không sửa đầu vào P02."""
     from . import config, history_audit
@@ -621,6 +653,7 @@ def run_retrospective_history_study():
     return results
 
 
+# Chạy khảo sát hồi cứu riêng đặc trưng số phim cùng franchise phát hành trước đó từ snapshot P02.
 def run_retrospective_franchise_study():
     """Khảo sát riêng số phim trước có trong mapping franchise snapshot."""
     from . import config, history_audit
@@ -641,6 +674,8 @@ def run_retrospective_franchise_study():
     return results
 
 
+# Chạy thực nghiệm so sánh các hàm mất mát robust cho mô hình cây và tuyến tính trên
+# train/validation.
 def run_retrospective_loss_study():
     """So sánh loss robust trên train/validation, không đánh giá test."""
     from . import tuning
@@ -658,6 +693,8 @@ def run_retrospective_loss_study():
     return results, trials
 
 
+# Chạy so sánh hồi cứu giữa phân loại ROI trực tiếp và điểm xếp hạng ROI suy diễn từ mô hình hồi quy
+# doanh thu.
 def run_retrospective_roi_study():
     """So sánh phân loại trực tiếp và điểm ROI suy từ hồi quy."""
     from . import classification_selection
@@ -681,6 +718,8 @@ def run_retrospective_roi_study():
     return cv, validation
 
 
+# So sánh các mô hình hồi quy theo MAE USD trên các fold thời gian trong train rồi báo cáo chỉ số
+# validation của phương án thắng.
 def compare_revenue_benchmark(
     X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata, models,
     *, periods=None,
@@ -715,6 +754,7 @@ def compare_revenue_benchmark(
             and (y_train >= 0).all() and (y_valid >= 0).all()):
         raise ValueError("Nhan log doanh thu phai huu han va khong am.")
 
+    # Tính bộ chỉ số hồi quy trên cả thang log và thang USD (cắt log âm về 0 trước expm1).
     def metrics(target, predicted):
         predicted = np.asarray(predicted, dtype=float)
         if not np.isfinite(predicted).all():
@@ -758,6 +798,8 @@ def compare_revenue_benchmark(
     return folds, ranking, validation
 
 
+# So sánh sai số log ghép cặp bằng t-test hai phía giữa LightGBM, RandomForest và Ridge trên các dự
+# đoán ngoài mẫu của fold train.
 def paired_revenue_train_study(
     X_train, y_train, metadata, models, *,
     periods=None,
@@ -828,6 +870,8 @@ def paired_revenue_train_study(
     return oof, folds, pd.DataFrame(comparisons)
 
 
+# Nạp dữ liệu train và thực thi so sánh ghép cặp ba cấu hình LightGBM, RandomForest, Ridge mà không
+# thay đổi bundle.
 def run_paired_revenue_train_study():
     """Thử ba cấu hình trên train; không đánh giá test hay thay model."""
     from lightgbm import LGBMRegressor
@@ -849,6 +893,8 @@ def run_paired_revenue_train_study():
     return oof, folds, comparisons
 
 
+# Chạy benchmark so sánh mặc định giữa Ridge, LightGBM, CatBoost và XGBoost theo fold train rồi báo
+# cáo validation.
 def run_retrospective_revenue_benchmark():
     """Chạy so sánh mặc định và chỉ đánh giá validation sau khi chọn bằng train."""
     (X_train, y_train, _, train_metadata, X_valid, y_valid, _, valid_metadata, _) = (
@@ -872,6 +918,8 @@ def run_retrospective_revenue_benchmark():
     return folds, ranking, validation
 
 
+# Đánh giá từng mô hình hồi quy qua các giai đoạn thời gian trong tập train mà không tải dữ liệu
+# validation hay test.
 def compare_revenue_train_folds(X, y, metadata, models, *, periods=None):
     """So sánh hồi quy theo các giai đoạn train; không tải validation/test.
 
@@ -930,6 +978,7 @@ def compare_revenue_train_folds(X, y, metadata, models, *, periods=None):
     return folds, summary.sort_values(["rmse_log", "model"]).reset_index(drop=True)
 
 
+# Khảo sát các mô hình hồi quy robust và biến đổi spline cho ngân sách/thời lượng trên tập train.
 def run_revenue_robust_study():
     """Khảo sát nhỏ trên train; không lưu hoặc thay thế mô hình bàn giao."""
     from sklearn.compose import ColumnTransformer
@@ -964,6 +1013,8 @@ def run_revenue_robust_study():
     return folds, summary
 
 
+# Huấn luyện phương án hồi cứu đã chọn (Ridge hồi quy và phân loại ROI theo ngưỡng F1 OOF) và in kết
+# quả trên validation.
 def run_retrospective_training_plan():
     """Huấn luyện phương án hồi cứu đã chọn, báo validation, không dùng test.
 
@@ -1085,6 +1136,8 @@ def run_retrospective_training_plan():
     }
 
 
+# Huấn luyện và lưu bundle joblib cục bộ kèm siêu dữ liệu phiên bản và mã băm SHA-256 của nguồn dữ
+# liệu đầu vào.
 def save_retrospective_training_plan(output_path=None, *, overwrite=False):
     """Train and save one verified, local bundle; never overwrite an existing file unless overwrite=True.
 
@@ -1110,6 +1163,7 @@ def save_retrospective_training_plan(output_path=None, *, overwrite=False):
             "Dung --output cho mot duong dan moi hoac overwrite=True."
         )
 
+    # Tính mã băm SHA-256 của một tệp dữ liệu và trả về dict gồm đường dẫn cùng chuỗi băm.
     def fingerprint(path):
         digest = hashlib.sha256()
         with path.open("rb") as file:
@@ -1202,6 +1256,8 @@ def save_retrospective_training_plan(output_path=None, *, overwrite=False):
     return output_path
 
 
+# Huấn luyện mô hình, lưu bundle và xuất đồng bộ báo cáo phân tích sai số doanh thu cùng báo cáo
+# phân loại ROI vào thư mục mới.
 def run_revenue_workflow(output_dir=None, *, baseline_bundle=None):
     """Train hai mô hình và tạo báo cáo validation trong một thư mục mới.
 
@@ -1266,6 +1322,8 @@ ROI_BENCHMARK_FEATURES = (
 )
 
 
+# So sánh sáu cấu hình LogisticRegression theo Average Precision trên các fold thời gian trong train
+# và đánh giá ngưỡng F1 trên validation.
 def benchmark_logistic_roi(
     X_train, y_train, train_metadata, X_valid, y_valid, valid_metadata,
     *, periods=None,
@@ -1324,6 +1382,7 @@ def benchmark_logistic_roi(
     if not folds:
         raise ValueError("Can it nhat mot fold.")
 
+    # Tạo pipeline LogisticRegression với tham số regularization C và trọng số lớp chỉ định.
     def build(c, weight):
         return build_feature_study_pipeline(
             ROI_BENCHMARK_FEATURES, task="phan_loai", kind="logistic", strength=c,
@@ -1363,6 +1422,8 @@ def benchmark_logistic_roi(
     model.fit(X_train, y_train)
     valid_scores = model.predict_proba(X_valid)[:, 1]
 
+    # Tính các chỉ số phân loại (AP, Precision, Recall, F1, Balanced Accuracy) và ma trận nhầm lẫn
+    # trên tập validation.
     def evaluate(name, scores, predicted, selected_threshold):
         tn, fp, fn, tp = confusion_matrix(y_valid, predicted, labels=[0, 1]).ravel()
         return {"model": name, "threshold": selected_threshold,
@@ -1378,6 +1439,8 @@ def benchmark_logistic_roi(
     return pd.DataFrame(fold_rows), ranking, pd.DataFrame(results)
 
 
+# Chạy benchmark khám phá các cấu hình Logistic phân loại ROI mà không lưu hay ghi đè bundle hiện
+# tại.
 def run_retrospective_roi_benchmark():
     """Chạy benchmark Logistic khám phá; không lưu hoặc thay bundle."""
     (X_train, _, y_train, train_metadata, X_valid, _, y_valid, valid_metadata, _) = (
@@ -1401,6 +1464,8 @@ def run_retrospective_roi_benchmark():
 if __name__ == "__main__":
     import argparse
 
+    # Phân tích chuỗi tham số CLI dạng FIT_END:CHECK_START:CHECK_END thành bộ ba năm nguyên cho fold
+    # thời gian.
     def parse_fold(value):
         try:
             fields = value.split(":")

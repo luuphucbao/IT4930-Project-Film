@@ -1,9 +1,19 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/data.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Nạp, ghép nối, kiểm chứng và làm giàu dữ liệu đầu vào từ P01 Gold/Silver, P02 và
+#            P03 cho bài toán huấn luyện hồi quy, phân loại ROI và suy luận danh mục phim.
+# ==============================================================================
+
 """Các hàm chuẩn bị dữ liệu cho thực nghiệm P04."""
 
 import numpy as np
 import pandas as pd
 
 
+# Đối chiếu và ghép metadata sản xuất từ Gold/Silver theo mã phim, năm phát hành và IMDb/tên chuẩn
+# hóa mà không đọc nhãn tài chính.
 def verified_production_metadata(raw, metadata, root):
     """Nối metadata sản xuất theo mã, năm và IMDb/tên; không đọc nhãn tài chính."""
     from pathlib import Path
@@ -35,6 +45,7 @@ def verified_production_metadata(raw, metadata, root):
     return result
 
 
+# Nạp trực tiếp bảng phân tích P03 và bảng đặc trưng ứng viên P02 từ đường dẫn đã tự động định vị.
 def load_raw_data(*, p03_path=None, p02_run=None):
     """Nạp trực tiếp bảng P03 và bảng đặc trưng P02 với tự động định vị zero-config."""
     from . import config
@@ -45,6 +56,7 @@ def load_raw_data(*, p03_path=None, p02_run=None):
     return df3, df2
 
 
+# Mở kết nối DuckDB trong bộ nhớ và gắn các bảng Gold Parquet thành view chỉ đọc.
 def open_gold_catalog(*, input_root=None, tables=None):
     """Mở DuckDB trong bộ nhớ, đọc trực tiếp Gold Parquet, không sửa dữ liệu P01.
 
@@ -65,6 +77,8 @@ def open_gold_catalog(*, input_root=None, tables=None):
     return connection
 
 
+# Xây dựng danh mục phim phục vụ suy luận chỉ từ các cột metadata tiền phát hành, tuyệt đối không
+# đọc nhãn doanh thu.
 def load_inference_catalog(*, p03_path=None, p02_run=None, input_root=None):
     """Build catalog inputs from metadata only; never read financial targets.
 
@@ -105,6 +119,8 @@ def load_inference_catalog(*, p03_path=None, p02_run=None, input_root=None):
     return metadata, raw, provenance
 
 
+# Chia X, y và metadata thành ba tập train/validation/test theo các mốc năm tăng dần mà vẫn giữ
+# nguyên giá trị khuyết trong X.
 def split_regression_data(
     X,
     y,
@@ -116,6 +132,7 @@ def split_regression_data(
 ):
     """Chia dữ liệu theo năm, giữ nguyên giá trị thiếu trong X."""
 
+    # Kiểm tra điều kiện tiền đề và ném ValueError với thông báo cụ thể nếu không thỏa mãn.
     def require(condition, message):
         if not condition:
             raise ValueError(message)
@@ -196,6 +213,8 @@ def split_regression_data(
 
     return splits
 
+# Lọc các phim lịch sử có năm phát hành không vượt end_year và loại bỏ các movie_key đang nằm trong
+# danh sách cách ly định danh.
 def select_historical_candidates(merged, hold_keys, *, end_year):
     """Giữ phim lịch sử ngoài danh sách đang rà soát định danh."""
     return merged.loc[
@@ -203,6 +222,8 @@ def select_historical_candidates(merged, hold_keys, *, end_year):
     ].copy()
 
 
+# Bổ sung các cột đặc trưng tĩnh vào DataFrame ứng viên mà không điền giả các giá trị tháng hoặc
+# thời lượng bị thiếu.
 def enrich_candidate_dataframe(df):
     """Tính đặc trưng Commit 2 mà không điền giả tháng/thời lượng bị thiếu."""
     from .preprocessing import enrich_static_features
@@ -214,6 +235,7 @@ def enrich_candidate_dataframe(df):
     return result
 
 
+# Đọc tĩnh bảng chỉ số CPI_U từ mã nguồn config P03 bằng AST để tránh side effect khi import.
 def load_cpi_reference(input_root, *, base_year=2024):
     """Đọc bảng CPI đã bàn giao trong mã P03, không import module có side effect."""
     import ast
@@ -232,6 +254,8 @@ def load_cpi_reference(input_root, *, base_year=2024):
     return values, assignments.get("BASE_CPI_YEAR"), path
 
 
+# Điền bổ sung tháng phát hành bị thiếu từ tệp bằng chứng đã xác minh khớp IMDb, tên phim, đạo diễn
+# và năm, kèm ghi nhận bản ghi kiểm toán.
 def apply_release_date_evidence(frame, movies, evidence_path):
     """Fill missing months only after IMDb/title/director/year checks.
 
@@ -300,6 +324,7 @@ _OMDB_MPAA_MAP = {
 _OMDB_MPAA_MISSING = {"", "N/A", "NOT RATED", "UNRATED", "NONE", "NAN"}
 
 
+# Chuẩn hóa nhãn phân loại độ tuổi Rated từ OMDb về 5 nhóm chuẩn (G, PG, PG-13, R, Other).
 def normalize_omdb_mpaa(value):
     """Chuẩn hóa nhãn Rated từ OMDb về 5 nhóm chuẩn P03/P04 (G, PG, PG-13, R, Other)."""
     if value is None or pd.isna(value):
@@ -310,6 +335,8 @@ def normalize_omdb_mpaa(value):
     return _OMDB_MPAA_MAP.get(token, "Other")
 
 
+# Bổ sung nhãn MPAA còn thiếu từ bảng enrichment OMDb theo khớp chính xác imdb_id mà không ghi đè
+# giá trị sẵn có.
 def enrich_mpaa_from_omdb(frame, movies, enrichment_path):
     """Bổ sung mpaa bị khuyết từ silver_movie_enrichment theo khớp chính xác imdb_id.
 
@@ -346,6 +373,8 @@ def enrich_mpaa_from_omdb(frame, movies, enrichment_path):
     return filled, audit
 
 
+# Ghép thuộc tính Gold/Silver/P03 (thể loại, nhân sự, hãng phim, franchise, CPI) thành bảng raw
+# records đầu vào cho PreReleaseFeatureBuilder.
 def attach_source_metadata(frame, *, input_root, p02_run):
     """Ghép thuộc tính Gold/P03, không dùng tổng doanh thu franchise hay rating.
 
@@ -399,6 +428,8 @@ def attach_source_metadata(frame, *, input_root, p02_run):
         current = result.get(name, pd.Series(np.nan, index=result.index))
         result[name] = current.where(current.notna(), result.movie_key.map(counts).astype(float))
     for role in ("director", "star"):
+        # Gom tập khóa thực thể nhân sự cho một dòng phim bằng cách kết hợp bridge Gold và tên chuẩn
+        # hóa không nhập nhằng.
         def entities(row):
             raw = text_tokens(row.get(role))
             fallback = {aliases.get(normalize_entity(name), "name:" + normalize_entity(name)) for name in raw if normalize_entity(name) not in ambiguous}
@@ -408,6 +439,7 @@ def attach_source_metadata(frame, *, input_root, p02_run):
     franchises = pd.read_parquet(gold["dim_franchise"], columns=["franchise_key", "franchise_name"])
     franchise_aliases = {int(row.franchise_key): "franchise:" + normalize_entity(row.franchise_name) for row in franchises.itertuples()}
     membership = {}
+    # Thêm khóa franchise đã chuẩn hóa vào tập thành viên franchise của một movie_key.
     def add(key, name):
         membership.setdefault(key, set()).add("franchise:" + normalize_entity(name))
     trusted = Path(p02_run) / "features/trusted_franchise_membership.parquet"
@@ -474,6 +506,7 @@ def attach_source_metadata(frame, *, input_root, p02_run):
     return raw, parameters, provenance
 
 
+# Tách ma trận đặc trưng X, mục tiêu log1p(revenue) và bảng metadata nguồn từ DataFrame đã ghép.
 def make_regression_inputs(frame, candidate_names, *, enrich=False):
     """Tách đặc trưng hồi cứu, mục tiêu và metadata nguồn."""
     metadata = frame[[

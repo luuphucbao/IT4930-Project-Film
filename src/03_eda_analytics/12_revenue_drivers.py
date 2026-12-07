@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/12_revenue_drivers.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích các yếu tố quyết định doanh thu bằng hồi quy OLS HC3 và 5-fold CV,
+#            tách bạch đóng góp của thông tin tiền phát hành với thông tin hậu phát hành.
+# ==============================================================================
 """
 P03 - 12: Yếu tố nào quyết định doanh thu? (Q6 important factors, Q8 best function, Q11 multivariate)
 
@@ -28,12 +35,14 @@ POST_RELEASE = ["imdb_score", "log_votes", "oscar"]
 BASELINES = {"genre_grp": "Comedy", "season": "Other", "mpaa": "R"}
 
 
+# Dựng ma trận thiết kế hồi quy từ danh sách các khối biến tiền phát hành và biến bổ sung (nếu có).
 def build_X(df, blocks, extra=()):
     num = [c for b in blocks for c in BLOCKS[b][0]] + list(extra)
     cat = [c for b in blocks for c in BLOCKS[b][1]]
     return design_matrix(df, num, cat, BASELINES)
 
 
+# Ước lượng độ quan trọng từng khối yếu tố, so sánh R^2 trước/sau phát hành, vẽ 3 biểu đồ và xuất CSV/JSON hệ số.
 def main():
     apply_style()
     fin = load_main()

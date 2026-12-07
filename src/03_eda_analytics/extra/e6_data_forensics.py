@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e6_data_forensics.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích pháp y dữ liệu gồm kiểm tra hiện tượng làm tròn (heaping), kiểm định
+#            định luật Benford (ngưỡng Nigrini) và kiểm toán lỗi ánh xạ thực thể Kaggle-TMDB.
+# ==============================================================================
 """
 EXTRA 6 — Pháp y dữ liệu: con số nào là "đo", con số nào là "ước"? Ánh xạ nào sai?
 
@@ -20,11 +27,13 @@ from er_audit import title_check
 BENFORD = np.log10(1 + 1 / np.arange(1, 10))
 
 
+# Phân loại mức độ phù hợp với định luật Benford dựa trên độ lệch tuyệt đối trung bình MAD theo ngưỡng Nigrini.
 def nigrini(mad):
     return ("rất phù hợp" if mad < 0.006 else "chấp nhận được" if mad < 0.012
             else "tạm chấp nhận" if mad < 0.015 else "không phù hợp")
 
 
+# Tính phân phối chữ số đầu tiên thực nghiệm, thống kê Chi-square và MAD so với phân phối lý thuyết Benford.
 def benford(x):
     d = np.array([int(str(int(v))[0]) for v in x if v >= 1])
     obs = np.bincount(d, minlength=10)[1:] / len(d)
@@ -33,6 +42,7 @@ def benford(x):
     return obs, {"chi2": chi.statistic, "p": chi.pvalue, "mad": mad, "verdict": nigrini(mad), "n": len(d)}
 
 
+# Thực hiện kiểm tra làm tròn budget/revenue, kiểm định Benford và kiểm toán lỗi ánh xạ thực thể, xuất biểu đồ, CSV và JSON.
 def main():
     apply_style()
     fin = load_main()

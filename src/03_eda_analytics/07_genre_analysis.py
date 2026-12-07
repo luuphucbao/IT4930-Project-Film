@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/07_genre_analysis.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Kiểm định ANOVA, Alexander-Govern, Kruskal-Wallis và hậu kiểm cặp
+#            giữa các thể loại phim chính, đồng thời lập bản đồ rủi ro - lợi nhuận.
+# ==============================================================================
 """
 P03 - 07: ANOVA theo thể loại (Q5 Factor effect, Q9 Best settings)
 
@@ -22,6 +29,7 @@ from stats_utils import compare_groups, pairwise_welch
 MIN_GROUP = 30
 
 
+# Tính ma trận p-value hậu kiểm giữa các thể loại bằng Tukey HSD (khi phương sai đồng nhất) hoặc pairwise Welch + BH.
 def posthoc_matrix(df, col, order, levene_p):
     """Tukey HSD nếu phương sai đồng nhất (Levene p >= 0.05), pairwise Welch + BH nếu không."""
     groups = {g: df.loc[df["genre"] == g, col].values for g in order}
@@ -31,6 +39,7 @@ def posthoc_matrix(df, col, order, levene_p):
     return pairwise_welch(groups).loc[order, order], "Pairwise Welch t + BH"
 
 
+# Chạy kiểm định đa nhóm theo thể loại chính (>= 30 phim), xuất 3 biểu đồ ANOVA/hậu kiểm/rủi ro-lợi nhuận và lưu JSON.
 def main():
     apply_style()
     fin = load_main()

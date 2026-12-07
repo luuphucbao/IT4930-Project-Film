@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/pipeline.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điều phối trọn đường ống nghiên cứu ngữ nghĩa tag (lọc chuẩn hóa Bronze, xây dựng kho chung, huấn luyện BERTopic/LDA/NMF, đa seed và phát hành manifest).
+# ==============================================================================
 """Semantic study: Bronze tag filter → BERTopic/LDA/NMF → topic artifacts only."""
 from __future__ import annotations
 from dataclasses import dataclass, replace
@@ -30,6 +36,7 @@ class _TopicInputs:
     references: list[str]
 
 
+# Tạo kho văn bản phim, chia tập train/test, khớp CountVectorizer trên tập train và chọn tập tài liệu tham chiếu đo coherence.
 def _prepare_topic_inputs(tags, output_dir, config, max_documents, test_fraction, coherence_documents):
     """Cố định corpus/splits/reference trước khi chạy bất kỳ mô hình nào."""
     corpus = split_corpus(
@@ -56,6 +63,7 @@ def _prepare_topic_inputs(tags, output_dir, config, max_documents, test_fraction
     )
 
 
+# Huấn luyện một mô hình chủ đề (LDA, NMF hoặc BERTopic dùng embedding có bộ nhớ đệm), lưu checkpoint và tọa độ chiếu.
 def _fit_topic_model(name, data, config, output_dir, embedding_model, embedding_cache=None):
     """Huấn luyện một mô hình; thời gian embedding được ghi riêng với BERTopic."""
     if name in {"lda", "nmf"}:
@@ -85,6 +93,7 @@ def _fit_topic_model(name, data, config, output_dir, embedding_model, embedding_
     return result, embedding_seconds, embedding_info
 
 
+# Lần lượt huấn luyện các mô hình chủ đề được chọn, tính chỉ số đánh giá trên tập tham chiếu chung và ghi kết quả từng mô hình.
 def _run_topic_models(data, config, models, output_dir, embedding_model, embedding_cache=None):
     """Fit → đánh giá trên reference chung → lưu topics và assignments."""
     metrics = {}
@@ -115,6 +124,7 @@ def _run_topic_models(data, config, models, output_dir, embedding_model, embeddi
     return metrics
 
 
+# Thực thi toàn bộ nghiên cứu so sánh mô hình chủ đề (và lặp qua nhiều seed nếu có) bên trong thư mục tạm staging.
 def _run_comparison(
     bronze_tags_path, output_dir, config=None, models=("bertopic", "lda", "nmf"),
     max_documents=5000, test_fraction=0.2, coherence_documents=1000,
@@ -202,6 +212,7 @@ def _run_comparison(
     return metrics
 
 
+# Kiểm tra thư mục đích rỗng, chạy so sánh trong thư mục tạm rồi phát hành nguyên tử mọi artifact kèm manifest COMPLETE/FAILED.
 def run_comparison(bronze_tags_path, output_dir, *args, **kwargs):
     """Chỉ publish sau khi staging hoàn tất; manifest luôn được publish cuối."""
     output_dir = Path(output_dir)

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/__init__.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Khởi tạo gói P01, xuất các cấu hình đường dẫn, trình quản lý kết nối DuckDB và các lớp đường ống Medallion.
+# ==============================================================================
+
 """
 Module 01: Multi-Source Movie Lakehouse & Medallion Pipeline tren DuckDB
 Phu trach boi Module Leader P01 - IT4930 Movie Intelligence Platform

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/15_franchise_and_critics.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích động học thương hiệu phim, hiện tượng mệt mỏi phần tiếp theo
+#            (Franchise Fatigue) và nghịch lý giữa điểm phê bình Metascore với khán giả/doanh thu.
+# ==============================================================================
 """
 P03 - 15: Franchise Dynamics, Sequel Fatigue, and Critic vs. Audience Paradox.
 
@@ -16,6 +23,8 @@ from data_loader import load_all, load_historical_all
 from stats_utils import compare_two
 
 
+# [P03-FRANCHISE-CRITICS] Phân tích động học Franchise vs. Standalone và Nghịch lý Uy tín (Metascore vs. IMDb vs. Doanh thu)
+# So sánh doanh thu và tỷ lệ lỗ giữa phim thương hiệu, phim độc lập và top hoạt hình, vẽ quỹ đạo phần tiếp theo.
 def analyze_franchise_dynamics(allf):
     """Phần A: Phân tích động học thương hiệu và hiện tượng Franchise Fatigue."""
     sfm_path = SILVER_DIR / "silver_franchise_movie.parquet"
@@ -137,6 +146,7 @@ def analyze_franchise_dynamics(allf):
     return findings_franchise
 
 
+# Phân tích tương quan Metascore và lượt vote IMDb với doanh thu, so sánh điểm IMDb giữa Oscar, Top Grossing và phim thường.
 def analyze_critics_vs_audience(allf):
     """Phần B: Bóc trần Nghịch lý Phê bình (Metascore vs. IMDb Rating/Votes vs. Revenue vs. Oscar)."""
     # 1. Metascore vs Doanh thu
@@ -227,6 +237,7 @@ def analyze_critics_vs_audience(allf):
     return findings_critics
 
 
+# Thực thi phân tích thương hiệu và nghịch lý phê bình trên toàn bộ dữ liệu, lưu 2 biểu đồ và ghi kết quả JSON.
 def main():
     apply_style()
     allf = load_all()

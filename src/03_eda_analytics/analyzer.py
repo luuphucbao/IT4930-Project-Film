@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/analyzer.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Lớp MovieEDAAnalyzer đóng gói toàn bộ quy trình phân tích EDA theo
+#            hướng đối tượng, tổng hợp và xuất kết quả thống kê ra tệp JSON.
+# ==============================================================================
 """
 P03 - MovieEDAAnalyzer: OOP wrapper cho toàn bộ pipeline phân tích EDA.
 
@@ -18,12 +25,14 @@ from stats_utils import (compare_groups, compare_two, design_matrix, fit_powerla
 class MovieEDAAnalyzer:
     """Phân tích khám phá dữ liệu phim theo phương pháp khoa học dữ liệu."""
 
+    # Khởi tạo đối tượng phân tích EDA với tùy chọn dựng lại bảng dữ liệu và kho lưu kết quả rỗng.
     def __init__(self, rebuild=False):
         self._rebuild = rebuild
         self.df_all = None
         self.df = None
         self.results = {}
 
+    # Nạp toàn bộ bảng phân tích, tách riêng cohort archive và lưu thống kê tổng quan mẫu dữ liệu.
     def load_data(self):
         """Nạp bảng phân tích và tách cohort archive."""
         self.df_all = load_all(rebuild=self._rebuild)
@@ -36,6 +45,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["data"]
 
+    # Tính thống kê mô tả, độ lệch, độ nhọn, hệ số Gini doanh thu, tỷ lệ lỗ và tỷ lệ phim bom tấn.
     def compute_financial_distributions(self):
         """Thống kê mô tả phân phối tài chính: revenue, budget, ROI, profit."""
         fin = self.df
@@ -54,6 +64,7 @@ class MovieEDAAnalyzer:
         self.results["distributions"] = out
         return out
 
+    # Tính ma trận tương quan Pearson, Spearman và ma trận hiệp phương sai giữa các chỉ số tài chính và đánh giá.
     def compute_correlation_and_covariance(self, cols=None):
         """
         Trích xuất ma trận tương quan (Pearson & Spearman) và ma trận hiệp phương sai.
@@ -76,6 +87,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["correlation_covariance"]
 
+    # Ước lượng và lưu các tham số phân phối luật lũy thừa (Clauset 2009) cho cột tài chính được chọn.
     def test_powerlaw(self, col="revenue_real", min_tail=50, grid=400):
         """Kiểm định phân phối lũy thừa (Clauset 2009) trên cột chỉ định."""
         x = self.df[col].dropna().values
@@ -87,6 +99,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["powerlaw"]
 
+    # Kiểm định khác biệt doanh thu giữa các thể loại chính bằng ANOVA/Kruskal-Wallis và hậu nghiệm Welch hoặc Tukey HSD.
     def run_genre_anova(self, col="log_revenue", min_n=50):
         """ANOVA/Kruskal-Wallis theo thể loại chính, kèm post-hoc."""
         fin = self.df[self.df["genre"].notna()].copy()
@@ -113,6 +126,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["genre_anova"]
 
+    # So sánh doanh thu theo ba mùa phát hành (Summer, Holiday, Other) và kiểm định đối chiếu từng mùa cao điểm với mùa thường.
     def analyze_seasonality(self, col="log_revenue"):
         """So sánh doanh thu theo mùa phát hành (Summer / Holiday / Other)."""
         fin = self.df[self.df["season"].notna()]
@@ -132,6 +146,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["seasonality"]
 
+    # Phân tích nghịch lý kinh phí - ROI qua 10 nhóm thập phân vị, kiểm định Chi-square tỷ lệ lỗ và Levene phương sai.
     def analyze_budget_paradox(self):
         """Phân tích nghịch lý kinh phí - ROI (Deciles, tỷ lệ lỗ, U-shape)."""
         fin = self.df.copy()
@@ -153,6 +168,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["budget_paradox"]
 
+    # Kiểm định sự khác biệt log doanh thu giữa phim đoạt giải Oscar và phim không đoạt giải bằng Welch t-test và Mann-Whitney U.
     def test_oscar_hypothesis(self):
         """Kiểm định giả thuyết Oscar: Welch t-test & Mann-Whitney U trên log revenue."""
         fin = self.df
@@ -169,6 +185,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["hypothesis_oscar"]
 
+    # Ước lượng hồi quy OLS đa biến giải thích log doanh thu theo kinh phí, thời lượng, điểm IMDb, thể loại, mùa và MPAA.
     def analyze_revenue_drivers(self):
         """Hồi quy OLS đa biến giải thích doanh thu (log_revenue ~ log_budget + runtime + ...)."""
         model_df = self.df.dropna(subset=["log_budget", "runtime_min", "imdb_score", "imdb_votes_k", "season", "mpaa"]).copy()
@@ -187,6 +204,7 @@ class MovieEDAAnalyzer:
         }
         return self.results["revenue_drivers"]
 
+    # Gọi mô-đun 15_franchise_and_critics để tính thống kê động học thương hiệu phim và chênh lệch giới phê bình - khán giả.
     def analyze_franchise_and_critics(self):
         """Động học vũ trụ điện ảnh & bóc trần nghịch lý phê bình."""
         import importlib
@@ -196,6 +214,7 @@ class MovieEDAAnalyzer:
         self.results["franchise_and_critics"] = {**f1, **f2}
         return self.results["franchise_and_critics"]
 
+    # Xuất toàn bộ từ điển kết quả phân tích ra tệp JSON và đồng bộ các khóa tắt sang p03_key_findings.json.
     def export_findings_report(self, path=None):
         """Xuất toàn bộ kết quả phân tích ra JSON."""
         path = path or (OUTPUT_DIR / "p03_analyzer_findings.json")
@@ -207,6 +226,7 @@ class MovieEDAAnalyzer:
         self._sync_key_findings_aliases()
         return str(path)
 
+    # Bổ sung các khóa alias cấp cao (alpha, summer_vs_other, holiday_vs_other) vào p03_key_findings.json cho các phân hệ sau.
     def _sync_key_findings_aliases(self):
         """Bổ sung các khóa tắt cấp cao trong p03_key_findings.json cho P04/P10."""
         if not FINDINGS_PATH.exists():
@@ -229,6 +249,7 @@ class MovieEDAAnalyzer:
         except Exception as e:
             print(f"Warning: could not sync key findings aliases: {e}")
 
+    # Thực thi tuần tự toàn bộ các bước phân tích thống kê của MovieEDAAnalyzer và xuất báo cáo JSON.
     def run_full_pipeline(self):
         """Chạy tuần tự toàn bộ phân tích và xuất báo cáo."""
         apply_style()
@@ -246,6 +267,7 @@ class MovieEDAAnalyzer:
         return report_path
 
 
+# Chuyển đổi các kiểu dữ liệu NumPy sang kiểu nguyên thủy Python khi tuần tự hóa JSON.
 def _json_default(obj):
     if isinstance(obj, (np.integer,)):
         return int(obj)

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/reducers.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Triển khai các phương pháp giảm chiều embedding (UMAP 5D/2D, t-SNE 2D, PCA 5D) và bước phân cụm HDBSCAN dùng chung cho thí nghiệm A1.
+# ==============================================================================
 """A1: đổi reducer, giữ cùng vectors và HDBSCAN parameters."""
 import numpy as np
 from sklearn.decomposition import PCA
@@ -6,6 +12,7 @@ from sklearn.manifold import TSNE
 REDUCERS = ("umap_5d", "umap_2d", "tsne_2d", "pca_5d")
 
 
+# Giảm chiều ma trận embedding bằng phương pháp được chọn (UMAP 5D/2D, t-SNE 2D hoặc PCA 5D) và kiểm tra giá trị hữu hạn.
 def reduce_embeddings(embeddings, method, seed, config):
     """fit_transform trên cùng universe; t-SNE không được giả lập transform test."""
     if min(embeddings.shape) < 6:
@@ -31,6 +38,7 @@ def reduce_embeddings(embeddings, method, seed, config):
     return reducer, reduced
 
 
+# Phân cụm không gian đã giảm chiều bằng HDBSCAN (metric Euclidean, phương pháp chọn cụm EOM) và trả về mô hình cùng nhãn cụm.
 def cluster_projection(reduced, config):
     from hdbscan import HDBSCAN
     clusterer = HDBSCAN(min_cluster_size=config.min_cluster_size,

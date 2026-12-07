@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/shap_explainer.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Cài đặt bộ giải thích TreeSHAP kép cho cả nhánh gợi ý phim (gom 6 nhóm tín hiệu kèm lời giải thích tiếng Việt) và nhánh dự báo doanh thu phòng vé (P04).
+# ==============================================================================
+
 """Dual Explainable AI Engine using TreeSHAP for RecSys and Box Office predictions.
 """
 
@@ -52,10 +59,12 @@ BOX_OFFICE_LABELS_VI = {
 class BoxOfficeSurrogateModel:
     """Surrogate GBDT for Box Office explanations when P04 is accessed or running standalone."""
 
+    # Khởi tạo mô hình đại diện GBDT cho bài toán giải thích dự báo doanh thu phòng vé.
     def __init__(self, model: GradientBoostingRegressor):
         self.model = model
         self.feature_columns = BOX_OFFICE_FEATURES
 
+    # Sinh dữ liệu mô phỏng quy luật doanh thu Hollywood và huấn luyện mô hình GBDT đại diện cho nhánh Box Office XAI.
     @classmethod
     def train_or_load(cls, catalog: UnifiedMovieCatalog) -> BoxOfficeSurrogateModel:
         # Train a robust surrogate GBDT on representative feature patterns
@@ -108,9 +117,11 @@ class BoxOfficeSurrogateModel:
 # ---------------------------------------------------------------------------
 # Dual TreeSHAP Explainer Engine
 # ---------------------------------------------------------------------------
+# [P09-DUAL-TREESHAP] Giải thích TreeSHAP kép: gom 6 nhóm tín hiệu gợi ý kèm lời giải thích tiếng Việt & giải thích doanh thu P04
 class DualTreeSHAPExplainer:
     """Computes exact Shapley feature attributions for RecSys ranking and Box Office."""
 
+    # Khởi tạo đồng thời hai bộ TreeExplainer cho mô hình xếp hạng gợi ý GBDT và mô hình đại diện doanh thu phòng vé.
     def __init__(self, ranker: Stage2GBDTRanker, catalog: UnifiedMovieCatalog):
         self.ranker = ranker
         self.catalog = catalog
@@ -125,6 +136,7 @@ class DualTreeSHAPExplainer:
     # -----------------------------------------------------------------------
     # Branch 1: RecSys XAI
     # -----------------------------------------------------------------------
+    # Tính đóng góp Shapley cục bộ cho 14 đặc trưng của một cặp phim, gom tỷ trọng theo 6 nhóm tín hiệu và sinh tóm tắt giải thích tự nhiên bằng tiếng Việt.
     def explain_recommendation(
         self,
         seed_movie_key: Optional[int],
@@ -247,6 +259,7 @@ class DualTreeSHAPExplainer:
     # -----------------------------------------------------------------------
     # Branch 2: Box Office XAI
     # -----------------------------------------------------------------------
+    # Tính giá trị TreeSHAP cho từng yếu tố kinh tế phòng vé và trả về doanh thu dự báo cùng 3 động lực tích cực lớn nhất.
     def explain_box_office(
         self,
         features_dict: Dict[str, float],

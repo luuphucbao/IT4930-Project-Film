@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/classification_selection.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Khảo sát, lựa chọn mô hình và ngưỡng phân loại ROI theo các giai đoạn thời gian
+#            trong tập train, đồng thời xuất báo cáo đối chiếu validation hồi cứu.
+# ==============================================================================
+
 """Chọn mô hình phân loại ROI theo thời gian."""
 
 import numpy as np
@@ -18,6 +26,8 @@ from sklearn.linear_model import HuberRegressor, LogisticRegression, Ridge
 from .experiments import build_models, make_pipeline
 
 
+# Đánh giá LogisticRegression theo các fold mở rộng trong train với ngưỡng F1 chọn từ dự đoán ngoài
+# mẫu của các giai đoạn trước.
 def compare_forward_roi_thresholds(
     features, labels, metadata,
     *, periods=None,
@@ -120,6 +130,8 @@ def compare_forward_roi_thresholds(
     return pd.DataFrame(summaries), pred_df
 
 
+# Nạp dữ liệu train, chạy khảo sát ngưỡng ROI xuôi thời gian và in bảng tổng hợp mà không thay đổi
+# bundle.
 def run_forward_roi_threshold_study():
     """Chỉ nạp train; in kết quả khảo sát và không ghi tệp hay bundle."""
     from .experiments import load_retrospective_study_data
@@ -134,6 +146,8 @@ def run_forward_roi_threshold_study():
 
 
 
+# Chọn bộ phân loại và ngưỡng quyết định trên lát cắt train nội bộ theo năm rồi đánh giá trên tập
+# validation.
 def select_classifier(
     X_train,
     y_train,
@@ -222,6 +236,8 @@ def select_classifier(
     return ranking, thresholds, valid_metrics
 
 
+# So sánh hồi cứu điểm xếp hạng ROI giữa Logistic trực tiếp và điểm suy từ mô hình hồi quy trên các
+# fold thời gian và validation.
 def compare_roi_scores(
     X_train,
     y_reg_train,
@@ -302,6 +318,8 @@ def compare_roi_scores(
         "logistic": lambda: LogisticRegression(C=logistic_c, max_iter=2000),
     }
 
+    # Huấn luyện mô hình thành phần và tính xác suất (Logistic) hoặc điểm xếp hạng chênh lệch log
+    # doanh thu so với ngưỡng ROI (hồi quy).
     def score_model(name, columns, train_X, train_reg, train_class, check_X):
         model = make_pipeline(factories[name](), scale=True)
         model.fit(train_X[columns], train_class if name == "logistic" else train_reg)
@@ -386,6 +404,8 @@ def compare_roi_scores(
     return cv, result
 
 
+# Tối ưu ngưỡng phân loại ROI trên lát cắt train nội bộ theo năm và đo các chỉ số phân loại tương
+# ứng trên tập validation.
 def evaluate_thresholds(
     X_train,
     y_train,
@@ -527,6 +547,7 @@ def evaluate_thresholds(
     return selected_threshold, scores, pd.DataFrame(rows)
 
 
+# Tạo bảng đối chiếu từng phim giữa nhãn ROI thực tế và xác suất/dự đoán từ bundle predictor đã lưu.
 def roi_validation_table(predictor, features, labels, metadata, *, task="blockbuster"):
     """Đối chiếu nhãn ROI thực tế với kết quả của bundle đã lưu."""
     if features.empty or not features.index.is_unique:
@@ -566,6 +587,8 @@ def roi_validation_table(predictor, features, labels, metadata, *, task="blockbu
     return table
 
 
+# Tổng hợp các chỉ số phân loại (Precision, Recall, F1, Balanced Accuracy, AP, ROC-AUC) của mô hình
+# và so với mốc dự đoán toàn dương.
 def summarize_roi_validation(table):
     """Tính chỉ số mô hình và mốc dự đoán tất cả phim có ROI cao."""
     from sklearn.metrics import balanced_accuracy_score
@@ -579,6 +602,7 @@ def summarize_roi_validation(table):
     score = table["roi_score"].to_numpy(dtype=float)
     if not np.isfinite(score).all():
         raise ValueError("Diem ROI phai huu han.")
+    # Tính bộ chỉ số phân loại và ma trận nhầm lẫn từ vector nhãn dự đoán nhị phân.
     def metrics(predicted):
         tn, fp, fn, tp = confusion_matrix(actual, predicted, labels=[0, 1]).ravel()
         return {
@@ -610,6 +634,8 @@ def summarize_roi_validation(table):
     }
 
 
+# Xuất báo cáo JSON, bảng CSV và biểu đồ đánh giá phân loại ROI trên tập validation hồi cứu kèm kiểm
+# tra vân tay dữ liệu.
 def write_roi_validation_report(output_dir=None, bundle_path=None, *, overwrite=False):
     """Tạo báo cáo validation hồi cứu, không đánh giá test hoặc ghi đè trừ khi overwrite=True."""
     import hashlib
@@ -705,6 +731,8 @@ def write_roi_validation_report(output_dir=None, bundle_path=None, *, overwrite=
     return table, summary
 
 
+# Phân tích tham số dòng lệnh để chạy chế độ xuất báo cáo validation hoặc khảo sát ngưỡng xuôi thời
+# gian.
 def parse_args(argv=None):
     import argparse
     from . import config

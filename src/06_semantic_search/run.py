@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/run.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Điểm vào CLI điều phối toàn bộ pipeline P06: dựng/nạp chỉ mục,
+#            chạy đánh giá định lượng, xuất biểu đồ và minh họa truy vấn mẫu.
+# ==============================================================================
+
 """Run P06 semantic movie retrieval pipeline from the repository root.
 
 Reproducible Pipeline:
@@ -34,6 +42,7 @@ BENCHMARK_DEMO_MOVIES = [
 ]
 
 
+# Cấu hình lại luồng xuất chuẩn stdout/stderr sang UTF-8 để hiển thị đúng tên phim tiếng Việt và ký tự đặc biệt trên Windows.
 def configure_stdout() -> None:
     """Windows consoles default to cp1258/cp437, which mangles movie titles."""
     for stream in (sys.stdout, sys.stderr):
@@ -43,6 +52,7 @@ def configure_stdout() -> None:
             pass
 
 
+# In bảng kết quả tìm kiếm Top-K gọn gàng kèm tiêu đề, thứ hạng, điểm cosine, năm và thể loại.
 def print_results(heading: str, frame: pd.DataFrame) -> None:
     print(f"\n{heading}")
     print("-" * len(heading))
@@ -51,6 +61,7 @@ def print_results(heading: str, frame: pd.DataFrame) -> None:
     print(view.to_string(index=False, max_colwidth=42))
 
 
+# Chạy phần minh họa trực quan trên các truy vấn ngôn ngữ tự nhiên và các phim chuẩn mẫu (Inception, Interstellar).
 def run_demo(engine: SemanticSearchEngine, top_k: int) -> None:
     stats = engine.index.stats
     print("\n" + "=" * 80)
@@ -77,6 +88,7 @@ def run_demo(engine: SemanticSearchEngine, top_k: int) -> None:
     print("\nColumns per result: rank, movie_key, title, release_year, genres, score, overview")
 
 
+# Phân tích tham số dòng lệnh và thực thi pipeline P06 (xây dựng/nạp chỉ mục, truy vấn nhanh, đánh giá, vẽ biểu đồ, demo).
 def main(argv: list[str] | None = None) -> int:
     configure_stdout()
     parser = argparse.ArgumentParser(description="P06 semantic movie retrieval pipeline")

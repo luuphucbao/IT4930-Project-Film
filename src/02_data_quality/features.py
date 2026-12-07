@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/features.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Xây dựng kho đặc trưng phim ngoại tuyến (Feature Store v1.1.0) theo
+#            độ hạt phim, kiểm soát tính toàn vẹn khóa, xuất danh mục đặc trưng,
+#            kiểm toán thời gian và tách riêng 11 đặc trưng ứng viên P04.
+# ==============================================================================
+
 """Movie-grain snapshot features; historical availability is deliberately denied.
 
 The supplied connection owns immutable Silver/Gold views. Only TEMP tables are
@@ -14,6 +23,8 @@ from pathlib import Path
 import duckdb
 
 
+# Chuẩn hóa tên phim theo NFKC, chuyển chữ thường, bỏ hậu tố năm phát hành và
+# giữ lại ký tự chữ-số để đối khớp nghiêm ngặt liên nguồn.
 def normalize_title(value: str | None) -> str | None:
     if value is None:
         return None
@@ -65,6 +76,8 @@ P04_CANDIDATE_FEATURES = [
 ]
 
 
+# Trả về danh sách điều kiện kiểm chứng thời gian và độ phủ cần đáp ứng trước
+# khi một đặc trưng ứng viên P04 có thể được xem xét phê duyệt dự báo.
 def _candidate_conditions(name):
     conditions = [
         "Historical field values and revisions must be observed on or before the prediction cutoff; snapshot values alone are unverified.",
@@ -86,9 +99,12 @@ def _candidate_conditions(name):
     return conditions
 
 
+# [P02-FEATURE-STORE] Đóng gói Feature Store v1.1.0 (29 đặc trưng), tách riêng 11 đặc trưng tiền phát hành chống rò rỉ cho P04
 class CinematicFeatureStore:
     """Build snapshot features in ``output_dir/features`` with fail-closed keys."""
 
+    # Khởi tạo bộ xây dựng kho đặc trưng với kết nối DuckDB, thư mục xuất, mã
+    # ảnh chụp nguồn, phiên bản đặc trưng và dấu thời gian tính toán UTC.
     def __init__(self, connection, output_dir: Path, snapshot_id: str,
                  feature_version: str = "1.1.0", computed_at_utc: str | None = None):
         self.connection = connection
@@ -97,15 +113,20 @@ class CinematicFeatureStore:
         self.feature_version = feature_version
         self.computed_at_utc = computed_at_utc or datetime.now(timezone.utc).isoformat()
 
+    # Thực thi câu lệnh SQL đếm và trả về kết quả kiểu số nguyên.
     def _count(self, sql):
         return int(self.connection.execute(sql).fetchone()[0])
 
+    # Kiểm tra cột khóa của bảng không chứa NULL và không bị trùng lặp; ném lỗi
+    # ngay nếu vi phạm để ngăn chặn phình dòng khi nối bảng.
     def _assert_unique(self, table, key):
         if self._count(f"SELECT count(*) FROM {table} WHERE {key} IS NULL") or self._count(
             f"SELECT count(*) FROM (SELECT {key} FROM {table} GROUP BY {key} HAVING count(*)>1)"
         ):
             raise ValueError(f"Critical non-null unique key violated: {table}.{key}")
 
+    # Kiểm định toàn vẹn đầu vào, thực thi SQL tổng hợp đặc trưng phim, xuất
+    # Parquet/DuckDB cùng danh mục đặc trưng, kiểm toán thời gian và tệp ứng viên P04.
     def build(self) -> dict:
         c = self.connection
         try:

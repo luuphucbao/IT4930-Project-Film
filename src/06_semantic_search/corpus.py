@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/corpus.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Xây dựng kho văn bản phim từ lược đồ Gold và dữ liệu làm giàu Silver
+#            (thể loại, đạo diễn, diễn viên, cốt truyện OMDb, thẻ MovieLens).
+# ==============================================================================
+
 """Build the P06 retrieval corpus from the Gold star schema and Silver enrichments.
 
 Scope: TMDB-slice movies with a TMDB overview or OMDb plot of at least 30 characters
@@ -100,6 +108,7 @@ ORDER BY m.movie_key
 """
 
 
+# Ghép thông tin siêu dữ liệu và cốt truyện của một phim thành chuỗi văn bản chuẩn hóa cho Sentence-BERT.
 def compose_text(
     title: str,
     release_year: object,
@@ -144,6 +153,7 @@ def compose_text(
     return " ".join(part for part in parts if part)
 
 
+# [P06-CORPUS-BUILDER] Ghép văn bản 10.885 phim từ Gold Star Schema + OMDb plot + Top-8 nhãn MovieLens, chống trùng lặp mô tả
 def load_corpus(
     connection: duckdb.DuckDBPyConnection | None = None,
     catalog_source: str = CATALOG_SOURCE,
@@ -191,6 +201,7 @@ def load_corpus(
     return frame.reset_index(drop=True)
 
 
+# Tổng hợp các chỉ số thống kê mô tả kho văn bản phim phục vụ báo cáo xây dựng và bàn giao P09.
 def corpus_stats(frame: pd.DataFrame) -> dict:
     """Summarise the corpus for the build report and the P09 handoff."""
     return {

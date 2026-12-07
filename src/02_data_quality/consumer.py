@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/consumer.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Cung cấp các hàm kiểm tra và xác minh bàn giao dữ liệu phía người
+#            tiêu thụ (P03–P10) cho kho đặc trưng, danh mục thương hiệu và hợp
+#            đồng đặc trưng ứng viên P04.
+# ==============================================================================
+
 """Consumer-side verification without modifying any P03--P10 implementation."""
 
 from __future__ import annotations
@@ -13,6 +22,8 @@ from .runtime import load_completed_run
 from .features import P04_CANDIDATE_FEATURES
 
 
+# Đối chiếu chính sách, lược đồ Parquet, độ hạt khóa và giá trị thực tế của 11
+# đặc trưng ứng viên hồi cứu P04 với kho đặc trưng vật lý trong DuckDB.
 def _inspect_candidates(path: Path, manifest: dict, connection) -> dict:
     """Explicit retrospective candidate contract; never a predictive approval."""
     policy = json.loads((path / "features/p04_candidate_allowlist.json").read_text(encoding="utf-8"))
@@ -39,6 +50,8 @@ def _inspect_candidates(path: Path, manifest: dict, connection) -> dict:
     return policy
 
 
+# Kiểm tra toàn vẹn bàn giao của một phiên chạy P02 đã hoàn tất giữa DuckDB,
+# Parquet, bảng thành viên thương hiệu tin cậy và hợp đồng ứng viên.
 def inspect_handoff(run_dir: Path) -> dict:
     manifest = load_completed_run(run_dir)
     path = Path(run_dir).resolve()
@@ -68,6 +81,8 @@ def inspect_handoff(run_dir: Path) -> dict:
     return {"run_id": manifest["run_id"], "rows": rows, "key_unique": True, "logical_table": "gold_feature_mart", "trusted_franchise_memberships": member_rows, "catalog": catalog, "temporal_audit": audit, "consumer_checks": {"P03": "Artifact can be read for descriptive analysis; not evidence P03 integration was performed.", "P04": "Use only audit-approved features; snapshot is not certified pre-release data.", "P08": "Use published trusted franchise membership and inspect excluded mappings.", "P09": "Snapshot summaries are descriptive fallback; evaluation needs independent cutoff audit.", "P10": "Quality/drift JSON+HTML and feature catalog are readable; preserve WARN/availability labels."}}
 
 
+# Trả về danh sách đặc trưng dự báo tiền phát hành đã được kiểm toán cho P04;
+# từ chối nếu trạng thái kiểm toán thời gian chưa đạt VERIFIED.
 def predictive_feature_names(run_dir: Path) -> list[str]:
     load_completed_run(run_dir)
     audit = json.loads((Path(run_dir) / "features/temporal_audit.json").read_text(encoding="utf-8"))
@@ -80,6 +95,8 @@ def predictive_feature_names(run_dir: Path) -> list[str]:
     return approved
 
 
+# Đọc và xác minh danh sách 11 đặc trưng ứng viên hồi cứu P04 theo cơ chế tự chọn
+# (opt-in) trên các phiên chạy có phiên bản hợp đồng artifact từ 2 trở lên.
 def candidate_feature_names(run_dir: Path) -> list[str]:
     """Opt-in retrospective X only. Missing availability evidence stays denied."""
     manifest = load_completed_run(run_dir)
@@ -91,6 +108,7 @@ def candidate_feature_names(run_dir: Path) -> list[str]:
     return list(policy["candidate_features"])
 
 
+# Giao diện dòng lệnh xác minh gói bàn giao P02 và in báo cáo tóm tắt JSON.
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify a completed P02 handoff without loading all ratings.")
     parser.add_argument("--run-dir", type=Path, required=True)

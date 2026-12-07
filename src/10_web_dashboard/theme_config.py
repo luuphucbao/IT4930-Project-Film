@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/theme_config.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Định nghĩa bảng màu chuẩn SOICT Cinema, mã CSS tùy biến cho Streamlit và bố cục Plotly tuân thủ nguyên tắc Wilke & Knaflic.
+# ==============================================================================
+
 """SOICT Cinema Design System & Plotly Visualization Themes (Wilke & Knaflic compliant).
 """
 
@@ -35,6 +42,7 @@ GENRE_COLOR_MAP: Dict[str, str] = {
 }
 
 
+# Trả về chuỗi CSS tùy biến cho giao diện Streamlit gồm banner, thẻ phim, tab và quy tắc đảm bảo tương phản sáng/tối.
 def apply_soict_cinema_theme() -> str:
     """Return custom CSS for Streamlit web platform."""
     return f"""
@@ -248,6 +256,7 @@ def apply_soict_cinema_theme() -> str:
     """
 
 
+# Tạo từ điển cấu hình bố cục (layout) chuẩn hóa cho biểu đồ Plotly với lưới tối giản, phông chữ và chú giải đồng nhất.
 def get_soict_plotly_layout(
     title: str = "",
     height: int = 420,

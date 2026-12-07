@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P09 — Hybrid Recommender & Dual TreeSHAP XAI
+# Tệp      : src/09_hybrid_recommender/config.py
+# Phụ trách: Nguyễn Quang Huy (20230039)
+# Mô tả    : Khai báo đường dẫn dữ liệu/artifact, 14 đặc trưng lai ghép, nhãn song ngữ, nhóm giải thích XAI, ngưỡng SLA và siêu tham số GBDT/MMR.
+# ==============================================================================
+
 """Configuration and constants for Module 9: Two-Stage Hybrid RecSys & Explainable AI.
 """
 

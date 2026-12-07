@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/04_group_compare.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : So sánh phân phối tài chính và đặc trưng đầu vào giữa hai nhóm
+#            Oscar vs Non-Oscar và Blockbuster vs Non-Blockbuster kèm kiểm định phi tham số.
+# ==============================================================================
 """
 P03 - 04: So sánh nhóm mô tả (Q5 Factor effect)
 - Oscar Winner vs Non-Oscar: revenue, budget, hệ số thu hồi (revenue/budget).
@@ -14,6 +21,7 @@ from stats_utils import compare_two, stars
 GROUP_COLORS = (COLORS["gray"], COLORS["gold"])
 
 
+# Vẽ cặp biểu đồ violin kết hợp boxplot và nhãn trung vị so sánh hai nhóm trên thang tuyến tính hoặc thang log10.
 def violin_pair(ax, data_ref, data_focus, labels, ylabel, log=True, ref_line=None):
     vals = [np.log10(d) if log else d for d in (data_ref, data_focus)]
     vp = ax.violinplot(vals, positions=[0, 1], showmedians=False, showextrema=False, widths=0.8)
@@ -40,6 +48,7 @@ def violin_pair(ax, data_ref, data_focus, labels, ylabel, log=True, ref_line=Non
     ax.set_ylabel(ylabel)
 
 
+# Thực hiện so sánh nhóm Oscar và các đặc trưng đầu vào của Blockbuster, xuất 2 biểu đồ đối chiếu và lưu kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

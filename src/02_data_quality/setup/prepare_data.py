@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/setup/prepare_data.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Tải xuống và xác minh kích thước, cấu trúc cùng dấu vân tay SHA-256
+#            cho bộ dữ liệu nguồn của nhóm mà không ghi đè tệp đầu vào hiện có.
+# ==============================================================================
+
 """Download the supplied group snapshot; never run ingestion or overwrite inputs.
 
 This is setup tooling, not the P02 data-quality implementation. Completed files
@@ -29,10 +37,12 @@ ARTIFACT_DIR = REPO_ROOT / "src/02_data_quality/artifacts/setup"
 CHECKSUM_FILE = ARTIFACT_DIR / "download_manifest.json"
 
 
+# Trả về dấu thời gian UTC hiện tại ở định dạng ISO-8601.
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Tính mã băm SHA-256 của một tệp bằng cách đọc từng khối 1 MB.
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -41,6 +51,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+# Xác thực và chuyển đổi đường dẫn tương đối thành Path nằm gọn trong thư mục data/.
 def confined_path(relative: str) -> Path:
     parts = PurePosixPath(relative).parts
     if (
@@ -58,6 +69,8 @@ def confined_path(relative: str) -> Path:
     return path
 
 
+# Nạp tệp data_sources.json phiên bản 1 và kiểm tra hợp lệ đường dẫn, định dạng,
+# mã tệp Google Drive cũng như kích thước dương không trùng lặp.
 def load_manifest(path: Path) -> dict:
     manifest = json.loads(path.read_text(encoding="utf-8"))
     if manifest.get("schema_version") != 1 or not isinstance(manifest.get("files"), list):
@@ -77,6 +90,8 @@ def load_manifest(path: Path) -> dict:
     return manifest
 
 
+# Kiểm tra kích thước tệp nguồn khớp manifest và xác nhận có thể đọc footer
+# Parquet hoặc mở catalog DuckDB ở chế độ chỉ đọc.
 def validate_source(path: Path, entry: dict) -> None:
     actual_size = path.stat().st_size
     if actual_size != entry["size_bytes"]:
@@ -90,6 +105,7 @@ def validate_source(path: Path, entry: dict) -> None:
             connection.execute("SELECT count(*) FROM information_schema.tables").fetchone()
 
 
+# Ghi dữ liệu JSON an toàn trong phạm vi kho mã bằng cơ chế ghi tệp tạm rồi thay thế nguyên tử.
 def write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.resolve().is_relative_to(REPO_ROOT.resolve()):
@@ -99,6 +115,8 @@ def write_json(path: Path, payload: dict) -> None:
     os.replace(temporary, path)
 
 
+# Tải tệp từ URL xác thực tạm thời của trình kết nối Drive theo luồng 1 MB mà
+# không ghi lộ đường dẫn chứa thông tin xác thực vào nhật ký.
 def download_authenticated(url: str, target: Path) -> None:
     """Read a temporary URL returned by the user's authenticated Drive connector.
 
@@ -120,6 +138,8 @@ def download_authenticated(url: str, target: Path) -> None:
         raise RuntimeError(f"Authenticated download failed ({type(error).__name__}); the URL is not logged.") from None
 
 
+# Xác minh các tệp nguồn hiện có hoặc tải bổ sung tệp còn thiếu qua staging,
+# công bố bằng hard-link không ghi đè và cập nhật sổ cái download_manifest.json.
 def prepare(manifest_path: Path, verify_only: bool = False, links_path: Path | None = None) -> int:
     manifest = load_manifest(manifest_path)
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
@@ -193,6 +213,7 @@ def prepare(manifest_path: Path, verify_only: bool = False, links_path: Path | N
     return 0
 
 
+# Giao diện dòng lệnh chuẩn bị và kiểm chứng bộ dữ liệu đầu vào cho phân hệ P02.
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)

@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/delivery.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Đóng gói bundle mô hình P04 đã huấn luyện thành gói bàn giao ZIP kèm checksum
+#            SHA-256, kiểm chứng chạy độc lập (isolated Python -I) và xuất bản bản tinh chỉnh.
+# ==============================================================================
+
 """Đóng gói mô hình P04 đã huấn luyện để nhóm sử dụng ở chế độ hồi cứu."""
 
 import argparse
@@ -18,6 +26,7 @@ DEFAULT_OUTPUT = REPO_ROOT / "deliveries" / "p04" / "p04-release-01"
 ARCHIVE_NAME = "p04-release-01-team.zip"
 
 
+# Tính mã băm SHA-256 dạng thập lục phân cho một tệp theo từng khối 1 MB.
 def sha256(path):
     digest = hashlib.sha256()
     with Path(path).open("rb") as file:
@@ -26,7 +35,10 @@ def sha256(path):
     return digest.hexdigest()
 
 
+# Thu thập mã commit HEAD và trạng thái bẩn của working tree Git để ghi nguồn gốc bản bàn giao.
 def _git_provenance():
+    # Chạy lệnh con git trong thư mục gốc repo và trả về kết quả đã cắt khoảng trắng hoặc None nếu
+    # lỗi.
     def git(*args):
         try:
             return subprocess.check_output(
@@ -40,6 +52,8 @@ def _git_provenance():
     return {"head": head, "working_tree_dirty": None if status is None else bool(status)}
 
 
+# Lược bỏ đường dẫn cục bộ và bảng thí nghiệm, chỉ giữ lại các thành phần tối thiểu cần thiết cho
+# suy luận và giải thích.
 def _release_bundle(source):
     """Chỉ giữ cấu hình dự đoán; bỏ đường dẫn và bảng thí nghiệm trong bundle gốc."""
     if source.get("bundle_format_version") == 2:
@@ -82,6 +96,8 @@ def _release_bundle(source):
     return res
 
 
+# Tạo thư mục bàn giao chứa mô hình tinh gọn, tệp nén ZIP và checksum SHA-256 từ bundle joblib tin
+# cậy.
 def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, overwrite=False, selected=False):
     """Tạo ZIP và checksum ở thư mục mới từ một bundle joblib tin cậy.
 
@@ -225,6 +241,8 @@ def build_delivery(bundle_path=DEFAULT_BUNDLE, output_dir=DEFAULT_OUTPUT, *, ove
     return archive_path
 
 
+# Đóng gói bundle v2 tự chứa, kiểm tra tương đương round-trip trước khi nén ZIP và xác minh chạy độc
+# lập.
 def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=False):
     """Bundle v2 tự chứa runtime tối thiểu; kiểm tra round-trip trước khi ZIP."""
     import io
@@ -328,6 +346,8 @@ def _build_enriched_delivery(original, output_dir, *, overwrite=False, selected=
     return archive_path
 
 
+# Giải nén ZIP bàn giao vào thư mục tạm, đối chiếu checksum và kiểm thử dự báo cùng TreeSHAP trong
+# tiến trình Python -I cô lập.
 def verify_standalone_delivery(archive_path, predictor, movie):
     """Kiểm tra ZIP và TreeSHAP trong Python -I, không thấy dữ liệu repo."""
     import sys
@@ -391,6 +411,8 @@ print(json.dumps(result,allow_nan=False))
             "scope":"Isolated Python -I in extracted ZIP, same installed environment, no source datasets."}
 
 
+# Kiểm tra chốt bảo toàn hiệu năng của bản tinh chỉnh hãng phim, cập nhật tài liệu validation/biểu
+# đồ và đóng gói lại bản bàn giao.
 def publish_studio_refinement(bundle_path, output_dir=DEFAULT_OUTPUT):
     """Xuất bundle đã qua chốt bảo toàn, cập nhật số liệu và hình của bản chọn."""
     from copy import deepcopy
@@ -517,6 +539,7 @@ def publish_studio_refinement(bundle_path, output_dir=DEFAULT_OUTPUT):
     return document
 
 
+# Điểm vào CLI phân tích tham số dòng lệnh và thực thi quy trình đóng gói bàn giao P04.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", default=str(DEFAULT_BUNDLE), help="Bundle tin cay da huan luyen")

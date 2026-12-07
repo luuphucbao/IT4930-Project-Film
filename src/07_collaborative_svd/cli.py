@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/cli.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Cung cấp giao diện dòng lệnh (CLI) để huấn luyện, đánh giá và lưu trữ mô hình Bias-Aware Funk-SVD cùng chỉ số đánh giá.
+# ==============================================================================
+
 """Command-line entry point for P07 training and evaluation."""
 
 from __future__ import annotations
@@ -15,6 +22,7 @@ from .model import SVDMovieRecommender
 from .paths import project_relative_path
 
 
+# Xây dựng bộ phân tích tham số dòng lệnh cho quá trình huấn luyện, chia tập dữ liệu và đánh giá mô hình P07.
 def build_parser() -> argparse.ArgumentParser:
     project_root = Path(__file__).resolve().parents[2]
     default_artifacts = project_root / "src" / "07_collaborative_svd" / "artifacts"
@@ -53,6 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+# Điều phối luồng CLI: đọc nguồn đánh giá, huấn luyện SVDMovieRecommender, đánh giá tập kiểm thử và ghi tệp mô hình/chỉ số.
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     project_root = Path(__file__).resolve().parents[2]

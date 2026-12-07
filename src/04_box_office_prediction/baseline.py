@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/baseline.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Định nghĩa và đánh giá các mô hình cơ sở (Dummy Mean, Ridge) cho bài toán hồi quy
+#            doanh thu log1p của phân hệ P04.
+# ==============================================================================
+
 """Mô hình cơ sở cho bài toán hồi quy doanh thu P04."""
 
 import numpy as np
@@ -12,6 +20,8 @@ from sklearn.preprocessing import StandardScaler
 from .preprocessing import create_imputer
 
 
+# Huấn luyện pipeline DummyRegressor và Ridge trên tập train rồi đánh giá MAE, RMSE và R² trên tập
+# validation.
 def evaluate_baselines(X_train, y_train, X_valid, y_valid):
     """Huấn luyện baseline trên train và đánh giá trên validation."""
     models = {

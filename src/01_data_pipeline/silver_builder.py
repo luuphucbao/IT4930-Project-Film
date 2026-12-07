@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/silver_builder.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Biến đổi và quan hệ hóa các tệp Parquet tầng Bronze thành các bảng chuẩn tầng Silver bằng DuckDB streaming COPY.
+# ==============================================================================
+
 """
 Module Xay dung Cac Bang Tang Silver cho Movie Intelligence Lakehouse (Bronze -> Silver)
 Phu trach boi Module Leader P01 - IT4930
@@ -16,15 +23,18 @@ except ImportError:
     from config import BRONZE_DIR, SILVER_DIR, ensure_directories
 
 
+# [P01-BRONZE-TO-SILVER] Biến đổi 20 bảng Bronze -> Silver bằng DuckDB streaming COPY PARQUET & khử trùng lặp QUALIFY row_number()
 class SilverLayerBuilder:
     """Lop xay dung toan bo cac quan he bang tang Silver vao data/02_silver/."""
 
+    # Khởi tạo trình xây dựng tầng Silver với kết nối DuckDB và các đường dẫn thư mục Bronze, Silver.
     def __init__(self, conn: Optional[duckdb.DuckDBPyConnection] = None):
         ensure_directories()
         self.conn = conn or duckdb.connect()
         self.bronze_dir = Path(BRONZE_DIR)
         self.silver_dir = Path(SILVER_DIR)
 
+    # Tạo bảng chủ silver_movie từ TMDB movies và details, khử trùng lặp tmdb_id và chuyển budget/revenue <= 0 về NULL.
     def build_silver_movie(self):
         """
         1. silver_movie.parquet:
@@ -113,6 +123,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_movie: {count:,} ban ghi")
 
+    # Tạo bảng ánh xạ mã định danh liên nguồn silver_movie_ids giữa TMDB, IMDb, Wikidata, MovieLens và mạng xã hội.
     def build_silver_movie_ids(self):
         """
         2. silver_movie_ids.parquet:
@@ -155,6 +166,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_movie_ids: {count:,} ban ghi")
 
+    # Tách dữ liệu credits TMDB thành hai bảng quan hệ silver_person và silver_movie_person đã khử trùng lặp.
     def build_silver_credits_and_people(self):
         """
         3. silver_person.parquet & 4. silver_movie_person.parquet:
@@ -200,6 +212,7 @@ class SilverLayerBuilder:
         mp_count = self.conn.execute(f"SELECT count(*) FROM '{movie_person_out.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_movie_person: {mp_count:,} ban ghi")
 
+    # Xây dựng danh mục thể loại silver_genre và bung mảng genre_ids thành bảng quan hệ silver_movie_genre.
     def build_silver_genres(self):
         """
         5. silver_genre.parquet & 6. silver_movie_genre.parquet:
@@ -242,6 +255,7 @@ class SilverLayerBuilder:
         mg_count = self.conn.execute(f"SELECT count(*) FROM '{movie_genre_out.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_movie_genre: {mg_count:,} ban ghi")
 
+    # Bung các mảng STRUCT lồng nhau từ TMDB details thành ba bảng silver_movie_company, silver_movie_country và silver_movie_language.
     def build_silver_nested_details(self):
         """
         7. silver_movie_company.parquet
@@ -317,6 +331,7 @@ class SilverLayerBuilder:
         """)
         print(f"  [OK] silver_movie_language: {self.conn.execute(f'SELECT count(*) FROM \"{lang_out.as_posix()}\"').fetchone()[0]:,} ban ghi")
 
+    # Chuẩn hóa dữ liệu làm giàu từ OMDb thành silver_movie_enrichment, trích xuất điểm số, doanh thu và số giải thưởng/đề cử.
     def build_silver_movie_enrichment(self):
         """
         10. silver_movie_enrichment.parquet:
@@ -361,6 +376,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_movie_enrichment: {count:,} ban ghi")
 
+    # Streaming dữ liệu đánh giá MovieLens sang silver_ratings kèm ánh xạ tmdb_id, lọc điểm 0.5–5.0 và quy đổi ngày đánh giá.
     def build_silver_ratings(self, limit_rows: Optional[int] = None):
         """
         11. silver_ratings.parquet:
@@ -390,6 +406,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_ratings: {count:,} ban ghi")
 
+    # Làm sạch thẻ gắn tự do MovieLens sang silver_tags, loại bỏ thẻ rỗng, khử trùng lặp và ánh xạ tmdb_id.
     def build_silver_tags(self):
         """
         12. silver_tags.parquet:
@@ -420,6 +437,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_tags: {count:,} ban ghi")
 
+    # Tạo bảng danh mục thương hiệu silver_franchise và bảng phim thuộc thương hiệu silver_franchise_movie gắn tmdb_id từ Entity Resolution.
     def build_silver_franchises(self):
         """
         13. silver_franchise.parquet & 14. silver_franchise_movie.parquet:
@@ -469,6 +487,7 @@ class SilverLayerBuilder:
         """)
         print(f"  [OK] silver_franchise_movie: {self.conn.execute(f'SELECT count(*) FROM \"{fm_out.as_posix()}\"').fetchone()[0]:,} ban ghi")
 
+    # Hợp nhất 5 bảng chuẩn Wikipedia (highest_grossing, most_expensive, afi_100, animated, oscars) thành silver_wikipedia_benchmarks.
     def build_silver_wikipedia_benchmarks(self):
         """
         15. silver_wikipedia_benchmarks.parquet:
@@ -578,6 +597,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_wikipedia_benchmarks: {count:,} ban ghi")
 
+    # Làm sạch tập phim lịch sử Kaggle (kinh phí, doanh thu, thời lượng) và gắn tmdb_id từ kết quả Entity Resolution vào silver_kaggle_movie.
     def build_silver_kaggle_movie(self):
         """
         16. silver_kaggle_movie.parquet:
@@ -638,6 +658,7 @@ class SilverLayerBuilder:
         count = self.conn.execute(f"SELECT count(*) FROM '{out_path.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_kaggle_movie: {count:,} ban ghi")
 
+    # Xây dựng silver_imdb_title_basics (lọc bỏ tvEpisode) và silver_imdb_title_ratings từ bộ dữ liệu IMDb phi thương mại.
     def build_silver_imdb(self):
         """
         13. silver_imdb_title_basics.parquet & 14. silver_imdb_title_ratings.parquet:
@@ -691,6 +712,7 @@ class SilverLayerBuilder:
         r_count = self.conn.execute(f"SELECT count(*) FROM '{ratings_out.as_posix()}'").fetchone()[0]
         print(f"  [OK] silver_imdb_title_ratings: {r_count:,} ban ghi")
 
+    # Điều phối xây dựng toàn bộ các bảng Parquet tầng Silver (hỗ trợ giới hạn 50.000 ratings khi chạy nhanh).
     def build_all(self, skip_large_ratings: bool = False):
         """Thuc thi toan bo qua trinh tao cac bang tang Silver."""
         print("[*] Bat dau xay dung tang Silver Lakehouse (data/02_silver/)...")

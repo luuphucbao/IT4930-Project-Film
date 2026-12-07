@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/engine.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Cung cấp giao diện CowatchFranchiseEngine đọc trực tiếp bảng đầu ra P08 để gợi ý đồng xem cho P09 và tổng hợp franchise cho P10.
+# ==============================================================================
 """Lớp đọc kết quả P08 cho P09 (gợi ý) và P10 (web). Chỉ đọc các bảng trong outputs/, không chạy lại khai phá.
 
     import importlib
@@ -24,6 +30,7 @@ P09_COLUMNS = ["movie_key", "cowatch_lift_max", "cowatch_conf_mean", "same_franc
 
 
 class CowatchFranchiseEngine:
+    # Khởi tạo engine từ bảng luật kết hợp, bảng chỉ số franchise và quỹ đạo phim; lập chỉ mục tra cứu theo vế phải.
     def __init__(self, rules, franchise_metrics, franchise_movies):
         """rules: bảng p08_association_rules; franchise_metrics: p08_franchise_metrics;
         franchise_movies: p08_sequel_trajectories (cần cột movie_key, franchise_name)."""
@@ -47,6 +54,7 @@ class CowatchFranchiseEngine:
                 for keys, titles in zip(rules[keys_col], rules[titles_col]):
                     self._titles.update(zip((int(k) for k in keys), titles))
 
+    # Nạp sẵn các bảng Parquet công bố trong thư mục outputs để tạo thực thể CowatchFranchiseEngine.
     @classmethod
     def load(cls, output_dir=OUTPUT_DIR):
         """Nạp từ src/08_association_franchise/outputs/ (có sẵn sau khi clone repo)."""
@@ -56,23 +64,28 @@ class CowatchFranchiseEngine:
 
     # --- tra cứu ---------------------------------------------------------
 
+    # Trả về toàn bộ DataFrame luật kết hợp X => Y kèm 6 độ đo đã tính.
     def get_association_rules(self):
         """Toàn bộ luật X => Y kèm 6 độ đo (support, confidence, lift, leverage, conviction, zhang_metric)."""
         return self.rules_df
 
+    # Tra cứu tên franchise tin cậy của một phim (nối bằng " / " nếu thuộc nhiều franchise, hoặc None nếu không có).
     def get_movie_franchise(self, movie_key):
         """Tên franchise của phim theo mapping tin cậy P02 (nhiều franchise thì nối bằng " / "); None nếu không có."""
         names = self._franchises_of.get(int(movie_key))
         return " / ".join(sorted(names)) if names else None
 
+    # Kiểm tra xem movie_key có chung ít nhất một franchise với bất kỳ phim nào trong tập liked hay không.
     def _same_franchise(self, movie_key, liked):
         return any(common_franchises([movie_key, k], self._franchises_of) for k in liked)
 
+    # Lọc các luật 1 phim vế phải có kết luận là movie_key và toàn bộ vế trái đều nằm trong tập liked.
     def _firing_rules(self, movie_key, liked):
         return [r for r in self._by_consequent.get(int(movie_key), ()) if r["antecedent"] <= liked]
 
     # --- cho P09 ---------------------------------------------------------
 
+    # Gợi ý top_k phim hay được thích cùng danh sách seed_movie_keys, xếp hạng theo Lift lớn nhất và Confidence trung bình.
     def recommend_cowatched(self, seed_movie_keys, top_k=20, include_intra_franchise=True):
         """Các phim hay được thích cùng các phim trong `seed_movie_keys`, xếp theo cowatch_score giảm dần.
 
@@ -102,6 +115,7 @@ class CowatchFranchiseEngine:
         out = out.sort_values(["cowatch_score", "mean_confidence", "movie_key"], ascending=[False, False, True])
         return out.head(top_k).reset_index(drop=True)
 
+    # Chấm điểm đặc trưng đồng xem (max Lift, mean Confidence, cờ cùng franchise, điểm P08) cho từng phim ứng viên của P09.
     def score_candidate_pairs_for_p09(self, user_history_keys, candidate_movie_keys):
         """Mỗi phim ứng viên một dòng, giữ đúng thứ tự đưa vào. Phim không có luật áp dụng được nhận 0.
 
@@ -126,6 +140,7 @@ class CowatchFranchiseEngine:
 
     # --- cho P10 ---------------------------------------------------------
 
+    # Trả về bảng tổng hợp chỉ số của 20 franchise phục vụ hiển thị trên giao diện web P10.
     def get_franchise_summary_for_p10(self):
         """Bảng 20 franchise (p08_franchise_metrics): doanh thu, Sequel Decay, điểm MovieLens, luật nội bộ."""
         return self.franchise_metrics_df
@@ -134,6 +149,7 @@ class CowatchFranchiseEngine:
     # P09 trên main (corpus_bridge.build_cowatch_bridge) đọc thẳng hai thuộc tính này của engine cũ.
     # Chỉ dựng khi được đọc lần đầu.
 
+    # Dựng lười chỉ mục ánh xạ mỗi movie_key ở vế trái sang danh sách luật tương ứng để tương thích với P09.
     @cached_property
     def _antecedent_index(self):
         """movie_key -> các luật có phim đó ở vế trái, mỗi luật là một dict như engine cũ."""
@@ -150,6 +166,7 @@ class CowatchFranchiseEngine:
                 index[k].append(entry)
         return dict(index)
 
+    # Dựng lười từ điển siêu dữ liệu (tiêu đề và tên franchise) cho các phim có ánh xạ franchise.
     @cached_property
     def movie_metadata(self):
         """movie_key -> {"title", "franchise_name"} cho các phim đã ghép được franchise."""

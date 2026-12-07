@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/audit_movie_mapping.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Kiểm toán chế độ chỉ đọc (read-only) ánh xạ mã phim MovieLens với TMDB/IMDb/Gold/OMDb và xuất báo cáo xung đột định danh.
+# ==============================================================================
 """Audit local MovieLens → TMDB/IMDb mappings without changing study outputs.
 
 Gold/Silver agreement is internal consistency, not independent identity validation.
@@ -15,12 +21,14 @@ import unicodedata
 import pandas as pd
 
 
+# Chuẩn hóa tên phim về dạng chữ thường chỉ giữ ký tự chữ-số để đối chiếu bí danh tiêu đề.
 def title_key(value):
     if pd.isna(value):
         return ''
     return ''.join(c for c in unicodedata.normalize('NFKC', str(value)).casefold() if c.isalnum())
 
 
+# [P05-MAPPING-AUDIT] Kiểm toán read-only ánh xạ MovieLens <-> TMDB/IMDb/Gold/Prestige & cô lập xung đột ID (imdb_conflict)
 def run(root, output):
     root, output = Path(root), Path(output)
     if output.exists() and any(output.iterdir()):

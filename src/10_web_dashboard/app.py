@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/app.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Ứng dụng Streamlit chính của hệ thống SOICT Cinema DSS, quản lý thanh điều hướng, kịch bản vấn đáp nhanh và điều phối 4 phân hệ.
+# ==============================================================================
+
 """Main Streamlit Web Platform Application (SOICT Cinema DSS).
 
 Central hub integrating all 4 operational subsystems and the 3-Act defense storytelling mode.
@@ -36,12 +43,14 @@ from .theme_config import (
 )
 
 
+# Khởi tạo và lưu bộ nhớ đệm (singleton) cho đối tượng PlatformDataGateway trong phiên Streamlit.
 @st.cache_resource(show_spinner="Đang khởi tạo DuckDB Lakehouse và nạp mô hình...")
 def load_gateway() -> PlatformDataGateway:
     """Cache and return the singleton data gateway."""
     return get_gateway()
 
 
+# [P10-STREAMLIT-APP] Điểm vào Streamlit DSS: nạp singleton gateway, hiển thị kiểm toán P01/P02 & điều hướng 4 phân hệ + 3 kịch bản demo
 def main() -> None:
     """Main application lifecycle."""
     st.set_page_config(

@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/subsystem2_tag_prestige.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Triển khai Phân hệ 2 phân tích ngữ nghĩa nhãn cộng đồng MovieLens, vẽ Radar cảm xúc 5 khía cạnh và đối chiếu Nghịch lý Danh giá (IMDb, Metascore, Oscar/CPI).
+# ==============================================================================
+
 """Subsystem 2: Tag Semantics, 5-Axis Aspect Sentiment Radar & Prestige Paradox Explorer.
 """
 
@@ -34,6 +41,7 @@ from .theme_config import (
 # ---------------------------------------------------------------------------
 # Visualizers
 # ---------------------------------------------------------------------------
+# Vẽ biểu đồ Radar cực 5 trục so sánh điểm cảm xúc khán giả của phim với mức chuẩn toàn ngành.
 def build_aspect_sentiment_radar(
     movie_title: str,
     aspect_scores: Dict[str, float],
@@ -141,6 +149,7 @@ def build_aspect_sentiment_radar(
     return fig
 
 
+# Vẽ biểu đồ cột đối chiếu 3 thước đo danh tiếng: Đại chúng (IMDb), Hàn lâm (Metascore) và Giải thưởng (CPI P05).
 def build_prestige_paradox_comparison(
     movie_title: str,
     imdb_scaled: float,
@@ -221,6 +230,7 @@ _NEGATIVE_HINTS = (
 )
 
 
+# Phân loại cực tính cảm xúc (Positive/Negative/Neutral) của một nhãn cộng đồng theo từ điển P05 và tập từ khóa dự phòng.
 def _classify_tag_sentiment(tag: str, p05_sentiment_map: Dict[str, str]) -> str:
     """Classify tag polarity using P05 reviewed/predicted dictionary with lexical fallback."""
     t_low = tag.strip().lower()
@@ -233,6 +243,7 @@ def _classify_tag_sentiment(tag: str, p05_sentiment_map: Dict[str, str]) -> str:
     return "Neutral"
 
 
+# Tổng hợp hồ sơ cảm xúc 5 khía cạnh, danh sách nhãn nổi bật, chỉ số uy tín CPI và nhận định nghịch lý phê bình của một phim từ P05 và Lakehouse.
 def get_movie_aspect_sentiment_profile(gw: PlatformDataGateway, movie_key: int) -> Dict[str, Any]:
     """Retrieve real 5-axis aspect sentiment, community tags, and prestige metrics from P05 & Lakehouse."""
     meta = gw.movie_meta.get(movie_key, {})
@@ -365,6 +376,7 @@ _TAG_STYLES = {
 }
 
 
+# Tạo đoạn HTML chú giải cỡ chữ và bảng màu cảm xúc khớp trực tiếp với kiểu hiển thị của đám mây nhãn.
 def _tag_legend_html() -> str:
     """Chu thich dung chinh mau cua the, nen khong bao gio lech voi the that."""
     items = ""
@@ -391,6 +403,7 @@ def _tag_legend_html() -> str:
     )
 
 
+# [P10-SUB2-TAG-PRESTIGE] Phân hệ 2 (Nhãn cộng đồng & Uy tín): radar cảm xúc 5 khía cạnh + đối chiếu IMDb/Metascore/Oscar CPI
 def render_subsystem2_view(gw: PlatformDataGateway, default_movie: Optional[str] = None) -> None:
     """Render Subsystem 2: Tag Semantics & Cinematic Prestige Radar."""
     st.markdown("""

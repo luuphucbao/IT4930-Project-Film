@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/animated_trends.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Phân tích xu hướng doanh thu theo thập kỷ, tính mùa vụ phát hành và điểm đánh giá MovieLens của 50 phim hoạt hình ăn khách nhất.
+# ==============================================================================
 """Bước 4: xu hướng 50 phim hoạt hình có doanh thu cao nhất (Wikipedia).
 
 Chạy từ thư mục gốc repo:
@@ -14,6 +20,7 @@ BENCHMARKS_PATH = SILVER_DIR / "silver_wikipedia_benchmarks.parquet"
 SEASON_MONTHS = [5, 6, 7, 11, 12]    # mùa phim hoạt hình: hè (5-7) và cuối năm (11-12)
 
 
+# Nạp 50 phim hoạt hình từ benchmark Wikipedia, ghép dim_movie, nguồn franchise P02/TMDB và điểm đánh giá MovieLens.
 def load_animated():
     """50 phim hoạt hình, mỗi phim một dòng. Các cột:
 
@@ -59,18 +66,21 @@ def load_animated():
     return movies.drop(columns=["in_p02_mapping", "has_collection"])
 
 
+# Tính điểm đánh giá MovieLens trung bình trên toàn bộ tập fact_movie_ratings làm mốc đối chiếu.
 def overall_ml_avg():
     """Rating trung bình của TOÀN BỘ MovieLens (mốc so sánh, khoảng 3.53)."""
     return duckdb.connect().execute("SELECT avg(rating) FROM read_parquet(?)",
                                     [str(FACT_MOVIE_RATINGS_PATH)]).fetchone()[0]
 
 
+# Bổ sung cột decade (thập kỷ phát hành, ví dụ 1994 -> 1990) vào bảng phim hoạt hình.
 def add_decade(trends):
     """Thêm cột `decade` = thập kỷ của phim: 1994 -> 1990, 2019 -> 2010, 2005 -> 2000."""
     trends["decade"] = trends["release_year"] // 10 * 10
     return trends
 
 
+# Tính tỷ trọng doanh thu của các phim phát hành vào mùa hè (tháng 5-7) và cuối năm (tháng 11-12) trên nhóm có tháng hợp lệ.
 def season_share(trends):
     """% doanh thu của các phim ra mắt trong mùa hè (tháng 5-7) hoặc cuối năm (tháng 11-12).
 
@@ -85,6 +95,7 @@ def season_share(trends):
     return known.loc[in_season, "worldwide_gross_usd"].sum()/total
 
 
+# Tổng hợp số lượng phim và doanh thu trung vị theo từng thập kỷ phát hành.
 def decade_summary(trends):
     """Mỗi thập kỷ một dòng: n_films (số phim) và median_gross (doanh thu trung vị).
 
@@ -95,6 +106,7 @@ def decade_summary(trends):
                                         median_gross=("worldwide_gross_usd", "median")).reset_index()
 
 
+# Điểm vào dòng lệnh chạy phân tích 50 phim hoạt hình và in bảng thống kê thập kỷ, mùa vụ, điểm MovieLens.
 def main():
     trends = load_animated()
     print(f"Phim hoạt hình: {len(trends)} dòng, {trends['movie_key'].notna().sum()} khớp dim_movie, "

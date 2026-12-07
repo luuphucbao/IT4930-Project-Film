@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P07 — Collaborative Filtering (Bias-Aware Funk-SVD)
+# Tệp      : src/07_collaborative_svd/model.py
+# Phụ trách: Nguyễn Hoàng Anh (202416121)
+# Mô tả    : Cài đặt mô hình lọc cộng tác Bias-Aware Funk-SVD huấn luyện theo lô thưa (SciPy COO + Numba SGD), dự đoán, gợi ý Top-K, lưu/tải NPZ và đánh giá.
+# ==============================================================================
+
 """Bias-aware Funk-SVD recommender with chunked DuckDB I/O."""
 
 from __future__ import annotations
@@ -27,12 +34,15 @@ try:  # Numba keeps the 32M-rating SGD loop in compiled code.
 except Exception:  # pragma: no cover - exercised on installations without Numba
     NUMBA_AVAILABLE = False
 
+    # Decorator dự phòng giữ nguyên hàm gốc khi môi trường chưa cài đặt thư viện Numba.
     def njit(*args, **kwargs):  # type: ignore[misc]
+        # Hàm bao nội bộ trả về nguyên vẹn hàm được trang trí mà không biên dịch JIT.
         def decorate(func):
             return func
         return decorate
 
 
+# [P07-FUNKSVD-NUMBA] Nhân SGD biên dịch JIT bằng Numba cập nhật r_hat = mu + b_u + b_i + p_u^T q_i kèm điều chuẩn L2
 @njit(cache=True)
 def _sgd_update(
     user_indices: np.ndarray,
@@ -71,6 +81,7 @@ def _sgd_update(
     return squared_error
 
 
+# Đóng gói một lô đánh giá thành ma trận tương tác thưa scipy.sparse.coo_matrix giữ nguyên các cặp tọa độ quan sát được.
 def _as_sparse_interaction_batch(
     user_indices: np.ndarray,
     movie_indices: np.ndarray,
@@ -110,6 +121,7 @@ def _as_sparse_interaction_batch(
     return sparse_batch
 
 
+# Vòng lặp cập nhật SGD viết bằng Python thuần làm phương án dự phòng trên tập dữ liệu nhỏ khi không có Numba.
 def _sgd_update_python(
     user_indices: np.ndarray,
     movie_indices: np.ndarray,
@@ -138,6 +150,7 @@ def _sgd_update_python(
     return squared_error
 
 
+# [P07-SVD-SPARSE-COO] Huấn luyện Bias-Aware Funk-SVD 64 nhân tố theo lô scipy.sparse.coo_matrix (không tạo ma trận đặc) & dự phòng cold-start
 class SVDMovieRecommender:
     """Collaborative filtering model for the Movie Intelligence Platform.
 
@@ -148,6 +161,7 @@ class SVDMovieRecommender:
 
     FORMAT_VERSION = 1
 
+    # Khởi tạo trạng thái rỗng cho mô hình Funk-SVD gồm cấu hình siêu tham số, mảng ID, ma trận nhân tố ẩn và vector bias.
     def __init__(self, config: Optional[SVDConfig] = None) -> None:
         self.config = config or SVDConfig()
         self.user_ids = np.empty(0, dtype=np.int64)
@@ -160,16 +174,20 @@ class SVDMovieRecommender:
         self.is_fitted = False
         self.training_summary: Dict[str, Any] = {}
 
+    # Chuyển chuỗi mã định danh sang mảng NumPy kiểu int64 thống nhất.
     @staticmethod
     def _to_id_array(values: Sequence[int]) -> np.ndarray:
         return np.asarray(values, dtype=np.int64)
 
+    # Ánh xạ mảng user_id ngoài sang chỉ số nội bộ (0-based int32) bằng tìm kiếm nhị phân trên self.user_ids.
     def _encode_users(self, values: np.ndarray) -> np.ndarray:
         return np.searchsorted(self.user_ids, values).astype(np.int32, copy=False)
 
+    # Ánh xạ mảng movie_id ngoài sang chỉ số nội bộ (0-based int32) bằng tìm kiếm nhị phân trên self.movie_ids.
     def _encode_movies(self, values: np.ndarray) -> np.ndarray:
         return np.searchsorted(self.movie_ids, values).astype(np.int32, copy=False)
 
+    # Chuyển một lô bản ghi thô từ DuckDB thành các mảng chỉ số user, chỉ số movie, điểm rating và timestamp.
     def _encode_batch(self, rows: Sequence[tuple]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         arr = np.asarray(rows, dtype=np.float64)
         users = arr[:, 0].astype(np.int64)
@@ -178,6 +196,7 @@ class SVDMovieRecommender:
         timestamps = arr[:, 3].astype(np.int64)
         return self._encode_users(users), self._encode_movies(movies), ratings, timestamps
 
+    # Huấn luyện mô hình Bias-Aware Funk-SVD qua nhiều epoch theo từng lô thưa COO trên luồng dữ liệu DuckDB với suy giảm tốc độ học.
     def fit(self, source: RatingSource) -> "SVDMovieRecommender":
         """Fit using chunked ratings represented as SciPy sparse COO batches."""
         if not SCIPY_SPARSE_AVAILABLE:
@@ -295,10 +314,12 @@ class SVDMovieRecommender:
         }
         return self
 
+    # Kiểm tra mô hình đã được huấn luyện hoặc nạp từ tệp trước khi cho phép dự đoán, gợi ý hay lưu trữ.
     def _require_fitted(self) -> None:
         if not self.is_fitted:
             raise RuntimeError("Mô hình chưa được fit hoặc load từ file đã huấn luyện.")
 
+    # Dự đoán điểm đánh giá hàng loạt cho một user_id với danh sách movie_id, tự động dự phòng bias/mean cho trường hợp cold-start.
     def predict_many(self, user_id: int, movie_ids: Sequence[int], clip: bool = True) -> np.ndarray:
         """Predict ratings for one user and a list of canonical movie keys."""
         self._require_fitted()
@@ -328,9 +349,11 @@ class SVDMovieRecommender:
             np.clip(scores, 0.5, 5.0, out=scores)
         return scores
 
+    # Dự đoán điểm đánh giá đơn lẻ cho một cặp (user_id, movie_id) thông qua predict_many.
     def predict(self, user_id: int, movie_id: int, clip: bool = True) -> float:
         return float(self.predict_many(user_id, [movie_id], clip=clip)[0])
 
+    # Sinh danh sách gợi ý Top-K phim có điểm dự đoán cao nhất cho một người dùng, hỗ trợ lọc tập ứng viên và loại trừ phim đã xem.
     def recommend_for_user(
         self,
         user_id: int,
@@ -369,6 +392,7 @@ class SVDMovieRecommender:
             for index in selected
         ]
 
+    # Lưu nguyên tử (atomic write) toàn bộ tham số số học và metadata của mô hình xuống tệp nén NPZ.
     def save(self, path: str | Path) -> Path:
         """Save numeric arrays atomically as a compact NPZ artifact."""
         self._require_fitted()
@@ -402,6 +426,7 @@ class SVDMovieRecommender:
             raise
         return destination
 
+    # Tải mô hình SVDMovieRecommender từ tệp NPZ (không dùng pickle) và kiểm tra tính toàn vẹn của các mảng tham số.
     @classmethod
     def load(cls, path: str | Path) -> "SVDMovieRecommender":
         """Load an NPZ model saved by :meth:`save` (no pickle required)."""
@@ -423,6 +448,7 @@ class SVDMovieRecommender:
         model._validate_loaded_state()
         return model
 
+    # Xác thực kích thước ma trận nhân tố ẩn, vector bias và thứ tự tăng dần duy nhất của user_ids/movie_ids sau khi tải mô hình.
     def _validate_loaded_state(self) -> None:
         expected = self.config.factors
         if self.user_factors.shape != (len(self.user_ids), expected):
@@ -434,6 +460,7 @@ class SVDMovieRecommender:
         if np.any(self.user_ids[1:] <= self.user_ids[:-1]) or np.any(self.movie_ids[1:] <= self.movie_ids[:-1]):
             raise ValueError("Model file lỗi: các ID phải duy nhất và được sắp xếp tăng dần.")
 
+    # Dự đoán vectorized điểm đánh giá cho các cặp song song (user_ids[i], movie_ids[i]) phục vụ đánh giá theo lô trên tập test.
     def predict_pairs(
         self,
         user_ids: Sequence[int],
@@ -477,6 +504,7 @@ class SVDMovieRecommender:
             np.clip(scores, 0.5, 5.0, out=scores)
         return scores
 
+    # Đánh giá toàn diện mô hình trên tập holdout gồm sai số điểm (RMSE, MAE) và chỉ số xếp hạng trên tập người dùng lấy mẫu.
     def evaluate(self, source: RatingSource) -> Dict[str, Any]:
         """Evaluate rating error and sampled-user ranking on held-out data.
 
@@ -532,6 +560,7 @@ class SVDMovieRecommender:
             },
         }
 
+    # Tính các chỉ số xếp hạng Hit Rate@K, NDCG@K và Precision@K trên nhóm người dùng lấy mẫu theo hash(user_id) % mod = 0.
     def _evaluate_ranking(self, source: RatingSource, test_filter: str, mod: int) -> Dict[str, Any]:
         cfg = self.config
         query = f"""
@@ -546,6 +575,7 @@ class SVDMovieRecommender:
         movie_ids: list[int] = []
         ratings: list[float] = []
 
+        # Tính Hit@K, NDCG@K và Precision@K trên danh sách phim holdout của một người dùng cụ thể.
         def score_user(user_id: int, movies: list[int], scores_actual: list[float]) -> tuple[bool, bool, float, float]:
             truth = np.asarray(scores_actual, dtype=np.float32)
             relevance = truth >= cfg.relevant_threshold

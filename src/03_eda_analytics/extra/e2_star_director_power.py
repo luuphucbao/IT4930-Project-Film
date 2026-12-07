@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/extra/e2_star_director_power.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Đánh giá tác động của thành tích quá khứ đạo diễn và ngôi sao (không rò rỉ
+#            dữ liệu) đến doanh thu, tỷ lệ lỗ, độ phân tán rủi ro và R^2 ngoài mẫu.
+# ==============================================================================
 """
 EXTRA 2 — "Star power có làm giảm nỗi sợ phòng vé?" (De Vany & Walls 1999)
 
@@ -26,6 +33,7 @@ START_YEAR = 1986
 BASELINES = {"genre_grp": "Comedy", "season": "Other", "mpaa": "R"}
 
 
+# Nạp toàn bộ phim Kaggle có doanh thu, quy đổi doanh thu thực về USD 2001 và gắn cờ phim hit (top 10%).
 def history_table():
     k = pd.read_parquet(SILVER_DIR / "silver_kaggle_movie.parquet")
     bronze = pd.read_parquet(BRONZE_DIR / "bronze_raw_kaggle_movies_dataset.parquet").reset_index(drop=True)
@@ -38,6 +46,7 @@ def history_table():
     return k[["kaggle_key", "tmdb_id", "name", "year", "date", "director", "star", "gross_real", "is_hit"]]
 
 
+# Tính thành tích quá khứ (số phim trước đó, đã từng có hit chưa, trung vị doanh thu trước đó) cho từng đạo diễn hoặc diễn viên.
 def prior_record(hist, person_col):
     """Với mỗi phim: số phim trước đó và có hit trước đó hay không (chỉ dùng phim phát hành sớm hơn)."""
     rows = []
@@ -52,6 +61,7 @@ def prior_record(hist, person_col):
                                        f"{person_col}_prev_median_gross"])
 
 
+# Ghép lịch sử đạo diễn/ngôi sao vào tập 1986-2001, kiểm định tác động lên doanh thu/rủi ro/OLS CV, vẽ biểu đồ và lưu JSON.
 def main():
     apply_style()
     hist = history_table()

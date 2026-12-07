@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/data_checks.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : Kiểm tra chất lượng nguồn dữ liệu P01/P02/P03, xác minh vân tay định danh/khóa
+#            huấn luyện, đối chiếu ngân sách và thống kê độ phủ đặc trưng cho phân hệ P04.
+# ==============================================================================
+
 """Báo cáo kiểm tra nguồn, định danh và đặc trưng cho P04."""
 
 import json
@@ -12,6 +20,8 @@ import pandas as pd
 TRAINING_KEY_SCHEME = "sha256-p04-movie-key-bigint-v1"
 
 
+# Băm SHA-256 chuẩn hóa từng movie_key kiểu BIGINT và kiểm tra tính duy nhất để so khớp nhất quán
+# giữa các snapshot.
 def movie_key_hashes(keys):
     """Băm movie_key BIGINT nhất quán giữa các snapshot; không nhận ép kiểu mơ hồ."""
     hashes = []
@@ -26,10 +36,13 @@ def movie_key_hashes(keys):
     return sorted(hashes)
 
 
+# Đóng gói danh sách mã băm movie_key tập train kèm tên lược đồ băm làm bằng chứng lưu trong bundle.
 def training_key_evidence(keys):
     return {"scheme": TRAINING_KEY_SCHEME, "hashes": movie_key_hashes(keys)}
 
 
+# Kiểm tra xem tập khóa validation có trùng với bằng chứng movie_key tập train trong bundle hay
+# không.
 def verify_training_key_overlap(bundle_data, validation_keys):
     """Phát hiện trùng khóa train/validation; None nghĩa là bundle cũ không có chứng cứ."""
     evidence = bundle_data.get("training_movie_keys")
@@ -53,6 +66,7 @@ def verify_training_key_overlap(bundle_data, validation_keys):
     return "verified_no_matching_movie_key"
 
 
+# In thống kê tổng quan, tỷ lệ thiếu và phân bố các cột chính của bảng phân tích P03.
 def report_p03(df):
     print("So dong, so cot:", df.shape)
     print("So ma phim bi thieu:", df["movie_key"].isna().sum())
@@ -111,6 +125,7 @@ def report_p03(df):
 
 
 
+# In thống kê bảng đặc trưng ứng viên P02, phiên bản snapshot và thông tin bàn giao.
 def report_p02(p02, candidate_names, handoff):
     print("\n--- DU LIEU UNG VIEN P02 ---")
     print("So dong, so cot:", p02.shape)
@@ -140,6 +155,7 @@ def report_p02(p02, candidate_names, handoff):
     
 
 
+# Thực hiện ghép 1-1 bảng P03 với P02 theo movie_key và in báo cáo tỷ lệ khớp.
 def report_join(df, p02):
     # Giữ các phim P03, bổ sung đặc trưng P02 theo mã phim.
     merged = df.merge(
@@ -172,6 +188,8 @@ def report_join(df, p02):
     return merged
 
 
+# Kiểm tra tính dương, hữu hạn và sự nhất quán giữa ngân sách P03 và budget_log1p của P02 trên tập
+# phim ứng viên.
 def validate_candidate_budgets(candidates):
     """Chặn ngân sách P02/P03 bất đồng ở các phim được đưa vào mô hình.
 
@@ -193,6 +211,8 @@ def validate_candidate_budgets(candidates):
         raise ValueError(f"Ngan sach P02/P03 khong khop: {int(mismatch.sum())} phim; vi du movie_key {keys}.")
 
 
+# Kiểm tra ma trận đặc trưng số không trùng chỉ mục/cột, không chứa vô cực và không để lọt các cột
+# nhãn hậu phát hành.
 def validate_enriched_features(features):
     """Kiểm tra X số, không chứa nhãn; để NaN thật cho imputer trong fold."""
     if not features.index.is_unique or not features.columns.is_unique:
@@ -208,6 +228,8 @@ def validate_enriched_features(features):
                 raise ValueError(f"Co nhi phan khong hop le: {column}")
 
 
+# Thống kê tỷ lệ dữ liệu thiếu thực tế của từng đặc trưng theo từng tập và cohort trước bước điền
+# thiếu.
 def enriched_feature_coverage(original, train, valid, train_meta, valid_meta):
     """Báo tỷ lệ thiếu thật theo tập/cohort, trước khi impute."""
     result = []
@@ -222,6 +244,8 @@ def enriched_feature_coverage(original, train, valid, train_meta, valid_meta):
     return result
 
 
+# Trả về đường dẫn các tệp phụ (P03 suspects, Silver Kaggle, Gold dim_movie) dùng cho kiểm tra định
+# danh.
 def identity_input_paths(input_root):
     """Các nguồn phụ được dùng để kiểm tra và cách ly định danh."""
     from . import config
@@ -234,6 +258,7 @@ def identity_input_paths(input_root):
     }
 
 
+# Đối chiếu mã băm SHA-256 của các tệp nguồn định danh với fingerprint đã lưu trong bundle.
 def verify_identity_inputs(bundle_data, input_root):
     """Kiểm tra nguồn phụ nếu bundle có lưu fingerprint; bundle cũ giữ tương thích."""
     import hashlib
@@ -254,6 +279,7 @@ def verify_identity_inputs(bundle_data, input_root):
             raise ValueError(f"Du lieu dinh danh {name} khac ban huan luyen.")
 
 
+# Đối chiếu bảng đã ghép với danh sách cảnh báo định danh P03 và trả về các phim bị gắn cờ.
 def report_suspects(merged, project_root):
     from . import config
 
@@ -277,6 +303,7 @@ def report_suspects(merged, project_root):
     return suspects, flagged
 
 
+# So sánh ngân sách P03 với ngân sách quy đổi từ budget_log1p của P02 để phát hiện sai lệch lớn.
 def report_budget(merged, suspects):
      # Đối chiếu ngân sách danh nghĩa, cùng đơn vị USD.
     budget_check = merged[
@@ -319,6 +346,7 @@ def report_budget(merged, suspects):
     
 
 
+# In bảng số lượng và tỷ lệ phần trăm thiếu của các đặc trưng ứng viên P02 theo từng cohort.
 def report_feature_coverage(merged, candidate_names):
     print("\n--- THIEU DAC TRUNG P02 TREN TAP SAU GHEP ---")
 
@@ -344,6 +372,8 @@ def report_feature_coverage(merged, candidate_names):
     
 
 
+# Đối chiếu định danh phim nghi vấn với bảng Silver Kaggle và Gold dim_movie để phát hiện lệch tên,
+# năm hoặc ngân sách.
 def report_identity(merged, flagged, project_root):
     # Giữ mọi dòng Kaggle ứng với mã cảnh báo để thấy các ánh xạ trùng.
     kaggle = pd.read_parquet(
@@ -449,6 +479,8 @@ def report_identity(merged, flagged, project_root):
     return hold_keys
 
 
+# Kiểm tra danh sách cột X_train khớp hợp đồng allowlist P02 và in thống kê phân bố cơ bản trên tập
+# train.
 def audit_candidate_features(X_train, run_dir):
     """Thống kê đặc trưng train và đọc điều kiện bàn giao P02."""
     run_dir = Path(run_dir)
@@ -476,6 +508,7 @@ def audit_candidate_features(X_train, run_dir):
     return summary, policy, conditions
 
 
+# Đếm số phim trong tập khóa đầu vào có ánh xạ franchise tin cậy từ snapshot P02.
 def count_trusted_franchise_movies(movie_keys, run_dir):
     """Đếm phim có mapping franchise P02 trong snapshot hiện tại.
 

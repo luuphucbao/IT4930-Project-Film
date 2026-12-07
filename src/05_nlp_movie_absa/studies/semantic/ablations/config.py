@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/config.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Định nghĩa lớp cấu hình AblationConfig và kiểm tra hợp lệ các siêu tham số cho chuỗi thí nghiệm A1–A3.
+# ==============================================================================
 """Cấu hình ablation; sampling seed tách khỏi các seed huấn luyện."""
 from dataclasses import dataclass
 
@@ -22,6 +28,7 @@ class AblationConfig:
     embedding_batch_size: int = 32
     device: str = "cpu"
 
+    # Kiểm tra tính hợp lệ của tập seed, giới hạn mẫu dữ liệu và các siêu tham số giảm chiều/phân cụm/LDA.
     def validate(self):
         if len(set(self.seeds)) < 2 or len(set(self.seeds)) != len(self.seeds):
             raise ValueError("Need at least two distinct training seeds for stability")

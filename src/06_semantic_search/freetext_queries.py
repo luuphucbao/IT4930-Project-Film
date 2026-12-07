@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P06 — Semantic Search (Sentence-BERT)
+# Tệp      : src/06_semantic_search/freetext_queries.py
+# Phụ trách: Phạm Đức Mạnh (20235155)
+# Mô tả    : Bộ 30 truy vấn mô tả cốt truyện song ngữ Anh-Việt viết tay (tránh từ
+#            trong tên phim) dùng đánh giá tìm kiếm known-item và thiên lệch tiêu đề.
+# ==============================================================================
+
 """Hand-written free-text benchmark for P06 (known-item search).
 
 Each entry describes one well-known film *without* using any word from its

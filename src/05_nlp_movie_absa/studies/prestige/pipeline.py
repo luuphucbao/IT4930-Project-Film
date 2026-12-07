@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/prestige/pipeline.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Điều phối trọn quy trình nghiên cứu uy tín CPI từ đọc dữ liệu Bronze, đối chiếu Oscar, kiểm tra độ nhạy trọng số đến xuất báo cáo và manifest.
+# ==============================================================================
 """OMDb CPI + exact Wikipedia Oscar reconciliation + correlations/sensitivity."""
 from __future__ import annotations
 from dataclasses import asdict, replace
@@ -17,6 +23,7 @@ from .evaluation import correlations
 from .figures import plots
 
 
+# Thực thi đường ống tính CPI, bảng kiểm toán Oscar, tương quan điểm đánh giá, phân tích độ nhạy trọng số, vẽ hình và ghi manifest.
 def run(bronze_dir,output_dir):
     output_dir=Path(output_dir);output_dir.mkdir(parents=True,exist_ok=True)
     if any(output_dir.iterdir()): raise ValueError('Choose empty output directory')

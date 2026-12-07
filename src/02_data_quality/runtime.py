@@ -1,3 +1,12 @@
+# ==============================================================================
+# Phân hệ  : P02 — Data Quality, Governance & Feature Store
+# Tệp      : src/02_data_quality/runtime.py
+# Phụ trách: Nguyễn Tất Lê Huy (20235109)
+# Mô tả    : Cung cấp hạ tầng dùng chung cho toàn bộ phân hệ P02 gồm quản lý ảnh
+#            chụp nguồn bất biến, truy vấn DuckDB trong bộ nhớ, công bố phiên
+#            chạy nguyên tử và xác minh checksum phía người tiêu thụ.
+# ==============================================================================
+
 """Shared source provenance and publication boundaries for every P02 module.
 
 Parquet inputs are queried through an in-memory catalog. No helper writes to
@@ -38,16 +47,20 @@ REQUIRED_OUTPUTS = LEGACY_REQUIRED_OUTPUTS | {
 }
 
 
+# Kiểm tra hai cổng bắt buộc (quality và features) đều đạt trạng thái PASS hoặc
+# WARN trước khi cho phép công bố phiên chạy.
 def validate_publication_gates(results: dict) -> None:
     for key in ("quality", "features"):
         if results.get(key, {}).get("status") not in {"PASS", "WARN"}:
             raise ValueError(f"Missing, unexecuted or failed quality/feature gate: {key}.")
 
 
+# Trả về dấu thời gian UTC hiện tại ở định dạng chuỗi ISO-8601.
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+# Tính mã băm SHA-256 của tệp bằng cách đọc tuần tự theo khối 1 MB.
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -56,6 +69,8 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+# Chuyển đổi các kiểu mở rộng (Path, đối tượng có isoformat hoặc item) sang dạng
+# tương thích khi tuần tự hóa JSON.
 def json_default(value):
     if isinstance(value, Path):
         return value.as_posix()
@@ -66,6 +81,8 @@ def json_default(value):
     raise TypeError(f"Not JSON serializable: {type(value).__name__}")
 
 
+# Ghi đối tượng JSON ra tệp tạm rồi thay thế nguyên tử (atomic replace), cấm giá
+# trị NaN/Infinity để bảo đảm tính chuẩn xác.
 def write_json(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
@@ -73,16 +90,20 @@ def write_json(path: Path, payload: dict) -> None:
     os.replace(temporary, path)
 
 
+# Xác thực tên định danh SQL chỉ gồm chữ thường/số/gạch dưới và bọc trong ngoặc kép.
 def sql_identifier(value: str) -> str:
     if not re.fullmatch(r"[a-z][a-z0-9_]*", value):
         raise ValueError("Invalid SQL identifier.")
     return '"' + value + '"'
 
 
+# Thoát dấu nháy đơn và bọc chuỗi/đường dẫn thành hằng chuỗi SQL an toàn.
 def sql_literal(value: str | Path) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
+# Kiểm tra và chuẩn hóa đường dẫn artifact tương đối, ngăn chặn vượt ra ngoài
+# thư mục gốc của phiên chạy.
 def artifact_path(root: Path, relative: str) -> Path:
     parts = PurePosixPath(relative).parts
     if not parts or any(part in {".", ".."} or not re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in parts):
@@ -102,12 +123,14 @@ class RuntimeConfig:
     drift_min_samples: int = 100
     feature_version: str = "1.1.0"
 
+    # Kiểm tra hợp lệ giới hạn bộ nhớ, số luồng, số dòng mẫu và ngưỡng mẫu trôi.
     def __post_init__(self):
         if not re.fullmatch(r"[1-9][0-9]*(?:MB|GB)", self.memory_limit):
             raise ValueError("Memory limit must be a positive MB/GB value.")
         if not 1 <= self.threads <= 16 or not 1 <= self.sample_rows <= 10000 or self.drift_min_samples < 2:
             raise ValueError("Invalid runtime bounds.")
 
+    # Trả về đường dẫn tuyệt đối tới thư mục lưu trữ artifact của phân hệ P02.
     @property
     def artifact_root(self) -> Path:
         return self.repo_root.resolve() / "src/02_data_quality/artifacts"
@@ -116,6 +139,8 @@ class RuntimeConfig:
 class SourceSnapshot:
     """One verified registry and snapshot ID shared by quality/features/drift."""
 
+    # Nạp và đối chiếu manifest nguồn với sổ cái tải về, sau đó tính mã định danh
+    # ảnh chụp nguồn (snapshot_id) duy nhất theo SHA-256.
     def __init__(self, config: RuntimeConfig, manifest_path: Path | None = None, ledger_path: Path | None = None):
         self.config = config
         self.root = config.repo_root.resolve()
@@ -139,6 +164,8 @@ class SourceSnapshot:
         canonical = [{"path": entry["path"], "sha256": self.baseline[entry["path"]]["sha256"]} for entry in sorted(self.entries, key=lambda item: item["path"])]
         self.snapshot_id = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
 
+    # Xác thực đường dẫn tệp nguồn nằm gọn trong thư mục data/ với phần mở rộng
+    # .parquet hoặc .duckdb hợp lệ.
     def source_path(self, relative: str) -> Path:
         parts = PurePosixPath(relative).parts
         if not parts or parts[0] != "data" or len(parts) < 2:
@@ -150,6 +177,8 @@ class SourceSnapshot:
             raise ValueError("Source path escapes data/.")
         return path
 
+    # Kiểm tra kích thước và mã băm SHA-256 của toàn bộ tệp nguồn so với mốc gốc
+    # để đảm bảo dữ liệu đầu vào không bị thay đổi.
     def verify(self) -> list[dict]:
         verified = []
         for entry in self.entries:
@@ -159,6 +188,8 @@ class SourceSnapshot:
             verified.append({**entry, "sha256": self.baseline[entry["path"]]["sha256"]})
         return verified
 
+    # Mở kết nối DuckDB trong bộ nhớ với cấu hình giới hạn tài nguyên và tạo view
+    # chỉ đọc cho các tệp Parquet lớp Silver và Gold.
     def connect(self) -> duckdb.DuckDBPyConnection:
         connection = duckdb.connect(":memory:")
         connection.execute(f"SET memory_limit = {sql_literal(self.config.memory_limit)}")
@@ -176,7 +207,10 @@ class SourceSnapshot:
         return connection
 
 
+# Thu thập thông tin nguồn gốc mã nguồn gồm commit Git, nhánh, trạng thái cây
+# làm việc và mã băm SHA-256 của tất cả tệp .py/.sql cùng tệp lock.
 def code_provenance(root: Path) -> dict:
+    # Thực thi lệnh git trong thư mục kho mã và trả về chuỗi kết quả đã cắt khoảng trắng.
     def git(*args):
         result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True)
         return result.stdout.strip()
@@ -188,6 +222,8 @@ def code_provenance(root: Path) -> dict:
 
 
 class RunPublication:
+    # Khởi tạo thư mục tạm .incomplete cho phiên chạy mới, kiểm tra hợp lệ run_id
+    # và ghi trạng thái INCOMPLETE ban đầu.
     def __init__(self, config: RuntimeConfig, run_id: str | None = None):
         self.config = config
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:10]
@@ -204,9 +240,13 @@ class RunPublication:
         self.path.mkdir(exist_ok=False)
         write_json(self.path / "run_state.json", {"run_id": self.run_id, "status": "INCOMPLETE", "created_at_utc": utc_now()})
 
+    # Ghi trạng thái FAILED cùng lý do thất bại vào run_state.json mà không tạo
+    # dấu hiệu hoàn tất cho người tiêu thụ.
     def fail(self, reason: str) -> None:
         write_json(self.path / "run_state.json", {"run_id": self.run_id, "status": "FAILED", "reason": reason, "checked_at_utc": utc_now()})
 
+    # Xác minh lại toàn bộ nguồn và artifact bắt buộc, ghi manifest.json, đổi tên
+    # thư mục hoàn chỉnh và tạo COMPLETED.json sau khi kiểm tra mở DuckDB.
     def publish(self, snapshot: SourceSnapshot, results: dict, provenance: dict) -> Path:
         validate_publication_gates(results)
         # Recheck the complete snapshot immediately before publication.
@@ -238,6 +278,8 @@ class RunPublication:
         return self.final_path
 
 
+# Ranh giới đọc phía người tiêu thụ: xác minh COMPLETED.json, checksum manifest,
+# trạng thái cổng chất lượng và toàn vẹn SHA-256 của mọi artifact đã công bố.
 def load_completed_run(path: Path) -> dict:
     """Consumer boundary: refuse incomplete, modified, or unsafe artifacts."""
     path = path.resolve()

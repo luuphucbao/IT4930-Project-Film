@@ -1,3 +1,11 @@
+# ==============================================================================
+# Phân hệ  : P04 — Box Office Prediction & XAI
+# Tệp      : src/04_box_office_prediction/model_comparison.py
+# Phụ trách: Nguyễn Đức Nguyên (202416305)
+# Mô tả    : So sánh chặt chẽ hai bundle mô hình P04 tin cậy trên cùng tập validation hồi cứu
+#            về cả chỉ số hồi quy doanh thu lẫn phân loại ROI mà không huấn luyện lại.
+# ==============================================================================
+
 """So sánh hai bundle tin cậy trên cùng một tập validation hồi cứu.
 
 Không fit lại mô hình, không sử dụng tập test và không ghi file. Kết quả
@@ -22,6 +30,8 @@ HIGHER_IS_BETTER = (
 )
 
 
+# So sánh đồng thời mọi chỉ số tối thiểu hóa và tối đa hóa giữa ứng viên và baseline để xác định
+# trạng thái không suy giảm và cải thiện nghiêm ngặt.
 def _compare_metrics(baseline, candidate):
     """So sánh chặt tất cả chỉ số; giá trị chưa xác định không được coi là đạt."""
     checks = {
@@ -42,6 +52,8 @@ def _compare_metrics(baseline, candidate):
     return checks, not_worse, not_worse and strictly_better
 
 
+# Nạp hai bundle, kiểm tra chồng lấn khóa train/validation và đối chiếu toàn bộ chỉ số doanh thu
+# cùng phân loại ROI trên cùng tập phim.
 def compare_bundles(baseline_path, candidate_path, features, target_log_revenue, roi_labels, metadata,
                     *, candidate_features=None):
     """Đánh giá hai mô hình trên cùng phim; các chỉ mục phải trùng thứ tự.

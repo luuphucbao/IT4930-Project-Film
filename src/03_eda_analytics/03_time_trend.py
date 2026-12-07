@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P03 — EDA & Box Office Statistical Analytics
+# Tệp      : src/03_eda_analytics/03_time_trend.py
+# Phụ trách: Nguyễn Văn Phú Thái (20235214)
+# Mô tả    : Phân tích xu hướng theo thời gian (1980-2001) của số phim, kinh phí,
+#            doanh thu quy đổi CPI-U, ROI trung vị và tỷ lệ phim lỗ bằng Kendall tau và OLS.
+# ==============================================================================
 """
 P03 - 03: Tín hiệu thời gian (Q10)
 - Tiền được quy về USD năm 2001 bằng CPI-U (BLS) trước khi so sánh giữa các năm.
@@ -14,12 +21,14 @@ from data_loader import load_main
 from stats_utils import design_matrix, ols
 
 
+# Ước lượng tốc độ tăng trưởng phần trăm hàng năm của một biến tài chính bằng hồi quy OLS trên log giá trị theo năm.
 def growth_per_year(df, col):
     r = ols(np.log(df[col].clip(lower=1)), design_matrix(df, ["year"]))["table"].loc["year"]
     return {"pct_per_year": (np.exp(r["coef"]) - 1) * 100, "p": r["p"],
             "ci95_pct": [(np.exp(r["ci_low"]) - 1) * 100, (np.exp(r["ci_high"]) - 1) * 100]}
 
 
+# Tổng hợp chỉ số tài chính theo năm, kiểm định xu hướng thời gian, xuất 3 biểu đồ xu hướng và lưu kết quả JSON.
 def main():
     apply_style()
     fin = load_main()

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P08 — Association Rules (FP-Growth) & Franchise Dynamics
+# Tệp      : src/08_association_franchise/evaluate_recsys.py
+# Phụ trách: Hoàng Ngọc Nam (20235172)
+# Mô tả    : Đánh giá khả năng gợi ý của luật kết hợp FP-Growth (độc lập và kết hợp RRF với SVD) trên đúng giao thức chia theo thời gian của P07.
+# ==============================================================================
 """Đánh giá luật kết hợp như một bộ gợi ý, trên đúng giao thức và đúng tập ứng viên của P07.
 
 Chạy từ thư mục gốc repo (cần src/07_collaborative_svd/artifacts/svd_model.npz của P07):
@@ -55,6 +61,7 @@ SELECT user_id, movie_id FROM h2 JOIN users USING (user_id)
 # Hàm thuần (có test trong tests/test_08_association_franchise/test_recsys_eval.py)
 # ---------------------------------------------------------------------------
 
+# Lập chỉ mục ánh xạ mỗi phim vế phải Y sang danh sách (tập phim vế trái X, lift) xếp theo lift giảm dần cho luật 1 phim vế phải.
 def rule_index(rules):
     """{phim Y: [(tập phim X, lift), ...] xếp lift giảm dần}, chỉ lấy luật có vế phải đúng 1 phim."""
     index = defaultdict(list)
@@ -66,6 +73,7 @@ def rule_index(rules):
     return dict(index)
 
 
+# Chấm điểm từng phim ứng viên bằng giá trị Lift lớn nhất của luật áp dụng được từ tập phim người dùng đã thích.
 def rule_scores(index, liked, candidates):
     """Điểm mỗi ứng viên = lift lớn nhất của luật X => {ứng viên} có X nằm trọn trong `liked`; 0 nếu không có."""
     scores = np.zeros(len(candidates))
@@ -77,6 +85,7 @@ def rule_scores(index, liked, candidates):
     return scores
 
 
+# Chọn phim dương tính giữ lại có timestamp mới nhất (phá hòa theo movie_id nhỏ nhất) và trả về danh sách các phim đồng hạng.
 def pick_positive(eligible):
     """(phim liên quan, các phim cùng timestamp mới nhất) từ danh sách (movie_id, timestamp); hòa thì lấy id nhỏ nhất."""
     latest = max(ts for _, ts in eligible)
@@ -84,11 +93,13 @@ def pick_positive(eligible):
     return tied[0], tied
 
 
+# Trả về chỉ số sắp xếp giảm dần theo nhiều khóa ưu tiên bằng np.lexsort.
 def rank_order(*keys):
     """Thứ tự giảm dần theo nhiều khóa: khóa đầu quan trọng nhất, khóa sau dùng để phá hòa."""
     return np.lexsort(keys[::-1])[::-1]
 
 
+# Tính bộ chỉ số đánh giá xếp hạng (Hit@k, NDCG@k, Precision@k) theo công thức đồng nhất với P07.
 def rank_metrics(order, labels, k=K):
     """(hit, NDCG, precision) của k vị trí đầu theo `order`, cùng công thức P07."""
     top = labels[order[:k]]
@@ -99,6 +110,7 @@ def rank_metrics(order, labels, k=K):
     return bool(top.any()), (dcg / idcg if idcg else 0.0), float(top.sum()) / max(1, len(top))
 
 
+# Hợp nhất nhiều bảng xếp hạng ứng viên bằng công thức Reciprocal Rank Fusion 1 / (k + hạng).
 def rrf_scores(orders, n, k=RRF_K):
     """Reciprocal rank fusion: cộng 1 / (k + hạng) của mỗi ứng viên qua các bảng xếp hạng."""
     total = np.zeros(n)
@@ -109,6 +121,7 @@ def rrf_scores(orders, n, k=RRF_K):
     return total
 
 
+# Tính giá trị trung bình và khoảng tin cậy bootstrap 95% qua n_boot lần lấy mẫu lại có hoàn lại theo người dùng.
 def bootstrap_mean(values, n_boot=N_BOOT, seed=SEED):
     """(trung bình, cận dưới, cận trên) khoảng tin cậy 95% bootstrap theo user."""
     values = np.asarray(values, dtype=float)
@@ -122,6 +135,7 @@ def bootstrap_mean(values, n_boot=N_BOOT, seed=SEED):
 # Dữ liệu
 # ---------------------------------------------------------------------------
 
+# Nạp động lớp SVDMovieRecommender và hàm open_rating_source từ phân hệ P07.
 def load_p07():
     """Nạp module của P07 theo tên gói (cách P07 README hướng dẫn)."""
     if str(REPO_ROOT) not in sys.path:
@@ -131,6 +145,7 @@ def load_p07():
     return model_mod.SVDMovieRecommender, data_mod.open_rating_source
 
 
+# Tái dựng tập người dùng kiểm thử, 101 phim ứng viên (1 dương tính + 100 âm tính) và lịch sử thích ở train theo giao thức P07.
 def build_candidates(model, source):
     """Tập ứng viên giống hệt evaluate_sampled_ranking.py của P07, kèm phim user thích ở train."""
     cfg = model.config
@@ -181,6 +196,7 @@ def build_candidates(model, source):
     return users, train_filter, cutoff
 
 
+# Đếm số lượt chấm >= 4.0 trong tập train cho từng phim để làm baseline xếp hạng theo độ phổ biến.
 def train_popularity(source, train_filter):
     rows = source.connection.execute(f"""
         SELECT movie_id, count(*) FROM ({source.base_query}) r
@@ -188,6 +204,7 @@ def train_popularity(source, train_filter):
     return {int(m): int(c) for m, c in rows}
 
 
+# Khai phá lại luật kết hợp FP-Growth chỉ trên dữ liệu train trước mốc cutoff để đảm bảo không rò rỉ dữ liệu kiểm thử.
 def mine_train_rules(source, train_filter, cutoff):
     """Khai phá luật chỉ trên train; kiểm tra không có rating nào sau mốc cắt lọt vào."""
     latest = source.connection.execute(
@@ -214,10 +231,12 @@ MARGINALS = {"Luật + Popularity - Popularity": ("Luật + Popularity", "Popula
              "SVD + Luật - SVD + Popularity": ("SVD + Luật (RRF)", "SVD + Popularity (RRF)")}
 
 
+# Xếp hạng danh sách phim ứng viên giảm dần theo điểm dự đoán từ mô hình SVD của P07.
 def svd_order(model, uid, candidates):
     return np.argsort(model.predict_many(uid, candidates))[::-1]      # đúng cách P07 xếp hạng
 
 
+# Tính khoảng giá trị HR@10 nhỏ nhất và lớn nhất của SVD khi thay đổi lựa chọn phim dương tính ở các user hòa timestamp.
 def svd_hit_rate_range(users, model):
     """HR@10 nhỏ nhất / lớn nhất của SVD khi đổi phim liên quan ở các user có nhiều phim cùng timestamp mới nhất."""
     lo = hi = 0
@@ -231,6 +250,7 @@ def svd_hit_rate_range(users, model):
     return lo / len(users), hi / len(users)
 
 
+# [P08-RECSYS-RRF-EVAL] Tái khai phá luật chỉ trên 90% train P07 & đánh giá kết hợp SVD + Luật (RRF) bằng paired bootstrap CI
 def evaluate(users, model, index, popularity):
     per_method = {m: [] for m in METHODS}
     fired, fired_positive, users_fired, n_candidates = 0, 0, 0, 0
@@ -283,6 +303,7 @@ def evaluate(users, model, index, popularity):
     return results, marginals, coverage
 
 
+# Điểm vào dòng lệnh chạy toàn bộ đánh giá gợi ý theo giao thức P07, kiểm tra cổng xác thực và lưu recsys_eval.json.
 def main():
     argparse.ArgumentParser(description="Đánh giá luật kết hợp như bộ gợi ý (giao thức P07)").parse_args()
     if not P07_MODEL_PATH.exists():

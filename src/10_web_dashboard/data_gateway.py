@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P10 — DuckDB Gateway & Web Decision Support System (DSS)
+# Tệp      : src/10_web_dashboard/data_gateway.py
+# Phụ trách: Lê Quang Phúc (202416316)
+# Mô tả    : Cổng dữ liệu và mô hình ngoại tuyến trung tâm dùng DuckDB In-Memory, quản lý bộ đệm đĩa, hợp nhất Lakehouse (P01–P08) và nạp lười mô hình P04/P09.
+# ==============================================================================
+
 """Central Offline-First Data & Model Gateway for the Streamlit Movie Platform.
 """
 
@@ -49,6 +56,7 @@ GATEWAY_CATALOG_CACHE = P10_ARTIFACTS / "gateway_catalog_cache.joblib"
 _GATEWAY_CACHE_SCHEMA_VERSION = 1
 
 
+# Chuyển đổi giá trị sang kiểu float hữu hạn, bảo toàn nghiêm ngặt None đối với giá trị NaN/NULL (NULL != 0).
 def _to_optional_float(val: Any) -> Optional[float]:
     """Convert value to float, strictly preserving None for NaN/NULL (NULL != 0)."""
     if val is None or pd.isna(val):
@@ -60,6 +68,7 @@ def _to_optional_float(val: Any) -> Optional[float]:
         return None
 
 
+# Chuyển đổi giá trị sang kiểu số nguyên int, bảo toàn nghiêm ngặt None đối với giá trị NaN/NULL.
 def _to_optional_int(val: Any) -> Optional[int]:
     """Convert value to int, strictly preserving None for NaN/NULL (NULL != 0)."""
     if val is None or pd.isna(val):
@@ -70,6 +79,7 @@ def _to_optional_int(val: Any) -> Optional[int]:
         return None
 
 
+# Chuyển đổi giá trị sang kiểu logic bool (hỗ trợ chuỗi true/false, 1/0, yes/no) và giữ nguyên None nếu khuyết.
 def _to_optional_bool(val: Any) -> Optional[bool]:
     """Convert value to bool, strictly preserving None for NaN/NULL."""
     if val is None or pd.isna(val):
@@ -84,6 +94,7 @@ def _to_optional_bool(val: Any) -> Optional[bool]:
     return None
 
 
+# Chuyển đổi giá trị sang chuỗi đã cắt khoảng trắng, trả về None nếu rỗng hoặc là NaN/None.
 def _to_optional_str(val: Any) -> Optional[str]:
     """Convert value to stripped string, strictly preserving None for NaN/NULL/empty."""
     if val is None or pd.isna(val):
@@ -95,11 +106,13 @@ def _to_optional_str(val: Any) -> Optional[str]:
 # ---------------------------------------------------------------------------
 # Platform Data Gateway
 # ---------------------------------------------------------------------------
+# [P10-DUCKDB-GATEWAY] Cổng DuckDB In-Memory (17 views), nạp lười mô hình P04/P09 & bộ đệm đĩa tự nhận snapshot theo mtime + size
 class PlatformDataGateway:
     """Singleton Gateway providing fast, offline access to Lakehouse tables and ML models."""
 
     _instance: Optional[PlatformDataGateway] = None
 
+    # Khởi tạo kết nối DuckDB In-Memory, đăng ký các view Lakehouse và nạp các kho dữ liệu P02, P05, P06, P08 vào bộ nhớ.
     def __init__(self):
         t_init_start = time.perf_counter()
         self.con = duckdb.connect(":memory:")
@@ -163,51 +176,61 @@ class PlatformDataGateway:
         self._load_p08_artifacts()
         self.gateway_init_ms: float = (time.perf_counter() - t_init_start) * 1000.0
 
+    # Đảm bảo mô hình dự báo phòng vé P04 và bộ giải thích TreeSHAP được nạp lười ở lần truy cập đầu tiên.
     def _ensure_box_office_loaded(self) -> None:
         """Lazily load P04 box office predictor and TreeSHAP explainer on first access."""
         if not getattr(self, "_box_office_initialized", False):
             self._init_box_office_simulator()
 
+    # Trả về bộ dự báo phòng vé P04 (tự động nạp lười nếu chưa khởi tạo).
     @property
     def box_office_predictor(self) -> Any:
         self._ensure_box_office_loaded()
         return self._box_office_predictor
 
+    # Gán trực tiếp bộ dự báo phòng vé P04 và đánh dấu trạng thái đã khởi tạo.
     @box_office_predictor.setter
     def box_office_predictor(self, value: Any) -> None:
         self._box_office_predictor = value
         self._box_office_initialized = True
 
+    # Trả về thông báo lỗi nạp mô hình P04 (nếu có) sau khi kiểm tra trạng thái nạp lười.
     @property
     def box_office_error(self) -> Optional[str]:
         self._ensure_box_office_loaded()
         return self._box_office_error
 
+    # Ghi nhận thông báo lỗi nạp mô hình P04 và đánh dấu đã hoàn tất bước khởi tạo.
     @box_office_error.setter
     def box_office_error(self, value: Optional[str]) -> None:
         self._box_office_error = value
         self._box_office_initialized = True
 
+    # Trả về mô hình cây hồi quy doanh thu P04 sau khi đảm bảo đã nạp lười.
     @property
     def box_office_model(self) -> Any:
         self._ensure_box_office_loaded()
         return self._box_office_model
 
+    # Gán đối tượng mô hình cây hồi quy P04 và đánh dấu trạng thái đã khởi tạo.
     @box_office_model.setter
     def box_office_model(self, value: Any) -> None:
         self._box_office_model = value
         self._box_office_initialized = True
 
+    # Trả về bộ giải thích TreeSHAP cho mô hình phòng vé P04 sau khi đảm bảo đã nạp lười.
     @property
     def box_office_explainer(self) -> Any:
         self._ensure_box_office_loaded()
         return self._box_office_explainer
 
+    # Gán đối tượng bộ giải thích TreeSHAP cho mô hình phòng vé P04 và đánh dấu đã khởi tạo.
     @box_office_explainer.setter
     def box_office_explainer(self, value: Any) -> None:
         self._box_office_explainer = value
         self._box_office_initialized = True
 
+    # Trả về cầu nối API gợi ý phim P09, tự động khởi tạo ở lần gọi đầu tiên để tối ưu tốc độ khởi động web.
     @property
     def p09_api(self) -> Any:
         """Lazily initialize P09 recommender bridge on first access to keep gateway startup fast."""
@@ -215,41 +238,49 @@ class PlatformDataGateway:
             self._init_recommender_bridge()
         return self._p09_api
 
+    # Gán đối tượng API gợi ý phim P09 và đánh dấu trạng thái đã khởi tạo.
     @p09_api.setter
     def p09_api(self, value: Any) -> None:
         self._p09_api = value
         self._p09_api_initialized = True
 
+    # Trả về DataFrame danh mục phim chính (bí danh tương thích cho df_movies).
     @property
     def movies_df(self) -> pd.DataFrame:
         """Alias for df_movies."""
         return self.df_movies
 
+    # Trả về DataFrame đặc trưng P02 Feature Store (bí danh tương thích cho df_features).
     @property
     def features_df(self) -> pd.DataFrame:
         """Alias for P02 df_features."""
         return self.df_features
 
+    # Trả về DataFrame thành viên thương hiệu tin cậy từ P02 (bí danh cho df_trusted_franchises).
     @property
     def trusted_franchise_df(self) -> pd.DataFrame:
         """Alias for P02 df_trusted_franchises."""
         return self.df_trusted_franchises
 
+    # Trả về DataFrame danh mục phim thuộc vũ trụ điện ảnh (bí danh cho df_franchises).
     @property
     def franchise_df(self) -> pd.DataFrame:
         """Alias for df_franchises."""
         return self.df_franchises
 
+    # Trả về DataFrame các bảng chuẩn ngành Wikipedia (bí danh cho df_benchmarks).
     @property
     def benchmarks_df(self) -> pd.DataFrame:
         """Alias for df_benchmarks."""
         return self.df_benchmarks
 
+    # Trả về DataFrame chỉ số uy tín nghệ thuật và giải thưởng P05 (bí danh cho df_prestige).
     @property
     def prestige_df(self) -> pd.DataFrame:
         """Alias for df_prestige."""
         return self.df_prestige
 
+    # Truy vấn danh sách Top phim doanh thu toàn cầu cao nhất theo thứ tự ưu tiên: bảng chuẩn Wikipedia, bảng tài chính Gold rồi đến movie_meta.
     def query_top_grossing(self, limit: int = 50) -> pd.DataFrame:
         """Query top worldwide grossing films from Lakehouse views with safe fallback."""
         if not self.df_benchmarks.empty:
@@ -273,12 +304,14 @@ class PlatformDataGateway:
             return pd.DataFrame(top_meta)
         return self.df_movies.head(limit)
 
+    # Trả về thể hiện duy nhất (singleton) của PlatformDataGateway, khởi tạo mới nếu chưa tồn tại.
     @classmethod
     def get_instance(cls) -> PlatformDataGateway:
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
 
+    # Đăng ký các view DuckDB In-Memory trỏ trực tiếp tới các bảng Parquet tầng Gold và Silver trên đĩa.
     def _register_lakehouse_views(self) -> None:
         """Register memory views directly pointing to Gold/Silver Parquet files."""
         tables_to_register = {
@@ -303,6 +336,7 @@ class PlatformDataGateway:
             if p_path.exists():
                 self.con.execute(f"CREATE OR REPLACE VIEW {view_name} AS SELECT * FROM read_parquet('{p_path.as_posix()}')")
 
+    # Tạo chữ ký nhận diện (tên tệp, kích thước, thời gian sửa đổi) của toàn bộ tệp Parquet nguồn để kiểm tra hiệu lực bộ đệm đĩa.
     def _catalog_source_signature(self) -> Tuple[Any, ...]:
         """Build a fast fingerprint of all Parquet sources feeding _load_core_catalogs."""
         paths = [
@@ -331,6 +365,7 @@ class PlatformDataGateway:
                 sig.append((p.name, None, None))
         return tuple(sig)
 
+    # Nạp và lập chỉ mục danh mục phim hợp nhất từ Gold, Silver (IMDb/OMDb/Kaggle) và P02 Feature Store qua DuckDB Arrow, có lưu đệm pickle nguyên tử.
     def _load_core_catalogs(self) -> None:
         """Load and index Gold, Silver, and P02 Feature Store tables in memory via DuckDB Arrow join."""
         movie_file = GOLD_DIR / "dim_movie.parquet"
@@ -887,6 +922,7 @@ class PlatformDataGateway:
         except Exception:
             pass
 
+    # Kiểm tra mã băm SHA-256 của gói giao nhận P02 dạng ZIP đối chiếu với tệp kê khai .sha256.json.
     @staticmethod
     def _verify_p02_zip_checksum(
         zip_path: Optional[Path] = None,
@@ -910,6 +946,7 @@ class PlatformDataGateway:
             )
         return meta
 
+    # Xác thực thư mục chạy P02 hợp lệ có đủ COMPLETED.json, khớp mã băm manifest.json và tồn tại tệp snapshot đặc trưng Parquet.
     @staticmethod
     def _is_valid_p02_run_dir(run_dir: Path) -> bool:
         """Validate that a P02 run directory has COMPLETED.json, manifest hash match, and snapshot Parquet."""
@@ -930,6 +967,7 @@ class PlatformDataGateway:
             return False
         return True
 
+    # Tìm thư mục giao nhận P02 đã giải nén hợp lệ hoặc giải nén nguyên tử từ gói ZIP sau khi xác thực SHA-256.
     def _ensure_p02_delivery_dir(self) -> Optional[Path]:
         """Locate or atomically extract and verify P02 release-02 delivery directory."""
         delivery_run_id = "delivery-656d7637f5714ca081ff"
@@ -985,6 +1023,7 @@ class PlatformDataGateway:
 
         return None
 
+    # Nạp Feature Store P02, bảng thành viên thương hiệu tin cậy và các tệp JSON kiểm toán chất lượng/trôi dữ liệu, đồng thời đăng ký view DuckDB.
     def _load_p02_artifacts(self) -> None:
         """Unzip, validate, and load P02 Feature Store and Data Quality Governance artifacts."""
         run_dir = self._ensure_p02_delivery_dir()
@@ -1021,6 +1060,7 @@ class PlatformDataGateway:
                 except Exception:
                     setattr(self, attr_name, {})
 
+    # Tổng hợp báo cáo quản trị dữ liệu P02 gồm kết quả kiểm định Pandera, phiên bản Feature Store, trạng thái as-of và chỉ số Rating Drift (KS, PSI, Wasserstein).
     def get_p02_governance_summary(self) -> Dict[str, Any]:
         """Return honest P02 Data Quality, Feature Store, Temporal Audit, and Drift summary."""
         checks = self.p02_quality_summary.get("checks", [])
@@ -1068,6 +1108,7 @@ class PlatformDataGateway:
             "rating_drift_wasserstein": float(wasserstein_val) if wasserstein_val is not None else 0.02230924,
         }
 
+    # Tính toán và lưu đệm thông số giám sát trực tiếp của Lakehouse P01 và Feature Store P02 để hiển thị trên thanh bên và Hồi 1.
     def get_lakehouse_telemetry(self) -> Dict[str, Any]:
         """Compute and cache live P01 Lakehouse & P02 Feature Store telemetry for Sidebar and Act 1."""
         if self._cached_telemetry is not None:
@@ -1129,6 +1170,7 @@ class PlatformDataGateway:
         }
         return self._cached_telemetry
 
+    # Giải nén và nạp các sản phẩm phân hệ P05 gồm bảng uy tín Oscar/CPI, nhãn chuẩn hóa, tần suất nhãn theo phim, từ điển cảm xúc và chủ đề BERTopic.
     def _load_p05_artifacts(self) -> None:
         """Unzip and load P05 deliveries: Prestige, Canonical tags, Sentiment, BERTopic."""
         target_p05 = P05_CACHE_DIR / "p05-release-01"
@@ -1203,6 +1245,7 @@ class PlatformDataGateway:
             except Exception:
                 pass
 
+    # Truy vấn danh sách nhãn cộng đồng nổi bật nhất của một phim từ bộ nhớ đệm P05 hoặc truy vấn dự phòng trên view DuckDB silver_tags.
     def get_movie_tags_p05(self, movie_key: int, limit: int = 12) -> List[Tuple[str, int]]:
         """Query top community tags for a movie from P05 movie_tag_counts or silver_tags DuckDB view."""
         meta = self.movie_meta.get(movie_key, {})
@@ -1231,6 +1274,7 @@ class PlatformDataGateway:
             pass
         return []
 
+    # Nạp kho ngữ liệu phim và ma trận vector nhúng SBERT 384 chiều của phân hệ P06 bằng chế độ ánh xạ bộ nhớ (mmap) kèm chỉ mục hai chiều.
     def _load_p06_artifacts(self) -> None:
         """Load P06 Sentence-BERT corpus and matrix."""
         p06_corpus_f = P06_ARTIFACTS / "movie_corpus.parquet"
@@ -1244,6 +1288,7 @@ class PlatformDataGateway:
                 self.p06_key_to_row[mk] = idx
                 self.p06_row_to_key[idx] = mk
 
+    # Nạp các kết quả phân tích thương hiệu P08 gồm chỉ số 20 vũ trụ, quỹ đạo phần tiếp theo, luật kết hợp FP-Growth và đường dẫn đồ thị mạng xem kèm.
     def _load_p08_artifacts(self) -> None:
         """Load P08 FP-Growth association rules, 20-franchise metrics, and sequel trajectories."""
         fran_metrics_f = P08_OUTPUTS / "p08_franchise_metrics.parquet"
@@ -1262,6 +1307,7 @@ class PlatformDataGateway:
         if net_html.exists():
             self.p08_network_html_path = net_html
 
+    # Nạp một lần duy nhất mô hình dự báo phòng vé P04 đã công bố và khởi tạo bộ giải thích TreeSHAP mà không huấn luyện lại khi chạy web.
     def _init_box_office_simulator(self) -> None:
         """Load the published P04 model once; never train a substitute on web startup."""
         self._box_office_initialized = True
@@ -1285,6 +1331,7 @@ class PlatformDataGateway:
             # Other subsystems remain usable; simulator displays the actual load failure.
             self._box_office_error = f"{type(exc).__name__}: {exc}"
 
+    # Kết nối tới thể hiện singleton của API gợi ý phim lai P09 nếu gói mô-đun và tệp artifact khả dụng.
     def _init_recommender_bridge(self) -> None:
         """Connect to P09 API if available."""
         self._p09_api_initialized = True
@@ -1294,6 +1341,7 @@ class PlatformDataGateway:
         except Exception:
             self._p09_api = None
 
+    # Ánh xạ mã phim hoặc tựa phim (hỗ trợ định dạng 'Tên (Năm)' và khớp mờ difflib) về khóa movie_key chuẩn tắc.
     def resolve_movie(self, title_or_key: Any) -> Optional[int]:
         """Resolve title or movie_key into canonical movie_key."""
         if title_or_key is None:
@@ -1323,6 +1371,7 @@ class PlatformDataGateway:
 
         return None
 
+    # Tìm kiếm nhanh phim theo chuỗi con tựa đề phục vụ tự động hoàn thành, hoặc trả về Top phim theo điểm Bayesian khi truy vấn rỗng.
     def search_movies(self, query: str, limit: int = 20) -> List[Dict[str, Any]]:
         """Fast fuzzy title search for autocomplete."""
         query_clean = str(query or "").strip().lower()
@@ -1343,6 +1392,7 @@ class PlatformDataGateway:
                     break
         return results
 
+    # Chuẩn hóa tham số kịch bản phim nhập tay từ giao diện Studio Simulator rồi chuyển sang luồng suy luận và giải thích TreeSHAP của P04.
     def simulate_box_office(
         self,
         budget_usd: float,
@@ -1385,6 +1435,7 @@ class PlatformDataGateway:
                 movie[name] = value
         return self.simulate_box_office_record(movie, input_profile=input_profile)
 
+    # Nạp và lưu đệm danh mục phim dùng cho suy luận P04, tự động tái tạo khi chữ ký (kích thước, mtime) của bất kỳ tệp nguồn nào thay đổi.
     def get_box_office_catalog(self):
         """Lazily rebuild metadata inputs when a source snapshot changes."""
         data = import_module("src.04_box_office_prediction.data")
@@ -1408,6 +1459,7 @@ class PlatformDataGateway:
             self._p04_catalog_signature = signature
         return self._p04_catalog
 
+    # Tra cứu metadata tiền phát hành theo đúng movie_key trong danh mục P04 và chạy dự báo phòng vé không sử dụng trường mục tiêu.
     def simulate_box_office_catalog(self, movie_key):
         """Look up metadata by exact key; targets are never part of inference."""
         metadata, records, provenance = self.get_box_office_catalog()
@@ -1421,6 +1473,7 @@ class PlatformDataGateway:
         result["metadata_provenance"] = provenance
         return result
 
+    # Tra cứu doanh thu thực tế từ bảng P03 chỉ phục vụ hiển thị đối chiếu sau dự đoán, tách biệt hoàn toàn với luồng tạo đặc trưng suy luận.
     def get_box_office_actual_revenue(self, movie_key):
         """Display-only lookup, deliberately separate from catalog feature preparation."""
         config = import_module("src.04_box_office_prediction.config")
@@ -1430,6 +1483,7 @@ class PlatformDataGateway:
             return None
         return float(rows.revenue.iloc[0])
 
+    # Lấy và lưu đệm bộ dự báo P04 tương ứng với cấu hình đầu vào (complete hoặc sparse).
     def get_box_office_predictor(self, profile="complete"):
         if self.box_office_predictor is None:
             raise RuntimeError(f"Không nạp được model P04: {self.box_office_error}")
@@ -1437,6 +1491,7 @@ class PlatformDataGateway:
             self._p04_profiles[profile] = self.box_office_predictor.for_input_profile(profile)
         return self._p04_profiles[profile]
 
+    # Luồng suy luận dùng chung cho phim trong catalog và kịch bản nhập tay: dự báo doanh thu/ROI P04, tính TreeSHAP và kiểm tra tính nhất quán cộng tính.
     def simulate_box_office_record(self, movie, *, input_profile="complete"):
         """Shared inference path for catalog records and manually entered metadata."""
         predictor = self.get_box_office_predictor(input_profile)
@@ -1483,6 +1538,7 @@ class PlatformDataGateway:
         }
 
 
+# Trả về thể hiện singleton của PlatformDataGateway phục vụ toàn bộ ứng dụng web và kịch bản kiểm định.
 def get_gateway() -> PlatformDataGateway:
     """Return singleton instance of PlatformDataGateway."""
     if PlatformDataGateway._instance is None:

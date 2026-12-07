@@ -1,3 +1,10 @@
+# ==============================================================================
+# Phân hệ  : P01 — Data Pipeline & Medallion Lakehouse
+# Tệp      : src/01_data_pipeline/benchmark_olap.py
+# Phụ trách: Lưu Phúc Bảo (202416131)
+# Mô tả    : Kịch bản kiểm thử thực nghiệm hiệu năng truy vấn OLAP và mức tiêu thụ RAM giữa DuckDB Lakehouse và Pandas trên tầng Gold.
+# ==============================================================================
+
 """
 Kiem thu Hieu nang Truy van Phan tich (OLAP Benchmark): DuckDB Lakehouse vs. Pandas
 He thong Ho Du lieu Dien anh (Movie Intelligence Platform) - IT4930 SOICT HUST
@@ -24,6 +31,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DUCKDB_PATH = PROJECT_ROOT / "data" / "movie_lakehouse.duckdb"
 GOLD_DIR = PROJECT_ROOT / "data" / "03_gold"
 
+# [P01-DUCKDB-OLAP] Đo hiệu năng OLAP DuckDB vs. Pandas trên 32M đánh giá & truy vấn đa bảng Star Schema
+# Chạy 4 tác vụ đối chuẩn tốc độ và bộ nhớ giữa DuckDB và Pandas, sau đó in bảng tổng hợp kết quả.
 def run_benchmark():
     print("=" * 75)
     print("  KHOI DONG THUC NGHIEM OLAP BENCHMARK: DUCKDB VS PANDAS (SOICT HUST)")

@@ -1,3 +1,9 @@
+# ==============================================================================
+# Phân hệ  : P05 — NLP Tag Semantics, Sentiment & Cultural Prestige (CPI)
+# Tệp      : src/05_nlp_movie_absa/studies/semantic/ablations/figures.py
+# Phụ trách: Hồ Đoàn Bảo Châu (202400032)
+# Mô tả    : Vẽ biểu đồ cột trung bình kèm độ lệch chuẩn qua các seed cho các nhóm thí nghiệm ablation A1–A3 từ bảng tổng hợp.
+# ==============================================================================
 """A1–A3 figures from saved summaries; no report or metric rewriting."""
 from pathlib import Path
 import numpy as np
@@ -13,6 +19,7 @@ GROUP_LABELS = {
 }
 
 
+# Dựng và lưu biểu đồ PNG/PDF so sánh c_v_movie, c_v_tag và tỷ lệ phủ cho từng nhóm ablation (reduction, weighting, model).
 def make_figures(summary, output_dir):
     """Shared plotting function for experiment reporting and saved-run builds."""
     output_dir = Path(output_dir)
@@ -43,6 +50,7 @@ def make_figures(summary, output_dir):
         plt.close(fig)
 
 
+# Đọc tệp summary.csv đã lưu của thí nghiệm ablation và gọi make_figures để tái tạo toàn bộ biểu đồ.
 def build_from_saved(input_dir, output_dir):
     """Adapter used by the common build_figures entry point."""
     make_figures(pd.read_csv(Path(input_dir) / "summary.csv"), output_dir)
